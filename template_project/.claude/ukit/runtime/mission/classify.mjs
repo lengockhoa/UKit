@@ -572,24 +572,53 @@ export async function reclassifyPrompt(input = {}) {
   return result;
 }
 
-const CONTINUES_EARLIER_WORK = /^(?:please |hay |ok(?:ay)? |vay )*(?:continue|resume|carry on|keep going|go on|pick up|finish the (?:rest|remaining)|tiep tuc|lam tiep|lam not|chay tiep)(?![a-z0-9])/;
+const CONTINUES_EARLIER_WORK = /^(?:please |hay |ok(?:ay)? |vay )*(?:continue|resume|carry on|keep going|go on|pick up|finish the (?:rest|remaining)|tiep tuc|lam tiep|lam not|chay tiep)(?![a-z0-9])(?! (?:button|btn|link|icon|label|text|page|screen|token|flag|statement|template|parser)(?![a-z0-9]))/; // not "continue button is broken"
 export const continuesEarlierWork = (text) => CONTINUES_EARLIER_WORK.test(foldIntent(String(text || '')).trim());
+
+// The owner may also ask for the earlier work in other words, or name the session that ended. Only a whole clause that orders it counts:
+// whether another session is still alive cannot be proven on every host, so the owner's word is the only ground for a takeover.
+const OTHER_SESSION = String.raw`(?:(?:the |that |my |its )?(?:previous|prior|old|last|earlier|dead|crashed|closed) (?:session|chat|conversation)(?: s)?|(?:phien|session)(?: lam viec| chat)? (?:truoc|cu|kia))`;
+const OPEN_WORK = String.raw`(?:(?:cac |nhung |may |not |het |phan |cong )*(?:viec|cong viec|phan viec|dau viec|nhiem vu|task)(?: (?:do|dang|con|chua|do dang|lai|mo|xong|thieu|bo do))*|(?:all |all of )?(?:the |its |their |that |your )?(?:open |remaining |unfinished |outstanding |leftover |pending )*(?:tasks?|work|items?|todos?|jobs?)|(?:the |all )*(?:rest|remainder)|everything|it|no)`;
+const LEAD = String.raw`(?:(?:please|now|ok|okay|oke|then|so|and|just|let s|lets|let us|hay|vay|em|gio|bay gio|roi|thi|nen|giup anh|giup toi|you|i want you to|anh muon em|nho em)\s+)*`;
+const TAIL = String.raw`(?:\s+(?:di|nhe|nha|a|luon|ngay|giup|ho|anh|toi|minh|em|now|please|here|for me|from there|o day|nua))*`;
+const FROM_IT = String.raw`(?:\s+(?:of|from|by|in|cua|tu|o|ma))?(?:\s+${OTHER_SESSION})(?:\s+(?:started|left(?: off| open| unfinished| behind)?|de lai|bo do|dang do|dang lam(?: do)?|lam do))?`;
+const TAKES_OVER = new RegExp(`^${LEAD}(?:`
+  + `(?:continue|resume|carry on|keep going|go on|tiep tuc|lam tiep|lam not|chay tiep)(?:\\s+(?:with|lam|on))?(?:\\s+${OPEN_WORK}(?: cua no)?)?(?:${FROM_IT})?`
+  + `|(?:finish|complete|wrap up|hoan thanh|hoan tat|lam xong|xong|xu ly)(?:\\s+(?:up|not|het|tiep|off))*\\s+(?:what(?:ever)?${FROM_IT}|(?:cac |nhung |may |phan |not |cong )*(?:viec|task|nhiem vu)\\s+(?:con|dang|chua|do dang|bo do)(?:\\s+(?:lai|mo|do|dang|xong|thieu))*(?:${FROM_IT})?|(?:all |all of )?(?:the |its |your )?(?:open|remaining|unfinished|outstanding|leftover|pending) (?:tasks?|work|items?|todos?)(?:${FROM_IT})?|${OPEN_WORK}${FROM_IT})`
+  + `|(?:take over|pick up|adopt|tiep quan|tiep nhan|nhan lai|lam thay)(?:\\s+(?:where|for))?(?:\\s+${OPEN_WORK})?${FROM_IT}`
+  + `)${TAIL}$`);
+const NAMES_OTHER = new RegExp(`(?:^|\\s)${OTHER_SESSION}(?=\\s|$)`);
+const KEEP_AWAY = /(?:^|\s)(?:dung|cam|never|do not|don t|dont|leave|except|still|van|khong (?:duoc|dung|cham|lam|sua|can)|dang (?:chay|lam|song|mo)|running|busy|alive|active)(?=\s|$)/;
+export function takesOverEarlierWork(text, { first = false } = {}) {
+  const raw = String(text ?? '').normalize('NFC');
+  if (raw.length > 400) return false; // a long brief describes its own work
+  const clauses = raw.split(/(?<=[?])|[.!;,:\n]+|\s[-–—]+\s/).filter((c) => c.trim()).map((c) => ({ asks: c.includes('?'), text: foldIntent(c).replace(/[^a-z0-9]+/g, ' ').trim() }));
+  const names = clauses.filter((c) => NAMES_OTHER.test(c.text));
+  if (names.some((c) => !TAKES_OVER.test(c.text) && KEEP_AWAY.test(c.text))) return false;
+  const orders = clauses.filter((c) => !c.asks && TAKES_OVER.test(c.text));
+  if (names.length) return orders.length > 0;
+  // "let's continue" without a named session: only as the first words of a session, and only when nothing else is asked.
+  return first && orders.length > 0 && !/[(){}=`]/.test(raw) && clauses.every((c) => orders.includes(c) || isBareGoOn(c.text));
+}
 
 /**
  * Two sessions may share one project mission. Requirements another session's owner prompt asked for are that session's
  * work: they must not be pushed into this session's stop, nor credited by its evidence. A session with no prompt of its own, or whose owner asked it
- * to continue the earlier work, still sees the whole mission.
+ * to continue or take over the earlier work, still sees the whole mission.
  * @returns {{ foreign: Set<string>, ownPrompts: object[] }}
  */
 export function otherSessionReqs({ prompts, reqs, sid }) {
   const keyOf = (p) => String(p.sessionKey ?? '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
   const ownPrompts = prompts.filter((p) => keyOf(p) === sid);
   if (!ownPrompts.length || ownPrompts.some((p) => continuesEarlierWork(p.text))) return { foreign: new Set(), ownPrompts };
+  const takesOver = ownPrompts.some((p, n) => takesOverEarlierWork(p.text, { first: n === 0 }));
   const own = new Set(ownPrompts.map((p) => p.promptId));
   const askedBy = (r) => [r.promptId, ...(r.revisions || []).map((v) => v.promptId)].filter(Boolean);
   // A repeated request that was kept once, under the prompt that came first, is this session's work too; one that got a requirement of its own is not.
   const kept = new Set(Object.values(reqs).flatMap(askedBy));
   const asked = new Set(ownPrompts.filter((p) => !kept.has(p.promptId)).map((p) => String(p.text || '').trim()).filter(Boolean));
-  const others = new Set(prompts.filter((p) => p.sessionKey && p.sessionKey !== 'default' && !own.has(p.promptId) && !asked.has(String(p.text || '').trim())).map((p) => p.promptId));
+  // A takeover leaves the work of a session the owner stopped where it is: only "continue" or an order there lifts that STOP.
+  const stoppedAfter = (p) => prompts.some((q, n) => q.ownerStop && keyOf(q) === keyOf(p) && n > prompts.indexOf(p));
+  const others = new Set(prompts.filter((p) => p.sessionKey && p.sessionKey !== 'default' && !own.has(p.promptId) && !asked.has(String(p.text || '').trim()) && (!takesOver || stoppedAfter(p))).map((p) => p.promptId));
   return { foreign: new Set(Object.values(reqs).filter((r) => { const by = askedBy(r); return by.length > 0 && by.every((id) => others.has(id)); }).map((r) => r.id)), ownPrompts };
 }

@@ -161,7 +161,7 @@ async function prepareTools(ctx, discovery) {
 }
 
 /** Run discovery -> providers -> findings -> gate. Returns the report. */
-async function scan(ctx, { depth, files = null, mode = 'scan' } = {}) {
+async function scan(ctx, { depth, files = null, mode = 'scan', settle = null } = {}) {
   const { root, flags } = ctx; const started = Date.now();
   const base = typeof flags.changed === 'string' ? flags.changed : 'HEAD';
   let changed = null;
@@ -216,8 +216,13 @@ async function scan(ctx, { depth, files = null, mode = 'scan' } = {}) {
   const st = stateOf(root);
   const scanScope = changed ? 'changed' : 'full';
   ctx.covered = coveredIds(results, intel);
-  const scanner = F.mergeState(st.findings, cur, { scanScope, scannedFiles: scopeFiles, now, completedProviders: ctx.covered });
-  const extra = extraOf(root);
+  let scanner = F.mergeState(st.findings, cur, { scanScope, scannedFiles: scopeFiles, now, completedProviders: ctx.covered });
+  let extra = extraOf(root);
+  if (settle) { // verify: findings get their verdict before the gate and the report read them, so both show one status
+    const known = new Set(scanner.map((f) => f.id)); const list = settle([...scanner, ...arr(extra.findings)]);
+    scanner = list.filter((f) => known.has(f.id)); extra = { ...extra, findings: list.filter((f) => !known.has(f.id)) };
+    wj(path.join(secDir(root), 'extra.json'), extra);
+  }
   const ag = F.annotateAgreement([...scanner, ...arr(extra.findings)], [...arr(extra.reviewedChecks), ...arr(extra.reviewedIncremental)]);
   const all = ag.list;
 
@@ -417,16 +422,18 @@ async function doVerify(ctx) {
   const { root, flags } = ctx;
   const target = flags.target ? String(flags.target).split(',').map((s) => s.trim()).filter(Boolean) : null;
   const before = allFindings(root).filter((f) => f.status === 'fixed').map((f) => f.id);
-  const r = await scan(ctx, { depth: 'scan', files: target, mode: 'verify' });
-  if (r.stopped) return 3;
-  let list = allFindings(root);
+  const vr = {}; let ids = []; let list = [];
   // the re-scan itself turns a just-fixed finding into 'fixed', so collect after it too
-  const fixedFirst = [...new Set([...before, ...list.filter((f) => f.status === 'fixed').map((f) => f.id)])];
-  const vr = { coveredIds: ctx.covered, fps: new Set(r.findings.filter((f) => f.status !== 'fixed').map((f) => f.fingerprint)) };
-  if (flags.test) { const a = splitArgv(flags.test); const t = spawnSync(a[0], a.slice(1), { cwd: root, encoding: 'utf8', timeout: 300000, shell: false }); vr.testExit = t.status ?? 1; }
-  for (const id of fixedFirst) { const x = F.verify(list, id, { rescanFingerprints: vr.fps, providerCovers: covers(vr.coveredIds, list.find((f) => f.id === id) ?? {}), testExit: vr.testExit, by: 'verify' }); if (x.findings) list = x.findings; }
-  saveAll(root, list);
-  const ver = list.filter((f) => fixedFirst.includes(f.id)).map((f) => `${f.id}: ${f.status}${f.status === 'fixed' && !covers(vr.coveredIds, f) ? ' (INCOMPLETE: producing provider did not complete)' : ''}`);
+  const settle = (found) => {
+    list = found; ids = [...new Set([...before, ...list.filter((f) => f.status === 'fixed').map((f) => f.id)])];
+    vr.fps = new Set(list.filter((f) => f.status !== 'fixed').map((f) => f.fingerprint));
+    if (flags.test) { const a = splitArgv(flags.test); const t = spawnSync(a[0], a.slice(1), { cwd: root, encoding: 'utf8', timeout: 300000, shell: false }); vr.testExit = t.status ?? 1; }
+    for (const id of ids) { const x = F.verify(list, id, { rescanFingerprints: vr.fps, providerCovers: covers(ctx.covered, list.find((f) => f.id === id) ?? {}), testExit: vr.testExit, by: 'verify' }); if (x.findings) list = x.findings; }
+    return list;
+  };
+  const r = await scan(ctx, { depth: 'scan', files: target, mode: 'verify', settle });
+  if (r.stopped) return 3;
+  const ver = list.filter((f) => ids.includes(f.id)).map((f) => `${f.id}: ${f.status}${f.status === 'fixed' && !covers(ctx.covered, f) ? ' (INCOMPLETE: producing provider did not complete)' : ''}`);
   j(ctx, { ...r, verified: ver, testExit: vr.testExit ?? null }, `${summary(r)}\nVerify: ${ver.length ? ver.join(', ') : 'no fixed findings to verify'}${vr.testExit != null ? `; test exit ${vr.testExit}` : ''}`);
   return r.partial || ver.some((x) => !x.endsWith(': verified')) ? 2 : 0;
 }

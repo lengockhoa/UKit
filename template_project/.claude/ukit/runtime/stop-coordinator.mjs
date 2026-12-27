@@ -2615,8 +2615,23 @@ const WORK_CLAUSE = new RegExp(`(?:[,;.:\\n]|(?<![\\p{L}\\p{N}])(?:then|and|inst
 // A stop word that stands alone before the punctuation or line end is a stop, whatever follows ("dừng, làm vậy sai rồi").
 const BARE_STOP = new RegExp(`^(?:please\\s+)?(?:cancel|abort|pause|halt|stop|hold\\s+(?:on|off)|tạm\\s+(?:dừng|ngưng|ngừng)|tam\\s+dung|dừng|dung\\s+lai|ngừng|hủy|huỷ|huy)`
   + `(?:[^\\S\\n]+(?:lại|lai|đi|di|ngay|luôn|đã|nhé|nha|bỏ|hết|tay|hẳn|(?:một\\s+)?(?:chút|lát|tí|xíu)|(?:cho|giúp)\\s+(?:tôi|mình|em|anh)|giúp|now|here|it|that|this|everything|all|please|right|immediately|working|(?:for\\s+)?(?:a|one)\\s+(?:moment|sec|second|minute|min|bit)|for\\s+now))*[^\\S\\n]*(?:\\n|[^\\p{L}\\p{N}\\s'’"“\`(]|$)`, 'iu');
+// ... unless the next clause is plainly a new order: a work verb that names a file ("dừng lại, sửa sai trong file a.js"), or
+// one marked as what comes instead ("stop. Then fix the parser"). A complaint, a question, a wait or a "later" is no order.
+const NEXT_ORDER = new RegExp(`^[\\s,;.:]*((?:(?:then|and|please|just|now|rồi|hãy|chuyển\\s+sang)\\s+)*)(?:fix|run|add|implement|write|build|create|update|refactor|remove|replace|rename|use|switch|change|make|finish|sửa|chạy|thêm|viết|làm|tạo|cập\\s+nhật|xoá|xóa|đổi|thay|dùng)(?!\\s+(?:of|sure|ơn|vì)${WORD_END})\\s+([^\\n]+)`, 'iu');
+const ORDER_MARK = /(?<!\p{L})(?:then|please|rồi|hãy)(?!\p{L})/iu;
+const ORDER_TAIL = /(?<!\p{L})(?:instead|first|trước|đi|cho\s+(?:tôi|anh|mình|em))[\s.!]*$/iu;
+const NAMED_FILE = /(?<![\p{L}\p{N}_])(?:[\w@.-]+\/)*[\w@-][\w@.-]*\.[a-z]\w{0,5}(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])[\w@.-]+\/[\w@.-]+/iu;
+const NO_ORDER = new RegExp(`\\?|(?<!\\p{L})(?:is|was|are|were|isn['’]t|wasn['’]t|has|have|had|keeps?|takes?|took|hangs?|hung|broke|breaks|wait|later|tomorrow|when(?!\\s+done)|until|after|once|if|not|don['’]t|nothing|none|không|đừng|chờ|đợi|khi|nếu|mai|mà|sau(?!\\s+đó)|quá|treo|làm\\s+(?:gì|chi))${WORD_END}|(?<!\\p{L})(?:rồi|là\\s+sai|bị\\s+(?:sai|nhầm|hỏng))[\\s.!]*$`, 'iu');
+function ordersNextWork(rest) {
+  const m = NEXT_ORDER.exec(rest);
+  if (!m || NO_ORDER.test(rest)) return false;
+  if (ORDER_MARK.test(m[1]) || ORDER_TAIL.test(m[2])) return !/^(?:too|quá)\b/i.test(m[2]);
+  const file = NAMED_FILE.exec(m[2]);
+  return Boolean(file) && !/^\s*(?:failed|fails|failing|crashed|crashes|sai|nhầm|hỏng|lỗi)(?!\p{L})/iu.test(m[2].slice(file.index + file[0].length));
+}
 function handsOutWork(text) {
-  if (BARE_STOP.test(text)) return false;
+  const bare = BARE_STOP.exec(text);
+  if (bare) return ordersNextWork(text.slice(bare[0].length));
   if (NAMES_A_THING.test(text)) return true;
   if (!WORK_CLAUSE.test(text)) return false;
   try { return classifyOwnerControl(text)?.kind !== 'stop'; } catch { return false; }

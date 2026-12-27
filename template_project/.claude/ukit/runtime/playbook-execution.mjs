@@ -142,9 +142,16 @@ const AGENT_ID_RE = /^[A-Za-z0-9_-]{4,96}$/;
 // The verdict a reviewer states. A word that is negated ("no CRITICAL issues", "NOT-APPROVED", "chưa APPROVED") or, for an
 // approval, only promised ("APPROVED once the leak is fixed", "APPROVED? no") is not the verdict; a negation reaches no
 // further than its own clause.
-const VERDICT_WORDS = 'APPROVED[-_]WITH[-_]MINOR|APPROVED|CHANGES[-_]REQUESTED|CRITICAL';
-const LABELLED_VERDICT_RE = new RegExp(`verdict\\W{0,6}(${VERDICT_WORDS})`, 'gi');
+const VERDICT_WORDS = 'APPROVED[-_](?:WITH[-_])?MINOR|APPROVED|CHANGES[-_ ]REQUESTED|CRITICAL(?:_BLOCK)?';
 const VERDICT_RE = new RegExp(`(?<![\\p{L}\\p{N}]_*)(${VERDICT_WORDS})(?!_*[\\p{L}\\p{N}])`, 'gu');
+const LABELLED_WORD_RE = new RegExp(VERDICT_RE.source, 'giu'); // after a label the word may be in small letters
+// "Verdict: X", "## Verdict\n\nX", "The verdict is X"; the word itself is looked for behind the label
+const VERDICT_LABEL_RE = /(?<![\p{L}\p{N}_-])verdict(?:\s*\([^)\n]{0,40}\))?(?:([\s*_`"'“”‘’]{0,12}[:=]|\s{0,8}[*_`]{0,3}\s{0,8}\n|\s{1,8}[-–—])|\s+(?:is|isn['’]t|remains?|stays?|will|would|can|cannot|can['’]t|là|la)(?!\p{L})|(?=[^\p{L}\p{N}\n]{1,6}\p{Lu}))/giu;
+const PAST_LABEL_RE = /(?<!\p{L})(?:previous(?:ly)?|earlier|prior|old|original|initial|first|last\s+(?:round|time|review)['’]?s?|trước|cũ|lần\s+đầu)(?!\p{L})[^\n.;]*$/iu;
+const STILL_HOLDS_RE = /(?<!\p{L})(?:stands?|still|remains?|holds?|applies|unchanged|vẫn|giữ\s+nguyên)(?!\p{L})/iu;
+const SUPPOSED_LABEL_RE = /(?<!\p{L})(?:if|once|when|after|until|unless|would|could|should|expected|example|template|format|nếu|khi|sau\s+khi|ví\s+dụ)(?!\p{L})[^\n.;]*$/iu;
+const PART_LABEL_RE = /[\w-]\.[a-z]\w{0,5}(?![\w.])|(?<!\p{L})(?:task|part|file|commit|phase)[\s-]*[\w-]*\d/iu;
+const NEXT_WORD_RE = new RegExp(`^[*_~\`"'\\s]*(?:\\||/|->|=>|→|(?<!\\p{L})(?:or|hoặc|then)(?!\\p{L}))[*_~\`"'\\s]*(${VERDICT_WORDS})`, 'iu');
 const CLAUSE_END_RE = new RegExp(`[\\n.!?;:,—–→]|\\s-+>?\\s|=>|(?<!\\p{L})(?:but|so|however|hence|therefore|nhưng)(?!\\p{L})|${VERDICT_WORDS}`, 'giu');
 const GAP = '(?:\\s*[*_`"\'“”‘’(]+\\s*|\\s+|-)'; // what may stand between a negation and its word: spaces, markup, a hyphen
 const NEGATED_BEFORE_RE = new RegExp([
@@ -152,29 +159,87 @@ const NEGATED_BEFORE_RE = new RegExp([
   `(?:(?<!\\p{L})(?:not|never|cannot|neither|nor)|n['’]t)${GAP}(?:\\w+${GAP}){0,3}$`,
   `(?:(?<!\\p{L})(?:not|never|cannot)|n['’]t)(?!\\p{L}).*(?<!\\p{L})(?:be|(?:mark|call|consider|rate|deem)(?:ed)?(?:\\s+(?:it|this|that))?(?:\\s+as)?)${GAP}$`,
   `(?<!\\p{L})(?:unable|refus\\w+|declin\\w+|yet)\\s+to${GAP}(?:\\w+${GAP}){0,4}$`,
-  `(?<!\\p{L})(?:far\\s+from|short\\s+of)${GAP}$`,
+  `(?<!\\p{L})(?:far\\s+from|short\\s+of|nowhere\\s+near|anything\\s+but|rather\\s+than|instead\\s+of|(?:by|in|under)\\s+no\\s+\\w+)${GAP}(?:\\w+${GAP}){0,3}$`,
   `(?<!\\p{L})(?:chưa|không|đừng|chẳng|chua|khong)${GAP}(?:(?:thể|được|nên|phải|là|coi|xem|đạt|mức|hề|có|the|duoc|nen|phai|la|dat|co)${GAP}){0,4}$`,
 ].join('|'), 'iu');
+// An approval is never read out of doubt: a denial or a hedge anywhere in its clause takes it back, and so does one that is
+// cut off from it by a remark ("it isn't, in my view, APPROVED"). "Could not find a bug and APPROVED" denies something else.
+const NO_APPROVAL_BEFORE_RE = new RegExp([
+  `(?:(?<!\\p{L})(?:not|never|cannot|neither|nor|nobody|no\\s+one)|n['’]t)(?!\\p{L})(?!\\s+(?:find|see|spot|reproduce|break|fault|detect)(?!\\p{L}).*(?<!\\p{L})and(?!\\p{L}))`,
+  `(?<!\\p{L})(?:hardly|scarcely|barely|almost|nearly|doubt\\w*|unlikely|unsure|supposed(?:ly)?|(?:would|could|might|may|should|to)\\s+be(?:\\s+\\w+)?${GAP}$|no\\s+\\w+\\s+(?:would|should|could|can)(?!\\p{L}))`,
+  `(?<!\\p{L})(?:(?:chưa|chẳng|chua)(?!\\s+(?:thấy|thay|phát|phat|tìm|tim|có\\s+lỗi|co\\s+loi)(?!\\p{L}))|khó(?:\\s+(?:mà|có\\s+thể|lòng))?${GAP}(?:\\w+${GAP}){0,2}$)`,
+].join('|'), 'iu');
+const CUT_OFF_DENIAL_RE = /(?:(?<!\p{L})(?:not|never|cannot|chưa|không|chẳng|hardly)|n['’]t)\s*(?:[,(]|\s[-–—])(?:(?!(?<!\p{L})(?:but|so|however|hence|therefore|yet|nhưng|nên)(?!\p{L}))[^.!?;:\n])*$/iu;
 const NO_FAULT_BEFORE_RE = new RegExp(`(?<!\\p{L})(?:không|khong)\\s+(?:có|co|còn|con)\\s+(?:lỗi|loi|vấn\\s+đề|van\\s+de|issue)${GAP}$`, 'iu');
 const WOULD_HAVE_RE = new RegExp(`(?:(?<!\\p{L})would\\s+have|['’]d\\s+have|would['’]ve)${GAP}(?:been${GAP})?$`, 'iu');
 const NEGATED_AFTER_RE = /^(?:\s*\?\s*(?:no|not|nope|never|không|chưa|khong|chua)(?!\p{L})|\s*[:=]\s*(?:no|false|không|chưa)\s*[.!]?\s*$|\s+(?:(?:is|was|can|could)\s+not|isn['’]t|wasn['’]t|cannot|can['’]t)(?!\p{L}))/iu;
 const NOT_YET_RE = /^(?:\s*\?(?!\s*(?:yes|yep|có|rồi)(?!\p{L}))|\s*[,(]?\s*(?:but\s+)?(?:only\s+)?(?:(?:once|when|provided|assuming|pending|unless|until|as\s+soon\s+as|subject\s+to|only\s+after|khi|sau\s+khi|với\s+điều\s+kiện)|(?:if|nếu)(?!\s+(?:you|anyone|bạn|anh|muốn)(?!\p{L})))(?!\p{L}))/iu;
+// The last labelled verdict is the review's verdict. One that names an earlier round, quotes one, lists the choices or
+// supposes a case is not; one that is taken back ("Verdict: APPROVED once X") leaves the review without an approval.
 export function reviewVerdictOf(input) {
   const text = String(input ?? '').normalize('NFC');
+  const approves = (word) => /^APPROVED/i.test(word);
+  const canonical = (word) => { const w = word.toUpperCase().replace(/[_ ]/g, '-'); return w === 'APPROVED-MINOR' ? 'APPROVED-WITH-MINOR' : w === 'CRITICAL-BLOCK' ? 'CRITICAL' : w; };
   const withdrawn = (word, at) => {
-    const line = text.slice(at + word.length).split(/\r?\n/, 1)[0].slice(0, 160).replace(/^[*_`"'”’)]+/, '');
-    return NEGATED_AFTER_RE.test(line) || (/^APPROVED/i.test(word) && NOT_YET_RE.test(line));
+    const line = text.slice(at + word.length).split(/\r?\n/, 1)[0].slice(0, 160);
+    if (approves(word) && /~~\s*$/.test(text.slice(Math.max(0, at - 4), at)) && /^\s*~~/.test(line)) return true;
+    const rest = line.replace(/^[*_`"'”’)]+/, '');
+    return NEGATED_AFTER_RE.test(rest) || (approves(word) && NOT_YET_RE.test(rest));
   };
   const negated = (word, at) => {
     const near = text.slice(Math.max(0, at - 240), at);
     let from = 0; for (const m of near.matchAll(CLAUSE_END_RE)) from = m.index + m[0].length;
     const clause = near.slice(from);
-    return NEGATED_BEFORE_RE.test(clause) || (/^APPROVED/.test(word) ? WOULD_HAVE_RE : NO_FAULT_BEFORE_RE).test(clause);
+    if (NEGATED_BEFORE_RE.test(clause)) return true;
+    return approves(word) ? WOULD_HAVE_RE.test(clause) || NO_APPROVAL_BEFORE_RE.test(clause) || CUT_OFF_DENIAL_RE.test(near) || /(?<!\p{L})(?:anything|all)\s+but[\s*_`"'“”‘’]*$/iu.test(near) : NO_FAULT_BEFORE_RE.test(clause);
   };
-  const canonical = (word) => word.toUpperCase().replace(/_/g, '-');
-  for (const m of text.matchAll(LABELLED_VERDICT_RE)) if (!withdrawn(m[1], m.index + m[0].length - m[1].length)) return canonical(m[1]);
-  for (const m of text.matchAll(VERDICT_RE)) if (!withdrawn(m[1], m.index) && !negated(m[1], m.index)) return canonical(m[1]);
-  return null;
+  // Verdict words joined by "|", "/", "or" or an arrow are read together: three or more list the choices, two end at the later one.
+  const chain = (word, at) => {
+    const words = [word]; let end = at + word.length;
+    for (let m; (m = NEXT_WORD_RE.exec(text.slice(end, end + 60)));) { words.push(m[1]); end += m[0].length; }
+    return { words, end };
+  };
+  const read = (word, at) => {
+    const { words, end } = chain(word, at);
+    if (words.length > 2) return { menu: true, end };
+    if (withdrawn(word, at) || negated(word, at) || /^[*_`\s]*\?/.test(text.slice(end, end + 8))) return { word: null, end };
+    return { word: canonical((approves(word) && words[1]) || word), end };
+  };
+
+  const labels = [];
+  for (const m of text.matchAll(VERDICT_LABEL_RE)) {
+    const start = text.lastIndexOf('\n', m.index) + 1; const before = text.slice(Math.max(start, m.index - 160), m.index);
+    let from = m.index + m[0].length; const gap = /^\s*/.exec(text.slice(from, from + 200))[0];
+    if (m[1] && (gap.includes('\n') || m[1].includes('\n'))) from += gap.length; // the verdict stands under its heading
+    const eol = text.indexOf('\n', from); const line = text.slice(from, eol < 0 ? text.length : eol).slice(0, 400);
+    const found = [...line.matchAll(LABELLED_WORD_RE)].map((w) => ({ at: from + w.index, ...read(w[1], from + w.index), direct: !/[\p{L}\p{N}]/u.test(line.slice(0, w.index)) }));
+    if (!found.length && !(m[1] && /[:=]$/.test(m[1]) && line.trim())) continue;
+    const hit = found[0]?.direct ? found[0] : found.find((f) => f.word) ?? found[0];
+    if (hit?.menu) continue;
+    const past = PAST_LABEL_RE.test(before) && !STILL_HOLDS_RE.test(line);
+    const supposed = SUPPOSED_LABEL_RE.test(before);
+    if ((past || supposed) && !(hit?.word && !approves(hit.word) && supposed && !past)) continue;
+    labels.push({ at: m.index, end: hit?.end ?? from, word: hit?.word ?? null, quoted: /^\s*>/.test(text.slice(start, m.index)), part: PART_LABEL_RE.test(before) ? before.trim() : null });
+  }
+  const own = labels.filter((l) => !l.quoted); const last = (own.length ? own : labels).at(-1);
+  if (last?.word && !approves(last.word)) return last.word;
+  if (last?.word) { // approved for one file or task: a part that was refused still is
+    const refused = last.part && labels.findLast((l) => l.word && !approves(l.word) && l.part && l.part !== last.part);
+    return refused ? refused.word : last.word;
+  }
+  // No label decided. The first verdict stated counts, but an approval that stands before an undecided label, or next to a
+  // refusal that is stated later, is none.
+  let approval = null;
+  for (let m, re = new RegExp(VERDICT_RE.source, 'gu'); (m = re.exec(text));) {
+    const { word, end } = read(m[1], m.index); re.lastIndex = Math.max(end, m.index + 1);
+    if (!word) continue;
+    const lead = text.slice(text.lastIndexOf('\n', m.index) + 1, m.index);
+    if (/(?<!\p{L})verdict(?!\p{L})/iu.test(lead) && (PAST_LABEL_RE.test(lead) || SUPPOSED_LABEL_RE.test(lead))) continue;
+    if (approves(word)) { if (!last || m.index > last.at) approval ??= word; continue; }
+    if (!approval) return word;
+    if (word === 'CHANGES-REQUESTED' && /(?:^|[:.;,\n–—-]|but|nhưng)[\s*_`>#"']*$/i.test(text.slice(Math.max(0, m.index - 12), m.index))) return word;
+  }
+  return approval;
 }
 const NEGATED_PASS_RE = /\b(?:not|never|no|n't|un|without|didn't|did\s+not|does\s+not|doesn't|cannot|can't)\s+(?:\w+\s+)?(?:pass(?:ed|es|ing)?|verified)\b|\b(?:fail(?:ed|s|ing)?)\s+to\s+(?:pass|verify)\b/gi;
 export const REVIEW_VERDICTS = Object.freeze(['APPROVED', 'APPROVED-WITH-MINOR', 'CHANGES-REQUESTED', 'CRITICAL']);
