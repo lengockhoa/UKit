@@ -140,10 +140,10 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 
 ## Q. Tình trạng trên npm
 
-- Trạng thái phát hành: bản 5.2.96 đã có trên npm, khớp với mã nguồn đã kiểm tra và duyệt.
+- Trạng thái phát hành: bản 5.2.97 chưa phát hành trên npm; bản gần nhất đã xác nhận trên npm là 5.2.96.
 - Trên npm: bản 5.2.96, lúc 2026-12-27T15:11:10.682Z, mã toàn vẹn `sha512-vTE2UkBMWj7l8wUx40ID4UiTm5CGkxZgEKv3TcnNyfJeYs2gykMWqejLe0DScmC6Jih+INwPqxg3KfjshdDeqg==`.
 - Gói tải từ npm đã được cài và chạy thử sau khi đăng.
 
 ## R. Kết luận
 
-**PASS** cho bản 5.2.96.
+**CHƯA PASS** cho bản 5.2.97: bản này chưa được xác nhận trên npm.

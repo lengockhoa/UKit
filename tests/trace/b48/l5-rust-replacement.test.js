@@ -20,8 +20,8 @@ describe.skipIf(!N.available || process.platform === 'win32')('b48 l5 A27: the n
   it('V5-13:424 V5-16:423 the installed native stripper gives the JavaScript text on the package sources and on every edge input', () => {
     const real = ask({ compare: sets.real }); expect(sets.real.length).toBeGreaterThan(300); expect([real.answered, real.differ]).toEqual([sets.real.length, []]);
     const edge = ask({ compare: sets.edge }); expect([edge.answered, edge.differ]).toEqual([Object.keys(EDGE).length, []]);
-    // the inputs do exercise stripping: only files without a comment, or whose comment is inside a string that never ends, come out unchanged
-    const same = sets.edge.filter((f) => edge.out[f][0] === ask.sha(fs.readFileSync(path.join(N.root, f), 'utf8'))); expect(same).toEqual(['edge/empty.js', 'edge/blank.js', 'edge/open-string.js']);
+    // the inputs do exercise stripping: only files without a comment come out unchanged (a string that is never closed ends with its line)
+    const same = sets.edge.filter((f) => edge.out[f][0] === ask.sha(fs.readFileSync(path.join(N.root, f), 'utf8'))); expect(same).toEqual(['edge/empty.js', 'edge/blank.js']);
     expect(E.outputs.edge.digests).toEqual(edge.out); // the recorded outputs are these outputs
     // what native cannot answer for is handed back, not guessed: missing, folder, link out of the project, too large, outside path
     const back = handedBack(); expect(back.answered).toBe(1); expect(Object.entries(back.out).filter(([, v]) => v[0] !== null).map(([f]) => f)).toEqual(['edge/crlf.js']);

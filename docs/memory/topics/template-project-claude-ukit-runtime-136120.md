@@ -1,7 +1,7 @@
 # Topic: template_project/.claude/ukit/runtime
-<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=575fcc2faef6bb652af2a57d773d0a8dee3cc8cc files=105 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=390c3112b0ea07c76c226ec3da15fcb9ba2f148d files=105 -->
 
-Generated skeleton for `template_project/.claude/ukit/runtime` (105 files, built 2026-12-26). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/ukit/runtime` (105 files, built 2026-12-27). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/ukit/runtime/sol-review.mjs`: sol-review.mjs — runtime for `/ukit:sol-review` (Opus main + Sonnet implementer + Sol reviewer via `codex exec`). Contract: docs/plans/SOL_REVIEW_DESIGN.md. Node built-ins + sibling runti...
@@ -16,15 +16,15 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (105 files, built
 - `template_project/.claude/ukit/runtime/mission/plan.mjs` exports addEvidence, addRoleEvidence, clearPlanBlocker, confirmMutation, decideExpansion, decisionValidity; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/stop-coordinator.mjs` exports alreadyCoordinatedThisStop, classifyQueuedBlueprints, classifyTaskStatus, coordinateStopDecisions, deriveGoalStatus, describeQueuedBacklog; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/mission/hooks.mjs` exports approvalDelayStep, approvalMarker, assignmentDepthCues, assignmentKey, assignmentNotes, bashJobStep; imported by 5+ file(s)
-- `template_project/.claude/ukit/runtime/sol-advisor.mjs` exports _readAdvisorStateForTest, advisorSummary, buildAdvisorContext, cancelAdvisor, candidateBinding, classifyFailure; imported by 5+ file(s)
+- `template_project/.claude/ukit/runtime/sol-advisor.mjs` exports _readAdvisorStateForTest, advisorSummary, appendStderr, buildAdvisorContext, cancelAdvisor, candidateBinding; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/mission/store.mjs` exports appendEvent, appendEvents, appendEventsLocked, appendJsonlSync, claimPromptId, drainSpool; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/mission/goal.mjs` exports closeGoal, dispatchAsync, dispatchEnd, dispatchStart, foldCached, goalStatus; imported by 5+ file(s)
+- `template_project/.claude/ukit/runtime/mission/classify.mjs` exports advisoryClause, asksToHold, bansAllWork, bansShipping, carriesOrder, classifyKind; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/resumable-run.mjs` exports acquireTaskClaim, archiveCycleSnapshot, archiveSnapshotTaskTerminal, countActiveTaskClaims, delegatedClaimOwner, delegatedClaimTargets; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/compact-threshold.mjs` exports buildCompactPressureState, buildCompactThresholds, buildThresholdCompactPlan, detectLatestCompactBoundaryAt, isHardCapExceeded, readCompactPressureState; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/memory-recall.mjs` exports collapseTwins, demoteByValidity, docTermStats, docTokens, dropSuperseded, expandMemorySources; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/playbook-execution.mjs` exports activeFeatureSteps, assessIntegration, assessWorkers, buildHandbackRecord, emptyPlaybookRun, evaluatePlaybookAcceptance; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/safe-patch-core.mjs` exports buildLineWindow, classifySafePatchRisk, countOccurrences, inferAdhocWorktree, inferSessionWorktree, isOsTempPath; imported by 5+ file(s)
-- `template_project/.claude/ukit/runtime/mission/language.mjs` exports bindDelivery, buildMapping, checkOwnerReport, detectLanguage, forceOf, getNormalized; imported by 5+ file(s)
 - ... 91 more file(s) under `template_project/.claude/ukit/runtime`.
 
 ## Entry points (imported from outside the module)
@@ -43,7 +43,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (105 files, built
 - mirror: `template_project/.claude/ukit/runtime/memory-topics.mjs` -> `src/core/memory/topicPages.js`
 - mirror: `template_project/.claude/ukit/runtime/output-compression.mjs` -> `src/core/output/index.js`
 - mirror: `template_project/.claude/ukit/runtime/token-utils.mjs` -> `src/core/token/index.js`
-- tests (347): `tests/audit/noLocalInference.test.js`, `tests/audit/w44TwinParity.test.js`, `tests/audit/w57LiveCallers.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/mission.test.js`, `tests/cli/missionDispatch.test.js`, `tests/cli/w163StatusVi.test.js`, `tests/consistency/engineConformance.test.js`, ...
+- tests (346): `tests/audit/noLocalInference.test.js`, `tests/audit/w44TwinParity.test.js`, `tests/audit/w57LiveCallers.test.js`, `tests/cli/bugHunt5293L6Rescue.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/mission.test.js`, `tests/cli/missionDispatch.test.js`, `tests/cli/w163StatusVi.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:17] [2026-11-15] Module pages and index vocabulary 3.5.5: src/core/memory/topicPages.js has a byte-identical mirror template_project/.claude/ukit/runtime/memory-topics.mjs; natural-language index changes are judged on the sealed sc...

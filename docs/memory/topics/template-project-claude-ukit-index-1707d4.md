@@ -1,7 +1,7 @@
 # Topic: template_project/.claude/ukit/index
-<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=6e86c388523b55223af37ea071bebbd601cdb8a9 files=89 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=b2cbadace7e40b5cf98e9060e1f0464ad669e88c files=89 -->
 
-Generated skeleton for `template_project/.claude/ukit/index` (89 files, built 2026-12-26). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/index`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/ukit/index` (89 files, built 2026-12-27). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/index`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/ukit/index/test-batches.mjs`: Memory-safe test execution + test-design audit (UKit testing standard). node .claude/ukit/index/test-batches.mjs plan [opts] discover + print the batch plan (runs nothing)
@@ -13,8 +13,8 @@ Generated skeleton for `template_project/.claude/ukit/index` (89 files, built 20
 - `template_project/.claude/ukit/index/test-batches.mjs` exports ADAPTERS, adapterManifest, aggregate, analyzeSeries, artifactIntegrity, auditFileText; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/uve.mjs` exports applyRanker, applySemanticLane, assertInvariant, buildGraph, buildPlan, canonical; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/lib/index-core.mjs` exports IndexBuildLockTimeoutError, IndexCancelledError, IndexDiscoveryTimeoutError, areSourceFingerprintsEqual, boundedDamerauDistance, boundedSourceSearch; imported by 5+ file(s)
+- `template_project/.claude/ukit/index/lib/kit.mjs` exports buildCompactMachineKey, buildResolveContextRequestKey, buildVerifyContextRequestKey, collectPositionalArgs, emitSystemMessage, extraTargets; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/route-resolver.mjs` exports ROUTE_EFFORTS, applyTaskSemantics, buildCompletionState, buildExecutionContract, buildExecutionPlan, buildResolvedRouteFields; imported by 5+ file(s)
-- `template_project/.claude/ukit/index/lib/kit.mjs` exports buildCompactMachineKey, buildResolveContextRequestKey, buildVerifyContextRequestKey, collectPositionalArgs, emitSystemMessage, getDeclaredPackageManager; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/lib/semantic-lane.mjs` exports acquireEmbedLock, buildDocumentText, buildSemanticVectors, descriptorHasSecret, embedConfig, embedConfigState; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/ci-check.mjs` exports StateCorruptError, assertManualOnly, budgetGuard, buildReport, defaultDeps, failureEvidence; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/lib/native.mjs` exports backgroundThreads, chooseNativeForSize, describeNativeCapability, describeNativeChoices, getLastNativeStatus, getNativeCapabilities; imported by 5+ file(s)
@@ -32,8 +32,8 @@ Generated skeleton for `template_project/.claude/ukit/index` (89 files, built 20
 - `template_project/.claude/ukit/index/lib/index-core.mjs` used by `scripts/bench/uve-import-parser.mjs`, `src/bug/triageBug.js`, `src/index/buildIndex.js` (+2)
 - `template_project/.claude/ukit/index/route-resolver.mjs` used by `src/index/routeResolver.js`
 - `template_project/.claude/ukit/index/lib/semantic-lane.mjs` used by `src/index/semanticLane.js`
-- `template_project/.claude/ukit/index/ci-check.mjs` used by `tests/ci/ciCheck.test.js`, `tests/ci/ciCheckCli.test.js`, `tests/ci/w67ManualCiCompute.test.js` (+2)
-- `template_project/.claude/ukit/index/project-intel.mjs` used by `tests/index/projectIntel.test.js`, `tests/index/projectIntelExport.test.js`, `tests/index/projectIntelIdentity.test.js` (+2)
+- `template_project/.claude/ukit/index/ci-check.mjs` used by `tests/ci/bugHunt5293L9CiCheck.test.js`, `tests/ci/ciCheck.test.js`, `tests/ci/ciCheckCli.test.js` (+2)
+- `template_project/.claude/ukit/index/project-intel.mjs` used by `tests/index/bugHunt5293L1Round2.test.js`, `tests/index/projectIntel.test.js`, `tests/index/projectIntelExport.test.js` (+2)
 
 ## Mirrors and tests
 - mirror: `template_project/.claude/ukit/index/lib/index-core.mjs` -> `src/index/buildIndex.js`
@@ -43,7 +43,7 @@ Generated skeleton for `template_project/.claude/ukit/index` (89 files, built 20
 - mirror: `template_project/.claude/ukit/index/lib/semantic-lane.mjs` -> `src/index/semanticLane.js`
 - mirror: `template_project/.claude/ukit/index/route-catalog.mjs` -> `src/index/routeCatalog.js`
 - mirror: `template_project/.claude/ukit/index/route-task.mjs` -> `src/index/taskRouting.js`
-- tests (291): `tests/audit/deadModulesRepoGuard.test.js`, `tests/audit/handoffContracts.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/audit/testSpeedAuditPortable.test.js`, `tests/audit/uveUnusedExports.test.js`, `tests/audit/w133LeanDeletionProof.test.js`, `tests/audit/w34TwinErrorParity.test.js`, `tests/audit/w44TwinParity.test.js`, ...
+- tests (296): `tests/audit/deadModulesRepoGuard.test.js`, `tests/audit/handoffContracts.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/audit/testSpeedAuditPortable.test.js`, `tests/audit/uveUnusedExports.test.js`, `tests/audit/w133LeanDeletionProof.test.js`, `tests/audit/w34TwinErrorParity.test.js`, `tests/audit/w44TwinParity.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:15] [2026-11-15] Index vector lane 3.5.6: src/index/semanticLane.js has a byte-identical mirror template_project/.claude/ukit/index/lib/semantic-lane.mjs; opt-in by UKIT_INDEX_EMBED_URL, built only by embed-index.mjs, reached only ...
