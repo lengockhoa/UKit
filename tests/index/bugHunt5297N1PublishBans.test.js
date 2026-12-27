@@ -24,3 +24,16 @@ describe('not a publish ban', () => {
     'publish không bị cấm', 'no more bugs, release it', 'fix the stop publishing button',
   ])('%s', (text) => expect(banned(text)).toEqual([false, false]));
 });
+
+describe('an order not to wait', () => {
+  it.each([
+    'không cần chờ anh duyệt, publish đi', 'không cần đợi, phát hành lên npm ngay', 'publish đi, không cần chờ anh',
+    "don't wait for me, publish it", 'no need to wait, publish now', 'do not wait for CI, release it',
+  ])('%s', (text) => {
+    expect(banned(text)).toEqual([false, false]);
+    expect(ordersPublication(text)).toBe(true);
+  });
+  it.each(['không cần chờ test, đừng publish', 'không cần đợi nữa, đừng phát hành', "don't wait, do not publish", 'không cần cho agent publish', 'không cần phát hành'])('%s', (text) => {
+    expect(banned(text)).toEqual([true, true]);
+  });
+});

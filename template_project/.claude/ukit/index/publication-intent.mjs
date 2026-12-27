@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:fb27cd86cd2148d99dc3d79d979102e69c53f6ba1d83d69e0587cbb8d754c4d0';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:935ece0eba62a44d08bf8a70a7796b1efbb1ee86c1da41edc04d9c9da8eeb9c0';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -258,7 +258,7 @@ function openingBans(text) {
 const PLAIN_BAN = /((?:^|[.;,\n]|\b(?:nhung|va|roi)\b)[ \t]*)(?:(?:nghiem )?cam(?: tuyet doi)?|khoan(?: hay)?)\s+(?=(?:npm\s+)?(?:publish|release|phat hanh|xuat ban)\b(?![^.;,\n]*\?))/g;
 // Words that only look like a ban: a reminder ("do not forget to publish"), an idiom ("never mind, publish it"), an
 // order not to stop and ask ("publish without asking"). They are removed before any negation is read.
-const IDLE_NEGATION = /\bno (?:(?:more|other|known|open) )?(?:bugs?|errors?|issues?|failures?|problems?|changes?|release notes)(?: (?:left|found|needed|required|remain(?:s|ing)?))?(?=\s*,)|\b(?:do not|don't|dont) forget(?: to)?(?=\s+(?:publish|release|push|commit|npm)\b)|\b(?:khong|dung) (?:duoc )?quen(?=\s+(?:publish|release|push|commit|npm|phat hanh|xuat ban)\b)|\b(?:never ?mind|no problem|no worries|khong sao(?: ca)?|khong van de(?: gi)?)(?=\s*[,.;!])|\bwithout (?:asking|confirmation|confirming)(?: me)?(?: again| first)?\b|\bno need to (?:ask|confirm)(?: me)?(?: again| first)?\b|\b(?:khong|chang) (?:can|phai) (?:hoi|xac nhan)(?: lai)?(?: (?:anh|toi|minh|em|chi))?(?: lai| nua)?\b|\b(?:do not|don't|dont) (?:need to )?(?:ask|confirm)(?: me)?(?: again| first)?(?=\s*(?:$|[,.;!\n]))/g;
+const IDLE_NEGATION = /\b(?:(?:khong|chang) (?:can|phai)(?: phai)? (?:cho|doi)|(?:do not|don't|dont)(?: need to)? wait|no need to wait)(?:\s+(?!(?:publish|release|phat|xuat|push|commit|npm|de)\b)[^\s,.;\n]+){0,5}(?=\s*(?:,|$|[.;\n]))|\bno (?:(?:more|other|known|open) )?(?:bugs?|errors?|issues?|failures?|problems?|changes?|release notes)(?: (?:left|found|needed|required|remain(?:s|ing)?))?(?=\s*,)|\b(?:do not|don't|dont) forget(?: to)?(?=\s+(?:publish|release|push|commit|npm)\b)|\b(?:khong|dung) (?:duoc )?quen(?=\s+(?:publish|release|push|commit|npm|phat hanh|xuat ban)\b)|\b(?:never ?mind|no problem|no worries|khong sao(?: ca)?|khong van de(?: gi)?)(?=\s*[,.;!])|\bwithout (?:asking|confirmation|confirming)(?: me)?(?: again| first)?\b|\bno need to (?:ask|confirm)(?: me)?(?: again| first)?\b|\b(?:khong|chang) (?:can|phai) (?:hoi|xac nhan)(?: lai)?(?: (?:anh|toi|minh|em|chi))?(?: lai| nua)?\b|\b(?:do not|don't|dont) (?:need to )?(?:ask|confirm)(?: me)?(?: again| first)?(?=\s*(?:$|[,.;!\n]))/g;
 // "release without the changelog update": how to publish, not whether to.
 const PUBLISH_MANNER = /((?:^|[.;,\n]|\band\b)[ \t]*(?:(?:please|just|now|then)\s+)*(?:npm\s+)?(?:publish|release)\b[^.;,\n]{0,60}?)\s+(?:with no|without)\b(?![^.;,\n]*\b(?:publish\w*|releas\w*|npm|not|forbidden|prohibit\w*|authorization|approval|permission|consent|owner|banned|disallowed|my (?:\w+ )?(?:ok|okay|go-?ahead|sign-?off|say-?so|word|review))\b)[^.;,\n]*/g;
 // A trailing Vietnamese question particle ("publish lên npm chưa?", "release được không?") is not a ban.
