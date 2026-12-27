@@ -1,6 +1,6 @@
 # v4 native prebuilds (rc track, not stable v4)
 
-Status: packaging, install and CI workflow are in place. All eight targets ship in `prebuilds/` (see Qualification for what each was tested with). All of them come from the manual `native-prebuilds` workflow (run 52000998370, 2026-12-27). A host whose binary is missing or fails the handshake uses the JavaScript backend.
+Status: packaging, install and CI workflow are in place. All eight targets ship in `prebuilds/` (see Qualification for what each was tested with). All of them come from the manual `native-prebuilds` workflow (run 52172756015, 2026-12-28). A host whose binary is missing or fails the handshake uses the JavaScript backend.
 
 ## Constraints
 End users never install Rust or compile. No daemon. The algorithm lives only in `native/crates/ukit-core`; the CLI binary is a thin stdin/stdout transport. `native/target` and project data are never shipped. Install never deletes `.claude/.omp/.codex/.ukit` trees.

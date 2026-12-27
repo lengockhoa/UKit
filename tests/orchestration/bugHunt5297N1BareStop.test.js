@@ -18,7 +18,7 @@ async function check(text, want) {
 
 describe('a bare stop and what follows it', () => {
   it.each([
-    'dừng lại, sửa sai trong file a.js', 'stop that, fix failed tests in a.js', 'stop, fix src/app.ts', 'stop. Then fix the parser',
+    'dừng lại, sửa sai trong file a.js', 'stop that, fix failed tests in a.js', 'stop, fix src/app.ts', 'stop. Then fix the parser', 'stop. Then fix the parser, then stop',
     'stop that, fix the parser instead', 'dừng lại, rồi sửa lỗi này', 'tạm dừng, chuyển sang sửa file b.py',
   ])('new order: %s', (text) => check(text, null));
 
@@ -26,5 +26,6 @@ describe('a bare stop and what follows it', () => {
     'hold on a sec, change of plan', 'dừng, sửa sai file a.js rồi', 'stop, fix in a.js is wrong', 'dừng lại, sửa a.js làm gì', 'stop, do not fix a.js',
     'stop, fix a.js later', 'stop, fix a.js when I say so', 'stop, update a.js failed', 'dừng lại, để tôi sửa a.js', 'stop, wait for me, then fix a.js',
     'dừng lại, thay vì sửa thì giải thích cho tôi', 'stop, use less tokens',
+    'Dừng lại, sửa a.js sẽ làm mất dữ liệu.', 'stop, change a.js would lose data', 'Stop. Then fix the parser. Actually, stop.', 'dừng lại, rồi sửa lỗi này. À thôi, dừng đi',
   ])('still a pause: %s', (text) => check(text, 'pause'));
 });

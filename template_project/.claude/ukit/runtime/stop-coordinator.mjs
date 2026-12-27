@@ -2622,12 +2622,18 @@ const ORDER_MARK = /(?<!\p{L})(?:then|please|rồi|hãy)(?!\p{L})/iu;
 const ORDER_TAIL = /(?<!\p{L})(?:instead|first|trước|đi|cho\s+(?:tôi|anh|mình|em))[\s.!]*$/iu;
 const NAMED_FILE = /(?<![\p{L}\p{N}_])(?:[\w@.-]+\/)*[\w@-][\w@.-]*\.[a-z]\w{0,5}(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])[\w@.-]+\/[\w@.-]+/iu;
 const NO_ORDER = new RegExp(`\\?|(?<!\\p{L})(?:is|was|are|were|isn['’]t|wasn['’]t|has|have|had|keeps?|takes?|took|hangs?|hung|broke|breaks|wait|later|tomorrow|when(?!\\s+done)|until|after|once|if|not|don['’]t|nothing|none|không|đừng|chờ|đợi|khi|nếu|mai|mà|sau(?!\\s+đó)|quá|treo|làm\\s+(?:gì|chi))${WORD_END}|(?<!\\p{L})(?:rồi|là\\s+sai|bị\\s+(?:sai|nhầm|hỏng))[\\s.!]*$`, 'iu');
+// What follows the file may warn ("sửa a.js sẽ làm mất dữ liệu"), and a last clause may stop again ("Actually, stop.").
+const WARNS = new RegExp(`(?<!\\p{L})(?:will|would|could|might|may|loses?|risks?|risky|dangerous|sẽ|có\\s+thể|gây|mất|hỏng|nguy\\s+hiểm|làm\\s+(?:sai|lỗi|chết))${WORD_END}`, 'iu');
+const stopsAgain = (rest) => rest.split(/[,;.:!\n]+/).some((clause) => {
+  const c = clause.trim().replace(/^(?:(?:actually|no|wait|oh|sorry|à|ờ|thôi|khoan|nhưng|but)\s+)+/iu, '');
+  return BARE_STOP.test(c) || /^(?:thôi|khoan)(?:\s+(?:đã|đi|nhé))?$/iu.test(c);
+});
 function ordersNextWork(rest) {
   const m = NEXT_ORDER.exec(rest);
-  if (!m || NO_ORDER.test(rest)) return false;
+  if (!m || NO_ORDER.test(rest) || stopsAgain(rest)) return false;
   if (ORDER_MARK.test(m[1]) || ORDER_TAIL.test(m[2])) return !/^(?:too|quá)\b/i.test(m[2]);
   const file = NAMED_FILE.exec(m[2]);
-  return Boolean(file) && !/^\s*(?:failed|fails|failing|crashed|crashes|sai|nhầm|hỏng|lỗi)(?!\p{L})/iu.test(m[2].slice(file.index + file[0].length));
+  return Boolean(file) && !WARNS.test(m[2].slice(file.index + file[0].length)) && !/^\s*(?:failed|fails|failing|crashed|crashes|sai|nhầm|hỏng|lỗi)(?!\p{L})/iu.test(m[2].slice(file.index + file[0].length));
 }
 function handsOutWork(text) {
   const bare = BARE_STOP.exec(text);

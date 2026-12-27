@@ -42,3 +42,19 @@ describe('reviewVerdictOf: real approvals stay approvals', () => {
     'It does not leak, does not crash, APPROVED',
   ])('%j', (text) => both(text, 'APPROVED'));
 });
+
+describe('reviewVerdictOf: a verdict that is held back, corrected or for one part only', () => {
+  it.each([
+    'Verdict: APPROVED if you fix the leak', 'Verdict: APPROVED nếu bạn sửa lỗi này', 'Verdict: APPROVED — pending fixes', 'Verdict: APPROVED; once CI is green',
+    'Verdict: APPROVED or APPROVED_WITH_MINOR', 'Verdict: APPROVED → APPROVED_WITH_MINOR pending fixes', '> Verdict: APPROVED\nI disagree.',
+  ])('is no approval: %j', (text) => both(text, null));
+  it.each([
+    '> Verdict: APPROVED\nI disagree. CHANGES_REQUESTED', 'Verdict: APPROVED\nCorrection: CHANGES_REQUESTED', 'Verdict: APPROVED\nActually, CHANGES-REQUESTED',
+    'Verdict (a.js): CHANGES_REQUESTED\nVerdict (b.js): APPROVED',
+  ])('is a refusal: %j', (text) => both(text, 'CHANGES-REQUESTED'));
+  it.each([
+    'Verdict: APPROVED if you want to ship today', 'Verdict: APPROVED — no findings', 'Verdict: APPROVED\nUpdate: the earlier CHANGES-REQUESTED is resolved.',
+    'Final verdict: APPROVED\nCập nhật: lỗi CRITICAL đã sửa xong.', 'Final verdict: APPROVED\nNo CRITICAL issue is left.',
+    'Verdict (a.js): CHANGES_REQUESTED\nVerdict (a.js): APPROVED', 'Verdict (round 1): CHANGES_REQUESTED\nVerdict (round 2): APPROVED', 'Verdict (a.js): CHANGES_REQUESTED\nFinal verdict: APPROVED',
+  ])('stays an approval: %j', (text) => both(text, 'APPROVED'));
+});

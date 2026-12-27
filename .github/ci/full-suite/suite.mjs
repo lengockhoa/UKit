@@ -177,7 +177,9 @@ export const staleBranches = (names, now = Date.now()) => names.filter((name) =>
 
 // While a program runs through `call`, this process still answers signals; spawnSync would hold them back until it ends.
 let current = null;
-const call = (cmd, args, { timeout, detached = false } = {}) => new Promise((resolve, reject) => {
+let told = false; // told to stop: only the cleanup may still start a program, anything else waits for the end of the process
+const call = (cmd, args, { timeout, detached = false, cleanup = false } = {}) => new Promise((resolve, reject) => {
+  if (told && !cleanup) return;
   const child = spawn(cmd, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], timeout, killSignal: 'SIGKILL', detached, windowsHide: true });
   const text = { stdout: '', stderr: '' };
   for (const k of ['stdout', 'stderr']) child[k].setEncoding('utf8').on('data', (d) => { text[k] += d; });
@@ -197,10 +199,10 @@ const call = (cmd, args, { timeout, detached = false } = {}) => new Promise((res
  */
 function branchGuard(branch) {
   let removing = null; let stopping = false;
-  const remove = (options) => { removing ??= call('git', ['push', '-q', 'origin', '--delete', branch], options).then(() => true, (e) => console.error(`the branch ${branch} may still be on GitHub (git push origin --delete ${branch}): ${e.message}`)); return removing; };
+  const remove = (options) => { removing ??= call('git', ['push', '-q', 'origin', '--delete', branch], { ...options, cleanup: true }).then(() => true, (e) => console.error(`the branch ${branch} may still be on GitHub (git push origin --delete ${branch}): ${e.message}`)); return removing; };
   const stop = async (signal) => {
     if (stopping) return; // a second Ctrl-C does not cut the cleanup short
-    stopping = true;
+    stopping = true; told = true;
     console.error(`${signal}: deleting the branch ${branch}`);
     // A push on its way must land first, or it would bring the branch back after the deletion.
     const running = removing ? null : current;

@@ -13,6 +13,7 @@ All notable changes to UKit are documented here.
 - **Project index**: an apostrophe or an address in JSX text no longer hides imports, more symbols are found, and indexing is faster. The index is rebuilt once after the update.
 - **Secret scanners**: more random passwords written like a call or a configuration path are hidden.
 - **Task store**: a store filled with millions of links by a version before 5.0.1 is cut down to at most 16 related requirements each on the next write (measured: 198 MB to 15 MB).
+- **Test audit**: saving a big result that holds one secret is about 300 times faster (50 s to 0.15 s for 300,000 entries).
 - Small faults: test command of the impact report, orphan memory marker, choice of the newest ledger, empty message part, paths with non-English letters, and a clearer message when Windows refuses links.
 
 Entries for 1.0.0 through 5.2.96 are archived in `docs/archive/CHANGELOG-*.md` (GitHub repository).

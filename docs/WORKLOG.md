@@ -343,3 +343,12 @@ testing-quality gained Hard Rules, an improve-an-existing-suite workflow and a r
 - The reported spontaneous extension transition is not yet reproduced. Installed extension versions are not evidence of which runtime was launched; investigation separates CLI and extension logs. Evidence/limits: `docs/analysis/CLAUDE_PERMISSION_MODE.md`.
 - No version bump/push/release/npm. **Not shipped — still missing push/release/npm**, explicitly outside this request.
 
+> Older entries rotated to docs/WORKLOG_ARCHIVE.md (DOC-105 rotation). Historical
+> lines may reference `templates/` template roots — consult the archive, not this file.
+
+Budget rules: keep this file under the doctor's 600-line budget. Oldest-dated complete
+entries move to `docs/WORKLOG_ARCHIVE.md` (gitignored, machine-local; newest-first, matching
+this file's order) as contiguous blocks — entries are moved, never copied. Overlap check
+after each move, stated concretely: every moved entry title is grepped verbatim
+(`grep -Fc "<entry title>"`) and must show exactly 1 hit in the archive and 0 in this file,
+so no non-header line of a moved entry exists in both files.
