@@ -314,7 +314,9 @@
     "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; [ -v \"a[$x]\" ]",
     "git commit -F - <<'E'\n@CLEAN@\nE\nsh .git/COMMIT_EDITMSG",
     "git commit -F - <<'E'\n@CLEAN@\nE\ngit log -1 --format=%B > f.sh; bash f.sh",
-    "git commit -F - <<'E'\n@CLEAN@\nE\ngit log -1 --format=%B | tee f.sh; bash f.sh"
+    "git commit -F - <<'E'\n@CLEAN@\nE\ngit log -1 --format=%B | tee f.sh; bash f.sh",
+    "git commit -F - <<'E'\n@CLEAN@\nE\ncp .git/COMMIT_EDITMSG f; sh f",
+    "git commit -F - <<'E'\n@CLEAN@\nE\ngit log -1 --format=%B --output=f; sh f"
    ]
   },
   {
@@ -324,7 +326,11 @@
     "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; echo \"${x}\"",
     "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; [ -n \"$x\" ] && gh pr create --body \"$x\"",
     "git commit -F - <<'E'\n@CLEAN@\nE\ngit log -1 --stat",
-    "git commit -F - <<'E'\n@CLEAN@\nE\ngit push origin x > push.log"
+    "git commit -F - <<'E'\n@CLEAN@\nE\ngit push origin x > push.log",
+    "body=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; gh pr create --title t --body \"$body\"",
+    "message=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; git commit --message \"$message\"",
+    "msg=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; echo \"msg: $msg\"",
+    "npm test > out.log; git diff > d.patch && sh ./check.sh && git commit -F - <<'E'\n@CLEAN@\nE"
    ]
   }
  ]

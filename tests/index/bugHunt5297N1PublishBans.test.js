@@ -54,3 +54,10 @@ describe('an opening "no" or "do not wait" with a ban behind it', () => {
   it.each(['no known bugs, publish it', "don't wait, publish it now, no questions", 'dừng phát hành, sửa lỗi trước đã rồi phát hành đi'])('no ban: %s', (text) => expect(banned(text)).toEqual([false, false]));
   it('publishing after a fix stays banned when it is only put off', () => expect(banned('dừng phát hành, sửa lỗi trước rồi hẵng phát hành')[0]).toBe(true));
 });
+
+describe('a release that is put off', () => {
+  it.each(['publish must wait', 'release is cancelled', 'publish waits for me', 'publish is on hold', 'the release is paused', 'abort the release', 'no changes, publish must wait', 'no changes, release is cancelled', "don't wait, abort the release"])('%s', (text) => {
+    expect(banned(text)).toEqual([true, true]); expect(ordersPublication(text)).toBe(false);
+  });
+  it.each(['why is the release paused?', 'fix the label "release is cancelled" on the order page', 'add a button to cancel the release job', 'no changes, commit and publish it now'])('no ban: %s', (text) => expect(banned(text)).toEqual([false, false]));
+});

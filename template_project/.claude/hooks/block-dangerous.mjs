@@ -933,16 +933,20 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   const mayBeShell = (word) => INPUT_RUNNERS.has(normalizeExecWord(word)) || VARIABLE_WORD_RE.test(word);
   // A shell given the output of another command may read the message back: `eval "$(git log -1 --format=%B)"`.
   // So may one that runs git's own message file or a file git or gh printed into.
-  const replays = liveSegs.some((seg) => /\$\(|`|<\(|COMMIT_EDITMSG|\.git\//.test(seg) && mayBeShell(headOf(seg)))
-    || Boolean(run && liveSegs.some((seg, i) => /^(?:git|gh|glab)$/.test(normalizeExecWord(headOf(seg)))
-      && (/>/.test(seg) || liveSegs.slice(i + 1).some((s) => normalizeExecWord(headOf(s)) === 'tee'))));
+  const replays = liveSegs.some((seg) => /\$\(|`|<\(/.test(seg) && mayBeShell(headOf(seg)))
+    || live.includes('COMMIT_EDITMSG')
+    || (Boolean(run) || liveSegs.some((seg) => mayBeShell(headOf(seg)))) && (live.includes('.git/') || liveSegs.some((seg, i) => /^(?:git|gh|glab)$/.test(normalizeExecWord(headOf(seg)))
+      && !/^\s*git (?:diff|status|push|pull|fetch|ls-files|rev-parse)\b/.test(seg)
+      && (/>|\s--output\b|\s-o\b/.test(seg) || liveSegs.slice(i + 1).some((s) => normalizeExecWord(headOf(s)) === 'tee'))));
   // Nothing in the command starts a shell, uses another command's output or runs a file it wrote.
   const calm = !run && !pipesToShell && !liveSegs.some((seg) => mayBeShell(headOf(seg)))
     && !/\$\(|`|[<>]\(|\$\{!/.test(plainSubs(live).replace(/\$\( ?cat ?<<-? ?["']?\w+["']?\s*\)/g, ''))
     && !walkShell(live).some((p, i, all) => all[i - 1]?.text === '|' && p.text.trim() && !p.separator && !TEXT_SINKS.has(normalizeExecWord(headOf(p.text))));
   // `x="$(cat <<'EOF' …)"`: only text while `$x` is given to nothing but text commands.
   // Only the plain `$x` or `${x}` counts: arithmetic, `${x@P}` and an index run what the text holds.
+  // The bare word is read as a variable only where the command holds such a place, not in `--body` or "msg: …".
   let keptNames = 0;
+  const evaluates = /\(\(|\$\[|\$\{[^}]*[!@[]|\[\[|\w\[|\s-(?:eq|ne|lt|le|gt|ge|v)\s|(?:^|[\s;&|(])(?:let|declare|typeset|local|integer|readonly|eval)\s/.test(live);
   const onlyPrinted = (name) => {
     if ((keptNames += 1) > 100 || !new RegExp(`^${PLAIN_NAME}$`).test(name)) return false;
     const word = new RegExp(`\\b${name}\\b`);
@@ -951,8 +955,8 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
     return liveSegs.every((seg) => {
       if (!word.test(seg)) return true;
       const left = seg.replace(assigned, '').replace(plain, '\u00a7');
-      if (!word.test(left) && !left.includes('\u00a7')) return true;
-      if (word.test(left.replace(/^\s*\w+=/, '')) || /\$\[|\$\{[^}]*\u00a7|\w\[[^\]]*\u00a7/.test(left)) return false;
+      if (!left.includes('\u00a7') && (!evaluates || !word.test(left))) return true;
+      if (evaluates && (word.test(left) || /\$\[|\$\{[^}]*\u00a7|\w\[[^\]]*\u00a7|\s-(?:eq|ne|lt|le|gt|ge|v)\s/.test(left))) return false;
       return /^(?:echo|printf|\[|test)$/.test(normalizeExecWord(headOf(seg))) || takesMessage(seg);
     });
   };

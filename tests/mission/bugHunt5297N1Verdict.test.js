@@ -69,10 +69,12 @@ describe('reviewVerdictOf: a refusal and a later approval that is not the review
     'Verdict: CHANGES-REQUESTED\nSol verdict: APPROVED', 'Verdict: CHANGES-REQUESTED\nThe executor claims verdict: APPROVED.', 'Task A verdict: CHANGES-REQUESTED\nTask B verdict: APPROVED',
     'Verdict: CHANGES-REQUESTED\nSecurity verdict: APPROVED', 'Verdict: CHANGES-REQUESTED\n- the report line "Verdict: APPROVED" in docs is stale', 'Verdict: CHANGES-REQUESTED\nVerdict for docs: APPROVED',
     "Verdict: CHANGES-REQUESTED\nPanel: the lite member's verdict was APPROVED.", 'Verdict: CHANGES-REQUESTED\nThe test asserts `Verdict: APPROVED` and passes for any input.',
+    'Verdict: CHANGES-REQUESTED\nThe verdict: APPROVED line in the report is wrong.', 'Verdict: CHANGES-REQUESTED\nThe final verdict: APPROVED in the report is false.', 'Verdict: CHANGES-REQUESTED\n- Verdict: APPROVED is what the executor wrote; it is wrong.',
     'Final verdict: CHANGES-REQUESTED\nRound 1 verdict was APPROVED', 'Verdict (round 2): CHANGES-REQUESTED\nVerdict (round 1): APPROVED',
   ])('stays a refusal: %j', (text) => both(text, 'CHANGES-REQUESTED'));
   it.each([
     'Verdict: CHANGES-REQUESTED\nMy final verdict: APPROVED', 'Security verdict: CHANGES-REQUESTED\nSecurity verdict: APPROVED', 'Verdict: CHANGES-REQUESTED\nAfter re-reading the diff, verdict: APPROVED',
     'Round 1 verdict: CHANGES-REQUESTED\nRound 2 verdict: APPROVED',
+    '## Round 1\nVerdict: CHANGES-REQUESTED\n## Round 2\nVerdict: APPROVED for this candidate', 'Verdict: CHANGES-REQUESTED\n\n**Final verdict:** **APPROVED** (after round 2)',
   ])('is taken back: %j', (text) => both(text, 'APPROVED'));
 });

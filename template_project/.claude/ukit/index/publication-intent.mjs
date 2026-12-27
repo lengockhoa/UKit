@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:c12b320e71bdbc1060edb73e81a12204206772f13e80f2558a5b6dd71a6ee367';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:9ed343c0e62e413c1aa5925323c61d65186e1c63edf9b1d081087f8e6c8bdaab';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -235,6 +235,8 @@ function classifyProhibitionItem(item, authorized, proper) {
 const scopeMemo = new Map();
 // The ban written after its subject ("publish là cấm", "npm publish is banned"): it used to read as an order.
 const POSTFIX_BAN = /(?<!\b(?:why|whether|if|when|vi sao|tai sao|neu)\s+(?:the\s+)?)\b(?:npm\s+)?(?:publish|publishing|publication|release|phat hanh|xuat ban)(?:\s+(?:(?:len|to)\s+)?npm)?\s+(?:(?:is|are|remains?)\s+(?:(?:still|currently|now|strictly)\s+)?(?:banned|disallowed|off[- ]limits)\b|(?:(?:hien|van|con|dang|tuyet doi)\s+)*(?:(?:(?:la|thi)\s+)?bi|la|thi)\s+cam\b(?!\s+on\b))|(?<!\b(?:why|whether|if|when|says?|said|that)\s+)\b(?:publishing|releasing)\s+(?:is|remains)\s+(?:(?:still|currently|now|strictly)\s+)?(?:forbidden|prohibited|not allowed)\b(?!\s+on\b)/g;
+// "release is on hold", "publish must wait", "abort the release": a whole clause that puts the release off.
+const HELD_RELEASE = /((?:^|[.;,\n])[ \t]*(?:(?:please|ok|so|but|and|then|now)[ \t]+)*)(?:(?:the[ \t]+|this[ \t]+)?(?:npm[ \t]+)?(?:publish|publishing|release)[ \t]+(?:(?:must|has[ \t]+to|should|can)[ \t]+wait|waits|(?:is|stays|remains)[ \t]+(?:(?:still|now|currently)[ \t]+)?(?:on[ \t]+hold|paused|cancell?ed|postponed|frozen|suspended|blocked|delayed|called[ \t]+off))(?:[ \t]+for[ \t]+(?:me|now|today|my[ \t]+(?:ok|approval|go[- ]ahead)))?|(?:hold|pause|abort|cancel|postpone|suspend|freeze|delay)[ \t]+(?:the[ \t]+|this[ \t]+)?(?:npm[ \t]+)?(?:publish|publishing|release)(?:[ \t]+(?:for[ \t]+now|today))?)(?=[ \t]*(?:$|[.;,!\n]))/g;
 const BAN_LIFTED = /\b(?:npm\s+)?(?:publish|release|phat hanh|xuat ban)\s+(?:khong|het|chua)\s+(?:con\s+|he\s+)?bi\s+cam\b/g;
 // Bans that open their clause without "không" or "do not": "dừng phát hành", "tạm thời dung phat hanh" (typed without
 // accents, where "dung ban phat hanh moi" uses a release), "chưa được phát hành" with no subject, "stop publishing".
@@ -260,12 +262,15 @@ const PLAIN_BAN = /((?:^|[.;,\n]|\b(?:nhung|va|roi)\b)[ \t]*)(?:(?:nghiem )?cam(
 // Words that only look like a ban: a reminder ("do not forget to publish"), an idiom ("never mind, publish it"), an
 // order not to stop and ask ("publish without asking"). They are removed before any negation is read.
 const IDLE_NEGATION = /\b(?:(?:khong|chang) (?:can|phai)(?: phai)? (?:cho|doi)|(?:do not|don't|dont)(?: need to)? wait|no need to wait)(?:\s+(?!(?:publish|release|phat|xuat|push|commit|npm|de)\b)[^\s,.;\n]+){0,5}(?=\s*(?:,|$|[.;\n]))|\bno (?:(?:more|other|known|open) )?(?:bugs?|errors?|issues?|failures?|problems?|changes?|release notes)(?: (?:left|found|needed|required|remain(?:s|ing)?))?(?=\s*,)|\b(?:do not|don't|dont) forget(?: to)?(?=\s+(?:publish|release|push|commit|npm)\b)|\b(?:khong|dung) (?:duoc )?quen(?=\s+(?:publish|release|push|commit|npm|phat hanh|xuat ban)\b)|\b(?:never ?mind|no problem|no worries|khong sao(?: ca)?|khong van de(?: gi)?)(?=\s*[,.;!])|\bwithout (?:asking|confirmation|confirming)(?: me)?(?: again| first)?\b|\bno need to (?:ask|confirm)(?: me)?(?: again| first)?\b|\b(?:khong|chang) (?:can|phai) (?:hoi|xac nhan)(?: lai)?(?: (?:anh|toi|minh|em|chi))?(?: lai| nua)?\b|\b(?:do not|don't|dont) (?:need to )?(?:ask|confirm)(?: me)?(?: again| first)?(?=\s*(?:$|[,.;!\n]))/g;
-// "no changes, publish nothing", "don't wait, hold the release": what follows the opening is itself a ban, so its "no" stays.
-const BAN_BEHIND = /\b(?:publish\w*|releas\w*|tag|phat hanh|xuat ban)\b[^.;\n]{0,30}?\b(?:nothing|none|no one|nobody|off|only|later|never|not|neither|thi khong)\b|\b(?:nothing|none|nobody|no one|neither|nor|never|not|hold|freeze|block|postpone|delay|defer|won't|wont|can't|cant|cannot|shouldn't|mustn't)\b[^.;\n]{0,40}?\b(?:publish\w*|releas\w*|npm|phat hanh|xuat ban)\b/;
+// "no changes, publish nothing", "don't wait, the release is cancelled": the opening goes only when each word about a release
+// behind it is a plain order ("publish it", "release 5.2.97 to npm now"); otherwise its "no" stays.
+const RELEASE_WORD = /\b(?:publish\w*|releas\w*|unpublish\w*|tag|npm|phat hanh|xuat ban)\b/;
+const PLAIN_ORDER = new RegExp(`^\\s*(?:(?:so|then|just|please|also|now|go ahead|you can|and|to|let's|lets|hay|thi|cu|roi|em|sau do)\\s+)*(?:(?:commit|push|build|merge|bump)\\s+(?:it\\s+)?(?:and\\s+|va\\s+)?)?(?:tag|${RELEASE_VERB})(?:\\s+(?:it|this|that|now|today|right away|immediately|please|the|new|next|latest|version|package|build|patch|release|ban|moi|nay|do|luon|ngay|di|nhe|nha|giup|cho|anh|toi|minh|em|to|on|len|npm|npmjs|github|git|v?\\d[\\w.-]*))*\\s*$`);
 const dropIdle = (text) => text.replace(IDLE_NEGATION, (all, ...args) => {
   if (!/^(?:no (?!need to (?:ask|confirm)|problem\b|worries)|(?:do not|don't|dont)(?: need to)? wait|(?:khong|chang) (?:can|phai)(?: phai)? (?:cho|doi))/.test(all)) return ' ';
   const rest = /^[^\n]{0,240}/.exec(args.at(-1).slice(args.at(-2) + all.length))[0];
-  return BAN_BEHIND.test(rest.replace(IDLE_NEGATION, ' ')) ? all : ' ';
+  const orders = rest.replace(IDLE_NEGATION, ' ').split(/[,;!?\n]|\.(?!\d)|\s-\s|\s(?:and|va|then|roi|but|nhung)\s/).filter((c) => RELEASE_WORD.test(c));
+  return orders.every((c) => PLAIN_ORDER.test(c)) ? ' ' : all;
 });
 // "release without the changelog update": how to publish, not whether to.
 const PUBLISH_MANNER = /((?:^|[.;,\n]|\band\b)[ \t]*(?:(?:please|just|now|then)\s+)*(?:npm\s+)?(?:publish|release)\b[^.;,\n]{0,60}?)\s+(?:with no|without)\b(?![^.;,\n]*\b(?:publish\w*|releas\w*|npm|not|forbidden|prohibit\w*|authorization|approval|permission|consent|owner|banned|disallowed|my (?:\w+ )?(?:ok|okay|go-?ahead|sign-?off|say-?so|word|review))\b)[^.;,\n]*/g;
@@ -319,7 +324,7 @@ function publicationScopeUncached(promptText = '') {
     .replace(/^([ \t]*(?:(?:[-*+•]|\d+[.)])[ \t]*)?)(?:(?:hay|vui long|xin)\s+)+/gm, '$1')
     .replace(/\bout of scope\s*:[^.;\n]*/g, 'review')
     
-    .replace(/^[^]*$/, dropIdle).replace(PUBLISH_MANNER, '$1').replace(BAN_LIFTED, 'review').replace(POSTFIX_BAN, 'do not publish').replace(PLAIN_BAN, '$1do not ')
+    .replace(/^[^]*$/, dropIdle).replace(PUBLISH_MANNER, '$1').replace(BAN_LIFTED, 'review').replace(POSTFIX_BAN, 'do not publish').replace(HELD_RELEASE, '$1do not publish').replace(PLAIN_BAN, '$1do not ')
     .replace(/(?:^|(?<=[.;\n]))\s*(?:to\s+[^.;\n]{0,80},\s*you can\s+|(?:the\s+)?reviewer\s+suggested\s*:)\s*[^.;\n]*(?=[.;\n]|$)/g, '');
   plain = openingBans(plain);
   let section = null;

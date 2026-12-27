@@ -591,13 +591,20 @@ const NAMES_OTHER = new RegExp(`(?:^|\\s)${OTHER_SESSION}(?=\\s|$)`);
 const KEEP_AWAY = /(?:^|\s)(?:dung|cam|never|do not|don t|dont|leave|except|still|van|khong (?:duoc|dung|cham|lam|sua|can)|dang (?:chay|lam|song|mo)|running|busy|alive|active)(?=\s|$)/;
 // "continue the previous session. it is still running", "another agent owns the old session, continue": the work is not free.
 const STILL_LIVE = /(?:^|\s)(?:(?:is|are|s) (?:still )?(?:running|alive|active|busy|working|live)|still (?:running|alive|active|busy|working|live)|(?:owns?|owned by|belongs? to)|(?:van|con) (?:con )?(?:dang )?(?:chay|song|hoat dong)|dang (?:chay|hoat dong)(?! do))(?=\s|$)/;
+// The dev server or CI that still runs is not the session.
+const sessionIsLive = (text) => {
+  const live = STILL_LIVE.exec(text); if (!live) return false;
+  const who = text.slice(0, live.index).trim();
+  return /(?:own|belong)/.test(live[0]) ? SESSION_WORD.test(text) || /^(?:it|that|this|no)$/.test(who) : !who || SESSION_WORD.test(who) || /^(?:(?:but|vi|because|since|nhung) )*(?:it|that|which|he|she|they|no|vi|nhung|but)(?: (?:is|van|con))?$/.test(who);
+};
+const SESSION_WORD = /(?:^|\s)(?:sessions?|agents?|phien|worker|conversation|chat)(?=\s|$)/;
 export function takesOverEarlierWork(text, { first = false } = {}) {
   const raw = String(text ?? '').normalize('NFC');
   if (raw.length > 400) return false; // a long brief describes its own work
   const clauses = raw.split(/(?<=[?])|[.!;,:\n]+|\s[-–—]+\s/).filter((c) => c.trim()).map((c) => ({ asks: c.includes('?'), text: foldIntent(c).replace(/[^a-z0-9]+/g, ' ').trim() }));
   const names = clauses.filter((c) => NAMES_OTHER.test(c.text));
   if (names.some((c) => !TAKES_OVER.test(c.text) && KEEP_AWAY.test(c.text))) return false;
-  if (names.length && clauses.some((c) => !TAKES_OVER.test(c.text) && STILL_LIVE.test(c.text))) return false;
+  if (names.length && clauses.some((c) => !TAKES_OVER.test(c.text) && sessionIsLive(c.text))) return false;
   const orders = clauses.filter((c) => !c.asks && TAKES_OVER.test(c.text));
   if (names.length) return orders.length > 0;
   // "let's continue" without a named session: only as the first words of a session, and only when nothing else is asked.
