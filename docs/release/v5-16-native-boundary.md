@@ -47,7 +47,7 @@ the host process and one more artifact chain, so the CLI stays; the decision res
 
 ## What native support was checked on, and what it was not
 
-From `docs/release/evidence/v5-b48-l5-platform-cells.json` (package 5.2.92 built from commit ab9e35e3, installed by npm from a
+From `docs/release/evidence/v5-b48-l5-platform-cells.json` (package 5.2.97 built from commit 279a5d96, installed by npm from a
 local tarball on GitHub machines). The programs for Windows were not run when this was recorded;
 the Windows jobs before it had older ones.
 
@@ -84,8 +84,8 @@ wall time. Same index content in every sample. Raw samples: `docs/release/eviden
 | 321 | cold | 435 ms | 435.5 ms | 5 of 10 |
 | 1021 | cold | 1131.5 ms | 1493.5 ms | 2 of 10 |
 
-Repeated with the program of 5.2.92 on 6910 indexed files on a GitHub machine with 3 processors (1-minute load 2.12 to 43.87): cold 12479.5 ms against 9408 ms,
-warm 1339.5 ms against 820.5 ms (peak memory cold 857.5 MB against 1118 MB, warm 175 MB against 134 MB), JavaScript first. Raw samples: `docs/release/evidence/v5-b48-l5-native-ab-current.json`.
+Repeated with the program of 5.2.97 on 7030 indexed files on a GitHub machine with 3 processors (1-minute load 2.11 to 43.35): cold 10513.5 ms against 6960 ms,
+warm 890.5 ms against 680.5 ms (peak memory cold 905 MB against 1301 MB, warm 175 MB against 134 MB), JavaScript first. Raw samples: `docs/release/evidence/v5-b48-l5-native-ab-current.json`.
 
 The large project is this repository; the others are generated projects of short files. Native pays on the large one. On the small ones
 there is no reliable gain, and the 26-file and 1021-file projects were slower. That version (5.2.84) used native at every size; the next
