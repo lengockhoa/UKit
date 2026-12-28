@@ -1,0 +1,140 @@
+{
+ "kind": "ukit-v5-10-release-provenance",
+ "version": "5.2.97",
+ "origin": "live registry",
+ "platform": "darwin-arm64",
+ "node": "v22.22.1",
+ "expectedAt": "2026-12-28T02:02:27.083Z",
+ "expected": {
+  "tagIsCandidateCommit": true,
+  "registryIntegrityEqualsPacked": true,
+  "downloadedEqualsPacked": true,
+  "packageFilesDifferentFromTag": 0,
+  "publishedTimes": 1,
+  "guard": {
+   "approved": 0,
+   "noReview": "refused",
+   "rejected": "refused",
+   "otherCandidate": "refused"
+  },
+  "installedVersion": "5.2.97"
+ },
+ "recordedAt": "2026-12-28T02:02:47.117Z",
+ "source": {
+  "tag": "v5.2.97",
+  "commit": "992dfca2691c82276eb16b956531e2b007b4393a",
+  "onOrigin": "992dfca2691c82276eb16b956531e2b007b4393a",
+  "verified": {
+   "gitHead": "992dfca2691c82276eb16b956531e2b007b4393a",
+   "candidate": "07bda00a203bc5b177b9e0a1872972208e4cfe29b1bcb32c99c33640a72f452e",
+   "result": "passed",
+   "exitCode": 0,
+   "phases": 16,
+   "minutes": 0.4
+  },
+  "review": {
+   "verdict": "APPROVED",
+   "candidate": "07bda00a203bc5b177b9e0a1872972208e4cfe29b1bcb32c99c33640a72f452e",
+   "model": "claude-sonnet-5-6",
+   "executorModel": "unic-opus"
+  }
+ },
+ "packed": {
+  "integrity": "sha512-RhBJpDLvboC15HyZcz3lyvbfn739VS3M6OxeZoNJ/bybsI/1mF6+PRUxwND87DPg/Xoi5GfjKi9jwHWmSFeKyA==",
+  "downloaded": "sha512-RhBJpDLvboC15HyZcz3lyvbfn739VS3M6OxeZoNJ/bybsI/1mF6+PRUxwND87DPg/Xoi5GfjKi9jwHWmSFeKyA==",
+  "files": 941,
+  "notInTag": [],
+  "different": []
+ },
+ "registry": {
+  "version": "5.2.97",
+  "integrity": "sha512-RhBJpDLvboC15HyZcz3lyvbfn739VS3M6OxeZoNJ/bybsI/1mF6+PRUxwND87DPg/Xoi5GfjKi9jwHWmSFeKyA==",
+  "shasum": "e739f79d6003089a0c2e7d3d64f630c98e95bc6a",
+  "fileCount": 941,
+  "publishedAt": "2026-12-28T01:34:30.060Z",
+  "publishedTimes": 1,
+  "latest": "5.2.97"
+ },
+ "gate": {
+  "approved": {
+   "exit": 0,
+   "says": "[release:publish-guard] PASS: candidate 07bda00a203b… (5.2.97) is verified (16 official native-exit phases), and independently APPROVED (native reviewer session bound) (dry-run)."
+  },
+  "noReview": {
+   "exit": 1,
+   "says": "[release:publish-guard] REFUSED: review receipt not found: <work>/none.json — independent review evidence is mandatory (UKIT_RELEASE_REVIEW_RECEIPT)."
+  },
+  "rejected": {
+   "exit": 1,
+   "says": "[release:publish-guard] REFUSED: final delta verdict must be exactly APPROVED (found: 'CHANGES-REQUESTED'). REVIEW_PENDING / CHANGES_REQUESTED / CHANGES-REQUESTED and every other verdict block publish."
+  },
+  "otherCandidate": {
+   "exit": 1,
+   "says": "[release:publish-guard] REFUSED: receipt fingerprint drift: receipt ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff !== current candidate 07bda00a203bc5b177b9e0a1872972208e4cfe29b1bcb32c99c33640a72f452e."
+  }
+ },
+ "decision": {
+  "package": "@ngockhoale/ukit",
+  "version": "5.2.97",
+  "channel": "latest",
+  "effect": "npm publish --dry-run",
+  "candidate": "07bda00a203bc5b177b9e0a1872972208e4cfe29b1bcb32c99c33640a72f452e",
+  "gitHead": "992dfca2691c82276eb16b956531e2b007b4393a",
+  "verdict": "APPROVED"
+ },
+ "consumers": {
+  "simple": {
+   "ok": true,
+   "from": "5.2.96",
+   "latest": "5.2.97",
+   "platform": "darwin-arm64",
+   "checks": 20,
+   "failed": []
+  },
+  "spaced": {
+   "ok": true,
+   "from": "5.2.96",
+   "latest": "5.2.97",
+   "platform": "darwin-arm64",
+   "checks": 20,
+   "failed": []
+  },
+  "fresh": {
+   "ok": true,
+   "from": null,
+   "latest": null,
+   "platform": "darwin-arm64",
+   "checks": 15,
+   "failed": []
+  }
+ },
+ "installed": {
+  "version": "5.2.97",
+  "doctor": 0,
+  "closureModule": {
+   "package": "669a45ac1a0b486507f1beb7b4c610ed4220243d67c0ef96b76a2c000e1086d2",
+   "project": "669a45ac1a0b486507f1beb7b4c610ed4220243d67c0ef96b76a2c000e1086d2",
+   "tag": "669a45ac1a0b486507f1beb7b4c610ed4220243d67c0ef96b76a2c000e1086d2"
+  }
+ },
+ "postPublish": [
+  "package.json   = 5.2.97",
+  "npm registry   = 5.2.97",
+  "dist-tag latest = 5.2.97",
+  "integrity      = match",
+  "git tag local  = v5.2.97 992dfca2691c82276eb16b956531e2b007b4393a",
+  "git HEAD       = 992dfca2691c82276eb16b956531e2b007b4393a",
+  "git tag origin = 992dfca2691c82276eb16b956531e2b007b4393a",
+  "GitHub latest  = v5.2.97",
+  "All release checks passed."
+ ],
+ "fingerprintMs": [
+  168.8,
+  160.8,
+  165.1,
+  159.8,
+  160.5,
+  160.7,
+  160.5
+ ]
+}
