@@ -88,10 +88,10 @@ If something appears during tests but you don't know which test:
 Use the bisection script: the bundled find-polluter.sh (same directory)
 
 ```bash
-./find-polluter.sh '.git' 'src/**/*.test.ts'
+bash .claude/skills/systematic-debugging/references/find-polluter.sh 'packages/core/.git' 'src/**/*.test.ts'
 ```
 
-Runs tests one-by-one, stops at first polluter. See script for usage.
+Run it from the project root, with a path that does not exist yet. Runs tests one-by-one, stops at first polluter. See script for usage.
 
 ## Real Example: Empty projectDir
 
