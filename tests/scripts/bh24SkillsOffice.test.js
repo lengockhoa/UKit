@@ -130,6 +130,19 @@ print(sum(len(r.getElementsByTagName('w:del')) for r in editor.dom.getElementsBy
 `);
     expect(out.trim().split('\n').pop()).toBe('0');
   });
+
+  it('gives the deleted list number of a paragraph an id and an author', () => {
+    const dir = workdir();
+    unpackedDocx(dir, `<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>${run('Item')}</w:p>`);
+    const out = py(dir, `
+from scripts.document import Document
+editor = Document('un', author='Claude')['word/document.xml']
+editor.suggest_deletion(editor.get_node(tag='w:p'))
+marker = editor.dom.getElementsByTagName('w:rPr')[0].getElementsByTagName('w:del')[0]
+print(bool(marker.getAttribute('w:id')), marker.getAttribute('w:author'))
+`);
+    expect(out.trim().split('\n').pop()).toBe('True Claude');
+  });
 });
 
 describe('ooxml unpack.py and pack.py', () => {

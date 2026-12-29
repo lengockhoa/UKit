@@ -529,6 +529,7 @@ class DocxXMLEditor(XMLEditor):
             # Check if it's a numbered list item
             pPr_list = elem.getElementsByTagName("w:pPr")
             is_numbered = pPr_list and pPr_list[0].getElementsByTagName("w:numPr")
+            markers = []  # the list number's own tracked deletion
 
             if is_numbered:
                 # Add <w:del/> to w:rPr in w:pPr
@@ -546,6 +547,7 @@ class DocxXMLEditor(XMLEditor):
                 rPr.insertBefore(
                     del_marker, rPr.firstChild
                 ) if rPr.firstChild else rPr.appendChild(del_marker)
+                markers.append(del_marker)
 
             self._retag(elem, self._AS_DELETED)
 
@@ -558,7 +560,9 @@ class DocxXMLEditor(XMLEditor):
                     run.setAttribute("w:rsidDel", self.rsid)
 
             # Wrap all non-pPr children in <w:del>
-            self._inject_attributes_to_nodes(self._wrap_content_in_del(elem))
+            self._inject_attributes_to_nodes(
+                markers + self._wrap_content_in_del(elem)
+            )
 
             return elem
 
