@@ -20,7 +20,7 @@ describe('owner STOP message', () => {
     expect(await restore(c)).toContain('do not do the docs/usage.md part');
   });
 
-  it.each(['stop', "stop. don't do anything else", "stop, don't continue", 'Stop, do nothing else'])('records no requirement for a pure stop: %s', async (stop) => {
+  it.each(['stop', "stop. don't do anything else", "stop, don't continue", 'Stop, do nothing else', 'STOP. Do not edit anything until I say so.'])('records no requirement for a pure stop: %s', async (stop) => {
     const c = await setup();
     await say(c, work);
     const before = await reqTexts(c);

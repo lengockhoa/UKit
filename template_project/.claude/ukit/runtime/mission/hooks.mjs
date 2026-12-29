@@ -118,12 +118,15 @@ async function stopStep({ projectRoot, missionId, sessionKey, transcriptPath = n
 }
 
 // A restriction said in the same message as the STOP ("stop. do not touch the docs") still binds the work after the resume:
-// it is recorded (no task, no AC). The stop words themselves and "do nothing more" are the STOP, not a requirement.
+// it is recorded (no task, no AC). The stop words, "do nothing more" and a hold that names its own end ("... until I say
+// so") are the STOP, not a requirement: the resume ends them.
+const HOLD_END_RE = /\b(?:until|till)\b|cho (?:đến|tới) (?:khi|lúc)/iu;
 async function recordStopLimits({ projectRoot, missionId, prompt }) {
   try {
     const whole = readPromptText(projectRoot, missionId, prompt);
     const text = whole.complete ? whole.text : prompt.text;
-    const limits = extractRequirements(text).requirements.filter((q) => q.kind === 'prohibition' && isRestriction(q.kind, q.text) && !bansAllWork(q.text.replace(/\s+(?:else|more)[.!]*$/i, '')));
+    const limits = extractRequirements(text).requirements.filter((q) => q.kind === 'prohibition' && isRestriction(q.kind, q.text)
+      && !bansAllWork(q.text.replace(/\s+(?:else|more)[.!]*$/i, '')) && !isTurnLimit(q.text) && !HOLD_END_RE.test(q.text));
     if (!limits.length) return;
     await mutateGraph({ projectRoot, missionId }, (gr) => gr.applyPrompt({ ...prompt, text }, { classification: { relation: { type: 'independent', targets: [], score: 1, method: 'owner-stop' }, extracted: { requirements: limits } } }));
   } catch { /* the STOP itself must never fail on this */ }
