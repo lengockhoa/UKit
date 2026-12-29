@@ -289,7 +289,9 @@ const heldBy = (r) => (r?.holder ? `; held by session ${r.holder.owner}, generat
 async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, sessionKey = null, actor = null }) {
   const sub = (args.shift() || 'show').toLowerCase();
   const ctx = { projectRoot, missionId, sessionKey, actor };
-  const done = (r, what) => {
+  const done = (r, what, { needsPlan = true } = {}) => {
+    // Without a plan the fold drops every write but jobs and intents (those are read back from the journal): never report one as recorded.
+    if (r?.ok && needsPlan && !plan.readPlan(projectRoot, missionId)) { fail(`plan ${what} failed (no-plan): nothing is kept before \`ukit mission plan set <file>\`.`); return; }
     if (r?.ok) { log(`[UKit] mission plan: ${what}.`); return; }
     // V5-09 (Codex has no PreToolUse gate): a standing owner STOP refuses new jobs and side-effect intents here.
     if (r?.reason === 'owner-stop') { fail(`refused: owner STOP is in effect for this task — no new job or side effect (commit/tag/publish) may start until the owner explicitly resumes. Record the outcome of an action already in flight with \`ukit mission plan receipt <id> success|failure|absent\`.`); return; }
@@ -332,7 +334,7 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
       const str = (v) => (typeof v === 'string' ? v : '');
       const key = str(flag(args, '--key')); const hostId = str(flag(args, '--host-id')); const blocks = str(flag(args, '--blocks')); const scope = str(flag(args, '--scope')); const owner = str(flag(args, '--owner')); const command = str(flag(args, '--command'));
       const r = await plan.startJob({ ...ctx, jobId: args[0], kind: args[1], key, hostId, blocks, scope, owner, command, deadlineMs: Number.isFinite(min) && min > 0 ? min * 60000 : undefined });
-      done(r, `job ${args[0]} started (attempt ${r.attempt ?? '?'})`);
+      done(r, `job ${args[0]} started (attempt ${r.attempt ?? '?'})`, { needsPlan: false });
       return;
     }
     if (op === 'end') {
@@ -344,7 +346,7 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
       const known = plan.readPlan(projectRoot, missionId);
       if (known && args[0] && !known.jobs.some((j) => j.jobId === String(args[0]).slice(0, 80))) { fail(safe(`no job ${args[0]} is recorded in this plan; nothing ended.`)); return; }
       const r = await plan.endJob({ ...ctx, jobId: args[0], outcome: args[1], ref: args.slice(2).join(' '), reported: typeof rep === 'string' ? rep : '', scope: typeof sc === 'string' ? sc : '', candidate: typeof cand === 'string' ? cand : '', owner: typeof own === 'string' ? own : '', command: typeof cmd === 'string' ? cmd : '' });
-      done(r, r?.ownerMismatch ? `job ${args[0]} recorded as failure: result came from owner "${r.ownerMismatch.executed}", not the job owner "${r.ownerMismatch.requested}"` : r?.commandMismatch ? `job ${args[0]} recorded as failure: result is for command "${r.commandMismatch.executed}", not the job command "${r.commandMismatch.requested}"` : r?.candidateMismatch ? `job ${args[0]} recorded as failure: result ran on candidate "${r.candidateMismatch.executed}", not the job candidate "${r.candidateMismatch.requested}"` : r?.scopeMismatch ? `job ${args[0]} recorded as failure: executed scope "${r.scopeMismatch.executed}" is not the requested "${r.scopeMismatch.requested}"` : `job ${args[0]} ${args[1]}`);
+      done(r, r?.ownerMismatch ? `job ${args[0]} recorded as failure: result came from owner "${r.ownerMismatch.executed}", not the job owner "${r.ownerMismatch.requested}"` : r?.commandMismatch ? `job ${args[0]} recorded as failure: result is for command "${r.commandMismatch.executed}", not the job command "${r.commandMismatch.requested}"` : r?.candidateMismatch ? `job ${args[0]} recorded as failure: result ran on candidate "${r.candidateMismatch.executed}", not the job candidate "${r.candidateMismatch.requested}"` : r?.scopeMismatch ? `job ${args[0]} recorded as failure: executed scope "${r.scopeMismatch.executed}" is not the requested "${r.scopeMismatch.requested}"` : `job ${args[0]} ${args[1]}`, { needsPlan: false });
       return;
     }
     fail('plan job start|end');
