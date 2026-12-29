@@ -77,23 +77,6 @@ function isRecordedAs(entry, root, mark) {
 }
 
 /**
- * Is another directory now at a recorded root? Only on proof: the recorded one is at another root
- * on record. A project cloned again or restored at its own path has no such proof and keeps its id.
- */
-async function isReplacedRoot(entry, root) {
-  const recorded = entry?.rootIds?.[root];
-  if (!recorded) return false;
-  const own = await rootMarkOf(root);
-  if (!own || isRecordedAs(entry, root, own)) return false;
-  for (const other of entry.roots ?? []) {
-    if (other === root || entry.rootIds[other] !== recorded) continue;
-    const mark = await rootMarkOf(other);
-    if (mark && isRecordedAs(entry, other, mark)) return true;
-  }
-  return false;
-}
-
-/**
  * Is this root the project `entry` at a new path? Either the directory IS a recorded root (same
  * inode), which stays true after a copy was bound meanwhile, or the folder keeps a name of the
  * project and no recorded root is left on disk. The caller has already matched the repo-local stamp.
@@ -215,21 +198,19 @@ async function aliasesFor(projectRoot, realRoot) {
   return [...names];
 }
 
-async function findByRoot(registry, realRoot) {
+function findByRoot(registry, realRoot) {
   for (const [projectId, entry] of Object.entries(registry.projects)) {
-    if (Array.isArray(entry?.roots) && entry.roots.includes(realRoot) && !(await isReplacedRoot(entry, realRoot))) {
+    if (Array.isArray(entry?.roots) && entry.roots.includes(realRoot)) {
       return projectId;
     }
   }
   return null;
 }
 
-async function findByGitCommonDir(registry, commonDir) {
+function findByGitCommonDir(registry, commonDir) {
   if (!commonDir) return null;
   for (const [projectId, entry] of Object.entries(registry.projects)) {
-    // A new repository made where this project used to be has the same `.git` path.
-    if (Array.isArray(entry?.gitCommonDirs) && entry.gitCommonDirs.includes(commonDir)
-      && !(await isReplacedRoot(entry, path.dirname(commonDir)))) {
+    if (Array.isArray(entry?.gitCommonDirs) && entry.gitCommonDirs.includes(commonDir)) {
       return projectId;
     }
   }
@@ -290,7 +271,7 @@ export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true
 
   const realRoot = (await realpathOrNull(projectRoot)) ?? path.resolve(projectRoot);
 
-  const byRoot = await findByRoot(registry, realRoot);
+  const byRoot = findByRoot(registry, realRoot);
   if (byRoot) {
     if (mint) {
       await writeStamp(projectRoot, byRoot);
@@ -310,7 +291,7 @@ export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true
   }
 
   const commonDir = await resolveGitCommonDir(projectRoot);
-  const byGit = await findByGitCommonDir(registry, commonDir);
+  const byGit = findByGitCommonDir(registry, commonDir);
   if (byGit) {
     if (mint) await writeStamp(projectRoot, byGit);
     return {
@@ -366,8 +347,8 @@ export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true
   const minted = await withFileLock(regPath, async () => {
     const fresh = await readRegistry(regPath);
     if (fresh === null) return null; // became corrupt between read and lock
-    const existing = (await findByRoot(fresh, realRoot))
-      ?? (await findByGitCommonDir(fresh, commonDir));
+    const existing = findByRoot(fresh, realRoot)
+      ?? (commonDir ? findByGitCommonDir(fresh, commonDir) : null);
     if (existing) return { projectId: existing, entryCount: 0 };
 
     const now = new Date().toISOString();
