@@ -47,6 +47,23 @@ export function jaccard(aSet, bSet) {
   return inter / (aSet.size + bSet.size - inter);
 }
 
+// The tokenizer drops one-character words, so "room A" / "room B" or "floor 1" /
+// "floor 2" give the same token set although they state different facts. A lone
+// digit or capital letter names a thing: notes that differ in one are distinct.
+const LONE_ID_RE = /(?<![\p{L}\p{M}\p{N}._-])[A-Za-z0-9](?![\p{L}\p{M}\p{N}_-]|\.[\p{L}\p{N}])/gu;
+// Not names: a leading list marker, an "A" or "I" that opens a sentence, the zeros of "08".
+function loneIds(text) {
+  const plain = String(text ?? '').normalize('NFC')
+    .replace(/^\s*(?:[-*+•]\s+)?(?:\d+[.)]\s+)?/, '')
+    .replace(/(^|[.!?]\s+)[AI](?=\s+\p{Ll})/gu, '$1')
+    .replace(/(?<![\p{L}\p{N}])0+(?=\d(?!\p{N}))/gu, '');
+  const found = plain.match(LONE_ID_RE) ?? [];
+  return { named: found.filter((c) => !/[a-z]/.test(c)), any: new Set(found.map((c) => c.toUpperCase())) };
+}
+// A capital in one note matches either case in the other ("room A" / "room a"); a lowercase
+// letter alone ("open a file") names nothing.
+const sameIds = (a, b) => a.named.every((c) => b.any.has(c)) && b.named.every((c) => a.any.has(c));
+
 /**
  * findNearDuplicate(text, candidates, tokenize, threshold) -> { id, similarity } | null
  * candidates: [{ id, text }]. Notes under NEAR_DUP_MIN_TOKENS tokens are skipped
@@ -55,12 +72,13 @@ export function jaccard(aSet, bSet) {
 export function findNearDuplicate(text, candidates, tokenize, threshold = NEAR_DUP_JACCARD) {
   const a = new Set(tokenize(String(text ?? '')));
   if (a.size < NEAR_DUP_MIN_TOKENS) return null;
+  const ids = loneIds(text);
   let best = null;
   for (const c of candidates) {
     const b = new Set(tokenize(String(c?.text ?? '')));
     if (b.size < NEAR_DUP_MIN_TOKENS) continue;
     const similarity = jaccard(a, b);
-    if (similarity >= threshold && (!best || similarity > best.similarity)) best = { id: c.id, similarity };
+    if (similarity >= threshold && (!best || similarity > best.similarity) && sameIds(ids, loneIds(c.text))) best = { id: c.id, similarity };
   }
   return best;
 }

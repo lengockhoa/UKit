@@ -217,13 +217,15 @@ const OBS_MAX_BYTES = 8 * 1024 * 1024;
 const readJsonSmall = async (file) => {
   try {
     const st = await fsp.stat(file);
-    return st.isFile() && st.size <= OBS_MAX_BYTES ? JSON.parse(await fsp.readFile(file, 'utf8')) : null;
-  } catch { return null; }
+    return st.isFile() && st.size <= OBS_MAX_BYTES ? JSON.parse(await fsp.readFile(file, 'utf8')) : undefined;
+  } catch (error) { return error?.code === 'ENOENT' ? null : undefined; } // null: no file; undefined: not read
 };
 async function annotateObservations(root, docs) {
   if (!docs.some((d) => d?.type === 'observation')) return docs;
   const dir = path.join(root, '.ukit', 'storage', 'memory', 'v2');
   const [store, archive] = await Promise.all([readJsonSmall(path.join(dir, 'records.json')), readJsonSmall(path.join(dir, 'episodes-archive.json'))]);
+  // A store too large (or unreadable) to check proves nothing about the episodes: no label.
+  if (store === undefined || archive === undefined) return docs;
   const all = [...(Array.isArray(store?.records) ? store.records : []), ...(Array.isArray(archive?.records) ? archive.records : [])];
   const known = new Set(all.filter((r) => r?.type === 'episode').map((r) => r.id));
   const byId = new Map(all.map((r) => [r?.id, r]));

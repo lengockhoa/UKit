@@ -677,6 +677,16 @@ async function mutateProjectMemory(projectRoot, runtimePaths, projectId, mutate)
   return outcome;
 }
 
+// The v2 store already holds the change when this runs. A failed old-format copy (full disk,
+// busy lock) is a warning: reporting an error would tell the user the change was lost.
+async function mirrorToLegacy(projectRoot, runtimePaths, projectId, mutate) {
+  try {
+    await mutateProjectMemory(projectRoot, runtimePaths, projectId, mutate);
+  } catch {
+    console.warn(`[UKit] Saved. The compatibility copy ${projectMemoryPath(runtimePaths, projectId)} could not be written (disk full, or the file is busy).`);
+  }
+}
+
 export async function runProjectHygiene(projectRoot, projectId) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   return mutateProjectMemory(projectRoot, runtimePaths, projectId, () => ({}));
@@ -843,7 +853,7 @@ export async function proposePatternCandidate(projectRoot, projectId, candidate,
     const entry = await proposePatternCandidateV2(projectRoot, projectId, candidate, { homeDir });
     // Mirror into the legacy project file (hygiene + conventions) so the
     // untouched-on-disk legacy format stays read-compatible.
-    await mutateProjectMemory(projectRoot, runtimePaths, projectId, (memory) => {
+    await mirrorToLegacy(projectRoot, runtimePaths, projectId, (memory) => {
       const patternCandidates = Array.isArray(memory.patternCandidates) ? memory.patternCandidates : [];
       if (patternCandidates.some((existing) => existing.id === entry.id)) {
         return { skip: true, result: entry };
@@ -905,7 +915,7 @@ export async function resolvePatternCandidate(projectRoot, projectId, candidateI
   if (await v2Active(projectRoot, { homeDir })) {
     const resolved = await resolvePatternCandidateV2(projectRoot, projectId, candidateId, decision, { homeDir });
     // Mirror the resolution into the legacy project file.
-    await mutateProjectMemory(projectRoot, runtimePaths, projectId, (memory) => {
+    await mirrorToLegacy(projectRoot, runtimePaths, projectId, (memory) => {
       const patternCandidates = Array.isArray(memory.patternCandidates) ? memory.patternCandidates : [];
       const target = patternCandidates.find((entry) => entry.id === candidateId);
       if (target) {
