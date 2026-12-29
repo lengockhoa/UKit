@@ -1,37 +1,42 @@
-import { describe, it, expect, afterEach } from 'vitest';
+// An owner who keeps settings in a file named like a UKit copy, linked from the live name, must keep it on uninstall.
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { runInstallPipeline } from '../../src/core/runInstallPipeline.js';
 import { uninstallUkit } from '../../src/core/uninstall.js';
+import { buildPathConfig } from '../../src/core/paths.js';
 
-const BACKUPS = '.claude/ukit/.ukit/backups/.claude';
-let root;
+const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const OWN = '{\n  "env": {\n    "OWNER_MARK": "keep"\n  }\n}\n';
 
-async function write(rel, text) {
-  const file = path.join(root, rel);
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(file, text);
-  return file;
-}
+let projectRoot;
+let homeDir;
 
-afterEach(async () => {
-  await fs.rm(root, { recursive: true, force: true });
+beforeEach(async () => {
+  projectRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-bh24copy-proj-'));
+  homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-bh24copy-home-'));
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
-describe('uninstall and the copies of an owner file', () => {
-  it.each([
-    ['removes a copy the restored file already holds', 'owner\n', false],
-    ['keeps a copy that differs from it', 'older\n', true],
-  ])('%s', async (_name, copied, stays) => {
-    root = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-bh24copies-'));
-    await write('.claude/ukit/.ukit/install.json', JSON.stringify({ tool: 'ukit', files: [] }));
-    await write('.claude/settings.local.json', 'owner\n');
-    const copies = [
-      await write(`${BACKUPS}/settings.local.json.1.edited.bak`, copied),
-      await write('.claude/settings.local.json.ukit-backup', copied),
-    ];
-    const result = await uninstallUkit({ projectRoot: root });
-    for (const copy of copies) expect(await fs.access(copy).then(() => true, () => false)).toBe(stays);
-    expect(result.preservedOwnerEdited.includes(copies[0])).toBe(stays);
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await fs.rm(projectRoot, { recursive: true, force: true });
+  await fs.rm(homeDir, { recursive: true, force: true });
+});
+
+describe('uninstall: files behind a link', () => {
+  it.skipIf(process.platform === 'win32')('keeps the only original of a linked settings.local.json', async () => {
+    const live = path.join(projectRoot, '.claude', 'settings.local.json');
+    await fs.mkdir(path.dirname(live), { recursive: true });
+    await fs.writeFile(`${live}.ukit-backup`, OWN);
+    await fs.symlink('settings.local.json.ukit-backup', live);
+    const pathConfig = buildPathConfig({ packageRoot, projectRoot });
+    await runInstallPipeline({ packageVersion: '0.0.0', pathConfig, dryRun: false, homeDir });
+    await uninstallUkit({ projectRoot });
+    expect(await fs.readFile(live, 'utf8')).toBe(OWN);
   });
 });

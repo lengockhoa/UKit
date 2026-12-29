@@ -348,27 +348,6 @@ async function removalAroundOwnerBackups(dir) {
   return { remove, kept };
 }
 
-// UKit's copies of an owner file stay only while they are the only copy. One with the same bytes as the file uninstall
-// leaves would be a second, forgotten home for whatever the owner keeps in it. Returns the removed paths.
-async function removeRedundantCopies(projectRoot, backups) {
-  const backupRoot = path.join(projectRoot, '.claude', 'ukit', '.ukit', 'backups');
-  const pairs = [
-    ...backups.map((copy) => [copy, path.join(projectRoot, path.relative(backupRoot, copy).replace(/\.\d+\.edited\.bak$/, ''))]),
-    ...['settings.json', 'settings.local.json'].map((name) => path.join(projectRoot, '.claude', name))
-      .map((source) => [`${source}${IMPORTANT_BACKUP_SUFFIX}`, source]),
-  ];
-  const removed = [];
-  for (const [copy, source] of pairs) {
-    if (await hasSymlinkedParent(projectRoot, copy) || !(await fs.lstat(copy).then((st) => st.isFile(), () => false))) continue;
-    const [kept, live] = await Promise.all([copy, source].map((file) => fs.readFile(file).catch(() => null)));
-    if (!kept || !live || !kept.equals(live)) continue;
-    await fs.rm(copy, { force: true });
-    await cleanupEmptyParents(copy, projectRoot);
-    removed.push(copy);
-  }
-  return removed;
-}
-
 // Hardcoded fallback for installs that predate file tracking (no 'files' field
 // in install.json). New installs always have a 'files' list, so this fallback
 // only applies when upgrading from a very old UKit version.
@@ -839,10 +818,6 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
     await cleanupEmptyParents(removedPath, projectRoot);
   }
 
-  const redundant = new Set(await removeRedundantCopies(
-    projectRoot, preservedOwnerEdited.filter((abs) => abs.endsWith(OWNER_BACKUP_SUFFIX)),
-  ));
-
   return {
     removed,
     attempted: allEntries.length,
@@ -852,7 +827,7 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
     preservedPaths: importantPlan.preservedPaths,
     backupWarnings: importantPlan.backupWarnings,
     skippedSymlinkParents,
-    preservedOwnerEdited: preservedOwnerEdited.filter((abs) => !redundant.has(abs)),
+    preservedOwnerEdited,
     preservedSidecars,
   };
 }
