@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { EventEmitter } from 'node:events';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -41,5 +41,18 @@ describe('sol-review cancel and Codex thread identity', () => {
     expect(sol.hostIdentity({ ...claude, CODEX_THREAD_ID: 't', CODEX_SESSION_ID: 'x' })).toEqual({ id: 'x', engine: 'codex' });
     expect(sol.hostIdentity({ ...claude, CODEX_THREAD_ID: 't', UKIT_HARNESS: 'claude-code' })).toEqual({ id: 'c1', engine: 'claude' });
     expect(sol.adapterCapabilities({ ...claude, CLAUDECODE: '1', CODEX_THREAD_ID: 't' }).engine).toBe('codex');
+  });
+});
+
+describe('plan/final refused because both hosts left their markers', () => {
+  const cli = path.resolve('template_project/.claude/ukit/runtime/sol-review.mjs');
+  const refusal = (args) => {
+    const env = { PATH: process.env.PATH, HOME: tmp, USERPROFILE: tmp, CLAUDE_CODE_SESSION_ID: 'c1', CODEX_THREAD_ID: 't1' };
+    const r = spawnSync(process.execPath, [cli, ...args, '--root', tmp], { env, encoding: 'utf8', timeout: 20_000 });
+    return JSON.parse(r.stdout.trim());
+  };
+
+  it.each([['plan', '--session', 'c1'], ['final', '--session', 'c1'], ['plan'], ['final']])('says what to do: %s %s %s', (...args) => {
+    expect(refusal(args.filter(Boolean)).reason).toContain('set UKIT_HARNESS=claude-code for a Claude started inside a Codex shell');
   });
 });

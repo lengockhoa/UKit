@@ -1545,6 +1545,12 @@ export function reviewerStatus(s) {
   } catch { return { state: 'idle', nextAction: 'Reviewer status unavailable: continue with your own verification.' }; }
 }
 
+// A Claude Code started inside a Codex shell carries both hosts' markers, so no id is trusted: say what to do.
+function nestedHostHint(env) {
+  const claude = env.CLAUDE_CODE_SESSION_ID || env.CLAUDE_SESSION_ID;
+  return !env.UKIT_HARNESS && claude && (codexThread(env) || env.CODEX_SESSION_ID) ? ' Codex and Claude Code markers are both present: set UKIT_HARNESS=claude-code for a Claude started inside a Codex shell.' : '';
+}
+
 async function main(argv) {
   const o = parseArgs(argv);
   const cmd = o._[0];
@@ -1552,11 +1558,12 @@ async function main(argv) {
   const out = (obj, code) => { process.stdout.write(`${JSON.stringify(obj)}\n`); process.exitCode = code; };
   if (cmd === 'advise') return advise(o, root, out);
   const mm = sessionMismatch(o);
-  if (mm) return out(mm, 2);
+  const hint = ['plan', 'final'].includes(cmd) ? nestedHostHint(process.env) : '';
+  if (mm) return out({ ...mm, reason: `${mm.reason}${hint && `.${hint}`}` }, 2);
   const sid = o.session || hostSessionId(process.env);
   // plan/final/cancel act on a session's review state: only the host's own verified id may select it.
-  if (['plan', 'final', 'cancel'].includes(cmd) && sid && !hostSessionId(process.env)) return out({ status: 'usage', reason: 'session-unverified: the host exposes no session id (CLAUDE_CODE_SESSION_ID); /ukit:sol-review plan/final run only inside its Claude Code session' }, 2);
-  if (!['plan', 'final', 'status', 'cancel', 'preflight'].includes(cmd) || !sid) return out({ status: 'usage', usage: `sol-review.mjs <plan|final|status|cancel|preflight> --session <id> [--root d] [--plan-file f] [--fingerprint fp] [--counter-file f] [--evidence-file f] [--question q]  |  ${ADVISE_USAGE}` }, 2);
+  if (['plan', 'final', 'cancel'].includes(cmd) && sid && !hostSessionId(process.env)) return out({ status: 'usage', reason: 'session-unverified: the host exposes no session id (CLAUDE_CODE_SESSION_ID); /ukit:sol-review plan/final run only inside its Claude Code session' + (hint && `.${hint}`) }, 2);
+  if (!['plan', 'final', 'status', 'cancel', 'preflight'].includes(cmd) || !sid) return out({ status: 'usage', usage: `sol-review.mjs <plan|final|status|cancel|preflight> --session <id> [--root d] [--plan-file f] [--fingerprint fp] [--counter-file f] [--evidence-file f] [--question q]  |  ${ADVISE_USAGE}`, ...(hint && { reason: hint.trim() }) }, 2);
   if (cmd === 'status') {
     const s = readSolState(root, sid);
     // The advisor ledger lives in its own engine-scoped file: fold it in so status shows advisor findings and their time.
