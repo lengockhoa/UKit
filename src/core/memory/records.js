@@ -89,6 +89,13 @@ export function observationEvidenceErrors(record) {
   return errors;
 }
 
+// An id written in another format keeps resolving to the same record id on every read.
+export function recordIdFor(rawId) {
+  if (rawId == null || rawId === '') return newId();
+  const id = String(rawId);
+  return RECORD_ID_RE.test(id) ? id : `mem_${crypto.createHash('sha1').update(id).digest('hex').slice(0, 12)}`;
+}
+
 /**
  * validateRecord(record) → { ok: boolean, errors: string[] }
  */
@@ -295,7 +302,7 @@ export function normalizeRecord(raw) {
     ? raw.valid_until : null;
 
   const record = {
-    id: typeof raw.id === 'string' && RECORD_ID_RE.test(raw.id) ? raw.id : newId(),
+    id: recordIdFor(raw.id),
     type,
     scope,
     text,

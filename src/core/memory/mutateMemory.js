@@ -23,7 +23,7 @@ import {
   isRawRecord,
   StoreCorruptError,
 } from './recordStore.js';
-import { createRecord, normalizeRecord } from './records.js';
+import { createRecord, normalizeRecord, recordIdFor } from './records.js';
 import { guardWritePayload, redactWritePayload } from './writeGuard.js';
 import { classifyWrite, mergeEvidence, REVIEW_QUEUE_MAX } from './writeClassification.js';
 import { checkRecordWrite } from './writeGate.js';
@@ -185,7 +185,31 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard, 
           records: keep,
         };
       }
-      const existing = op === 'add' || op === 'restore' ? undefined : findRecord(records, payload);
+      let existing = op === 'add' || op === 'restore' ? undefined : findRecord(records, payload);
+      // Forget and purge must reach a record this version cannot read: its text is on disk all the same.
+      if (!existing && (op === 'forget' || op === 'purge')) {
+        const id = payload?.id ?? payload?.recordId;
+        const raw = id ? (prior.unread ?? []).find((r) => r.id === id) : undefined;
+        if (raw) {
+          if (op === 'forget') {
+            return {
+              result: { status: 'ok', record: raw },
+              records,
+              rawPatch: { [raw.id]: { status: 'archived', reason: 'forgotten' } },
+            };
+          }
+          if (target.kind === 'user' && confirmScope !== 'user') {
+            return { result: { status: 'rejected', reason: 'scope-confirm-required' } };
+          }
+          const fingerprint = raw.source_fingerprint ?? (typeof raw.text === 'string' ? sha1(raw.text) : undefined);
+          return {
+            result: { status: 'ok', record: raw },
+            records,
+            tombstones: [...(prior.tombstones ?? []), { id: raw.id, fingerprint, purged_at: Date.now() }],
+          };
+        }
+        if (id) existing = records.find((r) => r.id === recordIdFor(id));
+      }
       if (op !== 'add' && op !== 'restore' && !existing) {
         return { result: { status: 'not-found' } };
       }

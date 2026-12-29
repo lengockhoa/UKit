@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
+import { mutateMemory } from '../../src/core/memory/mutateMemory.js';
 import { applyRecordPatch, mutateRecordStore } from '../../src/core/memory/recordStore.js';
 
 const base = { type: 'project_rule', scope: 'repo', status: 'active', created_at: 1, created_by: 'x', text: 't' };
@@ -60,6 +61,31 @@ describe('records a newer UKit wrote into a shared store', () => {
     const doc = await read();
     expect(find(doc, 'mem_000000000004')).toBeUndefined();
     expect(find(doc, 'mem_000000000002')).toBeUndefined();
+  });
+
+  it('keeps values of a new type and ids in a new format raw', async () => {
+    const changed = [
+      { ...base, id: 'mem_000000000007', confidence: 'high', valid_until: '2027-01-01', provenance: { by: 'x' }, created_at: '2026-01-01' },
+      { ...base, id: 'rec-2026-1' },
+    ];
+    await fs.writeFile(file, JSON.stringify({ schemaVersion: 2, generation: 1, tombstones: [], records: changed }));
+    await mutateRecordStore(file, add);
+    const doc = await read();
+    for (const raw of changed) expect(find(doc, raw.id)).toEqual(raw);
+  });
+
+  it('purges and forgets a record it cannot read', async () => {
+    const target = { kind: 'user', homeDir: dir };
+    const store = path.join(dir, '.ukit', 'storage', 'memory', 'v2', 'records.json');
+    await fs.mkdir(path.dirname(store), { recursive: true });
+    await fs.writeFile(store, await fs.readFile(file, 'utf8'));
+    const purged = await mutateMemory(target, { op: 'purge', payload: { id: 'mem_000000000002' }, confirmScope: 'user' });
+    const forgotten = await mutateMemory(target, { op: 'forget', payload: { id: 'mem_000000000006' } });
+    const doc = JSON.parse(await fs.readFile(store, 'utf8'));
+    expect([purged.status, forgotten.status]).toEqual(['ok', 'ok']);
+    expect(find(doc, 'mem_000000000002')).toBeUndefined();
+    expect(doc.tombstones.map((t) => t.id)).toContain('mem_000000000002');
+    expect(find(doc, 'mem_000000000006')).toMatchObject({ status: 'archived', reason: 'forgotten', trust_tier: 'signed' });
   });
 
   it('keeps one quarantine copy of a store however often it refuses it', async () => {

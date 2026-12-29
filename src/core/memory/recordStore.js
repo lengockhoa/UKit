@@ -9,7 +9,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { copyFileRawExclusive, readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
-import { normalizeRecord, RECORD_REASONS, RECORD_SCOPES, RECORD_STATUSES, SCHEMA_VERSION_RECORD } from './records.js';
+import { normalizeRecord } from './records.js';
 import { emitMemoryWrite } from './memoryEmit.js';
 
 const SCHEMA_VERSION = 2;
@@ -61,52 +61,59 @@ export async function readRecordStore(recordsPath) {
 
   const rawRecords = Array.isArray(doc.records) ? doc.records : [];
   const records = [];
+  const unread = [];
   let invalidSkipped = Array.isArray(doc.records) ? 0 : 1;
   for (const raw of rawRecords) {
     const normalized = normalizeRecord(raw);
     if (normalized) records.push(normalized);
-    else invalidSkipped += 1;
+    else {
+      invalidSkipped += 1;
+      if (typeof raw?.id === 'string') unread.push(raw);
+    }
   }
   const generation = Number.isInteger(doc.generation) && doc.generation >= 0 ? doc.generation : 0;
   const tombstones = Array.isArray(doc.tombstones) ? doc.tombstones : [];
-  return { records, invalidSkipped, state: records.length > 0 ? 'ok' : 'empty', generation, tombstones };
+  // `unread`: records on disk this build cannot read; only forget and purge act on them, by raw id.
+  return { records, unread, invalidSkipped, state: records.length > 0 ? 'ok' : 'empty', generation, tombstones };
 }
 
-const RECORD_KEYS = new Set(['id', 'type', 'scope', 'text', 'provenance', 'source_fingerprint', 'confidence',
-  'created_by', 'created_at', 'valid_until', 'status', 'project_id', 'meta', 'schema_version', 'evidence',
-  'valid_from', 'revision', 'supersedes', 'superseded_by', 'trust_tier', 'reason']);
-
-/** A record this build reads only in part: a newer UKit sharing the store may have written it. */
-function isForeign(raw) {
-  const unknown = (value, known) => typeof value === 'string' && !known.includes(value);
-  return Object.keys(raw).some((key) => !RECORD_KEYS.has(key))
-    || raw.schema_version > SCHEMA_VERSION_RECORD
-    || unknown(raw.status, RECORD_STATUSES)
-    || unknown(raw.scope, RECORD_SCOPES)
-    || unknown(raw.reason, RECORD_REASONS);
+/**
+ * A record this build reads only in part (a newer UKit sharing the store may have written it): a
+ * field it does not know, or a value it had to reset or replace to read the record.
+ */
+function isForeign(raw, read) {
+  return Object.keys(raw).some((key) => !Object.hasOwn(read, key)
+    || (raw[key] != null && JSON.stringify(raw[key]) !== JSON.stringify(read[key])));
 }
 
 /**
  * The records to persist. What was read only in part keeps its bytes on disk, apart from the fields
  * this write really changed; what could not be read at all stays unless it was tombstoned.
+ * `rawPatch` = {rawId: fields} changes such a record in place.
  */
-function keepForeign(records, priorRaw, tombstones) {
-  const raws = new Map();
+function keepForeign(records, priorRaw, tombstones, rawPatch = {}) {
+  const readable = new Map(); // id as read -> [[raw, read]]
+  const unread = [];
   for (const raw of priorRaw) {
-    if (raw && typeof raw === 'object' && typeof raw.id === 'string') raws.set(raw.id, raw);
+    if (!raw || typeof raw !== 'object') continue;
+    const read = normalizeRecord(raw);
+    if (read) {
+      if (!readable.has(read.id)) readable.set(read.id, []);
+      readable.get(read.id).push([raw, read]);
+    } else if (typeof raw.id === 'string' && !isTombstoned({ tombstones }, { id: raw.id })) {
+      unread.push(Object.hasOwn(rawPatch, raw.id) ? { ...raw, ...rawPatch[raw.id] } : raw);
+    }
   }
   const written = records.map((next) => {
-    const raw = raws.get(next.id);
-    raws.delete(next.id);
-    if (!raw || !isForeign(raw)) return next;
-    const read = normalizeRecord(raw);
-    if (!read) return next;
-    const changed = Object.keys(next).filter((key) => JSON.stringify(next[key]) !== JSON.stringify(read[key]));
+    const [raw, read] = readable.get(next.id)?.shift() ?? [];
+    if (!raw || !isForeign(raw, read)) return next;
+    // created_at is never patched; reading a value in another form stamps the current time.
+    const changed = Object.keys(next).filter((key) => key !== 'created_at'
+      && JSON.stringify(next[key]) !== JSON.stringify(read[key]));
     // status and reason only mean something together.
     if (changed.includes('status') || changed.includes('reason')) changed.push('status', 'reason');
     return { ...raw, ...Object.fromEntries(changed.map((key) => [key, next[key]])) };
   });
-  const unread = [...raws.values()].filter((raw) => !normalizeRecord(raw) && !isTombstoned({ tombstones }, { id: raw.id }));
   return [...written, ...unread];
 }
 
@@ -124,7 +131,7 @@ function keepForeign(records, priorRaw, tombstones) {
  * (one stat+parse) and keeps this function safe even when invoked outside
  * mutateRecordStore's lock.
  */
-export async function writeRecordStore(recordsPath, records, { generation, tombstones, telemetry } = {}) {
+export async function writeRecordStore(recordsPath, records, { generation, tombstones, telemetry, rawPatch } = {}) {
   const normalized = (Array.isArray(records) ? records : [])
     .map((raw) => normalizeRecord(raw))
     .filter(Boolean);
@@ -141,7 +148,7 @@ export async function writeRecordStore(recordsPath, records, { generation, tombs
     schemaVersion: SCHEMA_VERSION,
     generation: nextGeneration,
     tombstones: nextTombstones,
-    records: keepForeign(normalized, Array.isArray(priorDoc?.records) ? priorDoc.records : [], nextTombstones),
+    records: keepForeign(normalized, Array.isArray(priorDoc?.records) ? priorDoc.records : [], nextTombstones, rawPatch),
   }, { fsync: true });
   // TASK-007 (DF2-FR08): one memory.write record per persisted doc write,
   // emitted only after the tmp+rename lands. Metadata-only (op, counts,
@@ -239,6 +246,7 @@ export async function mutateRecordStore(recordsPath, mutate, opts = {}) {
       await writeRecordStore(recordsPath, mutation.records, {
         generation: prior.generation,
         tombstones: mutation.tombstones ?? prior.tombstones,
+        rawPatch: mutation.rawPatch,
         // Emit contract (TASK-007): the caller supplies the observability
         // binding once ({projectRoot, config}); the subject — the record(s)
         // this write changed — is derived from the mutation's own result so

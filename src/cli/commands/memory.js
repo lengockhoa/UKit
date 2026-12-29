@@ -1228,8 +1228,10 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     await deletePromptCacheEntries(projectRoot, { selectedIds: [memoryId] });
     // V5-17: a purged record's text must not survive as a cited note in docs/memory/topics.
     await scrubAndWarn(projectRoot, [memoryId]);
-    await scrubLearnedBlock(projectRoot, [memoryId], [doomed]);
-    if (doomed) await purgeLegacyMirror(projectRoot, doomed);
+    // A record this version cannot read is only known from the purge result.
+    const gone = doomed ?? res.record;
+    await scrubLearnedBlock(projectRoot, [memoryId], [gone]);
+    if (typeof gone?.text === 'string' && gone.text) await purgeLegacyMirror(projectRoot, gone);
     await fs.rm(bm25IndexPath(projectRoot), { force: true });
     console.log(`[UKit] Purged ${memoryId} (tombstone recorded).`);
     return;

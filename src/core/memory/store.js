@@ -435,7 +435,11 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
   }
   const separatorIndex = id.indexOf(':');
   if (separatorIndex <= 0 || separatorIndex === id.length - 1) {
-    return { removed: false, type: null, path: null };
+    // A record this version cannot read, or one stored under an id in another format.
+    const res = await mutateMemory({ kind: 'project', projectRoot, homeDir }, { op: 'forget', payload: { id } });
+    if (res.status !== 'ok') return { removed: false, type: null, path: null };
+    if (typeof res.record.text === 'string' && res.record.text) await purgeLegacyMirror(projectRoot, res.record);
+    return { removed: true, type: 'record', path: null, ids: [res.record.id] };
   }
   const type = id.slice(0, separatorIndex);
   const rawId = id.slice(separatorIndex + 1);
