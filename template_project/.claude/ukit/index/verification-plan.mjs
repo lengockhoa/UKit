@@ -106,6 +106,7 @@ function commandKind(words, scripts, seen) {
   }
 }
 function scriptKind(script, scripts, seen = new Set(['test'])) {
+  if (/\$\(|`|[<>]\(/.test(script)) return 'other'; // a command substitution runs a command the words do not show
   const kinds = shellCommands(script).map((words) => commandKind(words, scripts, seen));
   if (kinds.includes('other')) return 'other';
   return kinds.includes('js') ? 'js' : 'none';

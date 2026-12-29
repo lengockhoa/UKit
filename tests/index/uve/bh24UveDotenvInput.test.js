@@ -18,4 +18,13 @@ describe('UVE and the .env files git ignores', () => {
 
     expect(new Set([without, created, edited, nearer]).size).toBe(4);
   });
+
+  it('keeps the key when only an example or swap file of a folder changes', () => {
+    const p = makeProject(BASIC); projects.push(p);
+    const without = keyOfTest(p, 'tests/b.test.js');
+    p.write('.env.example', 'LIMIT=\n');
+    p.write('tests/.env.swp', 'x\n');
+
+    expect(keyOfTest(p, 'tests/b.test.js')).toBe(without);
+  });
 });

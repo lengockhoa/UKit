@@ -43,7 +43,7 @@ describe('a wrapped or env-prefixed JavaScript runner is still JavaScript only',
 });
 
 describe('a script that may run more than JavaScript keeps the related test', () => {
-  it.each(['pytest', 'vitest run && pytest', 'jest-py run', 'mocha-all.sh', 'jest | tee x', 'make test'])('%s', async (script) => {
+  it.each(['pytest', 'vitest run && pytest', 'jest-py run', 'mocha-all.sh', 'jest | tee x', 'make test', 'jest $(pytest)', 'jest `pytest`'])('%s', async (script) => {
     await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ scripts: { test: script } }));
     const plan = await deriveVerificationPlan({
       rootDir: root,

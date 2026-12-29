@@ -598,7 +598,7 @@ export function evidenceFingerprint(testFile, graph, hasher, shared) {
 const DOTENV = 'dotenv:';
 const dotenvNames = (testFile) => ['', ...testFile.split('/').slice(0, -1)].map((_, i, dirs) => DOTENV + dirs.slice(1, i + 1).join('/'));
 function dotenvValue(dir) {
-  let names; try { names = fs.readdirSync(dir).filter((n) => /^\.env(\..*)?$/.test(n)).sort(); } catch { return undefined; }
+  let names; try { names = fs.readdirSync(dir).filter((n) => /^\.env(\..*)?$/.test(n) && !/\.(?:example|sample|template|sw[a-p])$/.test(n)).sort(); } catch { return undefined; }
   return names.length ? JSON.stringify(names.map((n) => { try { return [n, sha256(fs.readFileSync(path.join(dir, n)))]; } catch { return [n, null]; } })) : undefined;
 }
 // Once per hasher: every test of a folder names the same folders, and the next hasher reads them again to see a change.
