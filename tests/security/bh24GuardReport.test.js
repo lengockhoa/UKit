@@ -113,6 +113,16 @@ describe('incident assessment of new folders', () => {
     expect(r.evidence).toEqual([]);
     expect(r.limitations.join(' ')).toContain('venv/');
   });
+
+  it('counts every reportable file it skips under a package folder, not only executables', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bh24-incident-'));
+    dirs.push(root);
+    spawnSync('git', ['init', '-q'], { cwd: root });
+    fs.mkdirSync(path.join(root, 'node_modules/p/.husky'), { recursive: true });
+    for (const f of ['evil.service', 'a.timer', '.npmrc', '.husky/pre-commit', 'Dockerfile', 'package-lock.json', 'readme.md']) fs.writeFileSync(path.join(root, 'node_modules/p', f), 'x');
+    const r = await assessIncident(root, { write: false, discovery: { files: [] } });
+    expect(r.limitations.join(' ')).toMatch(/\b6 new executable or sensitive file\(s\)[^]*node_modules\//);
+  });
 });
 
 describe('mobile discovery', () => {

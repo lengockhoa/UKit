@@ -70,10 +70,11 @@ export async function assessIncident(root, { findings = [], logs = [], allowedLo
       const xy = l.slice(0, 2); const f = l.slice(3);
       if (/[RC]/.test(xy)) k++; // skip the origin path; f is the new path
       const dep = xy === '??' && /^(?:.*?\/)?(?:node_modules|site-packages|\.?venv|__pycache__)\//.exec(f)?.[0];
-      if (dep) { if (EXEC_EXT.test(f)) { installed.add(dep); skipped++; } continue; }
-      if (EXEC_EXT.test(f) || SENSITIVE_HIST.test(f) || /\.(?:service|timer)$|(?:^|\/)crontab$/.test(f)) ev('uncommitted-sensitive-change', xy === '??' ? 'medium' : 'low', f, 1, `${xy.trim()} ${f}`);
+      if (!(EXEC_EXT.test(f) || SENSITIVE_HIST.test(f) || /\.(?:service|timer)$|(?:^|\/)crontab$/.test(f))) continue;
+      if (dep) { installed.add(dep); skipped++; continue; }
+      ev('uncommitted-sensitive-change', xy === '??' ? 'medium' : 'low', f, 1, `${xy.trim()} ${f}`);
     }
-    if (skipped) limitations.push(`${skipped} new executable file(s) under installed-package folders were not counted: ${cl([...installed].slice(0, 5).join(' '))}`);
+    if (skipped) limitations.push(`${skipped} new executable or sensitive file(s) under installed-package folders were not listed as evidence: ${cl([...installed].slice(0, 5).join(' '))}`);
     limitations.push('force-push and remote history changes are not visible from a local clone');
   } else limitations.push('not a git work tree: history checks skipped');
 
