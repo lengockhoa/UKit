@@ -1,7 +1,14 @@
 // Regressions for the uiux helpers (bug hunt 24).
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterAll } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { analyzeFile } from '../../template_project/.claude/ukit/uiux/inventory.mjs';
 import { auditInPage } from '../../template_project/.claude/ukit/uiux/audit-script.mjs';
+import { initDesignMemory, memoryPath } from '../../template_project/.claude/ukit/uiux/memory.mjs';
+
+const dirs = [];
+afterAll(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
 
 describe('uiux helpers', () => {
   it('lists only the own members of a props type, not those of nested types', () => {
@@ -21,5 +28,17 @@ describe('uiux helpers', () => {
     const saved = { window: globalThis.window, document: globalThis.document, getComputedStyle: globalThis.getComputedStyle, CSS: globalThis.CSS };
     Object.assign(globalThis, { window: { innerWidth: 390 }, getComputedStyle: (e) => e.cs, CSS: { escape: (s) => s }, document: { documentElement: html, body, querySelector: () => 1, querySelectorAll: () => [], styleSheets: [] } });
     try { expect(auditInPage({ mobile: true }).findings.filter((f) => f.rule === 'touch-target-size')).toEqual([]); } finally { Object.assign(globalThis, saved); }
+  });
+
+  it('does not list a nested component folder as a component in the design memory', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bh24-uiux-'));
+    dirs.push(root);
+    fs.mkdirSync(path.join(root, 'src', 'components', 'ui'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'src', 'components', 'UserCard.tsx'), '');
+    fs.writeFileSync(path.join(root, 'src', 'components', 'ui', 'button.tsx'), '');
+    initDesignMemory(root, { componentDirs: [{ path: 'src/components' }, { path: 'src/components/ui' }], _root: root });
+    const text = fs.readFileSync(path.join(root, memoryPath(root).rel), 'utf8');
+    expect(text).toContain('- button');
+    expect(text).not.toContain('- ui\n');
   });
 });
