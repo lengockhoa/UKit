@@ -450,16 +450,20 @@ function splitShellSegments(command) {
   let cur = { text: '', sep: '', heredoc: '' };
   const pending = [];
   let q = null;
+  let escaped = -1; // index of the last character a backslash took
+  let comment = false; // in a # comment quotes, backslashes and << are plain text; it still splits, which only shows more
   for (let i = 0; i < command.length; i += 1) {
     const ch = command[i];
+    if (ch === '\n') comment = false;
+    else if (!q && ch === '#' && (i === 0 || (/[\s;&|()]/.test(command[i - 1]) && escaped !== i - 1))) comment = true;
     if (q) {
       cur.text += ch;
       if (q === '"' && ch === '\\' && i + 1 < command.length) { cur.text += command[i + 1]; i += 1; } else if (ch === q) q = null;
       continue;
     }
-    if (ch === "'" || ch === '"') { q = ch; cur.text += ch; continue; }
-    if (ch === '\\' && i + 1 < command.length) { cur.text += ch + command[i + 1]; i += 1; continue; }
-    if (ch === '<' && command[i + 1] === '<' && command[i + 2] !== '<') {
+    if (!comment && (ch === "'" || ch === '"')) { q = ch; cur.text += ch; continue; }
+    if (!comment && ch === '\\' && i + 1 < command.length) { cur.text += ch + command[i + 1]; i += 1; escaped = i; continue; }
+    if (!comment && ch === '<' && command[i + 1] === '<' && command[i + 2] !== '<') {
       const m = /^<<-?[ \t]*(['"]?)([A-Za-z_]\w*)\1/.exec(command.slice(i));
       if (m) { if (!m[1]) cur.expands = true; pending.push({ tag: m[2], seg: cur }); cur.text += m[0]; i += m[0].length - 1; continue; }
     }
