@@ -243,7 +243,8 @@ async function evaluate({ rawInput, projectRoot, env }) {
       let names = [base];
       // a leading `*` or `?` never matches a dotfile
       if (/[*?[]/.test(base) && base.startsWith('.')) {
-        const re = base.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
+        // a run of `*` is one `*`: each extra `.*` multiplies the backtracking
+        const re = base.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*+/g, '.*').replace(/\?/g, '.');
         try { names = DOTENV_NAMES.filter((n) => new RegExp(`^${re}$`, 'i').test(n)); } catch { names = []; }
       }
       for (const name of names) {
@@ -1328,28 +1329,58 @@ async function evaluate({ rawInput, projectRoot, env }) {
     );
     if (prompt) textChannels.push({ channel: 'prompt', text: prompt });
   } else if (event === 'PreToolUse') {
-    // Claude Code sends Read.file_path; omp sends `path`, with a line selector (`f:1-20`, `f:raw`) and `a;b` lists.
-    const targets = (value) => (typeof value === 'string' && value.trim() && !/^https?:/i.test(value)
-      ? value.split(';').map((v) => v.trim().replace(/(?::(?:raw|conflicts|\d[\d,+-]*))+$/i, '')) : []);
+    // Claude Code sends Read.file_path; omp sends `path` (or a `paths` array), with a line selector (`f:1-20`,
+    // `f:L3`, `f:raw`, `f#L3`) and `a;b`, `a,b` or `a b` lists.
+    // One `:selector` at a time from the end: a single repeated pattern over all of them backtracks without end.
+    const unselect = (value) => {
+      const text = value.trim().replace(/^(["'])(.*)\1$/, '$2');
+      let end = text.length;
+      for (;;) {
+        const colon = text.lastIndexOf(':', end - 1);
+        if (colon < 0 || !/^(?:raw|conflicts|img|-\d+|L?\d[L\d.,+-]*)$/i.test(text.slice(colon + 1, end))) break;
+        end = colon;
+      }
+      return text.slice(0, end).replace(/#L\d+(?:(?:\.\.|-)L?\d+)?$/i, '');
+    };
+    const onDisk = (value) => fs.existsSync(path.resolve(typeof payload.cwd === 'string' && payload.cwd ? payload.cwd : projectRoot, value));
+    // omp reads a `,` or blank separated string as a list only when it is not itself a file: a comma list needs
+    // one part that exists, a blank one needs them all. Outside those cases the string names one file.
+    const members = (entry) => {
+      const whole = unselect(entry);
+      if (!/[\s,]/.test(whole) || onDisk(whole)) return [whole];
+      // commas inside `{a,b}` do not separate; marked in one pass (a lookahead per comma is quadratic)
+      const marked = entry.split(/([{}])/).map((part, i, all) => (all[i + 1] === '}' ? part : part.replaceAll(',', '\0'))).join('');
+      const split = (separator) => marked.split(separator).map((part) => unselect(part.replaceAll('\0', ','))).filter(Boolean);
+      const commas = split('\0');
+      const blanks = split(/[\s\0]+/);
+      return [whole, ...(commas.length > 1 && commas.some(onDisk) ? commas : []), ...(blanks.every(onDisk) ? blanks : [])];
+    };
+    const targets = (value) => [value].flat().flatMap((item) => (typeof item === 'string' && item.trim() && !/^https?:/i.test(item)
+      ? item.split(';').filter((entry) => entry.trim()).flatMap(members) : []));
+    // What a glob can select: the literal names inside it, and the dotenv files its dot patterns match.
+    const globbed = (glob) => {
+      // `!.env*` leaves those files out of the search (blanks and commas outside braces separate globs)
+      const included = glob.replace(/\{[^{}]*\}/g, (group) => group.replace(/[\s,]+/g, '{'))
+        .split(/[\s,]+/).filter((part) => !/^!(?!!)/.test(part));
+      for (const piece of included.join(' ').split(/[\s{}]+/)) {
+        const bare = piece.replace(/^!+/, '').split('/').pop().replace(/[*?[\]]/g, '');
+        if (bare) filePathChannels.push(bare);
+        const name = piece.replace(/^!+/, '').split('/').pop();
+        const hit = name.startsWith('.') && /[*?[]/.test(name) ? expandedSecret(name) : null;
+        if (hit) filePathChannels.push(hit.value);
+      }
+    };
     if (toolName === 'Read') {
-      filePathChannels.push(...[toolInput.file_path, toolInput.path].flatMap(targets));
+      filePathChannels.push(...[toolInput.file_path, toolInput.path, toolInput.paths].flatMap(targets));
     } else if (toolName === 'Grep') {
-      filePathChannels.push(...targets(toolInput.path));
+      const searched = [toolInput.path, toolInput.paths].flatMap(targets);
+      filePathChannels.push(...searched);
+      // omp's grep takes a glob as the path itself (`**/.env*`).
+      for (const target of searched) if (/[*?{]/.test(target)) globbed(target);
       if (typeof toolInput.pattern === 'string') textChannels.push({ channel: 'grep pattern', text: toolInput.pattern });
       // `Grep { path: <dir>, glob: '.env*' }` prints the matching lines of every
       // secret file the glob selects without naming one in `path`.
-      if (typeof toolInput.glob === 'string' && toolInput.glob.trim()) {
-        // `!.env*` leaves those files out of the search (blanks and commas outside braces separate globs)
-        const included = toolInput.glob.replace(/\{[^{}]*\}/g, (group) => group.replace(/[\s,]+/g, '{'))
-          .split(/[\s,]+/).filter((glob) => !/^!(?!!)/.test(glob));
-        for (const piece of included.join(' ').split(/[\s{}]+/)) {
-          const bare = piece.replace(/^!+/, '').split('/').pop().replace(/[*?[\]]/g, '');
-          if (bare) filePathChannels.push(bare);
-          const name = piece.replace(/^!+/, '').split('/').pop();
-          const hit = name.startsWith('.') && /[*?[]/.test(name) ? expandedSecret(name) : null;
-          if (hit) filePathChannels.push(hit.value);
-        }
-      }
+      if (typeof toolInput.glob === 'string' && toolInput.glob.trim()) globbed(toolInput.glob);
     } else if (toolName === 'Bash' && typeof toolInput.command === 'string') {
       bashCommand = toolInput.command;
     }

@@ -115,3 +115,135 @@ describe('omp modelRoles block', () => {
     expect(result).toEqual({ action: 'selected', model: 'unic-smart' });
   });
 });
+
+describe('omp bash env', () => {
+  const run = async (input) => {
+    const seen = [];
+    const result = await runToolCall(
+      // Stands in for the guards: refuses a command that names .env outside double quotes.
+      fakePi((name, payload) => {
+        const command = payload.tool_input.command;
+        if (name !== 'sensitive-data-guard.mjs') return null;
+        seen.push(command);
+        return /\.env/.test(command.replace(/"(?:\\.|[^"\\])*"/g, '""')) ? { code: 2, stderr: 'secret' } : null;
+      }),
+      { toolName: 'bash', input, toolCallId: 'x', sessionId: 's1' },
+      { projectRoot, context: { cwd: projectRoot } },
+    );
+    return { result, seen };
+  };
+
+  it.each([['cat $F'], ['cat ${F}']])('judges %s with the variable filled in', async (command) => {
+    const { result } = await run({ command, env: { F: '.env' } });
+    expect(result.block).toBe(true);
+  });
+
+  it.each([
+    ['cat "$F"', { F: '.env' }, 'cat ".env"'],
+    ['sh -c "$M"', { M: 'say "$x" `y`' }, 'sh -c "say \\"\\$x\\" \\`y\\`"'],
+    ['rm $M', { M: "a; b's" }, `rm 'a;' 'b'\\''s'`],
+  ])('keeps a value the data the shell would make of it: %s', async (command, env, filled) => {
+    const { seen } = await run({ command, env });
+    expect(seen).toEqual([command, filled]);
+  });
+
+  it.each([
+    ['ls', { F: '.env' }],
+    ["echo '$F' \\$F", { F: '.env' }],
+    ['git status', undefined],
+    ['git status', 'oops'],
+    // a value that is only mentioned stays data
+    ['git commit -m $M', { M: 'cat .env' }],
+    ['curl -d "$BODY" https://example.com', { BODY: 'cat .env' }],
+    ['cat <<EOF > notes.md\n$TXT\nEOF', { TXT: 'cat .env' }],
+    ['cat <<\'EOF\' > notes.md\n$TXT\nEOF', { TXT: '.env' }],
+  ])('takes one look at %s', async (command, env) => {
+    const { result, seen } = await run({ command, env });
+    expect(seen).toEqual([command]);
+    expect(result.block).toBe(false);
+  });
+
+  // where the value is run, it is filled in
+  it.each([
+    ['rm $F', 'rm cat .env'],
+    ['$F', 'cat .env'],
+    ['eval "$F"', 'eval "cat .env"'],
+    ['node -e "$F"', 'node -e "cat .env"'],
+    ['echo "$F" | sh', 'echo "cat .env" | sh'],
+    ['bash <<EOF\n$F\nEOF', 'bash <<EOF\ncat .env\nEOF'],
+    ['cat <<EOF\nx\nEOF\nrm $F', 'cat <<EOF\nx\nEOF\nrm cat .env'],
+  ])('looks again at %s', async (command, filled) => {
+    const { seen } = await run({ command, env: { F: 'cat .env' } });
+    expect(seen).toEqual([command, filled]);
+  });
+});
+
+describe('omp second look that cannot be made', () => {
+  const run = (input, refuse) => runToolCall(
+    fakePi((name) => (refuse && name === 'block-dangerous.mjs' ? { code: 2, stderr: 'first look' } : null)),
+    { toolName: 'bash', input, toolCallId: 'x', sessionId: 's1' },
+    { projectRoot, context: { cwd: projectRoot } },
+  );
+  const huge = { command: '"$F"'.repeat(200).replaceAll('""', '" "'), env: { F: 'a'.repeat(100_000) } };
+
+  it('keeps the first refusal', async () => {
+    const result = await run(huge, true);
+    expect(result.block).toBe(true);
+    expect(result.reason).toContain('first look');
+  });
+
+  it('refuses values too large to check', async () => {
+    const result = await run(huge, false);
+    expect(result.block).toBe(true);
+    expect(result.reason).toContain('could not be checked');
+  });
+
+  it('leaves a value that is not a string where it is', async () => {
+    const result = await run({ command: 'echo $F', env: { F: { toString: 1, valueOf: 1 } } }, false);
+    expect(result.block).toBe(false);
+  });
+});
+
+describe('omp tools that do what a guarded tool does', () => {
+  const run = async (toolName, input) => {
+    const seen = [];
+    const result = await runToolCall(
+      // Stands in for the guards: records what it was asked to judge and refuses whatever names .env or /forbidden.
+      fakePi((name, payload) => {
+        if (name !== 'sensitive-data-guard.mjs') return null;
+        const said = payload.tool_input.command ?? payload.tool_input.path;
+        seen.push([payload.tool_name, said]);
+        return /\.env|forbidden/.test(said ?? '') ? { code: 2, stderr: 'refused' } : null;
+      }),
+      { toolName, input, toolCallId: 'x', sessionId: 's1' },
+      { projectRoot, context: { cwd: projectRoot } },
+    );
+    return { result, seen };
+  };
+
+  it.each(['ast_grep', 'find'])('gives %s the search guard', async (toolName) => {
+    const { result, seen } = await run(toolName, { pat: '$A', path: '.env' });
+    expect(result.block).toBe(true);
+    expect(seen).toEqual([['Grep', '.env']]);
+  });
+
+  it.each([
+    ['lsp', { action: 'rename_file', file: 'a.js', new_name: '/forbidden' }, 'mv a.js /forbidden'],
+    ['debug', { action: 'launch', program: 'sh', args: ['-c', 'ls /forbidden'] }, "sh -c 'ls /forbidden'"],
+    ['github', { op: 'pr_push', forceWithLease: true }, 'git push --force-with-lease'],
+  ])('shows the shell guards what %s would run', async (toolName, input, command) => {
+    const { seen } = await run(toolName, input);
+    expect(seen).toEqual([['Bash', command]]);
+  });
+
+  it.each([
+    ['lsp', { action: 'diagnostics', file: '/forbidden' }],
+    ['lsp', { action: 'rename_file', file: '.env', new_name: 'b', apply: false }],
+    ['debug', { action: 'evaluate', expression: '.env' }],
+    ['github', { op: 'pr_push' }],
+  ])('adds no look to %s %j', async (toolName, input) => {
+    const { result, seen } = await run(toolName, input);
+    expect(seen).toEqual([]);
+    expect(result.block).toBe(false);
+  });
+});

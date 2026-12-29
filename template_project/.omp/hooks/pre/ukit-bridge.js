@@ -110,6 +110,9 @@ const TOOL_NAME_MAP = {
   read_file: 'Read',
   grep: 'Grep',
   glob: 'Glob',
+  // Both print the lines of the files their `path` names, so they are searches to the guards.
+  ast_grep: 'Grep',
+  find: 'Grep',
   edit: 'Edit',
   write: 'Write',
   ast_edit: 'Edit',
@@ -962,6 +965,126 @@ export async function runScriptChain(
   return { block: false, context, invoked, replacesOutput };
 }
 
+const expandHome = (dir) => (dir === '~' || dir.startsWith('~/') ? path.join(os.homedir(), dir.slice(1)) : dir);
+
+// One shell word that stands for `value` exactly.
+const shellWord = (value) => (/^[\w./:=@%+,~-]+$/.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`);
+
+// omp tools that move a file, start a program or force a push without going through bash, as the command that does
+// the same. The shell guards judge it; anything else these tools do has none.
+function asShellCommand(tool, input) {
+  const name = String(tool ?? '').trim().toLowerCase();
+  const text = (value) => typeof value === 'string' && value.trim() !== '';
+  if (name === 'lsp' && input?.action === 'rename_file' && input.apply !== false && text(input.file) && text(input.new_name)) {
+    return `mv ${shellWord(input.file)} ${shellWord(input.new_name)}`;
+  }
+  if (name === 'debug' && input?.action === 'launch' && text(input.program)) {
+    return [input.program, ...(Array.isArray(input.args) ? input.args : []).map(String)].map(shellWord).join(' ');
+  }
+  if (name === 'github' && input?.op === 'pr_push' && input.forceWithLease === true) return 'git push --force-with-lease';
+  return '';
+}
+
+// The command with `$NAME` and `${NAME}` from a bash call's `env` filled in, as far as the value can change what
+// runs: one word anywhere the shell expands it; several words unquoted (they become arguments) or where an
+// interpreter runs the string. Elsewhere - a message, a request body, a heredoc - a value is data and stays `$NAME`.
+const FILL_LIMIT = 8_000_000;
+const SHELL_PROGRAM = /^(?:.*\/)?(?:ba|z|da|k)?sh$|^(?:.*\/)?fish$/;
+const CODE_FLAGS = [
+  [SHELL_PROGRAM, /^-[A-Za-z]*c$/],
+  [/^(?:.*\/)?su$/, /^-c$/],
+  [/^(?:.*\/)?(?:node|nodejs|bun)$/, /^(?:-[ep]|-pe|--eval|--print)$/],
+  [/^(?:.*\/)?python[\d.]*$/, /^-[A-Za-z]*c$/],
+  [/^(?:.*\/)?(?:ruby|perl)$/, /^-[A-Za-z]*[eE]$/],
+  [/^(?:.*\/)?php$/, /^-r$/],
+  [/^(?:.*\/)?(?:pwsh|powershell)(?:\.exe)?$/i, /^-(?:c|command)$/i],
+];
+const WRAPPERS = /^(?:[A-Za-z_]\w*=.*|sudo|env|nohup|time|exec|command|xargs|then|do|else|-.*)$/;
+const verbOf = (words) => (words.find((word) => !WRAPPERS.test(word)) ?? '').split('/').pop();
+const runsCode = (words) => /^(?:eval|ssh|watch|trap)$/.test(verbOf(words))
+  || (words.at(-1) === '<<<' && words.some((word) => SHELL_PROGRAM.test(word)))
+  || CODE_FLAGS.some(([program, flag]) => flag.test(words.at(-1) ?? '') && words.some((word) => program.test(word)));
+const takesText = (words) => /^(?:echo|printf)$/.test(verbOf(words))
+  || (/^(?:git|gh|glab|hg|svn|curl)$/.test(verbOf(words))
+    && /^(?:-[A-Za-z]*m|-d|--(?:message|title|body|notes|subject|data(?:-raw|-binary)?))=?$/.test(words.at(-1) ?? ''));
+
+function withEnv(command, env) {
+  if (!env || typeof env !== 'object' || Array.isArray(env)) return command;
+  const piped = /\|[ \t]*(?:sudo[ \t]+)?(?:ba|z|da|k)?sh(?![\w.-])/.test(command);
+  let filled = 0;
+  const fill = (script) => {
+    const token = /\\[\s\S]|<<<|<<(-?)[ \t]*(?:(["'])([A-Za-z_][\w.-]*)\2|\\?([A-Za-z_][\w.-]*))|["'#\n;&|()`]|\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))/g;
+    const heredocs = [];
+    let out = '';
+    let copied = 0;
+    let quote = '';
+    let start = 0; // where the current simple command begins
+    let opened = 0; // where the current quoted string begins
+    // the words of the current command up to `end`; only the two ends of a very long one matter
+    const words = (end) => {
+      const head = script.slice(start, end);
+      return (head.length > 2000 ? `${head.slice(0, 1000)} ${head.slice(-1000)}` : head).trim().split(/\s+/);
+    };
+    const replace = (from, to, text) => {
+      out += script.slice(copied, from) + text;
+      copied = to;
+    };
+    for (let found = token.exec(script); found; found = token.exec(script)) {
+      const [match, dash, , quotedEnd, bareEnd, braced, plain] = found;
+      const at = found.index;
+      const name = braced ?? plain;
+      if (name !== undefined) {
+        const value = quote !== "'" && Object.hasOwn(env, name) ? env[name] : null;
+        if (typeof value !== 'string') continue;
+        const several = /\s/.test(value.trim());
+        if (several && quote) {
+          const head = words(opened);
+          if (!runsCode(head) && !(piped && /^(?:echo|printf)$/.test(verbOf(head)))) continue;
+        } else if (several && !piped && takesText(words(at))) continue;
+        filled += value.length;
+        if (filled > FILL_LIMIT) throw new Error('the env values are too large to check');
+        replace(at, token.lastIndex, quote
+          ? value.replace(/["\\$`]/g, '\\$&')
+          : value.split(/\s+/).filter(Boolean)
+            .map((word) => (/[*?]/.test(word) && /^[\w./:=@%+,~*?-]+$/.test(word) ? word : shellWord(word))).join(' '));
+      } else if (match === '"' || match === "'") {
+        if (!quote) { quote = match; opened = at; } else if (quote === match) quote = '';
+      } else if (quote || match[0] === '\\') {
+        continue;
+      } else if (bareEnd !== undefined || quotedEnd !== undefined) {
+        heredocs.push({ end: bareEnd ?? quotedEnd, tabs: dash === '-', shell: words(at).some((word) => SHELL_PROGRAM.test(word)) });
+      } else if (match === '#') {
+        if (at === 0 || /[\s;&|(]/.test(script[at - 1])) {
+          const newline = script.indexOf('\n', at);
+          token.lastIndex = newline < 0 ? script.length : newline;
+        }
+      } else if (match !== '<<<') {
+        // heredoc bodies start after this line: data, unless a shell reads them
+        while (match === '\n' && heredocs.length) {
+          const { end, tabs, shell } = heredocs.shift();
+          const from = token.lastIndex;
+          let line = from;
+          let after = -1;
+          while (line <= script.length && after < 0) {
+            const newline = script.indexOf('\n', line);
+            const stop = newline < 0 ? script.length : newline;
+            const text = script.slice(line, stop);
+            if ((tabs ? text.replace(/^\t+/, '') : text).replace(/\r$/, '') === end) after = stop;
+            else line = stop + 1;
+          }
+          if (after < 0) break;
+          if (shell) replace(from, line, fill(script.slice(from, line)));
+          token.lastIndex = heredocs.length ? Math.min(after + 1, script.length) : after;
+          if (heredocs.length) continue;
+        }
+        start = token.lastIndex;
+      }
+    }
+    return out + script.slice(copied);
+  };
+  return fill(command);
+}
+
 function scriptsForToolCall(claudeToolName) {
   const matcherGroup = matcherGroupFor(claudeToolName);
   return matcherGroup ? (HOOK_EVENT_MAP.tool_call[matcherGroup] ?? []) : [];
@@ -1159,12 +1282,34 @@ export async function runToolCall(pi, event, { projectRoot, context: extensionCo
   // a second look from the folder the command really runs in; the first verdict is never loosened by it.
   const runIn = toolName === 'Bash' && typeof event.input?.cwd === 'string' && event.input.cwd.trim();
   if (runIn && !result.block && !result.ask) {
-    const home = runIn === '~' || runIn.startsWith('~/') ? path.join(os.homedir(), runIn.slice(1)) : runIn;
     const base = metadata.cwd || projectRoot;
-    const cwd = path.resolve(base, home);
+    const cwd = path.resolve(base, expandHome(runIn));
     if (cwd !== path.resolve(base)) {
       const again = await runScriptChain(pi, ['protect-files.mjs'], { ...payload, cwd }, { projectRoot, failClosedOnTransportError });
       if (again.block || again.ask) verdict = again;
+    }
+  }
+  // The same for its `env` and for the tools that act like a shell command: the shell guards read a command, so they
+  // look at one with the variables it names filled in, or at the one the tool stands for. Only a refusal is taken
+  // from that look, and the receipt keeps the call as sent.
+  // A further look at what the call really does. Only worth building while the call is still allowed, and a look
+  // that cannot be made refuses it.
+  if (!verdict.block && !verdict.ask) {
+    try {
+      const sent = toolName === 'Bash' ? payload.tool_input?.command : null;
+      const filled = typeof sent === 'string' ? withEnv(sent, event.input?.env) : sent;
+      const second = filled !== sent ? filled : asShellCommand(rawToolName, event.input);
+      if (second) {
+        const guards = ['block-dangerous.mjs', 'protect-files.mjs', 'sensitive-data-guard.mjs'];
+        const where = typeof event.input?.cwd === 'string' && event.input.cwd.trim();
+        const cwd = where ? path.resolve(metadata.cwd || projectRoot, expandHome(where)) : payload.cwd;
+        const again = await runScriptChain(pi, scriptsForToolCall('Bash').filter((name) => guards.includes(name)),
+          { ...payload, ...(cwd ? { cwd } : {}), tool_name: 'Bash', tool_input: { command: second } },
+          { projectRoot, failClosedOnTransportError: !bashFailOpenOverride });
+        if (again.block || again.ask) verdict = again;
+      }
+    } catch (error) {
+      verdict = { block: true, reason: `[UKit] This call could not be checked (${error?.message ?? error}), so it was not run.` };
     }
   }
   const merged = { ...verdict, context: [...priorContext, ...(result.context || [])] };
