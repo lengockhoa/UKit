@@ -18,7 +18,7 @@ afterAll(() => {
 
 const STUB = `
 import json
-from pypdf.generic import Obj, DictionaryObject
+from pypdf.generic import Obj, DictionaryObject, ContentStream
 
 BOX = [0, 0, 20, 20]
 STREAMS = {}
@@ -38,15 +38,14 @@ def states(on, ticked, empty):
     return Obj({on: stream(ticked), '/Off': stream(empty)})
 
 class Page(DictionaryObject):
-    content = None
-    def get_contents(self): return self.content
-    def replace_contents(self, content): self.content = content
+    def get_contents(self): return self.get('/Contents')
 
-PAGE = Page({'/Annots': [
+SHARED = ContentStream(None, None)
+PAGE = Page({'/Contents': SHARED, '/Annots': [
     widget(600, states('/Yes', 'nov ticked', 'nov empty'), AS='/Off'),
     widget(500, states('/email', 'email on', 'email off'), AS='/Off'),
     widget(470, states('/phone', 'phone on', 'phone off'), AS='/phone'),
-    widget(400, stream('signature')),
+    widget(400, stream('signature'), Rect=[0.00002, 400, 20.00002, 420]),
     widget(300, stream('hidden'), F=2),
     widget(200, stream('no view'), F=32),
 ]})
@@ -55,11 +54,12 @@ class PdfWriter:
     def __init__(self, clone_from=None):
         self.pages = [PAGE]
         self.root_object = {'/AcroForm': {}}
+    def _add_object(self, obj): return obj
     def remove_annotations(self, subtypes): PAGE.pop('/Annots')
     def write(self, path):
         painted = [STREAMS[int(name[5:])] for name in PAGE['/Resources']['/XObject']]
-        drawn = PAGE.content.data.decode()
-        print(json.dumps([painted, drawn.count(' Do Q'), sorted(PAGE), list(self.root_object)]))
+        drawn = PAGE['/Contents'].data.decode()
+        print(json.dumps([painted, drawn.count(' Do Q'), 'e-' in drawn, SHARED.data.decode(), sorted(PAGE), list(self.root_object)]))
 `;
 
 const GENERIC = `
@@ -93,7 +93,7 @@ describe('pdf-processing-pro FORMS.md flatten example', () => {
     });
     expect(res.status, res.stderr).toBe(0);
     expect(JSON.parse(res.stdout.trim())).toEqual([
-      ['nov empty', 'email off', 'phone on', 'signature'], 4, ['/Resources'], [],
+      ['nov empty', 'email off', 'phone on', 'signature'], 4, false, '', ['/Contents', '/Resources'], [],
     ]);
   });
 });

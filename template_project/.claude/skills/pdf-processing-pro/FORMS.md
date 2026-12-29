@@ -380,13 +380,14 @@ for page in writer.pages:
             resources[NameObject("/XObject")] = DictionaryObject()
         name = f"/Flat{look.indirect_reference.idnum}"  # unique, even if pages share resources
         resources["/XObject"][NameObject(name)] = look.indirect_reference
-        paint.append(f"q {sx} 0 0 {sy} {left - min(xs) * sx} {bottom - min(ys) * sy} cm {name} Do Q")
+        x, y = left - min(xs) * sx, bottom - min(ys) * sy
+        paint.append(f"q {sx:.6f} 0 0 {sy:.6f} {x:.6f} {y:.6f} cm {name} Do Q")  # PDF has no 2e-05
 
     if paint:
         old = page.get_contents()
         content = ContentStream(None, writer)
         content.set_data(b"q\n" + (old.get_data() if old is not None else b"") + b"\nQ\n" + "\n".join(paint).encode())
-        page.replace_contents(content)
+        page[NameObject("/Contents")] = writer._add_object(content)  # pages can share the old one
 
 writer.remove_annotations(subtypes="/Widget")
 writer.root_object.pop("/AcroForm", None)  # or the form still lists the removed fields
