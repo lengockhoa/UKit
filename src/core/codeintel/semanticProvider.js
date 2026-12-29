@@ -85,7 +85,7 @@ export class TypeScriptSemanticProvider {
       const abs = path.resolve(this.projectRoot, ctx.file);
       const rel = path.relative(path.resolve(this.projectRoot), abs);
       // Never read outside the project root (../ traversal or foreign absolute path).
-      return rel === '' || rel.startsWith('..') || path.isAbsolute(rel) ? [] : [abs];
+      return rel === '' || /^\.\.(?=$|[\\/])/.test(rel) || path.isAbsolute(rel) ? [] : [abs];
     }
     try {
       const filesPath = getArtifactPath(this.projectRoot, INDEX_ARTIFACTS.files);

@@ -2126,7 +2126,7 @@ function runFolder(toolInput, shellCwd, projectRoot, workspaceRoot) {
   else if (match) {
     // A host may report the folder the leading `cd` moved to; the command text already carries that move.
     const moved = path.normalize(match[1] || match[2] || match[3]).replace(/[\\/]+$/, '');
-    if (!moved.startsWith('..') && dir.endsWith(`${path.sep}${moved}`)) dir = dir.slice(0, -(moved.length + 1));
+    if (!/^\.\.(?=$|[\\/])/.test(moved) && dir.endsWith(`${path.sep}${moved}`)) dir = dir.slice(0, -(moved.length + 1));
   }
   const real = (value) => { try { return fsSync.realpathSync(value); } catch { return path.resolve(value); } };
   // The project need not be the git top level, and `verify` measures from the project.
@@ -2134,7 +2134,7 @@ function runFolder(toolInput, shellCwd, projectRoot, workspaceRoot) {
     : path.join(real(workspaceRoot), gitOutput(['rev-parse', '--show-prefix'], projectRoot) || '');
   const typed = real(dir);
   // A leading `cd` can lead into another checkout than the one it was typed in; the typed one counts.
-  const inHome = !path.relative(home, typed).startsWith('..');
+  const inHome = !/^\.\.(?=$|[\\/])/.test(path.relative(home, typed));
   return path.relative(match && !inHome ? real(projectRoot) : home, typed).split(path.sep).join('/');
 }
 
@@ -5035,7 +5035,7 @@ function delegatedWriteTimes(ledger = {}, cwd, children = null) {
       if (!(r.ts >= since) || r.workspaceRoot || isBookkeepingWrite(r.file)) continue;
       const abs = path.resolve(cwd, r.file);
       const rel = path.relative(path.resolve(cwd), abs);
-      if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) continue;
+      if (!rel || /^\.\.(?=$|[\\/])/.test(rel) || path.isAbsolute(rel)) continue;
       if (fileContentSha(abs) !== r.contentSha) continue;
       writes.push({ file: rel.split(path.sep).join('/'), ts: r.ts });
     }

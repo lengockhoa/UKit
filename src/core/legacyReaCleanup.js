@@ -30,7 +30,7 @@ export async function removeLegacyRea({ homeDir = os.homedir() } = {}) {
   try {
     const realHome = await fs.realpath(path.join(homeDir, '.ukit'));
     const real = await fs.realpath(dir);
-    if (path.relative(realHome, real).startsWith('..') || path.isAbsolute(path.relative(realHome, real))) {
+    if (/^\.\.(?=$|[\\/])/.test(path.relative(realHome, real)) || path.isAbsolute(path.relative(realHome, real))) {
       return { status: 'skipped', reason: 'outside-ukit-home', dir };
     }
     if (!(await isUkitManaged(real))) return { status: 'skipped', reason: 'not-ukit-managed', dir };

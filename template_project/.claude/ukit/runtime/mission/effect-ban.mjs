@@ -11,6 +11,8 @@
 // A sentence that only narrows the effect ("until the tests pass", "to main", "without asking", "không cần publish") is no
 // prohibition. Words are compared with their Vietnamese marks: "đừng", "dùng" and "đúng" fold to one word. Only words that fold to
 // nothing else ("cam publish", "khong push", "commit di") are read without them.
+import { codeRuns } from './code-runs.mjs';
+
 const EFFECT_WORDS = [
   ['publish', String.raw`(?:npm\s+)?publish(?:ing|es)?|phát\s+hành|xuất\s+bản|phat\s+hanh|xuat\s+ban|releas(?:e|es|ing)|ship(?:ping)?`],
   ['commit', String.raw`(?:git\s+)?commit(?:s|ting)?`],
@@ -289,6 +291,8 @@ function shellCommands(text, depth = 0) {
         const body = last[0] > i + 1 ? text.slice(i + 1, last[0] - 1) : '';
         i = last[1];
         if (all.slice(line0).some(readsScript)) inner_(body);
+        const fed = all.slice(line0).map(interpreter).find((found) => found?.stdin);
+        if (fed) all.push([CODE, fed.python ? 'py' : 'js', body]);
       }
       line0 = all.length;
     } else if (/[;|&()`]/.test(ch)) end();
@@ -299,6 +303,25 @@ function shellCommands(text, depth = 0) {
   return all;
 }
 const HEREDOC = /^<<-?\s*(?:'([^'\n]*)'|"([^"\n]*)"|\\?([\w.-]+))/;
+const CODE = '\0code'; // [CODE, language, text]: a here-document an interpreter reads as its program
+const INTERPRETER = /(?:^|[\\/])(?:(python[\d.]*|py)|node(?:js)?|bun)(?:\.exe)?$/i;
+/** `node -e code`, `python3 -c code`, or an interpreter that reads its program from what comes in (`python3 - <<EOF`). */
+function interpreter(words) {
+  const at = words.findIndex((w) => INTERPRETER.test(w));
+  if (at < 0 || SAYS.test(words[0])) return null;
+  const python = Boolean(INTERPRETER.exec(words[at])[1]);
+  const flag = python ? /^-[bBdEIOqsSuvx]*c$/ : /^(?:-e|-p|-pe|--eval|--print)$/;
+  for (let i = at + 1; i < words.length; i += 1) {
+    const [, name, joined] = /^(--[\w-]+)=([\s\S]*)$/.exec(words[i]) ?? [null, words[i]];
+    if (flag.test(name)) return { python, code: joined ?? words[i + 1] ?? '' };
+    if (name === '-m') return null;
+    if (name === '-') break;
+    if (/^\d*[<>]/.test(name)) continue;
+    if (!name.startsWith('-')) return null; // a script file: what follows is its own
+    if (/^(?:-r|--require|--import|-W|-X)$/.test(name)) i += 1;
+  }
+  return { python, stdin: true };
+}
 // Windows names the same programs `bash.exe`, `git.exe`, `npm.cmd`.
 const SHELL = /(?:^|[\\/])(?:ba|z|da|k)?sh(?:\.exe)?$/i;
 const SAYS = /^(?:echo|printf|cat|grep|rg|ag|sed|awk|less|head|tail|man|which|type|ls)$/;
@@ -319,6 +342,21 @@ function afterOptions(words, valued) {
 const GIT_VALUED = /^(?:-C|-c|--git-dir|--work-tree|--namespace|--exec-path|--super-prefix|--config-env)$/;
 const NPM_VALUED = /^(?:-C|-w|--workspace|--prefix|--dir|--cwd|--registry|--tag|--otp|--filter|-F|--access|--loglevel|--userconfig|--cache)$/;
 const GH_VALUED = /^(?:-R|--repo)$/;
+const LAUNCH_VALUED = new RegExp(`${NPM_VALUED.source}|^(?:-p|--package)$`);
+const NPX = /(?:^|[\\/])(?:npx|bunx)(?:\.(?:exe|cmd|bat))?$/i;
+/** A launcher's own words: the command string given with `-c`/`--call`, else what follows its options (`-p lerna` takes one). */
+function launches(words) {
+  let call = null;
+  let i = 0;
+  let packaged = false;
+  for (; i < words.length && words[i].startsWith('-'); i += LAUNCH_VALUED.test(words[i]) ? 2 : 1) {
+    const [, flag, joined] = /^([^=]*)(?:=([\s\S]*))?$/.exec(words[i]);
+    const value = joined ?? words[i + 1] ?? '';
+    if (/^(?:-c|--call)$/.test(flag) && /\s/.test(value)) call = value;
+    packaged ||= /^(?:-p|--package)$/.test(words[i]);
+  }
+  return { call, run: words.slice(i), packaged };
+}
 // Other tools with a `publish` of their own, looked for only where a command starts (after sudo, env, npx, ...): their names
 // are everyday words too, and `docker exec bun git push` is still read as git.
 const PUBLISHER = /(?:^|[\\/])(?:bun|cargo|gem|lerna(?:@[\w.^~-]+)?|poetry|twine|uv)(?:\.(?:exe|cmd|bat))?$/i;
@@ -390,6 +428,10 @@ function readEffects(command, depth) {
     const first = words.find((w) => !/^\w+=/.test(w)) ?? '';
     if (SAYS.test(first) || asksFirst(words)) continue;
     const given = words.indexOf('<<<');
+    const found = words[0] === CODE ? { python: words[1] === 'py', code: words[2] }
+      : given > 0 && interpreter(words.slice(0, given))?.stdin ? { ...interpreter(words.slice(0, given)), code: words[given + 1] } : interpreter(words);
+    if (depth < 3 && found?.code) for (const run of codeRuns(found.code, found.python)) for (const e of commandEffects(run, depth + 1)) out.add(e);
+    if (words[0] === CODE) continue;
     if (depth < 3 && given > 0 && readsScript(words.slice(0, given))) { for (const e of commandEffects(words[given + 1], depth + 1)) out.add(e); continue; }
     const script = words.findIndex((w) => SHELL.test(w)) >= 0 ? words[words.findIndex((w, i) => i > 0 && /^-\w*c$/.test(w)) + 1] : null;
     if (depth < 3 && script && SHELL.test(words.slice(0, words.indexOf(script)).find((w) => SHELL.test(w)) ?? '')) { for (const e of commandEffects(script, depth + 1)) out.add(e); continue; }
@@ -397,6 +439,16 @@ function readEffects(command, depth) {
     let at = words.findIndex((w) => TOOL.test(w));
     if (at > 0 && /^-/.test(words[at - 1]) && TOOL.test(words[at + 1] ?? '')) at += 1; // `sudo -u git git push`
     if (words.some((w) => /^--(?:dry-run|help)$/.test(w))) continue;
+    // `npx -c "npm publish"`, `npx -p lerna lerna publish`: read as well as the words themselves
+    const npx = words.findIndex((w) => NPX.test(w));
+    if (npx >= 0 && words.slice(0, npx).every((w) => LEADS.test(w))) {
+      const { call, run, packaged } = launches(words.slice(npx + 1));
+      if (call !== null) { if (depth < 3) for (const e of commandEffects(call, depth + 1)) out.add(e); }
+      else if (packaged && run.length) {
+        if ((launched += 1) > LAUNCH_LIMIT) throw new TooNested();
+        commands.push(run);
+      }
+    }
     if (at < 0) { for (const e of publisherEffects(words)) out.add(e); continue; }
     const tool = words[at].replace(/^.*[\\/]/, '').replace(/@.*$/, '').replace(/\.(?:exe|cmd|bat)$/i, '').replace(/^\$\{?([a-z]+).*$/i, '$1').toLowerCase();
     if (tool === 'git') {
@@ -422,8 +474,9 @@ function readEffects(command, depth) {
       // `yarn exec npm publish`, `npm exec -c "npm publish"`: what it launches is a command of its own, read later in this loop
       if (/^(?:exec|dlx|x)$/.test(rest[0] ?? '')) {
         if ((launched += 1) > LAUNCH_LIMIT) throw new TooNested();
-        const run = afterOptions(rest.slice(1), NPM_VALUED);
-        if (/\s/.test(run[0] ?? '')) { if (depth < 3) for (const e of commandEffects(run[0], depth + 1)) out.add(e); } else if (run.length) commands.push(run);
+        const { call, run } = launches(rest.slice(1));
+        const string = call ?? (/\s/.test(run[0] ?? '') ? run[0] : null);
+        if (string !== null) { if (depth < 3) for (const e of commandEffects(string, depth + 1)) out.add(e); } else if (run.length) commands.push(run);
         continue;
       }
       // `yarn lerna publish`, `yarn run lerna publish`: the package's own lerna

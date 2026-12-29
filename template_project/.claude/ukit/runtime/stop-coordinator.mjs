@@ -1055,7 +1055,7 @@ async function readHeadUtf8(file, cap) {
 
 function insideDir(child, parent) {
   const rel = path.relative(parent, child);
-  return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+  return rel !== '' && !/^\.\.(?=$|[\\/])/.test(rel) && !path.isAbsolute(rel);
 }
 
 // Archive cycle directories keyed by numeric cycle, across ARCHIVE/ and legacy archive/

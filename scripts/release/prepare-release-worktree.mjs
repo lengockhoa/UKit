@@ -23,7 +23,7 @@ export function isUnderTmp(dir) {
   const roots = new Set(['/tmp', '/private/tmp', os.tmpdir()].map(realish));
   for (const r of roots) {
     const rel = path.relative(r, target);
-    if (rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))) return true;
+    if (rel === '' || (!/^\.\.(?=$|[\\/])/.test(rel) && !path.isAbsolute(rel))) return true;
   }
   return false;
 }

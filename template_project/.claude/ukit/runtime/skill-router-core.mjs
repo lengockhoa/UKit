@@ -1226,7 +1226,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     const trimmed = rawFilePath.trim();
     if (path.isAbsolute(trimmed)) {
       const relative = path.relative(projectRoot, trimmed);
-      if (relative && !relative.startsWith('..') && !path.isAbsolute(relative)) {
+      if (relative && !/^\.\.(?=$|[\\/])/.test(relative) && !path.isAbsolute(relative)) {
         return relative.replaceAll('\\', '/');
       }
       return trimmed.replaceAll('\\', '/');

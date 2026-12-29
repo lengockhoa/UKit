@@ -46,7 +46,7 @@ function shouldCopy(src) {
     const target = readlinkSync(src);
     const resolved = path.resolve(path.dirname(src), target);
     const inside = path.relative(sourceRoot, resolved);
-    if (path.isAbsolute(target) || inside.startsWith('..') || path.isAbsolute(inside)) {
+    if (path.isAbsolute(target) || /^\.\.(?=$|[\\/])/.test(inside) || path.isAbsolute(inside)) {
       unsafeSymlinks.push(posixRel);
       return false;
     }
@@ -118,7 +118,7 @@ function main() {
         if (!lstatSync(src).isSymbolicLink()) return true;
         const resolved = path.resolve(path.dirname(src), readlinkSync(src));
         const rel = path.relative(realModules, resolved);
-        return !path.isAbsolute(readlinkSync(src)) && !rel.startsWith('..') && !path.isAbsolute(rel);
+        return !path.isAbsolute(readlinkSync(src)) && !/^\.\.(?=$|[\\/])/.test(rel) && !path.isAbsolute(rel);
       };
       // COPYFILE_FICLONE is a pure optimization: when the source and destination live on
       // filesystems that cannot cooperate (e.g. exFAT -> APFS), it can THROW (ENOSYS under
@@ -151,7 +151,7 @@ function main() {
       for (const rel of process.argv.slice(2)) {
         const full = path.resolve(copyRoot, rel);
         const within = path.relative(handoffRoot, full);
-        if (within === '' || within.startsWith('..') || path.isAbsolute(within) || path.isAbsolute(rel)) {
+        if (within === '' || /^\.\.(?=$|[\\/])/.test(within) || path.isAbsolute(within) || path.isAbsolute(rel)) {
           console.error(`[handoff-isolated] invalid handoff test path: ${rel}`);
           exitCode = 2;
           return;

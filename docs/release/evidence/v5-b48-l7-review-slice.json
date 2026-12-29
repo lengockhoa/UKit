@@ -281,6 +281,13 @@
       "adds": ".replace(/^\\uFEFF/, ''))?.solReview",
       "contract": "the advisor reads the same settings file the same way",
       "test": "tests/runtime/bh24X3FlowConfigBom.test.js"
+    },
+    {
+      "commit": "f45029aa8a628efddcb1d3efa3837aece467fa9c",
+      "file": "template_project/.claude/ukit/runtime/sol-advisor.mjs",
+      "adds": "test(relReal)",
+      "contract": "a file whose name begins with two dots is inside the project and is handed to the advisor; an outside file is still skipped",
+      "test": "tests/hooks/bh24X5AdvisorFiles.test.js"
     }
   ],
   "scope": {

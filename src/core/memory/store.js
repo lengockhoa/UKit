@@ -652,7 +652,7 @@ export async function forgetMemoryItem(projectRoot, memoryId, { homeDir } = {}) 
 
   const targetPath = path.join(baseDir, `${rawId}.json`);
   const relativeTarget = path.relative(path.resolve(baseDir), path.resolve(targetPath));
-  if (!relativeTarget || relativeTarget.startsWith('..') || path.isAbsolute(relativeTarget)) {
+  if (!relativeTarget || /^\.\.(?=$|[\\/])/.test(relativeTarget) || path.isAbsolute(relativeTarget)) {
     return { removed: false, type, path: null };
   }
 

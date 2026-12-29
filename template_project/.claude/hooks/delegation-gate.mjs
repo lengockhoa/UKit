@@ -47,7 +47,7 @@ export function isSourceTarget(raw, { projectRoot, cwd } = {}) {
   const root = path.resolve(projectRoot || '.');
   const abs = path.isAbsolute(text) ? path.resolve(text) : path.resolve(cwd || root, text);
   const rel = path.relative(root, abs);
-  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return false; // outside the project
+  if (!rel || /^\.\.(?=$|[\\/])/.test(rel) || path.isAbsolute(rel)) return false; // outside the project
   const parts = rel.split(path.sep);
   if (EXEMPT_ROOTS.has(parts[0])) return false;
   if (EXEMPT_EXT.test(parts[parts.length - 1])) return false;

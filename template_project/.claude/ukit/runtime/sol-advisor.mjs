@@ -426,10 +426,10 @@ function filesContext(projectRoot, files) {
     if (used >= CAP.files) { omitted.push(f); continue; }
     const abs = path.resolve(projectRoot, f);
     const rel = path.relative(projectRoot, abs);
-    if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || sensitivePath(rel)) { skipped.push(f); continue; }
+    if (!rel || /^\.\.(?=$|[\\/])/.test(rel) || path.isAbsolute(rel) || sensitivePath(rel)) { skipped.push(f); continue; }
     let real = abs; try { real = fs.realpathSync(abs); } catch { /* unreadable: readText below skips it */ }
     const relReal = path.relative(fs.realpathSync(projectRoot), real); // a symlink must not smuggle an outside or sensitive file in
-    if (!relReal || relReal.startsWith('..') || path.isAbsolute(relReal) || sensitivePath(relReal)) { skipped.push(f); continue; }
+    if (!relReal || /^\.\.(?=$|[\\/])/.test(relReal) || path.isAbsolute(relReal) || sensitivePath(relReal)) { skipped.push(f); continue; }
     const t = readText(abs);
     if (t === null || t.includes('\0') || !scrub(t)) { skipped.push(f); continue; }
     const chunk = `### ${rel}\n${clipBytes(t, Math.max(2000, CAP.files - used))}`;

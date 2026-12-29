@@ -81,7 +81,7 @@ async function printEditHint({ rootDir, targetFile, intent }) {
     let target = targetFile;
     if (path.isAbsolute(target)) {
       target = path.relative(path.resolve(rootDir), target).split(path.sep).join('/');
-      if (!target || target.startsWith('..') || path.isAbsolute(target)) return; // outside the project: silent
+      if (!target || /^\.\.(?=$|[\\/])/.test(target) || path.isAbsolute(target)) return; // outside the project: silent
     }
     const hint = await editHintFor({ projectRoot: rootDir, target, query: intent, capture: true });
     if (hint.text) console.log(hint.text);
