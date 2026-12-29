@@ -1,15 +1,14 @@
 // schedule.test.js (TASK-012, SPEC §5 DF2-FR12, §10) — scheduled support
 // projection: `maybeRefreshSupport` interval gate + `last-projection.json`
-// stamp + the lifecycle refresh timer. The collect-driven path end-to-end
+// stamp. The collect-driven path end-to-end
 // lives in tests/cli/telemetryCommand.test.js.
 //
 //   - interval floor 15min (`observability.projector.min_interval_ms` can
 //     lengthen, never shorten — the floor is a write-spam bound)
 //   - corrupt/missing stamp ≡ absent → refresh once, never a crash-loop
 //   - projector seam below canary → skipped/stage_off, nothing written
-//   - lifecycle timer is unref'd, serialized, and cleared by stop()
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -20,13 +19,11 @@ import {
   MIN_PROJECTION_INTERVAL_MS,
 } from '../../../src/core/observability/support/schedule.js';
 import {
-  getRecorder,
-  startLifecycle,
   resetForTests,
   observabilityRoot,
   segmentsRoot,
 } from '../../../src/core/observability/emit/lifecycle.js';
-import { readCrashReports, registerCrashCapture } from '../../../src/core/observability/emit/crash.js';
+import { readCrashReports } from '../../../src/core/observability/emit/crash.js';
 import { appendRecord } from '../../../src/core/observability/segments/retention.js';
 import { SCHEMA_VERSION } from '../../../src/core/observability/schema/constants.js';
 import { REDACTION_VERSION } from '../../../src/core/observability/privacy/allowlist.js';
@@ -45,7 +42,6 @@ beforeEach(() => {
 
 afterEach(async () => {
   resetForTests();
-  vi.useRealTimers();
   while (tmpRoots.length) {
     fs.rmSync(tmpRoots.pop(), { recursive: true, force: true });
   }
@@ -214,8 +210,9 @@ describe('maybeRefreshSupport — interval gate + stamp (DF2-FR12)', () => {
     const projectRoot = tmp();
     const homeDir = fakeHome();
     await seedSegments(projectRoot);
-    const capture = registerCrashCapture({ root: observabilityRoot(projectRoot), writerId: 'w', bootId: 'b' });
-    try { capture._onError(new Error('boom'), 'uncaught_exception'); } finally { capture.dispose(); }
+    const crashDir = path.join(observabilityRoot(projectRoot), 'crashes');
+    fs.mkdirSync(crashDir, { recursive: true });
+    fs.writeFileSync(path.join(crashDir, 'crash-b-1.json'), JSON.stringify({ semantic_name: 'telemetry.crashed' }) + '\n');
     const written = readCrashReports(observabilityRoot(projectRoot)).crashes.length;
     expect(written).toBe(1);
     await maybeRefreshSupport(scheduleOpts(projectRoot, homeDir, { now: Date.now() }));
@@ -283,33 +280,5 @@ describe('maybeRefreshSupport — interval gate + stamp (DF2-FR12)', () => {
     expect(res.status).toBe('skipped');
     expect(res.reason).toMatch(/^documents_|^no_home$/);
     expect(fs.existsSync(stampPathOf(projectRoot))).toBe(false);
-  });
-});
-
-describe('lifecycle — scheduled projection refresh timer (DF2-FR12)', () => {
-  it('the unref’d timer invokes the refresh seam; stop() clears it', async () => {
-    vi.useFakeTimers();
-    const projectRoot = tmp();
-    const recorder = getRecorder({ projectRoot, config: CANARY });
-    const refreshSupport = vi.fn(async () => ({ status: 'skipped', reason: 'min_interval' }));
-
-    const lifecycle = startLifecycle({
-      projectRoot,
-      config: CANARY,
-      recorder,
-      refreshSupport,
-      projectionIntervalMs: 100,
-    });
-
-    await vi.advanceTimersByTimeAsync(150);
-    expect(refreshSupport).toHaveBeenCalledTimes(1);
-    const arg = refreshSupport.mock.calls[0][0];
-    expect(arg.projectRoot).toBe(projectRoot);
-    expect(arg.config).toBe(CANARY);
-    expect(arg.recorder).toBe(recorder);
-
-    await lifecycle.stop();
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(refreshSupport).toHaveBeenCalledTimes(1);
   });
 });

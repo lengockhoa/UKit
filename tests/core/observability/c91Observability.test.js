@@ -8,7 +8,6 @@
 //   W3-OB1  sanitizeObserved drops denied payload fields case-insensitively.
 //   W2-B4   validateSupportBundle bounds both file-mode reads and buffer
 //           inputs at IMPORT_LIMITS.MAX_TOTAL_BYTES.
-//   C90-15  crash.js tmp names carry per-call entropy, not pid alone.
 
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import fs from 'node:fs';
@@ -16,7 +15,6 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 
-import { registerCrashCapture } from '../../../src/core/observability/emit/crash.js';
 import { validateSupportBundle, IMPORT_LIMITS } from '../../../src/core/observability/support/import.js';
 import { readState, writeState, STATE_FILE } from '../../../src/core/observability/segments/internal.js';
 import { appendRecord } from '../../../src/core/observability/segments/retention.js';
@@ -26,7 +24,6 @@ import { sanitizeObserved } from '../../../src/core/observability/privacy/saniti
 import { SCHEMA_VERSION } from '../../../src/core/observability/schema/constants.js';
 
 const tmpRoots = [];
-const captures = [];
 
 function tmp(prefix = 'ukit-c91-') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -35,9 +32,6 @@ function tmp(prefix = 'ukit-c91-') {
 }
 
 afterEach(() => {
-  while (captures.length) {
-    try { captures.pop().dispose(); } catch {}
-  }
   while (tmpRoots.length) {
     fs.rmSync(tmpRoots.pop(), { recursive: true, force: true });
   }
@@ -68,36 +62,6 @@ function mkRecord(overrides = {}) {
     ...overrides,
   };
 }
-
-describe('C90-15: crash tmp names carry per-call entropy', () => {
-  it('writeRecord publishes via <target>.tmp-<pid>-<random> distinct per write', () => {
-    const root = tmp();
-    const c = registerCrashCapture({ root, writerId: 'w', bootId: 'b' });
-    captures.push(c);
-    expect(c.ok).toBe(true);
-
-    const tmpPaths = [];
-    const origWriteFileSync = fs.writeFileSync;
-    const writeSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation((file, data, opts) => {
-      const name = String(file);
-      if (name.includes('.tmp-')) tmpPaths.push(name);
-      return origWriteFileSync.call(fs, file, data, opts);
-    });
-    try {
-      c._onError(new Error('first'), 'uncaught_exception');
-      c._onError(new Error('second'), 'uncaught_exception');
-    } finally {
-      writeSpy.mockRestore();
-    }
-    expect(tmpPaths.length).toBe(2);
-    for (const p of tmpPaths) {
-      expect(path.basename(p)).toMatch(/^crash-b-\d+\.json\.tmp-\d+-[0-9a-f]+$/);
-    }
-    expect(tmpPaths[0]).not.toBe(tmpPaths[1]);
-    const files = fs.readdirSync(path.join(root, 'crashes')).sort();
-    expect(files).toEqual(['crash-b-1.json', 'crash-b-2.json']);
-  });
-});
 
 describe('W2-B4: support-bundle reads are size-bounded', () => {
   it('file-mode bundle larger than the total cap rejects without unzipping', async () => {

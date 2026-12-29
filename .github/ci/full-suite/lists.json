@@ -189,7 +189,6 @@
   "tests/core/memoryRmwStress.test.js": 4,
   "tests/core/memoryWriteGate.test.js": 8,
   "tests/core/observability/bugHunt5293L10Observability.test.js": 6,
-  "tests/core/observability/crash.test.js": 4,
   "tests/core/observability/rollout.test.js": 7,
   "tests/core/ompConfigLifecycle.test.js": 9,
   "tests/core/runtimeCacheOwnership.test.js": 4,

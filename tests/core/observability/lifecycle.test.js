@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 
 import {
   getRecorder,
-  startLifecycle,
+  flushAllRecorders,
   recorderHealth,
   resetForTests,
   observabilityRoot,
@@ -28,7 +28,6 @@ beforeEach(() => {
 
 afterEach(async () => {
   resetForTests();
-  vi.useRealTimers();
   while (tmpRoots.length) {
     fs.rmSync(tmpRoots.pop(), { recursive: true, force: true });
   }
@@ -59,7 +58,7 @@ function rec(sequence, overrides = {}) {
 const STAGED = { observability: { stage: 'default' } };
 const OFF = { observability: { stage: 'off' } };
 
-describe('lifecycle — memoized recorder, interval/exit flush, health (DF2-FR05)', () => {
+describe('lifecycle — memoized recorder, exit flush, health (DF2-FR05)', () => {
   it('memoizes per project root — same root same instance, different root different', () => {
     const a = tmp();
     const b = tmp();
@@ -70,23 +69,7 @@ describe('lifecycle — memoized recorder, interval/exit flush, health (DF2-FR05
     expect(r3).not.toBe(r1);
   });
 
-  it('interval flush drains the queue into segments/active.jsonl', async () => {
-    vi.useFakeTimers();
-    const root = tmp();
-    const recorder = getRecorder({ projectRoot: root, config: STAGED });
-    startLifecycle({ projectRoot: root, config: STAGED, recorder });
-    expect(recorder.emit(rec(1))).toEqual({ status: 'accepted' });
-    const activePath = path.join(segmentsRoot(root), 'active.jsonl');
-    expect(fs.existsSync(activePath)).toBe(false);
-    await vi.advanceTimersByTimeAsync(30_000); // default interval
-    const inFlight = recorderHealth().in_flight;
-    if (inFlight) await inFlight; // real fs work outlives fake-timer microtask yield
-    const lines = fs.readFileSync(activePath, 'utf8').trim().split('\n');
-    expect(lines).toHaveLength(1);
-    expect(JSON.parse(lines[0]).semantic_name).toBe('execution.started');
-  });
-
-  it('exit flush honours the deadline — slow writer yields partial, never a hang', async () => {
+  it('exit drain honours the deadline — slow writer yields partial, never a hang', async () => {
     const root = tmp();
     const slowWriter = vi.fn(() => new Promise(() => {})); // never resolves
     const recorder = getRecorder({
@@ -94,56 +77,19 @@ describe('lifecycle — memoized recorder, interval/exit flush, health (DF2-FR05
       config: STAGED,
       recorderOpts: { writer: slowWriter },
     });
-    const lifecycle = startLifecycle({
-      projectRoot: root,
-      config: STAGED,
-      recorder,
-      flushIntervalMs: 600_000,
-      exitDeadlineMs: 50,
-    });
     recorder.emit(rec(1));
-    process.emit('beforeExit', 0); // simulate exit signal path
-    const t0 = Date.now();
-    await lifecycle.stop(); // awaits the in-flight exit flush
-    expect(Date.now() - t0).toBeLessThan(1000);
+    await flushAllRecorders({ deadlineMs: 50 });
     const h = recorderHealth();
     expect(h.last_flush.status).toBe('partial');
     expect(h.last_flush.reason).toBe('deadline');
     expect(slowWriter).toHaveBeenCalledTimes(1);
   });
 
-  it('registers crash capture at start with observability root + recorder ids; dispose on stop', async () => {
-    const root = tmp();
-    const dispose = vi.fn();
-    const capture = vi.fn(() => ({ ok: true, dispose }));
-    const lifecycle = startLifecycle({
-      projectRoot: root,
-      config: STAGED,
-      registerCrashCapture: capture,
-      flushIntervalMs: 600_000,
-    });
-    expect(capture).toHaveBeenCalledTimes(1);
-    const arg = capture.mock.calls[0][0];
-    expect(arg.root).toBe(observabilityRoot(root));
-    expect(typeof arg.bootId).toBe('string');
-    expect(arg.bootId.length).toBeGreaterThan(0);
-    expect(typeof arg.writerId).toBe('string');
-    await lifecycle.stop();
-    expect(dispose).toHaveBeenCalledTimes(1);
-  });
-
   it('stage off: emit drops stage-off, zero disk writes, health still counts', async () => {
     const root = tmp();
     const recorder = getRecorder({ projectRoot: root, config: OFF });
-    const lifecycle = startLifecycle({
-      projectRoot: root,
-      config: OFF,
-      recorder,
-      flushIntervalMs: 10,
-    });
     expect(recorder.emit(rec(1))).toEqual({ status: 'dropped', reason: 'stage-off' });
     await recorder.flush();
-    await lifecycle.stop();
     expect(fs.existsSync(observabilityRoot(root))).toBe(false); // no dirs, no files
     const h = recorderHealth();
     expect(h.stage).toBe('off');
@@ -158,7 +104,6 @@ describe('lifecycle — memoized recorder, interval/exit flush, health (DF2-FR05
       config: STAGED,
       recorderOpts: { queueSize: 2 },
     });
-    startLifecycle({ projectRoot: root, config: STAGED, recorder, flushIntervalMs: 600_000 });
     recorder.emit(rec(1));
     recorder.emit(rec(2));
     const evicted = recorder.emit(rec(3)); // queue bound 2 → oldest evicted
@@ -174,7 +119,6 @@ describe('lifecycle — memoized recorder, interval/exit flush, health (DF2-FR05
     expect(h.write_failures).toBe(0);
     expect(h.flushes).toBe(1);
     expect(h.last_flush.status).toBe('ok');
-    expect(h.running).toBe(true);
   });
 
   it('absent config → stage off, inert recorder, no throw', () => {
@@ -195,31 +139,10 @@ describe('lifecycle — memoized recorder, interval/exit flush, health (DF2-FR05
     expect(h.queue_depth).toBe(0);
   });
 
-  it('stop() clears timer + beforeExit + crash handlers — no leaked handles', async () => {
-    const root = tmp();
-    const beforeExitCount = process.listenerCount('beforeExit');
-    const uncaughtCount = process.listenerCount('uncaughtException');
-    const sigintCount = process.listenerCount('SIGINT');
-    const lifecycle = startLifecycle({ projectRoot: root, config: STAGED });
-    expect(process.listenerCount('beforeExit')).toBe(beforeExitCount + 1);
-    expect(process.listenerCount('uncaughtException')).toBe(uncaughtCount + 1);
-    expect(process.listenerCount('SIGINT')).toBe(sigintCount + 1);
-    await lifecycle.stop();
-    expect(process.listenerCount('beforeExit')).toBe(beforeExitCount);
-    expect(process.listenerCount('uncaughtException')).toBe(uncaughtCount);
-    expect(process.listenerCount('SIGINT')).toBe(sigintCount);
-    expect(recorderHealth().running).toBe(false);
-  });
-
-  it('resetForTests detaches lifecycle and clears memoized recorders', async () => {
+  it('resetForTests clears memoized recorders', () => {
     const root = tmp();
     const r1 = getRecorder({ projectRoot: root, config: STAGED });
-    const beforeExitCount = process.listenerCount('beforeExit');
-    const uncaughtCount = process.listenerCount('uncaughtException');
-    startLifecycle({ projectRoot: root, config: STAGED });
     resetForTests();
-    expect(process.listenerCount('beforeExit')).toBe(beforeExitCount);
-    expect(process.listenerCount('uncaughtException')).toBe(uncaughtCount);
     expect(getRecorder({ projectRoot: root, config: STAGED })).not.toBe(r1);
   });
 });
