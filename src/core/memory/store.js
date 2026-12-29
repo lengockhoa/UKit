@@ -59,9 +59,10 @@ function parsePreferenceText(text) {
   return [key, value];
 }
 
-function recordDecisionParts(text) {
+function recordDecisionParts(text, whatLength) {
   const raw = String(text ?? '');
-  const idx = raw.indexOf(' — ');
+  if (whatLength === raw.length) return { what: raw };
+  const idx = Number.isInteger(whatLength) && raw.startsWith(' — ', whatLength) ? whatLength : raw.indexOf(' — ');
   if (idx <= 0) return { what: raw };
   return { what: raw.slice(0, idx), why: raw.slice(idx + 3) };
 }
@@ -111,7 +112,7 @@ function recordsToMemoryItems(records, runtimePaths) {
       .map((r) => r.text);
     const decisions = scoped
       .filter((r) => r.type === 'derived_fact' && r.provenance === 'legacy:decisions')
-      .map((r) => ({ id: r.meta?.id ?? r.id, ...recordDecisionParts(r.text), when: r.created_at }));
+      .map((r) => ({ id: r.meta?.id ?? r.id, ...recordDecisionParts(r.text, r.meta?.whatLength), when: r.created_at }));
     const profileFacts = scoped
       .filter((r) => r.type === 'derived_fact' && r.provenance === 'legacy:project-profile')
       .map((r) => r.text);
@@ -503,7 +504,8 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
 export async function purgeLegacyMirror(projectRoot, record) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   const text = String(record?.text ?? '');
-  const sameDecision = (d) => d?.what === recordDecisionParts(text).what && (d?.why ?? undefined) === recordDecisionParts(text).why;
+  // Compare the joined form: `what` may hold the separator itself.
+  const sameDecision = (d) => (d?.why ? `${d.what} — ${d.why}` : d?.what) === text;
   const without = (list, gone) => (Array.isArray(list) ? list.filter((item) => !gone(item)) : list);
   const rewrite = async (filePath, edit) => {
     await withFileLock(filePath, async () => {

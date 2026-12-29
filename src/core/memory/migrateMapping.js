@@ -195,6 +195,8 @@ export function mapLegacySources(sources, {
       emit({
         type: 'derived_fact', scope: 'repo', text,
         confidence: 0.9, provenance: 'legacy:decisions', projectId: pid,
+        // Where `what` ends, when its own text holds the separator.
+        meta: what.includes(' — ') ? { whatLength: what.length } : {},
         createdAt: decision.when ?? createdAt,
       }, file, 'decisions');
     }
