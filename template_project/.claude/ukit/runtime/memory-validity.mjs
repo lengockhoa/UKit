@@ -90,22 +90,24 @@ export async function loadAnchors(root) {
   }
 }
 
-// Oldest entries go first, until both the entry cap and the byte limit hold.
-function trimAnchors(anchors) {
+// Oldest entries go first, until both the entry cap and the byte limit hold. The ones just
+// captured stay, whatever date a stored entry claims.
+function trimAnchors(anchors, keep) {
   const sizeOf = (k) => Buffer.byteLength(JSON.stringify({ [k]: anchors[k] }));
   const keys = Object.keys(anchors).sort((a, b) => (anchors[a]?.at ?? 0) - (anchors[b]?.at ?? 0));
   let bytes = keys.reduce((sum, k) => sum + sizeOf(k), 64);
   let count = keys.length;
   for (const k of keys) {
     if (count <= MAX_ENTRIES && bytes <= MAX_STORE_BYTES) break;
+    if (keep.has(k)) continue;
     bytes -= sizeOf(k);
     count -= 1;
     delete anchors[k];
   }
 }
 
-async function saveAnchors(root, store) {
-  trimAnchors(store.anchors);
+async function saveAnchors(root, store, keep) {
+  trimAnchors(store.anchors, keep);
   const file = storePath(root);
   await fsp.mkdir(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
@@ -114,15 +116,15 @@ async function saveAnchors(root, store) {
 }
 
 // Two writers (parallel sessions, parallel `memory v2 add`) must not overwrite
-// each other: re-read and merge under the lock. Returns false when not saved.
+// each other: re-read and merge under the lock. Returns the lock outcome.
 async function mergeAnchors(root, entries) {
   await fsp.mkdir(path.dirname(storePath(root)), { recursive: true });
   const outcome = await withAsyncLock(storePath(root), { deadlineMs: LOCK_WAIT_MS }, async () => {
     const store = await loadAnchors(root);
     Object.assign(store.anchors, entries);
-    await saveAnchors(root, store);
+    await saveAnchors(root, store, new Set(Object.keys(entries)));
   });
-  return outcome?.ok === true;
+  return outcome;
 }
 
 async function fileState(root, rel) {
@@ -262,6 +264,7 @@ export async function withValidity(root, docs, { capture = false } = {}) {
 }
 
 // Write-time / `ukit memory v2 confirm`: (re)anchor docs to the files' state now.
+// Returns how many were anchored, or null when another writer held the store.
 export async function captureAnchors(root, docs) {
   try {
     if (!root || process.env.UKIT_MEMORY_VALIDITY === '0') return 0;
@@ -277,7 +280,10 @@ export async function captureAnchors(root, docs) {
       captured[anchorKey(doc)] = built;
       n += 1;
     }
-    if (n && !(await mergeAnchors(root, captured))) return 0;
+    if (n) {
+      const outcome = await mergeAnchors(root, captured);
+      if (outcome?.ok !== true) return outcome?.reason === 'busy' ? null : 0;
+    }
     return n;
   } catch {
     return 0;

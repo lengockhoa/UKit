@@ -235,6 +235,9 @@ async function runMemoryV2(projectRoot, homeDir, args) {
       throw new Error(`Memory item not found: ${id}`);
     }
     const n = await captureAnchors(projectRoot, [doc]);
+    if (n === null) {
+      throw new Error(`The anchor store was busy, so ${id} was not re-anchored. Run the command again.`);
+    }
     console.log(n > 0
       ? `[UKit] confirmed ${id}: anchored to current source state.`
       : `[UKit] ${id} names no existing file; nothing to anchor.`);

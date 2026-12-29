@@ -41,4 +41,23 @@ describe('source anchors', () => {
     const [last] = await withValidity(root, [docs.at(-1)]);
     expect(last.validity).toBe('changed');
   });
+
+  it('keeps the new anchor in a full store whose entries are dated ahead', async () => {
+    const root = await project(['src/f0.js']);
+    const file = path.join(root, '.ukit/storage/memory/v2/anchors.json');
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    const at = Date.now() + 1e9;
+    const old = Array.from({ length: 2000 }, (_, i) => [`record:old${i}`, { at, commit: null, files: {} }]);
+    await fs.writeFile(file, JSON.stringify({ version: 1, anchors: Object.fromEntries(old) }));
+    expect(await captureAnchors(root, [doc(1, 'rule about src/f0.js')])).toBe(1);
+    expect(Object.keys((await loadAnchors(root)).anchors)).toContain(doc(1).id);
+  });
+
+  it('says the store was busy rather than that nothing was named', async () => {
+    const root = await project(['src/f0.js']);
+    const lock = path.join(root, '.ukit/storage/memory/v2/anchors.json.lock');
+    await fs.mkdir(lock, { recursive: true });
+    await fs.writeFile(path.join(lock, 'owner'), JSON.stringify({ pid: process.pid, token: 'other', ts: Date.now() }));
+    expect(await captureAnchors(root, [doc(1, 'rule about src/f0.js')])).toBe(null);
+  }, 20000);
 });
