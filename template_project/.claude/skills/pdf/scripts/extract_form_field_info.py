@@ -121,6 +121,23 @@ def get_field_info(reader: PdfReader):
                         "rect": rect,
                     })
 
+    # A checkbox shown in several places has one widget per place, all with the
+    # same on value. Without the radio flag that is one checkbox, not a choice.
+    for field_id, group in list(radio_fields_by_id.items()):
+        options = group["radio_options"]
+        if (len(options) > 1
+                and not int(fields[field_id].get("/Ff", 0)) & (1 << 15)
+                and len({option["value"] for option in options}) == 1):
+            del radio_fields_by_id[field_id]
+            field_info_by_id[field_id] = {
+                "field_id": field_id,
+                "type": "checkbox",
+                "checked_value": options[0]["value"],
+                "unchecked_value": "/Off",
+                "page": group["page"],
+                "rect": options[0]["rect"],
+            }
+
     # Some PDFs have form field definitions without corresponding annotations,
     # so we can't tell where they are. Ignore these fields for now.
     fields_with_location = []

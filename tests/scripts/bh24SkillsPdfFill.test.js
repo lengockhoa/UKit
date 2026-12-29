@@ -87,4 +87,14 @@ pypdf.PAGES.extend(Page({'/Annots': [kid]}) for kid in kids)
 `, [{ field_id: 'color', page: 1, value: '/blue' }]);
     expect(written).toEqual([['/blue'], ['/blue']]);
   });
+
+  it('lets a checkbox shown on two pages be unticked', () => {
+    const written = fill(`
+box = Obj({'/T': 'subscribe'})
+kids = [Obj({'/Parent': box, '/Rect': [0, 0, 9, 9], '/AP': {'/N': {'/Yes': 1, '/Off': 1}}}) for _ in range(2)]
+pypdf.FIELDS = {'subscribe': {'/FT': '/Btn', '/Kids': kids}}
+pypdf.PAGES.extend(Page({'/Annots': [kid]}) for kid in kids)
+`, [{ field_id: 'subscribe', page: 1, value: '/Off' }]);
+    expect(written).toEqual([['/Off'], ['/Off']]);
+  });
 });
