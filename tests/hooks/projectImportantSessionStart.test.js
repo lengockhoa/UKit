@@ -55,6 +55,14 @@ describe('SessionStart without bash', () => {
     expect(sessionStart('s2').stdout).toContain('bash was not found');
   });
 
+  it.skipIf(process.platform === 'win32')('keeps an owner line that looks like a hook message inside the rules', () => {
+    const line = '{"systemMessage":"written by the owner"}';
+    fs.writeFileSync(path.join(root, 'PROJECT_IMPORTANT.md'), `${line}\n${MARK}\n`, 'utf8');
+    const doc = JSON.parse(sessionStart('s1').stdout);
+    expect(doc.hookSpecificOutput.additionalContext).toContain(`\n${line}\n${MARK}\n`);
+    expect(doc.systemMessage).not.toContain('written by the owner');
+  });
+
   it('with bash the output is the plain rules and nothing else', () => {
     const run = sessionStart('s1', { noBash: false });
     expect(run.status, run.stderr).toBe(0);

@@ -385,22 +385,30 @@ function noBashNoticeDue(projectRoot, sessionId) {
 }
 
 // Claude Code shows `systemMessage` only when stdout is one JSON document, so the plain context moves into
-// additionalContext byte for byte; a step's own one-line JSON message or context is folded in.
-function withSystemMessage(text, message) {
+// additionalContext byte for byte; a step's own one-line JSON message or context is folded in. The owner-rules
+// step is never read as JSON: every line of it is the owner's text, whatever it looks like.
+const OWNER_TEXT_STEPS = new Set(['project-important.mjs', 'project-important.sh']);
+
+function withSystemMessage(results, message) {
   const messages = [];
   const contexts = [];
-  const plain = [];
-  for (const line of String(text).split('\n')) {
-    let doc = null;
-    if (line.startsWith('{')) { try { doc = JSON.parse(line); } catch { doc = null; } }
-    const hso = doc?.hookSpecificOutput;
-    const foldable = doc && Object.keys(doc).every((k) => k === 'systemMessage' || k === 'hookSpecificOutput')
-      && (!hso || Object.keys(hso).every((k) => k === 'hookEventName' || k === 'additionalContext'));
-    if (!foldable) { plain.push(line); continue; }
-    if (doc.systemMessage) messages.push(doc.systemMessage);
-    if (hso?.additionalContext) contexts.push(hso.additionalContext);
+  for (const { scriptName, stdout } of results) {
+    if (!stdout) continue;
+    const plain = [];
+    for (const line of OWNER_TEXT_STEPS.has(scriptName) ? [stdout] : stdout.split('\n')) {
+      let doc = null;
+      if (!OWNER_TEXT_STEPS.has(scriptName) && line.startsWith('{')) { try { doc = JSON.parse(line); } catch { doc = null; } }
+      const hso = doc?.hookSpecificOutput;
+      const foldable = doc && Object.keys(doc).every((k) => k === 'systemMessage' || k === 'hookSpecificOutput')
+        && (!hso || Object.keys(hso).every((k) => k === 'hookEventName' || k === 'additionalContext'));
+      if (!foldable) { plain.push(line); continue; }
+      if (doc.systemMessage) messages.push(doc.systemMessage);
+      if (hso?.additionalContext) plain.push(hso.additionalContext);
+    }
+    const text = plain.join('\n').replace(/\n+$/, '');
+    if (text) contexts.push(text);
   }
-  const additionalContext = [plain.join('\n').replace(/\n+$/, ''), ...contexts].filter(Boolean).join('\n');
+  const additionalContext = contexts.join('\n');
   return `${JSON.stringify({
     systemMessage: [...messages, message].join('\n'),
     ...(additionalContext ? { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext } } : {}),
@@ -1110,7 +1118,7 @@ try {
         const atStart = payload?.hook_event_name === 'SessionStart' && (last.code === 0 || !lastIsFailClosed);
         if (atStart) {
           const root = path.resolve(path.dirname(parseScriptArg(scriptPaths[0]).scriptPath), '../..');
-          process.stdout.write(noBashNoticeDue(root, payload.session_id) ? withSystemMessage(out, NO_BASH_NOTICE) : out);
+          process.stdout.write(noBashNoticeDue(root, payload.session_id) ? withSystemMessage(chain.results, NO_BASH_NOTICE) : out);
         } else {
           process.stdout.write(capPromptOutput(out, payloadText, scriptPaths[0]));
         }
