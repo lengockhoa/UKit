@@ -697,6 +697,16 @@ function linkedIgnored(root, specs) {
   }
   return files;
 }
+// `node_modules/<pkg>` folders below the root on the way up from `file`: Node takes them before the root one. A link counts by where it points.
+function addNearer(root, file, spec, found) {
+  const walk = (dir) => { for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) if (e.name !== 'node_modules') { if (e.isDirectory()) walk(`${dir}/${e.name}`); else found.add(`${dir}/${e.name}`); } };
+  for (let at = path.posix.dirname(file); at !== '.'; at = path.posix.dirname(at)) {
+    const dir = `${at}/node_modules/${packageNameOf(spec)}`;
+    const stat = fs.lstatSync(path.join(root, dir), { throwIfNoEntry: false });
+    if (stat?.isDirectory()) walk(dir);
+    else if (stat) found.add(`${dir}/package.json`).add(`${dir} -> ${toPosix(path.relative(root, realOf(path.join(root, dir))))}`);
+  }
+}
 /**
  * test -> digest of what it loads and git may report no change of: files of its import graph the index does not list
  * (git-ignored generated modules), ignored files of linked packages and, for Python and Rust whose imports are no file
@@ -711,7 +721,7 @@ function unlistedOf(root, graph, hasher, tests) {
     const files = new Set(ignored.filter((f) => langOf(f) === lang));
     const specs = new Set();
     for (const n of closure) {
-      for (const spec of graph.packages.get(n) ?? []) specs.add(spec);
+      for (const spec of graph.packages.get(n) ?? []) { specs.add(spec); if (!isBuiltin(spec)) addNearer(root, n, spec, files); }
       for (const f of [n, ...(graph.reader(n)?.reads ?? [])]) if (!graph.known.has(f)) files.add(f);
     }
     const names = [...specs].sort();

@@ -46,6 +46,17 @@ describe('UVE inputs git does not report', () => {
     expect(statuses(p, 'tests/e.test.js', () => p.write('packages/dep/build-out/index.js', 'module.exports = 7;\n'))).toEqual(['unaffected', 'required']);
   });
 
+  it('runs a test again after an ignored nearer node_modules folder takes over a package', () => {
+    const p = makeProject({
+      '.gitignore': 'node_modules/\n',
+      'node_modules/dep/index.js': 'module.exports = 5;\n',
+      'src/a.js': "module.exports = require('dep');\n",
+      'tests/e.test.js': "import '../src/a.js';\n",
+    });
+    made.push(p.root);
+    expect(statuses(p, 'tests/e.test.js', () => p.write('src/node_modules/dep/index.js', 'module.exports = 7;\n'))).toEqual(['unaffected', 'required']);
+  });
+
   it('never skips a test of a package linked from outside the project', () => {
     const outside = fs.mkdtempSync(path.join(process.env.UKIT_TEST_TMPDIR || os.tmpdir(), 'uve-dep-'));
     made.push(outside);
