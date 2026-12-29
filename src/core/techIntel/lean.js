@@ -12,7 +12,7 @@ import { runHookProcess } from '../../../template_project/.claude/ukit/runtime/h
 import { cleanText } from './evidence.js';
 import { checkTargetArg } from './policy.js';
 
-export const LEAN_VERSION = '1.0.1';
+export const LEAN_VERSION = '1.0.2';
 export const TRUSTED_DIRS = Object.freeze(['/usr/bin', '/bin', '/usr/sbin', '/opt/homebrew/bin', '/usr/local/bin', '/home/linuxbrew/.linuxbrew/bin']);
 
 const LIM = Object.freeze({
@@ -162,6 +162,16 @@ function sweepText(ctx, text, cite) {
   }
 }
 
+// Strings, regex literals and closed block comments are matched whole, so an opener written inside one is passed over.
+const LINE_TOKENS = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\/\*.*?\*\/|(?<=(?:^|[=(,:[!&|?{};])\s*)\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\\[])+\/|(\/\*|(?<=^|[\s;{}])\/\/)/g;
+
+// The code at `index` sits behind a comment opener on its own line (a minified line is only looked at nearby).
+function commentedOut(text, index) {
+  const before = text.slice(Math.max(0, index - 200), index);
+  const line = before.slice(before.lastIndexOf('\n') + 1);
+  return /^\s*\*(?!\/)/.test(line) || [...line.matchAll(LINE_TOKENS)].some((m) => m[1] !== undefined);
+}
+
 function exportsSummary(text, c) {
   const names = new Set();
   for (const m of text.matchAll(/\bexports\.([A-Za-z_$][\w$]*)\s*=/g)) names.add(m[1]);
@@ -173,8 +183,51 @@ function exportsSummary(text, c) {
     if (close === -1) { incomplete(c, 'a module.exports object has no end; its export names were not read', 'export'); break; }
     for (const k of text.slice(from, close).split(',')) { const n = /^\s*([A-Za-z_$][\w$]*)/.exec(k)?.[1]; if (n) names.add(n); }
   }
+  for (const m of text.matchAll(/\bexport\s*\{([^{}]*)\}/g)) {
+    for (const part of m[1].replace(/\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*/g, ' ').split(',')) {
+      const words = part.trim().split(/\s+/);
+      const n = words[1] === 'as' ? words[2] : words[0];
+      if (n !== 'default' && /^[A-Za-z_$][\w$]*$/.test(n ?? '')) names.add(n);
+    }
+  }
+  const reExports = [...text.matchAll(/\bmodule\.exports\s*=\s*require\s*\(|\bexport\s*\*\s*from\b/g)];
+  if (reExports.some((m) => !commentedOut(text, m.index))) incomplete(c, 'the main file re-exports another file; those names were not read', 'export');
   for (const m of text.matchAll(/\bexport\s+(?:default\s+)?(?:async\s+)?(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/g)) names.add(m[1]);
   return [...names];
+}
+
+// Every file string under the "." entry of `exports`: import and require builds both count, types do not.
+function exportTargets(value, out = [], depth = 0) {
+  if (typeof value === 'string') out.push(value);
+  else if (value && typeof value === 'object' && depth < 8) {
+    for (const [k, v] of Object.entries(value)) if (k !== 'types') exportTargets(v, out, depth + 1);
+  }
+  return out;
+}
+
+// The files a consumer gets for the package name, found the way Node finds them.
+function mainFiles(pkg, has, c) {
+  const clean = (p) => path.posix.normalize(p).replace(/^\.\//, '').replace(/\/$/, '');
+  const found = (p) => [p, `${p}.js`, `${p}.json`, `${p}.node`, path.posix.join(p, 'index.js')].find(has);
+  const missing = (p) => incomplete(c, `main file not found or not JavaScript: ${p}`, 'export');
+  if (pkg.exports !== undefined && pkg.exports !== null) {
+    const x = pkg.exports;
+    const subpaths = typeof x === 'object' && !Array.isArray(x) && Object.keys(x).some((k) => k.startsWith('.'));
+    const targets = exportTargets(subpaths ? x['.'] : x);
+    if (targets.length) {
+      // A source, style or unshipped build beside a readable one is not a gap; reading none of them is.
+      const files = targets.map(clean).filter((file) => JS_EXT.test(file) && has(file));
+      if (!files.length) missing(targets[0]);
+      return files;
+    }
+  }
+  const declared = typeof pkg.main === 'string' && pkg.main ? pkg.main : null;
+  const file = (declared && found(clean(declared))) || (has('index.js') ? 'index.js' : null);
+  if (declared && (!found(clean(declared)) || !JS_EXT.test(file))) missing(declared);
+  if (file && JS_EXT.test(file)) return [file];
+  // `exports` without "." and no main file to fall back to: say the names are unread.
+  if (!declared && pkg.exports !== undefined && pkg.exports !== null) incomplete(c, 'exports has no "." entry and there is no main file', 'export');
+  return [];
 }
 
 function finishJsSweeps(ctx, mainExports) {
@@ -302,13 +355,14 @@ async function reconEntries(ctx, entries, label) {
   for (const e of entries.slice(0, 40)) c.line('files', `${e.path} (${e.size})`);
 
   const pkgEntry = entries.find((e) => e.path === 'package.json');
-  let mainPath = null;
+  let mains = [];
   if (pkgEntry) {
     try {
       const pkg = JSON.parse((await pkgEntry.read(256 * 1024)).toString('utf8'));
       const deps = { ...pkg.dependencies, ...pkg.devDependencies };
       const electron = deps.electron ?? null;
-      mainPath = typeof pkg.main === 'string' ? pkg.main.replace(/^\.\//, '') : null;
+      const listed = new Set(entries.map((e) => e.path));
+      mains = mainFiles(pkg, (p) => listed.has(p), c);
       c.obs('observation', 'package', `${pkg.name ?? '?'}@${pkg.version ?? '?'} main=${pkg.main ?? '-'}${electron ? ` electron=${electron}` : ''}`, 'package.json');
       c.inventory.deps = Object.entries(pkg.dependencies ?? {}).map(([k, v]) => `${k}@${v}`);
       c.line('package', `name=${pkg.name} version=${pkg.version} main=${pkg.main}`);
@@ -316,7 +370,7 @@ async function reconEntries(ctx, entries, label) {
     } catch { incomplete(c, 'package.json unreadable or invalid JSON', 'dep', 'export'); }
   }
   // main (if any) first so exports are summarised even when budgets run out
-  const ordered = [...js].sort((a, b) => (a.path === mainPath ? -1 : b.path === mainPath ? 1 : 0));
+  const ordered = [...js].sort((a, b) => mains.includes(b.path) - mains.includes(a.path));
   let mainExports = null;
   try {
     for (const e of ordered) {
@@ -327,7 +381,7 @@ async function reconEntries(ctx, entries, label) {
       if (e.size > LIM.jsFileBytes) incomplete(c, `${e.path} truncated to ${LIM.jsFileBytes} bytes`, 'channel', 'export');
       const text = buf.toString('latin1');
       sweepText(ctx, text, e.path);
-      if (e.path === mainPath) mainExports = exportsSummary(text, c);
+      if (mains.includes(e.path)) mainExports = [...new Set([...(mainExports ?? []), ...exportsSummary(text, c)])];
     }
   } finally { finishJsSweeps(ctx, mainExports); }
   if (js.length === 0) c.unknown('no JS files found in target');

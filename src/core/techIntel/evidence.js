@@ -68,7 +68,8 @@ export function projectForModel(envelope, { section, claim } = {}) {
     if (claim) {
       const terms = String(claim).toLowerCase().split(/[^a-z0-9_]+/).filter((t) => t.length > 2);
       const hit = obs.filter((o) => terms.some((t) => JSON.stringify(o).toLowerCase().includes(t)));
-      if (hit.length) obs = hit;
+      // A note that a list is cut applies to every claim.
+      if (hit.length) obs = obs.filter((o) => o.kind === 'diff-cut' || hit.includes(o));
       lines.push(`claim ${safeText(claim, 300)}`);
     }
     lines.push(`observations (${obs.length}):`);
@@ -126,5 +127,9 @@ export function diffInventory(a, b) {
   const added = [...B].filter((x) => !A.has(x) && known(a, x)).sort();
   const removed = [...A].filter((x) => !B.has(x) && known(b, x)).sort();
   const cap = (arr) => arr.slice(0, 60);
-  return { added, removed, observations: [...cap(added).map((x) => ({ type: 'inference', kind: 'diff', change: 'added', item: x })), ...cap(removed).map((x) => ({ type: 'inference', kind: 'diff', change: 'removed', item: x }))] };
+  // a cut list must say so, and ahead of the items: the rendered text is cut from the end
+  const notes = [['added', added], ['removed', removed]]
+    .filter(([, arr]) => arr.length > 60)
+    .map(([change, arr]) => ({ type: 'inference', kind: 'diff-cut', text: `${change}: only 60 of ${arr.length} items are listed below; the list is not complete` }));
+  return { added, removed, observations: [...notes, ...cap(added).map((x) => ({ type: 'inference', kind: 'diff', change: 'added', item: x })), ...cap(removed).map((x) => ({ type: 'inference', kind: 'diff', change: 'removed', item: x }))] };
 }
