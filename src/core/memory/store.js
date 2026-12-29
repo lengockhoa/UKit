@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { buildRuntimePaths } from '../runtimePaths.js';
-import { readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
+import { copyFileRawExclusive, readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { runHygiene } from './hygiene.js';
 import { redactWritePayload } from './writeGuard.js';
@@ -194,6 +194,31 @@ async function readMemoryJson(filePath) {
     console.warn(`[UKit] Ignoring corrupt memory JSON file ${filePath}: ${error?.message ?? String(error)}`);
     return null;
   }
+}
+
+// For a file about to be rewritten: what cannot be read must not be replaced by an empty document.
+// Damaged JSON is first copied next to the file (named by its bytes, so one copy and one message per
+// damage); any other read failure, or a copy that fails, refuses the write by throwing.
+async function readForRewrite(filePath) {
+  let damage;
+  try {
+    const doc = await readJsonIfExists(filePath);
+    if (doc === null || (typeof doc === 'object' && !Array.isArray(doc))) return doc;
+    damage = 'not a JSON object';
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    damage = error.message;
+  }
+  const digest = crypto.createHash('sha1').update(await fs.readFile(filePath)).digest('hex').slice(0, 12);
+  const aside = `${filePath}.corrupt-${digest}`;
+  try {
+    await copyFileRawExclusive(filePath, aside);
+  } catch (error) {
+    if (error?.code !== 'EEXIST') throw error;
+    return null;
+  }
+  console.warn(`[UKit] Memory file ${filePath} could not be read (${damage}). Its content is kept in ${aside}; a new file is written in its place.`);
+  return null;
 }
 
 async function readDirectoryJsonItems(dirPath) {
@@ -391,6 +416,8 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
   const direct = records.find((r) => r.id === id);
   if (direct) {
     const archived = await archiveAll([direct]);
+    // The legacy project/user files hold the same text without the record id.
+    await purgeLegacyMirror(projectRoot, direct);
     return { removed: archived > 0 || direct.status === 'archived', type: 'record', path: null, ids: [direct.id] };
   }
   const separatorIndex = id.indexOf(':');
@@ -428,6 +455,38 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
   }
 
   return { removed: archived > 0 || legacyRemoved, type: baseDir ? type : null, path: null, ids: idsOf(matched) };
+}
+
+/** A forgotten or purged record's text must also leave the legacy project/user files that mirror it. */
+export async function purgeLegacyMirror(projectRoot, record) {
+  const runtimePaths = buildRuntimePaths(projectRoot);
+  const text = String(record?.text ?? '');
+  const sameDecision = (d) => d?.what === recordDecisionParts(text).what && (d?.why ?? undefined) === recordDecisionParts(text).why;
+  const without = (list, gone) => (Array.isArray(list) ? list.filter((item) => !gone(item)) : list);
+  const rewrite = async (filePath, edit) => {
+    await withFileLock(filePath, async () => {
+      const data = await readMemoryJson(filePath);
+      if (!data) return true;
+      const before = JSON.stringify(data);
+      edit(data);
+      if (JSON.stringify(data) !== before) await writeJson(filePath, data);
+      return true;
+    });
+  };
+
+  if (record?.project_id) {
+    await rewrite(projectMemoryPath(runtimePaths, record.project_id), (memory) => {
+      memory.conventions = without(memory.conventions, (c) => c === text);
+      memory.patternCandidates = without(memory.patternCandidates, (c) => c?.text === text);
+      memory.decisions = without(memory.decisions, sameDecision);
+    });
+  }
+  // user.json mirrors user rules only: the owner's identical rule there outlives a project record.
+  if (record?.scope === 'user') {
+    await rewrite(runtimePaths.userMemoryPath, (memory) => {
+      memory.rules = without(memory.rules, (r) => r === text);
+    });
+  }
 }
 
 export async function forgetMemoryItem(projectRoot, memoryId, { homeDir } = {}) {
@@ -519,7 +578,7 @@ async function appendSessionArchive(runtimePaths, projectId, archivedSessions, m
     ? Math.max(1, Math.floor(maxArchivedSessions))
     : DEFAULT_MAX_ARCHIVED_SESSIONS;
   const archivePath = path.join(runtimePaths.projectsDir, `${sanitizeProjectId(projectId)}.archive.json`);
-  const existing = (await readMemoryJson(archivePath)) ?? { sessions: [] };
+  const existing = (await readForRewrite(archivePath)) ?? { sessions: [] };
   const sessions = Array.isArray(existing.sessions) ? existing.sessions : [];
 
   // The cap must drop the OLDEST sessions, not simply the earliest-written ones: appending
@@ -569,7 +628,7 @@ async function persistProjectMemoryWithHygiene(projectRoot, runtimePaths, projec
 async function mutateProjectMemory(projectRoot, runtimePaths, projectId, mutate) {
   const filePath = projectMemoryPath(runtimePaths, projectId);
   const outcome = await withFileLock(filePath, async () => {
-    const existing = await readMemoryJson(filePath);
+    const existing = await readForRewrite(filePath);
     const memory = { id: projectId, conventions: [], patternCandidates: [], ...existing };
     const mutation = await mutate(memory);
     const skip = mutation?.skip === true;
@@ -702,6 +761,10 @@ async function resolvePatternCandidateV2(projectRoot, projectId, candidateId, de
   ) && (record.meta?.id === candidateId || record.id === candidateId));
   if (!target) {
     throw new Error(`Pattern candidate not found: ${candidateId}`);
+  }
+  // "Approved" on a forgotten record would report a rule that stays archived and is never recalled.
+  if (decision === 'approve' && target.status === 'archived' && target.reason === 'forgotten') {
+    throw new Error(`Pattern candidate ${candidateId} was forgotten — propose the text again to approve it.`);
   }
 
   let updated;

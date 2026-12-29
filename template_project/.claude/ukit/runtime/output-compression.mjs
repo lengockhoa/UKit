@@ -148,7 +148,28 @@ const GENERIC_ANCHOR_PATTERNS = [
   /^\s*FAIL(?:ED)?\s+/i,
   /^\s*AssertionError:/i,
 ];
+// Run totals that carry no `Tests:` label or `=` rule; without them a summary shows no verdict.
+const RUN_TOTAL_PATTERNS = [
+  /^\s*\d+ (?:passed|failed|skipped|deselected|xfailed|xpassed|errors?|warnings?)\b.* in [\d.]+s\b/i, // pytest -q
+  /^\s*(?:Ran \d+ tests? in |OK(?: \([^)]*\))?$|FAILED \()/, // python unittest
+  /^\s*(?:ok|FAIL)\s+\S+\s+(?:\(cached\)|[\d.]+s\b)/, // go test
+  /^\s*(?:ℹ|#) (?:tests|pass|fail) \d+\s*$/, // node:test
+  /^\s*\d+ (?:passing|failing|pending)\b/, // mocha
+  /^\s*test result: /, // cargo
+  /^\s*Found \d+ errors?\b/, // tsc
+  /^\s*(?:Test Suites|Tests):\s+\d.*\btotal\b/, // jest
+  /^\s*(?:Test Files|Tests)\s+\d+ (?:passed|failed|skipped|todo)\b/, // vitest
+  /^\s*(?:Passed|Failed)!\s+-\s+Failed:\s*\d/, // dotnet test
+  /^\s*(?:Total tests|Passed|Failed|Skipped): \d+\s*$/, // dotnet vstest logger
+  /^\s*(?:\[\w+\]\s*)?BUILD (?:SUCCESS(?:FUL)?|FAIL(?:ED|URE))\b/, // gradle, maven
+  /^\s*\d+ tests? completed, \d+ failed/, // gradle
+  /^\s*(?:\[\w+\]\s*)?Tests run: \d+, Failures: \d+, Errors: \d+, Skipped: \d+\s*$/, // maven totals, not per class
+  /^\s*(?:FAILURES!|ERRORS!|Tests: \d+, Assertions: \d+)/, // phpunit
+  /^\s*\d+ examples?, \d+ failures?\b/, // rspec
+  /^\s*npm (?:notice|warn) (?:total files|package size|unpacked size):/, // npm pack, npm publish
+];
 const GENERIC_TAIL_PATTERNS = [
+  ...RUN_TOTAL_PATTERNS,
   /^\s*(Test Files|Tests|Duration|Start at)\b/i,
   /^\s*=+ .* in [0-9.]+s =+\s*$/i,
   /^\s*short test summary info\b/i,
@@ -597,6 +618,42 @@ export async function maybeSweepTeeCache(dir, {
   return sweepTeeCache(dir, { ...options, random });
 }
 
+// The same summary can stand for different raw output (the difference was in a dropped line),
+// and the summary text names the log, so one log serves several such runs: the newest run goes on
+// top and earlier ones stay below, because earlier messages still cite this log. A full log takes
+// no new run (that would push a cited one out); the caller then starts a log under a new name.
+// The number of logs is bounded by the tee sweep.
+const TEE_EARLIER_RUN_MARK = '\n===== earlier run with the same summary =====\n';
+const TEE_MAX_RUNS_PER_LOG = 5;
+// Short: the history lock still has to be waited for inside the same hook deadline.
+const TEE_LOCK_MAX_WAIT_MS = 2000;
+
+// Parallel hooks write the same log: the merge is locked and replaces the file in one step, so
+// no run is dropped and no reader sees half a log. Returns the stored size, 0 when not stored.
+async function addRunToTeeLog(absolutePath, rawText) {
+  const tempPath = `${absolutePath}.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`;
+  try {
+    return await withFileLock(absolutePath, async () => {
+      let earlier = [];
+      try {
+        earlier = (await fs.readFile(absolutePath, 'utf8'))
+          .split(TEE_EARLIER_RUN_MARK)
+          .filter((run) => run !== rawText);
+      } catch (error) {
+        if (error?.code !== 'ENOENT') throw error;
+      }
+      if (earlier.length >= TEE_MAX_RUNS_PER_LOG) return 0;
+      const stored = [rawText, ...earlier].join(TEE_EARLIER_RUN_MARK);
+      await fs.writeFile(tempPath, stored, 'utf8');
+      await fs.rename(tempPath, absolutePath);
+      return Buffer.byteLength(stored, 'utf8');
+    }, { maxWaitMs: TEE_LOCK_MAX_WAIT_MS }) ?? 0;
+  } catch {
+    await fs.rm(tempPath, { force: true }).catch(() => {});
+    return 0;
+  }
+}
+
 async function persistRawOutput(projectRoot, {
   command = '',
   summary = '',
@@ -604,6 +661,7 @@ async function persistRawOutput(projectRoot, {
   stdout = '',
   stderr = '',
   exitCode = null,
+  refusedPath = '',
 } = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   const teeCacheDir = runtimePaths.teeCacheDir ?? path.join(runtimePaths.cacheRoot, 'tee');
@@ -618,7 +676,9 @@ async function persistRawOutput(projectRoot, {
       .update(String(stderr ?? ''))
       .digest('hex'),
   });
-  const absolutePath = path.join(teeCacheDir, fileName);
+  let absolutePath = path.join(teeCacheDir, fileName);
+  // A log that just refused this run (locked or full) is not waited for a second time.
+  if (refusedPath === absolutePath) absolutePath = absolutePath.replace(/\.log$/, '-2.log');
   const rawOutputText = buildRawOutputText({
     command,
     stdout,
@@ -626,10 +686,10 @@ async function persistRawOutput(projectRoot, {
     exitCode,
   });
 
-  try {
-    await fs.mkdir(teeCacheDir, { recursive: true });
-    await fs.writeFile(absolutePath, rawOutputText, 'utf8');
-  } catch {
+  await fs.mkdir(teeCacheDir, { recursive: true }).catch(() => {});
+  // Adds rather than overwrites: a log under this name may already hold later runs.
+  const storedBytes = await addRunToTeeLog(absolutePath, rawOutputText);
+  if (!storedBytes) {
     // TASK-003 / FR-006: an unwritable tee dir (EACCES, ENOSPC, EEXIST on a
     // non-dir, …) must degrade to "no raw file" — never reject the caller's
     // compression result.
@@ -643,7 +703,7 @@ async function persistRawOutput(projectRoot, {
   return {
     rawSaved: true,
     rawPath: normalizeRuntimeRelativePath(path.relative(projectRoot, absolutePath)),
-    rawBytes: Buffer.byteLength(rawOutputText, 'utf8'),
+    rawBytes: storedBytes,
   };
 }
 
@@ -1212,9 +1272,109 @@ function selectCandidateLines(lines, profile = null) {
   const failureFirst = [...failures, ...anchors];
 
   return {
-    anchorLines: uniqueLines([...failureFirst, ...tail]).slice(0, 6),
+    // Six anchors are guaranteed; run totals are kept even when failures fill all six.
+    anchorLines: uniqueLines([
+      ...uniqueLines([...failureFirst, ...tail]).slice(0, 6),
+      // Read from the raw lines: a total that also looks "important" never reaches `tail`.
+      ...lines.map((line) => String(line ?? '').trim())
+        .filter((line) => matchesAnyPattern(line.replace(/^stderr:\s*/, ''), RUN_TOTAL_PATTERNS)).slice(-6),
+    ]),
     candidateLines: uniqueLines([...important, ...tail, ...fallback]),
   };
+}
+
+// One failing test per line, as each runner writes it; group 1 is the test's name.
+const FAILED_TEST_PATTERNS = [
+  /^not ok \d+ (?:- )?(?!.*# (?:TODO|SKIP)\b)(.+)$/i, // TAP (node --test)
+  /^✖ (.+?) \([\d.]+m?s\)$/, // node --test spec
+  /^[✕×✗] (.+?)(?: \(?[\d.]+ ?m?s\)?)?$/, // jest, vitest
+  /^FAIL\s+\S+ > (.+)$/, // vitest
+  /^test (\S+) \.\.\. FAILED$/, // cargo
+  /^--- FAIL: (\S+)/, // go
+  // pytest; a parameter id in brackets may hold spaces.
+  /^FAILED ([^\s[]+::[^\s[]+(?:\[.*?\](?= - |$))?)/,
+  /^(?:FAIL|ERROR): (\S+ \(\S+\))/, // unittest
+  // No `[` inside the duration: every ` [` of a long line would rescan the rest of it.
+  /^Failed (\S.*?) \[[^[\]]*\d ?m?s\]$/, // dotnet test
+  /^\[ERROR\]\s+(\S+(?: \S+)?)\s+Time elapsed: .*<<< (?:FAILURE|ERROR)!/, // maven
+  /^rspec \S+ # (.+)$/,
+];
+// Shapes that ordinary output shares (a status bullet, a numbered list, `a > b FAILED`) name a
+// test only when the output also carries what their runner prints around them.
+const GATED_FAILED_TEST_PATTERNS = [
+  // jest; `●` also marks systemd units and the `next build` legend.
+  { gate: /^(?:Test Suites:|Tests:|FAIL\s+\S+\.\w)/, pattern: /^● (?!Console$)(.+)$/ },
+  // mocha, phpunit, rspec, jasmine: only a run that totals its failures.
+  { gate: /^(?:\d+ failing\b|There (?:was|were) \d+ (?:failure|error)|\d+ (?:examples?|specs?), [1-9]\d* failures?\b)/, pattern: /^\d+\) (.+)$/ },
+  { gate: /^\d+ tests? completed, \d+ failed/, pattern: /^(\S+ > .+?) FAILED$/ }, // gradle
+];
+const MAX_FAILED_TEST_NAMES = 40;
+const MAX_FAILED_TEST_CHARS = 3000;
+
+function collectFailedTestNames(lines) {
+  const texts = lines.map((line) => String(line ?? '').replace(/^stderr:\s*/, '').trim());
+  const patterns = [
+    ...FAILED_TEST_PATTERNS,
+    ...GATED_FAILED_TEST_PATTERNS.filter(({ gate }) => texts.some((text) => gate.test(text))).map(({ pattern }) => pattern),
+  ];
+  const names = new Set();
+  for (const text of texts) {
+    for (const pattern of patterns) {
+      const name = pattern.exec(text)?.[1]?.trim();
+      if (!name) continue;
+      if (!/^\d+ problems?\b/.test(name)) names.add(name);
+      break;
+    }
+  }
+  // Some runners print a failure twice, once bare and once behind its suite; count it once.
+  const qualified = new Set([...names].map((name) => / [›>] ([^›>]+)$/.exec(name)?.[1]).filter(Boolean));
+  return [...names].filter((name) => !qualified.has(name));
+}
+
+function mentionsName(text, name) {
+  for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1)) {
+    if (!/\w/.test(text[at + name.length] ?? '')) return true;
+  }
+  return false;
+}
+
+// Appended after the line and token limits: which tests failed is what the next step needs.
+function appendFailedTestNames(summary, lines) {
+  const missing = collectFailedTestNames(lines).filter((name) => !mentionsName(summary, name));
+  if (missing.length === 0) return summary;
+  const shown = [];
+  let chars = 0;
+  for (const name of missing.slice(0, MAX_FAILED_TEST_NAMES)) {
+    const line = `- Failed test: ${name.slice(0, 200)}`;
+    chars += line.length;
+    if (chars > MAX_FAILED_TEST_CHARS) break;
+    shown.push(line);
+  }
+  const more = missing.length - shown.length;
+  return [summary, ...shown, ...(more > 0 ? [`- +${more} more failed tests`] : [])].join('\n');
+}
+
+const GIT_STAT_TOTAL = /^\d+ files? changed\b/;
+const MAX_GIT_STAT_TOTALS = 40;
+
+// Every `N files changed` line, tagged with its commit; appended after the limits like test names.
+function appendGitStatTotals(summary, command, lines) {
+  if (!/\bgit\b/.test(command)) return summary;
+  let commit = '';
+  const totals = [];
+  for (const line of lines) {
+    const text = String(line ?? '').replace(/^stderr:\s*/, '');
+    // Commit messages are indented, so only git's own header lines start at column 0.
+    commit = /^(?:commit )?([0-9a-f]{7,40})\b/.exec(text)?.[1].slice(0, 9) ?? commit;
+    const total = text.trim();
+    if (GIT_STAT_TOTAL.test(total)) totals.push({ commit, total });
+  }
+  const missing = totals
+    .map(({ commit: id, total }) => (id ? `- ${id}: ${total}` : `- ${total}`))
+    .filter((row, i) => totals[i].commit ? !summary.includes(row) : !summary.includes(totals[i].total));
+  if (missing.length === 0) return summary;
+  const more = missing.length - MAX_GIT_STAT_TOTALS;
+  return [summary, ...missing.slice(0, MAX_GIT_STAT_TOTALS), ...(more > 0 ? [`- +${more} more commit totals`] : [])].join('\n');
 }
 
 export function compressToolOutput({
@@ -1270,6 +1430,9 @@ export function compressToolOutput({
       }).join('\n').trim();
     }
   }
+
+  summary = appendFailedTestNames(summary, allLines);
+  summary = appendGitStatTotals(summary, commandText, allLines);
 
   const tokensBefore = estimateTokenCount(rawText);
   const tokensAfter = estimateTokenCount(summary);
@@ -1377,6 +1540,8 @@ function normalizeOutputHistoryEntry(entry) {
 function buildOutputHistoryDedupeKey(entry) {
   return [
     String(entry?.command ?? '').trim(),
+    // Reinjection shows a session only its own rows, so another session's run never replaces one.
+    String(entry?.sessionId ?? ''),
     // Only the tee path may differ: a different FAIL line or test count is a different result.
     String(entry?.summary ?? '').split(/\r?\n/).map((line) => line.trim())
       .filter((line) => line && !/^- (?:Full output|Tee log):\s+/i.test(line))
@@ -1426,6 +1591,16 @@ export async function appendOutputHistory(projectRoot, entry) {
 // would replace fresh output with a pointer to nothing.
 function teeLogAvailable(projectRoot, rawPath) {
   return !rawPath || fsSync.existsSync(path.resolve(projectRoot, rawPath));
+}
+
+function teeLogHolds(projectRoot, rawPath, rawText) {
+  if (!rawPath) return true;
+  try {
+    const stored = fsSync.readFileSync(path.resolve(projectRoot, rawPath), 'utf8');
+    return stored === rawText || stored.startsWith(`${rawText}${TEE_EARLIER_RUN_MARK}`);
+  } catch {
+    return false;
+  }
 }
 
 // Reusable only when the stored summary is exactly what this run would print: the fresh summary,
@@ -1492,6 +1667,37 @@ function segmentWords(segment) {
   return words;
 }
 
+// Options whose value is the next word: a `-p` or `-c` there is text to search for, not a flag.
+const GIT_LOG_VALUE_OPTIONS = new Set([
+  '-n', '--max-count', '--skip', '--grep', '--author', '--committer', '--since', '--until',
+  '--after', '--before', '--date', '-S', '-G', '-O', '--output',
+]);
+
+// Does this git subcommand print patch text? `-s`/`--no-patch` turns it off until a later `-p`;
+// `-c`, `--cc`, `-L` and `--remerge-diff` only print one when no listing format replaces it.
+function gitPrintsPatch(sub, args) {
+  if (sub === 'format-patch') return args.includes('--stdout');
+  if (!(sub === 'log' || sub === 'whatchanged' || sub === 'reflog' || (sub === 'stash' && args[0] === 'list'))) return false;
+  let asked = false;
+  let implied = false;
+  let quiet = false;
+  let listing = false;
+  for (let i = 0; i < args.length && args[i] !== '--'; i += 1) {
+    const word = args[i];
+    if (GIT_LOG_VALUE_OPTIONS.has(word)) i += 1;
+    // These replace the patch whatever else is asked.
+    else if (word === '--name-only' || word === '--name-status') return false;
+    else if (word === '-s' || word === '--no-patch') { quiet = true; asked = false; }
+    // Short flags cluster: `-pU1`, `-up`.
+    else if (word === '--patch' || /^(?:-[pu]|-U\d|--unified(?:$|=)|--patch-with|--binary$)/.test(word)) { asked = true; quiet = false; }
+    else if (/^(?:-c$|--cc$|--remerge-diff$|-L)/.test(word)) {
+      implied = true;
+      if (word === '-L') i += 1;
+    } else if (/^--(?:stat|numstat|shortstat|summary|dirstat|raw)\b/.test(word)) listing = true;
+  }
+  return asked || (implied && !quiet && !listing);
+}
+
 export function isVerbatimOutputCommand(command) {
   const { segments, ops } = splitShellCommand(command);
   // Group pipe stages into pipelines; drop `cd …` navigation pipelines.
@@ -1523,7 +1729,11 @@ export function isVerbatimOutputCommand(command) {
     const sub = rest[at];
     const listingOnly = first.some((w) => /^--(stat|numstat|shortstat|name-only|name-status)\b/.test(w));
     if (VERBATIM_GIT_SUBCOMMANDS.has(sub) && !listingOnly) return true;
-    if (sub === 'log' && first.some((w) => w === '-p' || w === '--patch')) return true;
+    // Quoted values stay one word, so `--grep "fix -p"` is not read as a flag.
+    const words = pipeline[0].match(/(?:[^\s"']+|"(?:\\.|[^"\\])*"|'[^']*')+/g) ?? [];
+    // The shell removes quotes around a whole word: `"-p"` is the flag -p.
+    const args = words.slice(words.indexOf(sub) + 1).map((w) => w.replace(/^(["'])(.*)\1$/, '$2'));
+    if (gitPrintsPatch(sub, args)) return true;
   }
   if (pipeline.length > 1) {
     const last = segmentWords(pipeline[pipeline.length - 1]);
@@ -1666,7 +1876,8 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
 
   // 3.5.11: content reads, bounded pipelines and chained commands pass through raw.
   // 3.5.14 (#11): count-ranked tables pass through raw (their order is the content).
-  if (isVerbatimOutputCommand(command) || isPassThroughOutput(stdout)) {
+  // A patch is exact text whatever printed it (`gh pr diff`, `git stash show -p`).
+  if (isVerbatimOutputCommand(command) || isPassThroughOutput(stdout) || stripAnsi(stdout).startsWith('diff --git ')) {
     return '';
   }
 
@@ -1681,13 +1892,15 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
 
   if (config?.tokenPipeline?.promptCache) {
     const cached = await readPromptCacheEntry(projectRoot, requestKey, { touch: true });
-    if (cached?.content && teeLogAvailable(projectRoot, cached.metadata?.rawPath)) {
+    if (cached?.content && teeLogHolds(projectRoot, cached.metadata?.rawPath,
+      buildRawOutputText({ command, stdout, stderr, exitCode }))) {
       const cachedCommand = String(cached.metadata?.command ?? command ?? '').trim();
       const cachedDisplayCommand = shortenProjectRootSegments(cachedCommand, projectRoot).trim() || cachedCommand;
       const cachedProfile = typeof cached.metadata?.profile === 'string' && cached.metadata.profile.trim()
         ? cached.metadata.profile.trim()
         : (detectOutputProfile(cachedDisplayCommand)?.id ?? 'generic');
       await appendOutputHistory(projectRoot, {
+        sessionId: sessionConfig.sessionId,
         timestamp: Date.now(),
         command: cachedCommand,
         profile: cachedProfile,
@@ -1734,8 +1947,18 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
   });
 
   const historyMatch = await findOutputHistoryEntry(projectRoot, result.command, result.summary, result.tokensBefore);
-  if (historyMatch?.summary) {
+  const logText = buildRawOutputText({ command, stdout, stderr, exitCode });
+  let reusable = Boolean(historyMatch?.summary);
+  let loggedBytes = historyMatch?.rawBytes;
+  let refusedPath = '';
+  if (reusable && !teeLogHolds(projectRoot, historyMatch.rawPath, logText)) {
+    loggedBytes = await addRunToTeeLog(path.resolve(projectRoot, historyMatch.rawPath), logText);
+    reusable = loggedBytes > 0;
+    if (!reusable) refusedPath = path.resolve(projectRoot, historyMatch.rawPath);
+  }
+  if (reusable) {
     await appendOutputHistory(projectRoot, {
+      sessionId: sessionConfig.sessionId,
       timestamp: Date.now(),
       command: historyMatch.command,
       profile: historyMatch.profile,
@@ -1746,7 +1969,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
       exitCode,
       rawSaved: historyMatch.rawSaved,
       rawPath: historyMatch.rawPath,
-      rawBytes: historyMatch.rawBytes,
+      rawBytes: loggedBytes,
       recoveryReason: historyMatch.recoveryReason,
       truncated: historyMatch.truncated,
     });
@@ -1778,6 +2001,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
         stdout,
         stderr,
         exitCode,
+        refusedPath,
       })),
       recoveryReason,
     };
@@ -1791,6 +2015,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
     }
   }
   await appendOutputHistory(projectRoot, {
+    sessionId: sessionConfig.sessionId,
     timestamp: Date.now(),
     command: result.command,
     profile: result.profile,

@@ -9,7 +9,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { copyFileRawExclusive, readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
-import { normalizeRecord } from './records.js';
+import { normalizeRecord, RECORD_REASONS, RECORD_SCOPES, RECORD_STATUSES, SCHEMA_VERSION_RECORD } from './records.js';
 import { emitMemoryWrite } from './memoryEmit.js';
 
 const SCHEMA_VERSION = 2;
@@ -72,12 +72,51 @@ export async function readRecordStore(recordsPath) {
   return { records, invalidSkipped, state: records.length > 0 ? 'ok' : 'empty', generation, tombstones };
 }
 
+const RECORD_KEYS = new Set(['id', 'type', 'scope', 'text', 'provenance', 'source_fingerprint', 'confidence',
+  'created_by', 'created_at', 'valid_until', 'status', 'project_id', 'meta', 'schema_version', 'evidence',
+  'valid_from', 'revision', 'supersedes', 'superseded_by', 'trust_tier', 'reason']);
+
+/** A record this build reads only in part: a newer UKit sharing the store may have written it. */
+function isForeign(raw) {
+  const unknown = (value, known) => typeof value === 'string' && !known.includes(value);
+  return Object.keys(raw).some((key) => !RECORD_KEYS.has(key))
+    || raw.schema_version > SCHEMA_VERSION_RECORD
+    || unknown(raw.status, RECORD_STATUSES)
+    || unknown(raw.scope, RECORD_SCOPES)
+    || unknown(raw.reason, RECORD_REASONS);
+}
+
+/**
+ * The records to persist. What was read only in part keeps its bytes on disk, apart from the fields
+ * this write really changed; what could not be read at all stays unless it was tombstoned.
+ */
+function keepForeign(records, priorRaw, tombstones) {
+  const raws = new Map();
+  for (const raw of priorRaw) {
+    if (raw && typeof raw === 'object' && typeof raw.id === 'string') raws.set(raw.id, raw);
+  }
+  const written = records.map((next) => {
+    const raw = raws.get(next.id);
+    raws.delete(next.id);
+    if (!raw || !isForeign(raw)) return next;
+    const read = normalizeRecord(raw);
+    if (!read) return next;
+    const changed = Object.keys(next).filter((key) => JSON.stringify(next[key]) !== JSON.stringify(read[key]));
+    // status and reason only mean something together.
+    if (changed.includes('status') || changed.includes('reason')) changed.push('status', 'reason');
+    return { ...raw, ...Object.fromEntries(changed.map((key) => [key, next[key]])) };
+  });
+  const unread = [...raws.values()].filter((raw) => !normalizeRecord(raw) && !isTombstoned({ tombstones }, { id: raw.id }));
+  return [...written, ...unread];
+}
+
 /**
  * writeRecordStore(recordsPath, records, {generation?, tombstones?,
  * telemetry?}) → {generation, recordCount} of the persisted doc.
  * `telemetry` = {projectRoot, config, op} → one metadata-only memory.write
  * record after the rename lands (DF2-FR08); absent → no emit.
- * Atomic write; drops unrecoverable entries.
+ * Atomic write. New entries this build cannot read are dropped; ones already on disk are kept
+ * (see keepForeign), as are unknown top-level fields.
  *
  * Generation is strictly monotonic (SPEC §5 FR-005): the persisted value is
  * `max(supplied, on-disk prior) + 1`, so a caller that passes a stale or
@@ -95,11 +134,14 @@ export async function writeRecordStore(recordsPath, records, { generation, tombs
   const baseTombstones = tombstones === undefined ? prior.tombstones : tombstones;
   const nextTombstones = (Array.isArray(baseTombstones) ? baseTombstones : []).slice(-TOMBSTONE_MAX);
   const nextGeneration = baseGeneration + 1;
+  const priorDoc = prior.state === 'ok' || prior.state === 'empty'
+    ? await readJsonIfExists(recordsPath).catch(() => null) : null;
   await writeJson(recordsPath, {
+    ...priorDoc,
     schemaVersion: SCHEMA_VERSION,
     generation: nextGeneration,
     tombstones: nextTombstones,
-    records: normalized,
+    records: keepForeign(normalized, Array.isArray(priorDoc?.records) ? priorDoc.records : [], nextTombstones),
   }, { fsync: true });
   // TASK-007 (DF2-FR08): one memory.write record per persisted doc write,
   // emitted only after the tmp+rename lands. Metadata-only (op, counts,
