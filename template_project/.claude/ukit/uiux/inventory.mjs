@@ -19,12 +19,16 @@ const uniq = (a) => [...new Set(a)];
 const norm = (n) => n.replace(/[-_]/g, '').toLowerCase();
 const pascal = (n) => n.replace(/(^|[-_ ]+)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
 // Drop comments (strings are kept) so a documented entry still starts with its key.
-const LITERALS = /('(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+const LITERALS = /(\\.|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
 const stripComments = (s) => s.replace(LITERALS, (_, str) => str ?? ' ');
 // Strings are emptied too where brackets are counted: a `')'` literal type is not one.
-const blankLiterals = (s) => s.replace(LITERALS, (_, str) => (str ? "''" : ' '));
-const keysOfObj = (body) => { const out = []; let depth = 0; let cur = ''; for (const ch of stripComments(body)) { if ('{[('.includes(ch)) depth++; else if ('}])'.includes(ch)) depth--; if (depth === 0 && ch === ',') { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out.map((x) => /^\s*['"]?([A-Za-z_$][\w$]*)['"]?\s*[?:=,}]?/.exec(x)?.[1]).filter(Boolean); };
-const balanced = (src, i, open = '{', close = '}') => { let d = 0; for (let j = i; j < src.length; j++) { if (src[j] === open) d++; else if (src[j] === close && --d === 0) return src.slice(i + 1, j); } return ''; };
+const blankLiterals = (s) => s.replace(LITERALS, (_, str) => (!str ? ' ' : str[0] === '\\' ? str : "''"));
+// Same length as the input, so positions line up: brackets inside strings, comments and escapes disappear.
+const maskLiterals = (s) => s.replace(LITERALS, (m, str) => (!str ? ' '.repeat(m.length) : str[0] === '\\' ? '  ' : str[0] + ' '.repeat(m.length - 2) + str[0]));
+const keysOfObj = (body) => { const out = []; let depth = 0; let cur = ''; const text = stripComments(body); const code = maskLiterals(text); for (let k = 0; k < text.length; k++) { if ('{[('.includes(code[k])) depth++; else if ('}])'.includes(code[k])) depth--; if (depth === 0 && code[k] === ',') { out.push(cur); cur = ''; } else cur += text[k]; } out.push(cur); return out.map((x) => /^\s*['"]?([A-Za-z_$][\w$]*)['"]?\s*[?:=,}]?/.exec(x)?.[1]).filter(Boolean); };
+const closingAt = (s, open, close) => { let d = 0; for (let j = 0; j < s.length; j++) { if (s[j] === open) d++; else if (s[j] === close && --d === 0) return j; } return -1; };
+// Text between the bracket at `i` and its partner. The raw scan is the fallback for a lone quote that masks the partner.
+const balanced = (src, i, open = '{', close = '}') => { const rest = src.slice(i); let end = closingAt(maskLiterals(rest), open, close); if (end < 0) end = closingAt(rest, open, close); return end < 0 ? '' : rest.slice(1, end); };
 // Only the body's own members: whatever sits inside a nested type or a parameter list is emptied first.
 const ownLevel = (s) => { let d = 0; let out = ''; for (const ch of blankLiterals(s)) { if ('}])'.includes(ch)) d--; if (d === 0) out += ch; if ('{[('.includes(ch)) d++; } return out; };
 const membersOf = (body) => uniq([...ownLevel(body).matchAll(/(?:^|[;,\n{])\s*(?:readonly\s+)?([A-Za-z_$][\w$]*)\??\s*[:(]/g)].map((m) => m[1]));
@@ -39,11 +43,15 @@ function extractProps(src, framework, name) {
     else if ((i = src.search(/\bprops\s*:\s*[{[]/)) >= 0) { const j = src.slice(i).search(/[{[]/) + i; props = src[j] === '{' ? keysOfObj(balanced(src, j)) : [...balanced(src, j, '[', ']').matchAll(/['"]([\w-]+)['"]/g)].map((m) => m[1]); }
   } else if (framework === 'svelte') {
     props = [...src.matchAll(/export\s+let\s+([A-Za-z_$][\w$]*)/g)].map((m) => m[1]);
-    const r = /let\s*\{([^}]*)\}\s*(?::[^=]+)?=\s*\$props\(\)/.exec(src); if (r) props.push(...keysOfObj(r[1]));
+    for (const m of src.matchAll(/let\s*\{/g)) {
+      const at = m.index + m[0].length - 1;
+      const body = balanced(src, at);
+      if (/^\s*(?::[^=]+)?=\s*\$props\(\)/.test(src.slice(at + body.length + 2))) { props.push(...keysOfObj(body)); break; }
+    }
   } else {
     const iface = new RegExp(`(?:interface|type)\\s+(?:${name}Props|Props)\\b[^{=]*=?\\s*\\{`).exec(src);
     if (iface) props = membersOf(balanced(src, iface.index + iface[0].length - 1));
-    if (!props.length) { const d = /(?:function\s+[A-Z]\w*|const\s+[A-Z]\w*\s*=\s*(?:React\.)?(?:memo\(|forwardRef\(|\())\s*(?:<[^>]*>)?\(?\s*\{([^}]*)\}/.exec(src); if (d) props = keysOfObj(d[1]); }
+    if (!props.length) { const d = /(?:function\s+[A-Z]\w*|const\s+[A-Z]\w*\s*=\s*(?:React\.)?(?:memo\(|forwardRef\(|\())\s*(?:<[^>]*>)?\(?\s*\{/.exec(src); if (d) props = keysOfObj(balanced(src, d.index + d[0].length - 1)); }
   }
   return uniq(props);
 }

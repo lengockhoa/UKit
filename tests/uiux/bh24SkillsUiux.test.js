@@ -21,6 +21,17 @@ describe('uiux helpers', () => {
     expect(analyzeFile(src, 'react', 'Sep').props).toEqual(['sep', 'open', 'label', 'size']);
   });
 
+  it.each([
+    ['react', "type Props = { close: '}'; label: string };", ['close', 'label']],
+    ['vue', "defineProps<{ open: '{'; size: string }>()", ['open', 'size']],
+    ['vue', "export default { props: {\n  // closes with }\n  a: String,\n  b: String,\n} }", ['a', 'b']],
+    ['react', "function Card({ close = '}', title }) { return null }", ['close', 'title']],
+    ['svelte', "let { close = '}', title } = $props();", ['close', 'title']],
+    ['vue', "defineProps({ url: { validator: (v) => /^https?:\\/\\//.test(v) },\n  label: String })", ['url', 'label']],
+  ])('reads every %s prop when a bracket or slash sits in a literal: %s', (framework, src, props) => {
+    expect(analyzeFile(src, framework, 'Card').props).toEqual(props);
+  });
+
   it('reads a file again when the cached inventory was written by an older version', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bh24-uiux-'));
     dirs.push(root);
