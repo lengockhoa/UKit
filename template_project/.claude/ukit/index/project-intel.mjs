@@ -352,7 +352,9 @@ export function collect(root, opts = {}) {
 }
 
 // ---------- document parsing ----------
-export function parseDoc(text) {
+export function parseDoc(raw) {
+  // A Windows editor or a core.autocrlf checkout adds CRLF or a BOM; neither is part of the document.
+  const text = raw.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
   const m = /^---\n([\s\S]*?)\n---\n?/.exec(text);
   const meta = {};
   let body = text;
