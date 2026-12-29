@@ -764,7 +764,7 @@ async function extractSlideData(page) {
           // Clean manual bullets from first run
           if (runs.length > 0) {
             runs[0].text = runs[0].text.replace(/^(?:[•▪▸]\s*|[-*]\s+)/, '');
-            const ordered = li.parentElement.tagName === 'OL';
+            const ordered = li.parentElement?.tagName === 'OL';
             runs[0].options.bullet = { indent: textIndent, ...(ordered && { type: 'number' }) };
           }
           // Set breakLine on last run
@@ -810,7 +810,7 @@ async function extractSlideData(page) {
       const rect = el.getBoundingClientRect();
       // The HTML source wraps lines; on the slide only a preserved white-space keeps them.
       const source = el.textContent.trim();
-      const text = window.getComputedStyle(el).whiteSpace.startsWith('pre') ? source : source.replace(/[ \t\r\n\f]+/g, ' ');
+      const text = window.getComputedStyle(el).whiteSpace?.startsWith('pre') ? source : source.replace(/[ \t\r\n\f]+/g, ' ');
       if (rect.width === 0 || rect.height === 0 || !text) return;
 
       // Validate: Check for manual bullet symbols in text elements (not in lists)
