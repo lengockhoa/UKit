@@ -213,9 +213,12 @@ export async function writeInstallMetadata({
     // Provenance of the settings.json defaults UKit wrote on a fresh create. Kept across runs.
     const shippedDefaults = settingsShippedDefaults ?? (previousData?.tool === 'ukit' ? previousData.settingsShippedDefaults : null);
     if (shippedDefaults) metadata.settingsShippedDefaults = shippedDefaults;
-    // Layout of settings.json as the FIRST install found it, so uninstall can write it back that way. Never re-captured.
+    // Layout of settings.json as the FIRST install found it, so uninstall can write it back that way. Never re-captured;
+    // a later run only takes out what the owner has removed since.
     // An older record held the whole file (`settingsOriginal`): only its layout is carried over.
-    const format = previousData?.tool === 'ukit' ? previousData.settingsFormat ?? settingsFormatOf(previousData.settingsOriginal) : settingsFormat;
+    const format = previousData?.tool === 'ukit'
+      ? settingsFormat ?? previousData.settingsFormat ?? settingsFormatOf(previousData.settingsOriginal)
+      : settingsFormat;
     if (format) metadata.settingsFormat = format;
 
     // Per-section template hashes (section-merge baseline for managed templates). Kept across

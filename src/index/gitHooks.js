@@ -7,6 +7,8 @@ import { writeFileAtomic, withFileLock } from '../core/fileOps.js';
 const HOOK_NAMES = ['post-commit', 'post-merge', 'post-checkout'];
 const BEGIN = '# UKit index auto-refresh (begin)';
 const END = '# UKit index auto-refresh (end)';
+// The record that UKit created a hook file: it travels with the file, and only a file still exactly this is deleted.
+const CREATED_HOOK = '#!/bin/sh\n# Created by UKit.\n';
 
 export async function installIndexRefreshHooks({ projectRoot }) {
   const hooksDir = resolveHooksDir(projectRoot);
@@ -21,6 +23,13 @@ export async function installIndexRefreshHooks({ projectRoot }) {
     // C90-20: serialize the read-modify-write — two ukit processes touching the
     // same hook file interleave without a lock, and writeFileAtomic's tmp+rename
     // guarantees a crash mid-write never publishes a torn hook to git.
+    // A linked hook is the owner's file elsewhere: a rename over it would replace the link.
+    const found = await fs.lstat(hookPath).catch(() => null);
+    if (found?.isSymbolicLink()) {
+      console.log(`[UKit] ${hookPath} is a link, so it was left alone: UKit's index refresh does not run from it.`);
+      continue;
+    }
+
     const result = await withFileLock(hookPath, async () => {
       const existing = await readHook(hookPath);
 
@@ -31,10 +40,14 @@ export async function installIndexRefreshHooks({ projectRoot }) {
         return 'skipped';
       }
 
-      const next = placeManagedBlock(existing || '#!/bin/sh\n');
+      const next = placeManagedBlock(existing || (found ? '#!/bin/sh\n' : CREATED_HOOK));
       if (next === existing) return 'unchanged';
       await writeHook(hookPath, next);
-      await fs.chmod(hookPath, 0o755);
+      // A new hook is made executable; an owner's keeps its mode, also when that keeps git from running it.
+      if (!found) await fs.chmod(hookPath, 0o755);
+      else if (process.platform !== 'win32' && !(found.mode & 0o111)) {
+        console.log(`[UKit] ${hookPath} is not executable, so git does not run it, UKit's index refresh included. Its mode was kept.`);
+      }
       return 'installed';
     });
 
@@ -66,7 +79,6 @@ export async function removeIndexRefreshHooks({ projectRoot }) {
 
       const next = removeManagedBlockFragments(existing);
       await writeHook(hookPath, next.trim().length === 0 ? '#!/bin/sh\n' : next);
-      await fs.chmod(hookPath, 0o755);
       return 'removed';
     });
 
@@ -79,6 +91,37 @@ export async function removeIndexRefreshHooks({ projectRoot }) {
     removed,
     unchanged,
   };
+}
+
+// Uninstall: only untouched UKit blocks in this project's own regular hook files. A linked hook is the owner's
+// arrangement, and a hooks folder outside the project (shared hooksPath, another worktree's repo) may serve others.
+export async function removeIndexRefreshBlocksForUninstall({ projectRoot }) {
+  const hooksDir = resolveHooksDir(projectRoot);
+  const real = (p) => fs.realpath(p).catch(() => null);
+  const [root, dir] = await Promise.all([real(projectRoot), real(hooksDir)]);
+  if (!root || !dir) return;
+  const inside = dir.startsWith(`${root}${path.sep}`);
+  const left = [];
+
+  for (const hookName of HOOK_NAMES) {
+    const hookPath = path.join(dir, hookName);
+    const existing = await readHook(hookPath);
+    const inner = existing.split(BEGIN).slice(1).map((part) => part.split(END));
+    const ours = inside && await fs.lstat(hookPath).then((st) => st.isFile(), () => false)
+      && inner.every(([body, after]) => after !== undefined
+        && body.split(/\r?\n/).every((line) => line === '' || OUR_LINES.has(line)));
+    if (!ours) {
+      if (inner.length > 0) left.push(hookPath);
+      continue;
+    }
+    const next = removeManagedBlocks(existing);
+    if (next === CREATED_HOOK) await fs.rm(hookPath, { force: true });
+    else if (next !== existing) await writeHook(hookPath, next);
+  }
+
+  if (left.length > 0) {
+    console.log(`[UKit] UKit's index block stays in ${left.join(', ')} (edited, linked, or outside this project's own hooks); delete the lines between its markers if unwanted.`);
+  }
 }
 
 function buildManagedBlock() {

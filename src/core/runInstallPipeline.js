@@ -8,7 +8,7 @@ import { detectProjectContext } from '../context/detectProjectContext.js';
 import { detectProviders } from '../context/detectProviders.js';
 import { buildTemplateVariables } from '../render/buildVariables.js';
 import { buildInstallPlan } from './buildPlan.js';
-import { diffInstallPlan, ompRecordWasWritten, SETTINGS_DEFAULTS_MIGRATION_ID, settingsFormatOf } from './diffPlan.js';
+import { diffInstallPlan, ompRecordWasWritten, SETTINGS_DEFAULTS_MIGRATION_ID, settingsFormatOf, settingsRecordOf, settingsRecordStill } from './diffPlan.js';
 import { tightenOwnCopies } from './copyModes.js';
 import { OWNER_BACKUP_SUFFIX, applyDiffResults, pruneOldBackups } from './applyPlan.js';
 import { summarizeDiff, toDiffRows } from './report.js';
@@ -592,7 +592,9 @@ async function runPipeline({
   let journaledFormat = null;
   if (!ledgerOwnership) {
     const unfinished = await readJournal(pathConfig.installMetaPath);
-    const record = describeInterruption(unfinished) ? unfinished.ompOwnership : null;
+    // 5.2.98 journaled only the text of a file it created, as `ompCreated`.
+    const record = !describeInterruption(unfinished) ? null : unfinished.ompOwnership
+      ?? (typeof unfinished.ompCreated === 'string' ? { originalText: null, installedText: unfinished.ompCreated } : null);
     // Without a ledger, the settings file on disk may already be the merged one: keep the original's format.
     journaledFormat = describeInterruption(unfinished) && !installMetaData ? unfinished.settingsFormat ?? null : null;
     if (typeof record?.installedText === 'string') {
@@ -647,6 +649,7 @@ async function runPipeline({
   let interruptedRun = null;
   let provenance = null;
   let resumedPlanned = new Set();
+  let keptFormat = null;
   if (!dryRun) {
     // M5-S4: a journal left by a previous run means it was interrupted. Report it; the install
     // below is idempotent and prune never re-deletes a path the journal proved already gone.
@@ -669,6 +672,15 @@ async function runPipeline({
           .map((e) => path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/')),
       },
     };
+    const settingsEntry = diffResults.find((e) => /(^|[\\/])\.claude[\\/]settings\.json$/.test(String(e.targetPath)));
+    // A later install keeps the first record, less what is gone from the file. A run that died after its merge
+    // already journaled that.
+    if (installMetaData) {
+      const prior = (interruptedRun && leftover.settingsFormat)
+        || (installMetaData.settingsFormat ?? settingsFormatOf(installMetaData.settingsOriginal));
+      const onDisk = settingsEntry?.existingContent ?? (settingsEntry?.action === 'create' ? null : undefined);
+      keptFormat = onDisk === undefined ? prior : settingsRecordStill(prior, onDisk);
+    }
     await journal.begin({
       version: packageVersion,
       operation,
@@ -676,8 +688,8 @@ async function runPipeline({
       ompOwnership: ledgerOwnership
         ? null
         : diffResults.find((e) => e.ompOwnership && ['create', 'update', 'unchanged'].includes(e.action))?.ompOwnership ?? journaledOwnership,
-      settingsFormat: installMetaData ? null : journaledFormat ?? settingsFormatOf(
-        diffResults.find((e) => /(^|[\\/])\.claude[\\/]settings\.json$/.test(String(e.targetPath)))?.existingContent,
+      settingsFormat: installMetaData ? keptFormat : journaledFormat ?? settingsRecordOf(
+        settingsEntry?.existingContent, settingsEntry?.templateRender,
       ),
       managed: installMetaData ? null : Object.fromEntries(diffResults
         .filter((e) => (e.managedHash || e.managedSections) && ['create', 'update', 'unchanged'].includes(e.action))
@@ -751,7 +763,7 @@ async function runPipeline({
       if (!['create', 'update', 'unchanged'].includes(entry.action)) continue;
       if (entry.action !== 'unchanged' && !writes.some((w) => w.targetPath === entry.targetPath)) continue;
       settingsDefaultsMigration = SETTINGS_DEFAULTS_MIGRATION_ID;
-      settingsFormat = journaledFormat ?? settingsFormatOf(entry.existingContent);
+      settingsFormat = installMetaData ? keptFormat : journaledFormat ?? settingsRecordOf(entry.existingContent, entry.templateRender);
       if (entry.action === 'create') {
         // Fresh create: record what UKit wrote so later migrations can prove provenance.
         try {
