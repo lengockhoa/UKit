@@ -1970,7 +1970,7 @@ function indexTaskRows(text) {
 }
 
 function indexTaskCells(row) {
-  return row.split('|').slice(1, -1).map((c) => c.trim());
+  return row.split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim());
 }
 
 // The writer (INDEX.md header + resumable-run indexRows) emits exactly 8 positional columns.
