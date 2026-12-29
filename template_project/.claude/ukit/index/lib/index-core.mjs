@@ -2462,12 +2462,10 @@ export async function triageBug({ rootDir = process.cwd(), signature } = {}) {
 
   const deepKeywords = ['race', 'flaky', 'intermittent', 'timeout', 'deadlock'];
   const queryResults = await queryCodeIndex({ rootDir, query: signature, limit: 3 });
-  const prioritized = [...queryResults].sort((a, b) => {
-    const as = a.filePath.startsWith('src/') ? 1 : 0;
-    const bs = b.filePath.startsWith('src/') ? 1 : 0;
-    if (as !== bs) return bs - as;
-    return b.score - a.score;
-  });
+  // src/ goes first among comparable matches only: a weak src/ hit must not outrank the file the signature names.
+  const comparable = Math.max(0, ...queryResults.map((item) => item.score)) / 2;
+  const preferred = (item) => (item.filePath.startsWith('src/') && item.score >= comparable ? 1 : 0);
+  const prioritized = [...queryResults].sort((a, b) => preferred(b) - preferred(a) || b.score - a.score);
 
   const top = prioritized[0] ?? null;
   const lane = deepKeywords.some((k) => new RegExp(`\\b${k}`, 'i').test(signature))
