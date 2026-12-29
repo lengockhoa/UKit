@@ -17,6 +17,7 @@ import {
   writeJson,
   writePromptCacheEntry,
 } from './token-utils.mjs';
+import { isSensitiveDataGateEnabled, loadSensitiveAllowlist, redactText } from './sensitive-value-scanner.mjs';
 import { updateCompactPressureFromOutput } from './compact-threshold.mjs';
 
 // Hook-context self-deadline (2.4.1 orphan-leak class): the compress-output hook passes
@@ -662,6 +663,7 @@ async function persistRawOutput(projectRoot, {
   stderr = '',
   exitCode = null,
   refusedPath = '',
+  logText = '',
 } = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   const teeCacheDir = runtimePaths.teeCacheDir ?? path.join(runtimePaths.cacheRoot, 'tee');
@@ -679,16 +681,9 @@ async function persistRawOutput(projectRoot, {
   let absolutePath = path.join(teeCacheDir, fileName);
   // A log that just refused this run (locked or full) is not waited for a second time.
   if (refusedPath === absolutePath) absolutePath = absolutePath.replace(/\.log$/, '-2.log');
-  const rawOutputText = buildRawOutputText({
-    command,
-    stdout,
-    stderr,
-    exitCode,
-  });
-
   await fs.mkdir(teeCacheDir, { recursive: true }).catch(() => {});
   // Adds rather than overwrites: a log under this name may already hold later runs.
-  const storedBytes = await addRunToTeeLog(absolutePath, rawOutputText);
+  const storedBytes = await addRunToTeeLog(absolutePath, logText);
   if (!storedBytes) {
     // TASK-003 / FR-006: an unwritable tee dir (EACCES, ENOSPC, EEXIST on a
     // non-dir, …) must degrade to "no raw file" — never reject the caller's
@@ -1881,6 +1876,12 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
     return '';
   }
 
+  // Nothing written under .ukit keeps a secret value. The summary the model gets now is left as
+  // it was: the model ran the command, and a masked value could hide what the run was about.
+  const redaction = { gateEnabled: isSensitiveDataGateEnabled(config), allowlistHashes: loadSensitiveAllowlist(config) };
+  const scrub = (value) => redactText(String(value ?? ''), redaction).text;
+  const logText = scrub(buildRawOutputText({ command, stdout, stderr, exitCode }));
+
   const requestKey = buildCompactMachineKey('tool-output-v1', {
     command,
     stdoutHash: buildCompactMachineKey('stdout', stripAnsi(stdout)),
@@ -1892,9 +1893,8 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
 
   if (config?.tokenPipeline?.promptCache) {
     const cached = await readPromptCacheEntry(projectRoot, requestKey, { touch: true });
-    if (cached?.content && teeLogHolds(projectRoot, cached.metadata?.rawPath,
-      buildRawOutputText({ command, stdout, stderr, exitCode }))) {
-      const cachedCommand = String(cached.metadata?.command ?? command ?? '').trim();
+    if (cached?.content && teeLogHolds(projectRoot, cached.metadata?.rawPath, logText)) {
+      const cachedCommand = scrub(cached.metadata?.command ?? command).trim();
       const cachedDisplayCommand = shortenProjectRootSegments(cachedCommand, projectRoot).trim() || cachedCommand;
       const cachedProfile = typeof cached.metadata?.profile === 'string' && cached.metadata.profile.trim()
         ? cached.metadata.profile.trim()
@@ -1946,8 +1946,8 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
     projectRoot,
   });
 
-  const historyMatch = await findOutputHistoryEntry(projectRoot, result.command, result.summary, result.tokensBefore);
-  const logText = buildRawOutputText({ command, stdout, stderr, exitCode });
+  const storedCommand = scrub(result.command);
+  const historyMatch = await findOutputHistoryEntry(projectRoot, storedCommand, result.summary, result.tokensBefore);
   let reusable = Boolean(historyMatch?.summary);
   let loggedBytes = historyMatch?.rawBytes;
   let refusedPath = '';
@@ -1995,13 +1995,14 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
     rawOutputMetadata = {
       ...rawOutputMetadata,
       ...(await persistRawOutput(projectRoot, {
-        command,
+        command: scrub(command),
         summary: result.summary,
         profile: result.profile,
         stdout,
         stderr,
         exitCode,
         refusedPath,
+        logText,
       })),
       recoveryReason,
     };
@@ -2014,12 +2015,13 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
       result.savedTokens = Math.max(0, result.tokensBefore - result.tokensAfter);
     }
   }
+  const storedSummary = scrub(result.summary);
   await appendOutputHistory(projectRoot, {
     sessionId: sessionConfig.sessionId,
     timestamp: Date.now(),
-    command: result.command,
+    command: storedCommand,
     profile: result.profile,
-    summary: result.summary,
+    summary: storedSummary,
     tokensBefore: result.tokensBefore,
     tokensAfter: result.tokensAfter,
     savedTokens: result.savedTokens,
@@ -2032,7 +2034,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
     tokensBefore: result.tokensBefore,
     tokensAfter: result.tokensAfter,
     savedTokens: result.savedTokens,
-    metadata: { command: result.command, exitCode },
+    metadata: { command: storedCommand, exitCode },
   });
   // FR-M5-004: same suppression on the fresh path — a child's raw output never
   // charges the parent's compact estimate; compression, history, tee, the recovery
@@ -2040,9 +2042,9 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
   if (!isChildOutput) {
     await updateCompactPressureFromOutput(projectRoot, {
       timestamp: Date.now(),
-      command: result.command,
+      command: storedCommand,
       profile: result.profile,
-      summary: result.summary,
+      summary: storedSummary,
       tokensBefore: result.tokensBefore,
       tokensAfter: result.tokensAfter,
       savedTokens: result.savedTokens,
@@ -2050,7 +2052,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
     }, sessionConfig);
   }
 
-  if (config?.tokenPipeline?.promptCache) {
+  if (config?.tokenPipeline?.promptCache && storedSummary === result.summary) {
     await writePromptCacheEntry(projectRoot, {
       requestKey,
       kind: 'tool-output',
@@ -2058,9 +2060,9 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
       tokensBefore: result.tokensBefore,
       tokensAfter: result.tokensAfter,
       savedTokens: result.savedTokens,
-      content: result.summary,
+      content: storedSummary,
       metadata: {
-        command: result.command,
+        command: storedCommand,
         exitCode,
         profile: result.profile,
         rawSaved: rawOutputMetadata.rawSaved,
