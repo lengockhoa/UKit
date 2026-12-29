@@ -220,14 +220,18 @@ export function extractDependencies(root, files) {
       const t = readText(path.join(root, f));
       for (const scope of ['dependencies', 'dev-dependencies', 'build-dependencies']) for (const [n, v] of Object.entries(tomlSection(t, scope))) add('cargo', f, scope, n, v);
     } else if (base === 'requirements.txt') {
-      for (const line of (readText(path.join(root, f)) || '').split('\n')) {
+      for (const line of (readText(path.join(root, f)) || '').split(/\r?\n/)) {
         const m = /^\s*([A-Za-z0-9_.-]+)\s*(?:\[[^\]]*\])?\s*([<>=!~].*)?$/.exec(line.replace(/#.*/, ''));
         if (m && m[1]) add('pypi', f, 'dependencies', m[1], (m[2] || '').trim());
       }
     } else if (base === 'pyproject.toml') {
       const t = readText(path.join(root, f)) || '';
-      const arr = /^dependencies\s*=\s*\[([\s\S]*?)\]/m.exec(t);
-      if (arr) for (const s of arr[1].match(/"([^"]+)"/g) || []) { const m = /^"([A-Za-z0-9_.-]+)\s*(.*)"$/.exec(s); if (m) add('pypi', f, 'dependencies', m[1], m[2]); }
+      // The array ends at the first `]` outside a string or comment: extras ("uvicorn[standard]") carry one.
+      const arr = /^dependencies\s*=\s*\[((?:[\s,]|#[^\n]*|"(?:[^"\\\n]|\\.)*"|'[^'\n]*')*)\]/m.exec(t);
+      for (const q of arr?.[1].matchAll(/#[^\n]*|"((?:[^"\\\n]|\\.)*)"|'([^'\n]*)'/g) || []) {
+        const m = /^([A-Za-z0-9_.-]+)\s*(?:\[[^\]]*\])?\s*(.*)$/.exec(q[1] ?? q[2] ?? '');
+        if (m) add('pypi', f, 'dependencies', m[1], m[2]);
+      }
       for (const [n, v] of Object.entries(tomlSection(t, 'tool.poetry.dependencies'))) add('pypi', f, 'dependencies', n, v);
     } else if (base === 'go.mod') {
       const t = readText(path.join(root, f)) || '';
@@ -390,7 +394,8 @@ function emitFrontmatter(meta) {
 }
 
 // Reference forms: `path/to/file.ext:42` or `path/to/file.ext:42-85` optionally followed by ` — symbol`.
-const REF_RE = /`([A-Za-z0-9_@./-]+\.[A-Za-z0-9]+):(\d+)(?:-(\d+))?(?:\s+[—-]+\s+([A-Za-z_$][\w$.#:]*)(?:\(\))?)?`/g;
+// The path class covers framework file names (`[slug]/page.tsx`, `(group)/`, `+page.svelte`, `posts.$id.tsx`) and non-ASCII.
+const REF_RE = /`([\p{L}\p{M}\p{N}_@./()\[\]+$~-]+\.[A-Za-z0-9]+):(\d+)(?:-(\d+))?(?:\s+[—-]+\s+([A-Za-z_$][\w$.#:]*)(?:\(\))?)?`/gu;
 export function extractRefs(body) {
   return [...body.matchAll(REF_RE)].map((m) => ({ raw: m[0], file: m[1], start: Number(m[2]), end: Number(m[3] || m[2]), symbol: m[4] || null }));
 }
@@ -638,12 +643,18 @@ export function matchComponents(before = [], after = []) {
 
 function diffDeps(a = [], b = []) {
   const key = (d) => `${d.ecosystem}:${d.name}:${d.scope}`;
-  const A = new Map(a.map((d) => [key(d), d]));
-  const B = new Map(b.map((d) => [key(d), d]));
+  // Several manifests of a monorepo can declare one dependency: compare all its versions, not the last one read.
+  const versions = (list) => {
+    const byKey = new Map();
+    for (const d of list) byKey.set(key(d), (byKey.get(key(d)) || new Set()).add(d.version));
+    return new Map([...byKey].map(([k, v]) => [k, [...v].sort().join(', ')]));
+  };
+  const A = versions(a);
+  const B = versions(b);
   return {
     added: [...B.keys()].filter((k) => !A.has(k)),
     removed: [...A.keys()].filter((k) => !B.has(k)),
-    changed: [...B.keys()].filter((k) => A.has(k) && A.get(k).version !== B.get(k).version).map((k) => ({ dep: k, from: A.get(k).version, to: B.get(k).version })),
+    changed: [...B.keys()].filter((k) => A.has(k) && A.get(k) !== B.get(k)).map((k) => ({ dep: k, from: A.get(k), to: B.get(k) })),
   };
 }
 
