@@ -235,7 +235,7 @@ const FOLDED_MATCH_WEIGHT = 0.8;
 const FOLDED_MIN_COVERAGE = 0.2;
 const FOLD_MEMO_MAX = 50000;
 const foldMemo = new Map();
-function foldAccents(token) {
+export function foldAccents(token) {
   if (!/[^\x00-\x7f]/.test(token)) return token;
   let folded = foldMemo.get(token);
   if (folded === undefined) {
