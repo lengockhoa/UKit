@@ -126,5 +126,9 @@ export function diffInventory(a, b) {
   const added = [...B].filter((x) => !A.has(x) && known(a, x)).sort();
   const removed = [...A].filter((x) => !B.has(x) && known(b, x)).sort();
   const cap = (arr) => arr.slice(0, 60);
-  return { added, removed, observations: [...cap(added).map((x) => ({ type: 'inference', kind: 'diff', change: 'added', item: x })), ...cap(removed).map((x) => ({ type: 'inference', kind: 'diff', change: 'removed', item: x }))] };
+  // a cut list must say so, and ahead of the items: the rendered text is cut from the end
+  const notes = [['added', added], ['removed', removed]]
+    .filter(([, arr]) => arr.length > 60)
+    .map(([change, arr]) => ({ type: 'inference', kind: 'diff-cut', text: `${change}: only 60 of ${arr.length} items are listed below; the list is not complete` }));
+  return { added, removed, observations: [...notes, ...cap(added).map((x) => ({ type: 'inference', kind: 'diff', change: 'added', item: x })), ...cap(removed).map((x) => ({ type: 'inference', kind: 'diff', change: 'removed', item: x }))] };
 }
