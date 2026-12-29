@@ -63,6 +63,17 @@ describe('SessionStart without bash', () => {
     expect(doc.systemMessage).not.toContain('written by the owner');
   });
 
+  it('says once per session that the rules step is missing', () => {
+    fs.rmSync(path.join(root, '.claude', 'hooks', 'project-important.mjs'));
+    const first = sessionStart('s1', { noBash: false });
+    expect(first.status, first.stderr).toBe(0);
+    expect(JSON.parse(first.stdout).systemMessage).toContain('project-important.mjs is missing');
+    expect(sessionStart('s1', { noBash: false }).stdout).not.toContain('systemMessage');
+
+    fs.rmSync(path.join(root, 'PROJECT_IMPORTANT.md'));
+    expect(sessionStart('s2', { noBash: false }).stdout).not.toContain('is missing, so PROJECT_IMPORTANT.md');
+  });
+
   it('with bash the output is the plain rules and nothing else', () => {
     const run = sessionStart('s1', { noBash: false });
     expect(run.status, run.stderr).toBe(0);

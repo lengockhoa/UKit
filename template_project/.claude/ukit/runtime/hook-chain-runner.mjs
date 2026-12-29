@@ -367,19 +367,27 @@ function spawnUnavailableWarning(scriptName, cause) {
 // stdout, so the user saw nothing. One short message per session says what is off and how to fix it.
 const NO_BASH_NOTICE = 'UKit: bash was not found, so the skill and vision routers, context-window guard, after-edit checks, task watchdog, Stop completion gate, compaction and handoff restore, bash output pruning and session memory are off (PROJECT_IMPORTANT.md and the command safety blocks still work). '
   + `${SPAWN_UNAVAILABLE_FIX} Then restart the session.`;
-const NO_BASH_MARKER_LIMIT = 20;
+const RULES_STEP = 'project-important.mjs';
+const NO_RULES_STEP_NOTICE = `UKit: .claude/hooks/${RULES_STEP} is missing, so PROJECT_IMPORTANT.md was not loaded into this session. Run \`ukit install\`, then restart the session.`;
+const NOTICE_MARKER_LIMIT = 20;
+
+// The settings name the owner-rules step, the project has rules, and the step's file is gone.
+function rulesStepMissing(scriptPaths) {
+  return scriptPaths.map((p) => parseScriptArg(p).scriptPath).some((file) => path.basename(file) === RULES_STEP
+    && !fs.existsSync(file) && fs.existsSync(path.resolve(path.dirname(file), '../..', 'PROJECT_IMPORTANT.md')));
+}
 
 // SessionStart fires again on resume and compact: remember which sessions were told. Any fault means "tell".
-function noBashNoticeDue(projectRoot, sessionId) {
+function noticeDue(projectRoot, sessionId, name) {
   if (!sessionId) return true;
-  const marker = path.join(projectRoot, '.ukit', 'storage', 'cache', 'no-bash-notice.json');
+  const marker = path.join(projectRoot, '.ukit', 'storage', 'cache', `${name}.json`);
   let told = [];
   try { told = JSON.parse(fs.readFileSync(marker, 'utf8')); } catch { /* first time */ }
   if (!Array.isArray(told)) told = [];
   if (told.includes(sessionId)) return false;
   try {
     fs.mkdirSync(path.dirname(marker), { recursive: true });
-    fs.writeFileSync(marker, JSON.stringify([...told, sessionId].slice(-NO_BASH_MARKER_LIMIT)));
+    fs.writeFileSync(marker, JSON.stringify([...told, sessionId].slice(-NOTICE_MARKER_LIMIT)));
   } catch { /* told again next time */ }
   return true;
 }
@@ -1137,11 +1145,16 @@ try {
       } else {
         const out = coalesceJsonStdout(`${contextStdout}${last.stdout || ''}`);
         let payload = null;
-        if (warnings) { try { payload = JSON.parse(payloadText || '{}'); } catch { payload = null; } }
+        const noRules = rulesStepMissing(scriptPaths);
+        if (warnings || noRules) { try { payload = JSON.parse(payloadText || '{}'); } catch { payload = null; } }
         const atStart = payload?.hook_event_name === 'SessionStart' && (last.code === 0 || !lastIsFailClosed);
         if (atStart) {
           const root = path.resolve(path.dirname(parseScriptArg(scriptPaths[0]).scriptPath), '../..');
-          print(noBashNoticeDue(root, payload.session_id) ? withSystemMessage(chain.results, NO_BASH_NOTICE) : out);
+          const notices = [
+            ...(warnings && noticeDue(root, payload.session_id, 'no-bash-notice') ? [NO_BASH_NOTICE] : []),
+            ...(noRules && noticeDue(root, payload.session_id, 'no-rules-step-notice') ? [NO_RULES_STEP_NOTICE] : []),
+          ];
+          print(notices.length ? withSystemMessage(chain.results, notices.join('\n')) : out);
         } else {
           print(capPromptOutput(out, payloadText, scriptPaths[0]));
         }
