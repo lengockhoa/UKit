@@ -672,6 +672,7 @@ export function aggregate({ inventory, batches, batchResults, guard = null, heav
       if (r.outcome === 'failed' || r.outcome === 'error') failedIds.push(r.id);
     }
     for (const fe of br.fileErrors ?? []) fileErrors.push({ batch: br.index, ...fe });
+    for (const n of br.notes ?? []) warnings.push({ batch: br.index, kind: 'target-not-run', detail: n });
     const mb = toMb(br.peakRss);
     if (mb != null && mb >= heavyMb) {
       // Attribution is honest: a single-file batch measures that file; a multi-file batch only the batch.
@@ -1058,6 +1059,7 @@ function finishBatch(ctx, adapter, batch, { dir, report, logFile, tmp, wrap, cov
     results: parsed.results ?? [], fileErrors: parsed.fileErrors ?? [], fileMs: parsed.fileMs ?? null,
     liveThreads: parsed.session?.liveThreads ?? [], liveChildren: [...(parsed.session?.liveChildren ?? []), ...detached.map((d) => `${d.command} (pid ${d.pid}, detached)`)],
     logTail: crashed ? redactSaved(log).slice(-2000) : undefined,
+    ...(parsed.notes ? { notes: parsed.notes } : {}),
     ...(covEnv.dir ? { covDir: covEnv.dir } : {}),
     ...splitOf((proc.events ?? []).map(named), t0),
   };

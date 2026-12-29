@@ -9,7 +9,16 @@ import { realOf as real } from './lib/kit.mjs';
 
 const SKIP_DIRS = new Set(['target', 'build', 'node_modules']);
 const LANGS = ['java', 'kotlin', 'groovy', 'scala'];
-const TEST = String.raw`(?:Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate|ArchTest|Property|Theory|CucumberRunner)`;
+const TEST = String.raw`(?:Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate|ArchTest|Property|Theory)`;
+// Other libraries have annotations of these names too (Spring Data, Micronaut): a test only when the file takes it from a test library.
+const FROM = { ArchTest: ['com.tngtech.archunit.junit'], Property: ['net.jqwik.api', 'com.pholser.junit.quickcheck'], Theory: ['org.junit.experimental.theories'] };
+function meant(code, name) {
+  if (!FROM[name]) return true;
+  const at = FROM[name].map((p) => p.replace(/\./g, '\\.')).join('|');
+  if (new RegExp(`(?:@|\\bimport\\s+)(?:${at})\\.${name}\\b`).test(code)) return true;
+  // An import of that very name from elsewhere outranks a wildcard.
+  return !new RegExp(`\\bimport\\s+[\\w.]+\\.${name}\\b`).test(code) && new RegExp(`\\bimport\\s+(?:${at})\\.[*_]`).test(code);
+}
 const list = (dir) => { try { return fs.readdirSync(dir, { withFileTypes: true }); } catch { return []; } };
 function sourcesBelow(dir) {
   return list(dir).flatMap((e) => (e.isDirectory() ? (SKIP_DIRS.has(e.name) ? [] : sourcesBelow(path.join(dir, e.name))) : isJvmFile(e.name) ? [path.join(dir, e.name)] : []));
@@ -31,7 +40,7 @@ export function jvmTypes(source) {
     const ext = colon != null ? names(colon) : names(/\bextends\s+([\s\S]*?)(?:\bimplements\b|\bpermits\b|$)/.exec(header)?.[1]);
     const impl = names(/\bimplements\s+([\s\S]*?)(?:\bpermits\b|$)/.exec(header)?.[1]);
     out.push({ name: pkg ? `${pkg}.${m[3]}` : m[3], simple: m[3], abstract: /\b(?:abstract|sealed|annotation)\b/.test(m[1]) || /interface|trait/.test(m[2]), marker: m[2] === '@interface' || /\bannotation\b/.test(m[1]),
-      extends: ext, parents: [...ext, ...impl], marks: [...`${before}`.matchAll(/@(?:[\w.]+\.)?(\w+)/g)].map((x) => x[1]), used: new Set([...body.matchAll(/@(?:[\w]+\.)*(\w+)/g)].map((x) => x[1]).concat(/@RunWith\s*\(\s*(?:value\s*=\s*)?Cucumber(?:\.class|::class)/.test(before) ? ['CucumberRunner'] : [])), old: /\bvoid\s+test\w*\s*\(/.test(body) });
+      extends: ext, parents: [...ext, ...impl], marks: [...`${before}`.matchAll(/@(?:[\w.]+\.)?(\w+)/g)].map((x) => x[1]).filter((a) => meant(code, a)), used: new Set([...body.matchAll(/@(?:[\w]+\.)*(\w+)/g)].map((x) => x[1]).filter((a) => meant(code, a))), old: /\bvoid\s+test\w*\s*\(/.test(body) });
   }
   return out;
 }

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { discoverCargoTargets } from '../../template_project/.claude/ukit/index/test-batches-adapters.mjs';
+import { ADAPTERS, discoverCargoTargets } from '../../template_project/.claude/ukit/index/test-batches-adapters.mjs';
 import { jvmTests, jvmTypes } from '../../template_project/.claude/ukit/index/test-batches-junit.mjs';
 
 const made = [];
@@ -40,14 +40,35 @@ describe('test discovery leaves no test target out', () => {
     expect(targets(dir)).toEqual(['test:tests/a.rs', 'test:tests/b.rs', 'test:tests/c.rs']);
   });
 
-  it('lists ArchUnit, jqwik and Cucumber runner classes', () => {
-    const sources = {
-      'ArchTest.java': 'class ArchTest { @ArchTest static final ArchRule r = null; }',
-      'PropTest.java': 'class PropTest { @Property void p(int x) {} }',
-      'RunCukeTest.java': '@RunWith(Cucumber.class) public class RunCukeTest {}',
+  const listed = (sources) => Object.keys(jvmTests(Object.fromEntries(Object.entries(sources).map(([file, text]) => [file, jvmTypes(text)]))));
+
+  it('lists ArchUnit, jqwik and Theories classes named by their imports', () => {
+    expect(listed({
+      'ArchTest.java': 'import com.tngtech.archunit.junit.ArchTest; class ArchTest { @ArchTest static final ArchRule r = null; }',
+      'PropTest.java': 'import net.jqwik.api.*; class PropTest { @Property void p(int x) {} }',
+      'FullTest.java': 'class FullTest { @net.jqwik.api.Property void p(int x) {} }',
+      'TheoryTest.java': 'import org.junit.experimental.theories.Theory; public class TheoryTest { @Theory public void a(int x) {} }',
+    })).toEqual(['ArchTest.java', 'PropTest.java', 'FullTest.java', 'TheoryTest.java']);
+  });
+
+  it('leaves mapping annotations that share a test annotation name out', () => {
+    expect(listed({
+      'Node.java': 'import org.springframework.data.neo4j.core.schema.*; public class Node { @Property("n") String n; }',
+      'Stub.java': 'import net.jqwik.api.*; import io.micronaut.context.annotation.Property; class Stub { @Property(name = "x") String v; }',
+      'Runner.java': '@RunWith(Cucumber.class) public class Runner {}',
       'Helper.java': 'class Helper { void help() {} }',
-    };
-    const found = jvmTests(Object.fromEntries(Object.entries(sources).map(([file, text]) => [file, jvmTypes(text)])));
-    expect(Object.keys(found)).toEqual(['ArchTest.java', 'PropTest.java', 'RunCukeTest.java']);
+    })).toEqual([]);
+  });
+
+  it('names the failing file of a renamed binary and the gated binary that did not run', () => {
+    const dir = fixture({
+      'Cargo.toml': '[package]\nname = "demo"\n[[bin]]\nname = "renamed"\npath = "src/main.rs"\n[[bin]]\nname = "gui"\npath = "src/bin/gui.rs"\nrequired-features = ["ui"]\n',
+      'src/lib.rs': 'pub fn x() {}\n', 'src/main.rs': 'fn main() {}\n#[test]\nfn bad() {}\n',
+      'src/bin/gui.rs': 'fn main() {}\n#[test]\nfn g() {}\n',
+      'report.txt': 'Running unittests src/main.rs (target/debug/deps/renamed-0a)\nrunning 1 test\ntest bad ... FAILED\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out\n',
+    });
+    const parsed = ADAPTERS.cargo.parseReport({ root: dir }, ['src/bin/gui.rs', 'src/main.rs'], path.join(dir, 'report.txt'));
+    expect(parsed.results.map((r) => r.file)).toEqual(['src/main.rs']);
+    expect(parsed.notes).toEqual([expect.stringContaining('src/bin/gui.rs')]);
   });
 });
