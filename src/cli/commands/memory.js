@@ -62,9 +62,9 @@ async function scrubLearnedBlock(projectRoot, ids, records = []) {
 
 // Purge does not rewrite the copies kept for recovery (a backup is verified by its checksums), so say
 // which files under the memory folder still hold the removed text.
-async function warnKeptCopies(memoryRoot, record) {
-  const text = typeof record?.text === 'string' && record.text.length >= 8 ? record.text : null;
-  const needles = text ? [text, JSON.stringify(text).slice(1, -1)] : [record?.id].filter(Boolean);
+async function warnKeptCopies(memoryRoot, records) {
+  const needles = records.flatMap((record) => (typeof record.text === 'string' && record.text.length >= 8
+    ? [record.text, JSON.stringify(record.text).slice(1, -1)] : [record.id]));
   const entries = await fs.readdir(memoryRoot, { recursive: true, withFileTypes: true }).catch(() => []);
   const holding = [];
   for (const entry of entries) {
@@ -156,13 +156,27 @@ const GATE_FIXES = {
   'no-evidence': 'name an existing file, a commit sha or an episode id as evidence',
   'near-duplicate': 'update the existing record instead, or replace it with supersedes',
 };
+function listRecords(records) {
+  for (const r of records) {
+    console.log(`  ${r.id} [${r.type}/${r.status}${r.unreadable ? ', written by a newer UKit' : ''}] ${String(r.text ?? '').slice(0, 80)}`);
+  }
+}
+
+// Every record stored under the typed id goes; when that was more than one, say which.
+function reportShared(matches) {
+  if (!(matches?.length > 1)) return;
+  console.log(`[UKit] ${matches.length} records had this id:`);
+  listRecords(matches);
+}
+
 function printGuardRejection(res) {
   if (res.reason === 'ambiguous-id') {
     console.log(`[UKit] rejected: ambiguous-id — "${res.id}" matches ${res.matches.length} records, so nothing was changed:`);
-    for (const r of res.matches) {
-      console.log(`  ${r.id} [${r.type}/${r.status}${r.unreadable ? ', written by a newer UKit' : ''}] ${String(r.text ?? '').slice(0, 80)}`);
-    }
-    console.log('  Run the command again with the id of one record (a mem_ id first). Records that share an id have to be edited in records.json by hand.');
+    listRecords(res.matches);
+    // One stored as r-5 and one stored literally under r-5's mem_ id both read as that id.
+    console.log(new Set(res.matches.map((r) => r.id)).size > 1
+      ? '  Run the command again with an id that names only one of them (the id shown above).'
+      : '  No id you can type names only one of them: change one of the two ids in records.json.');
     process.exitCode = 1;
     return;
   }
@@ -547,6 +561,7 @@ async function runUserMemory(homeDir, args, projectRoot = process.cwd()) {
     });
     if (handled.status !== 'ok') return;
     console.log(`[UKit] Forgot user record ${id}.`);
+    reportShared(handled.matches);
     return;
   }
 
@@ -568,7 +583,8 @@ async function runUserMemory(homeDir, args, projectRoot = process.cwd()) {
     });
     if (handled.status !== 'ok') return;
     console.log(`[UKit] Purged ${id} (tombstone recorded).`);
-    await warnKeptCopies(buildUserPaths({ homeDir }).memoryRoot, handled.record);
+    reportShared(handled.matches);
+    await warnKeptCopies(buildUserPaths({ homeDir }).memoryRoot, handled.matches);
     return;
   }
   // op === 'stats'
@@ -1253,6 +1269,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     await scrubLearnedBlock(projectRoot, [memoryId, ...(result.ids || [])], covered);
 
     console.log(`[UKit] Forgot ${memoryId}.`);
+    reportShared(result.matches);
     return;
   }
 
@@ -1263,8 +1280,6 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     }
     // FR-023/§9: purge removes the record, writes a tombstone, then sweeps
     // prompt-cache entries that embedded the purged record's text.
-    // Read before the purge: the legacy mirror files hold the same text without the record id.
-    const doomed = await getRecord(projectRoot, memoryId, { homeDir }).catch(() => null);
     const res = await mutateMemory(
       { kind: 'project', projectRoot, homeDir },
       { op: 'purge', payload: { id: memoryId } },
@@ -1282,17 +1297,19 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     });
     if (handled.status !== 'ok') return;
     // The typed id may be the stored spelling of an older id; notes, cache and MEMORY.md cite the record's own.
-    const purgedIds = [...new Set([memoryId, res.record.id])];
+    const purgedIds = [...new Set([memoryId, ...res.matches.map((r) => r.id)])];
     await deletePromptCacheEntries(projectRoot, { selectedIds: purgedIds });
     // V5-17: a purged record's text must not survive as a cited note in docs/memory/topics.
     await scrubAndWarn(projectRoot, purgedIds);
     // A record this version cannot read is only known from the purge result.
-    const gone = doomed ?? res.record;
-    await scrubLearnedBlock(projectRoot, purgedIds, [gone]);
-    if (typeof gone?.text === 'string' && gone.text) await purgeLegacyMirror(projectRoot, gone);
+    await scrubLearnedBlock(projectRoot, purgedIds, res.matches);
+    for (const record of res.matches) {
+      if (typeof record.text === 'string' && record.text) await purgeLegacyMirror(projectRoot, record);
+    }
     await fs.rm(bm25IndexPath(projectRoot), { force: true });
     console.log(`[UKit] Purged ${memoryId} (tombstone recorded).`);
-    await warnKeptCopies(buildRuntimePaths(projectRoot).memoryRoot, gone);
+    reportShared(res.matches);
+    await warnKeptCopies(buildRuntimePaths(projectRoot).memoryRoot, res.matches);
     return;
   }
 

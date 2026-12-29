@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -45,15 +46,39 @@ describe('memory purge and forget act on exactly the record named', () => {
     expect(await fs.readFile(path.join(root, 'docs/MEMORY.md'), 'utf8')).not.toContain('Refunds within seven days');
   });
 
-  it.each(['purge', 'forget'])('%s refuses an id that names a readable and a newer record', async (op) => {
-    const root = await project([
-      rule('r-5', 'Refunds within seven days'),
-      rule('r-5', 'Invoices use the net price', { type: 'type_from_a_newer_build' }),
-    ]);
-    const before = await stored(root);
-    const output = await memory(root, op, 'r-5');
-    expect(output).toContain('matches 2 records');
+  const shared = () => [
+    rule('r-5', 'Refunds within seven days'),
+    rule('r-5', 'Invoices use the net price', { type: 'type_from_a_newer_build' }),
+    rule('r-6', 'Prices include tax'),
+  ];
+
+  it('purge removes every record stored under the id and lists them', async () => {
+    const root = await project(shared());
+    const output = await memory(root, 'purge', 'r-5');
+    expect(output).toContain('2 records had this id');
     expect(output).toContain('Invoices use the net price');
+    const after = await stored(root);
+    expect(after).not.toContain('Refunds within seven days');
+    expect(after).not.toContain('Invoices use the net price');
+    expect(after).toContain('Prices include tax');
+  });
+
+  it('forget archives every record stored under the id and lists them', async () => {
+    const root = await project(shared());
+    expect(await memory(root, 'forget', 'r-5')).toContain('2 records had this id');
+    const { records } = JSON.parse(await stored(root));
+    expect(records.map((r) => [r.text, r.status])).toEqual(expect.arrayContaining([
+      ['Refunds within seven days', 'archived'],
+      ['Invoices use the net price', 'archived'],
+      ['Prices include tax', 'active'],
+    ]));
+  });
+
+  it.each(['purge', 'forget'])('%s refuses text that matches records stored under different ids', async (op) => {
+    const alias = `mem_${createHash('sha1').update('r-5').digest('hex').slice(0, 12)}`;
+    const root = await project([rule('r-5', 'Refunds within seven days'), rule(alias, 'Invoices use the net price')]);
+    const before = await stored(root);
+    expect(await memory(root, op, 'r-5')).toContain('matches 2 records');
     expect(process.exitCode).toBe(1);
     expect(await stored(root)).toBe(before);
   });

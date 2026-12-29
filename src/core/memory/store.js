@@ -401,7 +401,6 @@ export async function listMemoryItems(projectRoot, { homeDir } = {}) {
 async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir } = {}) {
   const v2 = await storeV2();
   const { mutateMemory } = await import('./mutateMemory.js');
-  let refused = null;
   const archiveAll = async (records) => {
     let archived = 0;
     for (const record of records) {
@@ -412,7 +411,6 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
           { op: 'forget', payload: { id: record.id } },
         );
         if (res.status === 'ok') archived += 1;
-        else if (res.reason === 'ambiguous-id') refused = res;
       }
     }
     return archived;
@@ -431,27 +429,21 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
 
   const id = String(memoryId);
   const records = await v2.loadRecords(projectRoot, { homeDir });
-  // V5-17: a plain v2 record id (`mem_...`, what `memory list/recall` print) is
+  // V5-17: a plain v2 record id (`mem_...`, what `memory list/recall` print) or a stored id is
   // forgotten directly; the `type:id` forms below are the legacy spellings.
-  const direct = records.find((r) => r.id === id);
-  if (direct) {
-    const archived = await archiveAll([direct]);
-    if (refused) return { removed: false, type: 'record', path: null, rejected: refused };
-    // The legacy project/user files hold the same text without the record id.
-    await purgeLegacyMirror(projectRoot, direct);
-    return { removed: archived > 0 || direct.status === 'archived', type: 'record', path: null, ids: [direct.id] };
-  }
+  // `note:9` is a stored id, not one of those spellings.
   const separatorIndex = id.indexOf(':');
-  // `note:9` is a stored id, not one of the `type:id` spellings.
   if (separatorIndex <= 0 || separatorIndex === id.length - 1
     || !['session', 'project', 'user'].includes(id.slice(0, separatorIndex))) {
-    // A record this version cannot read, or one stored under an id in another format.
     const res = await mutateMemory({ kind: 'project', projectRoot, homeDir }, { op: 'forget', payload: { id } });
     if (res.status !== 'ok') {
       return { removed: false, type: null, path: null, rejected: res.reason === 'ambiguous-id' ? res : undefined };
     }
-    if (typeof res.record.text === 'string' && res.record.text) await purgeLegacyMirror(projectRoot, res.record);
-    return { removed: true, type: 'record', path: null, ids: [res.record.id] };
+    // The legacy project/user files hold the same text without the record id.
+    for (const record of res.matches) {
+      if (typeof record.text === 'string' && record.text) await purgeLegacyMirror(projectRoot, record);
+    }
+    return { removed: true, type: 'record', path: null, ids: res.matches.map((r) => r.id), matches: res.matches };
   }
   const type = id.slice(0, separatorIndex);
   const rawId = id.slice(separatorIndex + 1);

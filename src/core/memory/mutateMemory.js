@@ -149,6 +149,64 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard, 
 
   try {
     const startedAt = receiptStage ? Date.now() : 0;
+    // Forget and purge act on every record stored under the typed id, including ones this version cannot
+    // read (their text is on disk all the same). They refuse only when the typed text could mean records
+    // stored under different ids.
+    const forgetOrPurge = (records, prior) => {
+      const id = String(payload?.id ?? payload?.recordId ?? '');
+      const storedId = (i) => prior.storedIds?.[i] ?? records[i].id;
+      const found = id ? records.map((record, i) => ({ record, storedId: storedId(i) }))
+        .filter((r) => r.storedId === id || r.record.id === id || r.record.id === recordIdFor(id)) : [];
+      const storedIds = new Set(found.map((r) => r.storedId));
+      const unread = id ? (prior.unread ?? [])
+        .filter((r) => r.id === id || storedIds.has(r.id) || recordIdFor(r.id) === id) : [];
+      for (const r of unread) storedIds.add(r.id);
+      const matches = [...found.map((r) => r.record), ...unread.map((r) => ({ ...r, unreadable: true }))];
+      if (matches.length === 0) return { result: { status: 'not-found' } };
+      if (storedIds.size > 1) return { result: { status: 'rejected', reason: 'ambiguous-id', id, matches } };
+      if (expectedRevision !== undefined && found[0]?.record.revision !== expectedRevision) {
+        return { result: { status: 'conflict', reason: 'revision-mismatch' } };
+      }
+      const postWrite = idempotencyKey
+        ? async () => appendJournal(journalPath, idempotencyKey, { op, recordId: matches[0].id, at: Date.now() })
+        : null;
+
+      if (op === 'forget') {
+        const forgotten = { status: 'archived', reason: 'forgotten' };
+        let next;
+        try {
+          next = records.map((record) => (found.some((r) => r.record === record)
+            ? applyRecordPatch([record], record.id, { ...forgotten, revision: (record.revision ?? 1) + 1 }).record
+            : record));
+        } catch {
+          return { result: { status: 'rejected', reason: 'invalid-record' } };
+        }
+        const changed = next.find((record, i) => record !== records[i]);
+        return {
+          result: { status: 'ok', record: changed ?? unread[0], matches },
+          records: next,
+          rawPatch: Object.fromEntries(unread.map((r) => [r.id, forgotten])),
+          postWrite,
+        };
+      }
+
+      if (target.kind === 'user' && confirmScope !== 'user') {
+        return { result: { status: 'rejected', reason: 'scope-confirm-required' } };
+      }
+      const tombstones = matches.map((r) => ({
+        id: r.id,
+        fingerprint: r.source_fingerprint ?? (typeof r.text === 'string' ? sha1(r.text) : undefined),
+        purged_at: Date.now(),
+      }));
+      const gone = new Set(found.map((r) => r.record.id));
+      return {
+        result: { status: 'ok', record: matches[0], matches },
+        records: records.filter((r) => !gone.has(r.id)),
+        tombstones: [...(prior.tombstones ?? []), ...tombstones],
+        postWrite,
+      };
+    };
+
     const result = await mutateRecordStore(recordsPath, async (records, prior) => {
       // 2. Idempotency — journal hit or a record already stamped meta.idem.
       if (idempotencyKey) {
@@ -185,41 +243,10 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard, 
           records: keep,
         };
       }
-      // An id can name several records (a readable one and one this version cannot read, or a duplicated
-      // id). Removing one of them would report success while the text of another stays.
       if (op === 'forget' || op === 'purge') {
-        const id = payload?.id ?? payload?.recordId;
-        const matches = id ? [
-          ...records.filter((r) => r.id === id || r.id === recordIdFor(id)),
-          ...(prior.unread ?? []).filter((r) => r.id === id).map((r) => ({ ...r, unreadable: true })),
-        ] : [];
-        if (matches.length > 1) return { result: { status: 'rejected', reason: 'ambiguous-id', id, matches } };
+        return forgetOrPurge(records, prior);
       }
-      let existing = op === 'add' || op === 'restore' ? undefined : findRecord(records, payload);
-      // Forget and purge must reach a record this version cannot read: its text is on disk all the same.
-      if (!existing && (op === 'forget' || op === 'purge')) {
-        const id = payload?.id ?? payload?.recordId;
-        const raw = id ? (prior.unread ?? []).find((r) => r.id === id) : undefined;
-        if (raw) {
-          if (op === 'forget') {
-            return {
-              result: { status: 'ok', record: raw },
-              records,
-              rawPatch: { [raw.id]: { status: 'archived', reason: 'forgotten' } },
-            };
-          }
-          if (target.kind === 'user' && confirmScope !== 'user') {
-            return { result: { status: 'rejected', reason: 'scope-confirm-required' } };
-          }
-          const fingerprint = raw.source_fingerprint ?? (typeof raw.text === 'string' ? sha1(raw.text) : undefined);
-          return {
-            result: { status: 'ok', record: raw },
-            records,
-            tombstones: [...(prior.tombstones ?? []), { id: raw.id, fingerprint, purged_at: Date.now() }],
-          };
-        }
-        if (id) existing = records.find((r) => r.id === recordIdFor(id));
-      }
+      const existing = op === 'add' || op === 'restore' ? undefined : findRecord(records, payload);
       if (op !== 'add' && op !== 'restore' && !existing) {
         return { result: { status: 'not-found' } };
       }
@@ -318,10 +345,8 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard, 
         return { result: { status: 'ok', record }, records: [...records, record], postWrite };
       }
 
-      if (op === 'update' || op === 'archive' || op === 'forget') {
-        const patch = op === 'update'
-          ? { ...(payload?.patch ?? payload) }
-          : op === 'forget' ? { status: 'archived', reason: 'forgotten' } : { status: 'archived' };
+      if (op === 'update' || op === 'archive') {
+        const patch = op === 'update' ? { ...(payload?.patch ?? payload) } : { status: 'archived' };
         delete patch.id;
         const guarded = op === 'update' ? guardFn(patch) : { ok: true };
         if (guarded && guarded.ok === false) {
@@ -349,24 +374,6 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard, 
         }
         appliedRecordId = patched.record.id;
         return { result: { status: 'ok', record: patched.record }, records: patched.records, postWrite };
-      }
-
-      if (op === 'purge') {
-        if (target.kind === 'user' && confirmScope !== 'user') {
-          return { result: { status: 'rejected', reason: 'scope-confirm-required' } };
-        }
-        const tombstone = {
-          id: existing.id,
-          fingerprint: existing.source_fingerprint ?? sha1(existing.text),
-          purged_at: Date.now(),
-        };
-        appliedRecordId = existing.id;
-        return {
-          result: { status: 'ok', record: existing },
-          records: records.filter((r) => r.id !== existing.id),
-          tombstones: [...(prior.tombstones ?? []), tombstone],
-          postWrite,
-        };
       }
 
       // op === 'restore' — explicit migrate/restore path: fingerprint dedupe,

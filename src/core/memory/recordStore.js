@@ -62,11 +62,14 @@ export async function readRecordStore(recordsPath) {
   const rawRecords = Array.isArray(doc.records) ? doc.records : [];
   const records = [];
   const unread = [];
+  const storedIds = [];
   let invalidSkipped = Array.isArray(doc.records) ? 0 : 1;
   for (const raw of rawRecords) {
     const normalized = normalizeRecord(raw);
-    if (normalized) records.push(normalized);
-    else {
+    if (normalized) {
+      records.push(normalized);
+      storedIds.push(String(raw.id ?? normalized.id));
+    } else {
       invalidSkipped += 1;
       if (typeof raw?.id === 'string') unread.push(raw);
     }
@@ -74,7 +77,9 @@ export async function readRecordStore(recordsPath) {
   const generation = Number.isInteger(doc.generation) && doc.generation >= 0 ? doc.generation : 0;
   const tombstones = Array.isArray(doc.tombstones) ? doc.tombstones : [];
   // `unread`: records on disk this build cannot read; only forget and purge act on them, by raw id.
-  return { records, unread, invalidSkipped, state: records.length > 0 ? 'ok' : 'empty', generation, tombstones };
+  const read = { records, unread, invalidSkipped, state: records.length > 0 ? 'ok' : 'empty', generation, tombstones };
+  // The id of records[i] as written on disk (an older spelling reads as a mem_ id).
+  return Object.defineProperty(read, 'storedIds', { value: storedIds });
 }
 
 /**
