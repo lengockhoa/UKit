@@ -99,6 +99,24 @@ print(entries[-1].getAttribute('w15:paraIdParent') == ids[0])
 `);
     expect(out.trim().split('\n').slice(-2)).toEqual(['True True', 'True']);
   });
+  it('keeps the field instruction element right when a field is deleted or restored', () => {
+    const dir = workdir();
+    const fld = (type) => `<w:r><w:fldChar w:fldCharType="${type}"/></w:r>`;
+    const field = (tag) => `${fld('begin')}<w:r><w:${tag}> PAGE </w:${tag}></w:r>${fld('end')}`;
+    unpackedDocx(dir, `<w:p><w:del w:id="7" w:author="Ann">${field('delInstrText')}</w:del></w:p>`
+      + `<w:p><w:ins w:id="8" w:author="Ann">${field('instrText')}</w:ins></w:p><w:p>${field('instrText')}</w:p>`);
+    const out = py(dir, `
+from scripts.document import Document
+editor = Document('un')['word/document.xml']
+first, second, third = editor.dom.getElementsByTagName('w:p')
+editor.revert_deletion(first)
+editor.revert_insertion(second)
+editor.suggest_deletion(third)
+for node in (first.getElementsByTagName('w:ins')[0], second.getElementsByTagName('w:del')[0], third):
+    print(len(node.getElementsByTagName('w:instrText')), len(node.getElementsByTagName('w:delInstrText')))
+`);
+    expect(out.trim().split('\n').slice(-3)).toEqual(['1 0', '0 1', '0 1']);
+  });
 });
 
 describe('ooxml unpack.py and pack.py', () => {
