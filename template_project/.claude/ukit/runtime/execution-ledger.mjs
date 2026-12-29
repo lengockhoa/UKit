@@ -1188,6 +1188,12 @@ function lightProofHolds(ledger) {
   const lp = ledger?.lightProof;
   return Boolean(lp) && lp.editSeq > 0 && lp.checkSeq > lp.editSeq && lp.checkSeq > (lp.failSeq || 0);
 }
+// A light check that is itself a typed runner carries its verdict: when the code changed after it (a commit or an edit no
+// receipt saw), that verdict is stale and the check no longer proves the code that ends the turn.
+function lightCheckVerdictStale(ledger, cwd) {
+  const last = [...(ledger?.receipts || [])].reverse().find((receipt) => receipt?.lightCheck);
+  return Boolean(last?.verdict) && verdictCurrent(last.verdict, { cwd }).status === 'stale';
+}
 function sourceEditDone(ledger) {
   // A ledger written before lightProof existed (an in-flight session at update) is read from its receipt window.
   return Number(ledger?.lightProof?.editSeq || 0) > 0 || (ledger?.receipts || []).some((receipt) => isLightSourceEdit(receipt));
@@ -4886,7 +4892,8 @@ export async function recordExecutionReceipt({
   }
   if (toolName === 'Bash' && !bashScope.foreign && !backgroundLaunchAck && (receipt.kind === 'verification' || receipt.kind === 'workspace')) {
     const shape = lightCheckShape(toolInput.command);
-    if (shape) {
+    // A masked or otherwise unproven exit status is no proof at all: it neither counts as a light check nor as a failure.
+    if (shape && receipt.exitStatusUnproven !== true) {
       if (!success || lightOutputFailed(toolResponse)) receipt.lightFailed = true;
       else if (!isReadOnlyBashCommand(toolInput.command)) receipt.lightCheck = shape;
       if (!receipt.command) receipt.command = String(toolInput.command || '').trim().slice(0, 600);
@@ -5206,7 +5213,7 @@ function evidenceSatisfied(evidence, ledger = {}, state = {}, { cwd, light = fal
   if (evidence === 'verification-evidence') {
     // Only the END of the turn is relaxed (light=true, evaluateCompletionContract): a check that ran after the last source edit,
     // succeeded and shows no failure. Release, close-check and the typed verdict keep the strict rules below.
-    if (light && lightProofHolds(ledger) && !routeSummary.executionContract?.releasePolicy && !routeSummary.executionContract?.publication) return true;
+    if (light && lightProofHolds(ledger) && !lightCheckVerdictStale(ledger, cwd) && !routeSummary.executionContract?.releasePolicy && !routeSummary.executionContract?.publication) return true;
     // SPEC-typed-verdicts §2.3: when a verdict record exists it governs — only a
     // CURRENT test-verified/live-verified verdict satisfies the gate. A stale or
     // check-only verdict does not, no matter what the legacy booleans say. With no
