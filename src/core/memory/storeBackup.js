@@ -78,30 +78,38 @@ export async function createBackup({ projectRoot, homeDir, outDir, includeUser }
   await ensureDir(backupDir);
 
   const manifest = { version: MANIFEST_VERSION, createdAt: new Date().toISOString(), stores: [] };
-  for (const store of stores) {
-    const doc = await readRecordStore(store.recordsPath);
-    const entry = {
-      kind: store.kind,
-      state: doc.state,
-      generation: doc.generation,
-      recordCount: doc.records.length,
-      tombstoneCount: doc.tombstones.length,
-      sha256: null,
-      file: null,
-    };
-    if (doc.state !== 'missing' && await pathExists(store.recordsPath)) {
-      const bytes = await fs.readFile(store.recordsPath);
-      const dest = path.join(backupDir, backupFileName(store.kind));
-      await fs.writeFile(dest, bytes, { mode: COPY_MODE });
-      await fs.chmod(dest, COPY_MODE).catch(() => {});
-      entry.sha256 = sha256(bytes);
-      entry.file = backupFileName(store.kind);
+  try {
+    for (const store of stores) {
+      const doc = await readRecordStore(store.recordsPath);
+      const entry = {
+        kind: store.kind,
+        state: doc.state,
+        generation: doc.generation,
+        recordCount: doc.records.length,
+        tombstoneCount: doc.tombstones.length,
+        sha256: null,
+        file: null,
+      };
+      if (doc.state !== 'missing' && await pathExists(store.recordsPath)) {
+        const bytes = await fs.readFile(store.recordsPath);
+        const dest = path.join(backupDir, backupFileName(store.kind));
+        await fs.writeFile(dest, bytes, { mode: COPY_MODE });
+        await fs.chmod(dest, COPY_MODE).catch(() => {});
+        entry.sha256 = sha256(bytes);
+        entry.file = backupFileName(store.kind);
+      }
+      manifest.stores.push(entry);
     }
-    manifest.stores.push(entry);
+    const manifestPath = path.join(backupDir, 'manifest.json');
+    await writeJson(manifestPath, manifest, { fsync: true });
+    await fs.chmod(manifestPath, COPY_MODE).catch(() => {});
+  } catch (error) {
+    // Without a manifest the folder cannot be restored (full disk): drop it. A caller's
+    // --out folder is left alone, it may hold other files.
+    if (!outDir) await fs.rm(backupDir, { recursive: true, force: true }).catch(() => {});
+    throw error;
   }
-  const manifestPath = path.join(backupDir, 'manifest.json');
-  await writeJson(manifestPath, manifest, { fsync: true });
-  await fs.chmod(manifestPath, COPY_MODE).catch(() => {});
+
   return { backupDir, manifest };
 }
 
