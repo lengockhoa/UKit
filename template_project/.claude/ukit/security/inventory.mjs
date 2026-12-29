@@ -52,8 +52,9 @@ export function parsePurl(purl) {
     if (type === 'deb' || type === 'apk') { ecosystem = type === 'apk' ? 'Alpine' : parts[0] === 'ubuntu' ? 'Ubuntu' : 'Debian'; name = parts.slice(1).join('/'); }
     // rpm purls carry the epoch as a qualifier, not in the version
     const epoch = type === 'rpm' && version && !/^\d+:/.test(version) ? /^\d+$/.exec(q.get('epoch') ?? '')?.[0] : null;
+    const statedVersion = epoch ? version : null;
     if (epoch) version = `${epoch}:${version}`;
-    return { type, ecosystem, name, version, distro: q.get('distro') || null };
+    return { type, ecosystem, name, version, distro: q.get('distro') || null, ...(statedVersion ? { statedVersion } : {}) };
   } catch { return null; }
 }
 
@@ -423,7 +424,9 @@ export function importSbom(text, { deployed = false } = {}) {
       if (!p) { if (it.purl || it.name) res.gaps.push({ kind: 'unresolved-declared', detail: clean(`SBOM component without usable purl: ${it.name ?? it.purl}`) }); continue; }
       // an SBOM version field may state the rpm epoch its purl leaves out
       const version = p.type === 'rpm' && /^\d+:/.test(it.version ?? '') && !/^\d+:/.test(p.version) ? it.version : p.version || it.version;
-      res.components.push({ purl: it.purl, name: clean(p.name), version: clean(version), versionKind: deployed ? 'deployed' : 'sbom', ecosystem: p.ecosystem, scope: 'prod', direct: false, component: '.', source: 'sbom', ...(p.distro ? { distro: p.distro } : {}) });
+      // a finding keeps the identity it had before the epoch was added, so an earlier triage still matches it
+      const prior = p.statedVersion ?? (p.version || it.version);
+      res.components.push({ ...(prior !== version ? { priorVersion: clean(prior) } : {}), purl: it.purl, name: clean(p.name), version: clean(version), versionKind: deployed ? 'deployed' : 'sbom', ecosystem: p.ecosystem, scope: 'prod', direct: false, component: '.', source: 'sbom', ...(p.distro ? { distro: p.distro } : {}) });
     }
     res.ok = true;
   } catch (e) { res.gaps.push({ kind: 'parse-error', detail: clean(`invalid SBOM JSON: ${e?.message}`) }); }
