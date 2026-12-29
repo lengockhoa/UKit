@@ -1,4 +1,4 @@
-import fs from 'fs-extra';
+import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -7,7 +7,7 @@ import { addRecord } from '../../src/core/memory/storeV2.js';
 
 const made = [];
 afterEach(async () => {
-  await Promise.all(made.splice(0).map((dir) => fs.remove(dir)));
+  await Promise.all(made.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
 });
 
 async function project() {

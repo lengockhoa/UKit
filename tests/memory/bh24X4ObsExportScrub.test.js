@@ -1,4 +1,4 @@
-import fs from 'fs-extra';
+import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -9,7 +9,7 @@ import { buildRuntimePaths } from '../../src/core/runtimePaths.js';
 
 const made = [];
 afterEach(async () => {
-  await Promise.all(made.splice(0).map((dir) => fs.remove(dir)));
+  await Promise.all(made.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
 });
 
 const key = ['pass', 'word'].join('');
@@ -84,7 +84,8 @@ describe('ukit memory propose after the export is scrubbed', () => {
     made.push(root, homeDir);
     const { userMemoryPath } = buildRuntimePaths(root);
     const rules = [`${key}=${'a1'.repeat(4 * 1024 * 1024)}`];
-    await fs.outputJson(userMemoryPath, { preferences: {}, rules });
+    await fs.mkdir(path.dirname(userMemoryPath), { recursive: true });
+    await fs.writeFile(userMemoryPath, JSON.stringify({ preferences: {}, rules }));
 
     const data = await exportMemory(root, { homeDir });
 
@@ -95,7 +96,7 @@ describe('ukit memory propose after the export is scrubbed', () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'x4-propose-'));
     const homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'x4-propose-home-'));
     made.push(root, homeDir);
-    await fs.ensureDir(path.join(root, '.ukit'));
+    await fs.mkdir(path.join(root, '.ukit'), { recursive: true });
     const text = `always read the deploy notes in ${homeDir}/work/clients/acme/deploy.md first`;
     const run = (...argv) => runMemory({ projectRoot: root, homeDir, argv: [...argv, '--project', 'demo'] });
     const exitCode = process.exitCode;
