@@ -9,9 +9,13 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 
 const PRUNE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
+// A long id (omp falls back to the transcript path) keeps its start and gets a hash of the whole id instead of a
+// plain cut, so two sessions whose ids share the first 80 characters never share a record.
 const keyOf = (sessionId) => {
   const raw = typeof sessionId === 'string' ? sessionId.trim() : '';
-  return raw ? raw.replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80) : null;
+  if (!raw) return null;
+  const safe = raw.replace(/[^A-Za-z0-9_.-]/g, '_');
+  return safe.length <= 80 ? safe : `${safe.slice(0, 63)}-${crypto.createHash('sha256').update(raw).digest('hex').slice(0, 16)}`;
 };
 const safeId = (id) => String(id).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
 const dirOf = (projectRoot) => path.join(projectRoot, '.ukit', 'storage', 'cache', 'given');

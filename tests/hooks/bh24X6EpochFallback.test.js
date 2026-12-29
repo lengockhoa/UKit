@@ -7,7 +7,8 @@
 // - Records no session touched for 7 days are pruned when an epoch resets.
 // - An omp branch or tree move (session_branch / session_tree) starts a new epoch.
 // - The short report-duty line names the kept file.
-// Category: integration (6 cases, one temp project per case, removed after each).
+// - A long session id (omp transcript path) is hashed, not cut, so two sessions never share a record.
+// Category: integration (7 cases, one temp project per case, removed after each).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -96,6 +97,15 @@ describe('once per context epoch: fallbacks', () => {
     markGiven(dir, 'om1', 'x', 'TEXT');
     await runSessionBranch({ sessionId: 'om1' }, { projectRoot: dir });
     expect(wasGiven(dir, 'om1', 'x', 'TEXT')).toBe(false);
+  });
+
+  it('two long session ids with the same first 80 characters keep separate records', () => {
+    const a = `/home/u/.omp/agent/sessions/${'p'.repeat(60)}/2026-12-30_aaaa.jsonl`;
+    const b = a.replace('aaaa', 'bbbb');
+    expect(givenFile(a, 'x')).not.toBe(givenFile(b, 'x'));
+    markGiven(dir, a, 'x', 'TEXT');
+    expect(wasGiven(dir, a, 'x', 'TEXT')).toBe(true);
+    expect(wasGiven(dir, b, 'x', 'TEXT')).toBe(false);
   });
 
   it('the short report duty line names the file with the full duties', () => {
