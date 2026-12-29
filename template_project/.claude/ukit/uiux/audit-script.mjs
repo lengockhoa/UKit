@@ -19,7 +19,8 @@ export function auditInPage(opts) {
     }
     return parts.join(' > ');
   };
-  const visible = (el) => { const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility !== 'visible' || parseFloat(cs.opacity) === 0) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  // checkVisibility also sees what the computed style of the element cannot: the content of a closed <details> keeps its size.
+  const visible = (el) => { const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility !== 'visible' || parseFloat(cs.opacity) === 0 || el.checkVisibility?.() === false) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   const all = [...document.body.querySelectorAll('*')].slice(0, 3000);
   const vis = all.filter((e) => !['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'META', 'LINK'].includes(e.tagName) && visible(e));
 
@@ -171,7 +172,7 @@ export function paletteInPage(opts) {
   const blend = (t, b) => ({ r: t.r * t.a + b.r * (1 - t.a), g: t.g * t.a + b.g * (1 - t.a), b: t.b * t.a + b.b * (1 - t.a), a: 1 });
   const bgOf = (el) => { const st = []; for (let e = el; e; e = e.parentElement) { const cs = getComputedStyle(e); const c = parse(cs.backgroundColor); if (c && c.a > 0) { st.push(c); if (c.a === 1) break; } } let base = { r: 255, g: 255, b: 255, a: 1 }; for (let i = st.length - 1; i >= 0; i--) base = blend(st[i], base); return base; };
   const ratio = (a, b) => { const l1 = lum(a), l2 = lum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); };
-  const visible = (el) => { const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility !== 'visible' || parseFloat(cs.opacity) === 0) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const visible = (el) => { const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility !== 'visible' || parseFloat(cs.opacity) === 0 || el.checkVisibility?.() === false) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   const text = new Map(), bgs = new Map(), all = new Map();
   const bump = (m, c) => { if (!c || c.a === 0) return; const k = hex(c); m.set(k, (m.get(k) || 0) + 1); all.set(k, c); };
   let n = 0;

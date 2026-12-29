@@ -1,0 +1,25 @@
+// Regressions for the uiux helpers (bug hunt 24).
+import { describe, it, expect } from 'vitest';
+import { analyzeFile } from '../../template_project/.claude/ukit/uiux/inventory.mjs';
+import { auditInPage } from '../../template_project/.claude/ukit/uiux/audit-script.mjs';
+
+describe('uiux helpers', () => {
+  it('lists only the own members of a props type, not those of nested types', () => {
+    const src = 'type Props = { user: { name: string; id: number }; onSelect?: (value: number, meta: string) => void; compact?: boolean };';
+    expect(analyzeFile(src, 'react', 'UserCard').props).toEqual(['user', 'onSelect', 'compact']);
+  });
+
+  it('reads a slot declared as a method in defineSlots', () => {
+    const src = '<script setup lang="ts">\ndefineSlots<{ default(props: { item: string }): any }>()\n</script>';
+    expect(analyzeFile(src, 'vue', 'List').slots).toEqual(['default']);
+  });
+
+  it('skips a control the browser does not render, such as one inside a closed <details>', () => {
+    const node = (tagName, parentElement, shown = true) => ({ tagName, nodeType: 1, id: '', className: '', type: '', parentElement, children: [], childNodes: [], textContent: '', scrollWidth: 10, clientWidth: 10, checkVisibility: () => shown, contains: () => false, querySelectorAll: () => [], matches: () => tagName === 'BUTTON', getAttribute: () => 'x', cs: { display: 'block', visibility: 'visible', opacity: '1', backgroundImage: 'none', overflow: 'visible', overflowX: 'visible' }, getBoundingClientRect: () => ({ x: 0, y: 0, left: 0, top: 0, width: 10, height: 10, right: 10, bottom: 10 }) });
+    const html = node('HTML', null); const body = node('BODY', html);
+    body.querySelectorAll = () => [node('BUTTON', body, false)];
+    const saved = { window: globalThis.window, document: globalThis.document, getComputedStyle: globalThis.getComputedStyle, CSS: globalThis.CSS };
+    Object.assign(globalThis, { window: { innerWidth: 390 }, getComputedStyle: (e) => e.cs, CSS: { escape: (s) => s }, document: { documentElement: html, body, querySelector: () => 1, querySelectorAll: () => [], styleSheets: [] } });
+    try { expect(auditInPage({ mobile: true }).findings.filter((f) => f.rule === 'touch-target-size')).toEqual([]); } finally { Object.assign(globalThis, saved); }
+  });
+});
