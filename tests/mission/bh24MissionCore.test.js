@@ -3,7 +3,7 @@ import { cleanRoots, setup } from './_wp3-helpers.js';
 import { dispatchStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
 import { goalStatus } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { literalsOf } from '../../template_project/.claude/ukit/runtime/mission/language.mjs';
-import { reconcile } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
+import { readPlan, reconcile, setPlan } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 import { appendEvent, drainSpool, readEvents, withMissionLock } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 
 afterEach(cleanRoots);
@@ -64,5 +64,15 @@ describe('reconcile of an unreceipted publish', () => {
     const r = reconcile(st, { destination: { packageName: 'pkg', git: (t) => answer(`git ${t}`), gitRemote: (t) => answer(`remote ${t}`), registry: (s) => answer(`registry ${s}`) } });
     expect(asked).toEqual(['registry pkg@1.2.3']);
     expect(r.actions.join(' ')).toContain('confirmMutation m1 success');
+  });
+});
+
+describe('plan set', () => {
+  it('refuses more than 40 milestones instead of keeping the first 40', async () => {
+    const c = await setup();
+    const r = await setPlan({ projectRoot: c.projectRoot, missionId: c.missionId, objective: 'o', milestones: Array.from({ length: 45 }, (_, i) => ({ id: `M${i + 1}` })) });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('too-many-milestones');
+    expect(readPlan(c.projectRoot, c.missionId)).toBeNull();
   });
 });

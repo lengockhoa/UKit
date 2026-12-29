@@ -52,7 +52,10 @@ async function emit(projectRoot, missionId, kind, data) {
 export async function setPlan({ projectRoot, missionId, objective, scope = '', revision, milestones = [], maxJobAttempts, releaseGates, roleSignals, roleFlow, exclusions, effects, sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!objective || !Array.isArray(milestones)) return { ok: false, reason: 'invalid' };
-  const ms = milestones.filter((m) => m && m.id).slice(0, 40).map((m) => ({
+  const listed = milestones.filter((m) => m && m.id);
+  // Refused, never cut: a plan that silently kept only the first 40 would read `complete` with work left.
+  if (listed.length > 40) return { ok: false, reason: 'too-many-milestones (40 at most)' };
+  const ms = listed.map((m) => ({
     id: clean(m.id, 40), title: clean(m.title || m.id, 160), acceptance: clean(m.acceptance || '', 400),
     status: MILESTONE_STATUS.has(m.status) ? m.status : 'pending', note: clean(m.note || '', 300),
     ...(Array.isArray(m.after) && m.after.length ? { after: m.after.slice(0, 20).map((x) => clean(x, 40)).filter(Boolean) } : {}),
