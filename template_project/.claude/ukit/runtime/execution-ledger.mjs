@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { primaryCheckout, readBoundWorktree } from './safe-patch-core.mjs';
@@ -2002,6 +2003,49 @@ function gitRunsElsewhere(command, toolInput, shellCwd, projectRoot) {
     if (move[1]) at = dir;
   }
   return false;
+}
+
+// Whether every test run in this command was aimed at another project (`npm --prefix ../x test`, `make -C x test`, `cd x`):
+// its pass says nothing about this tree. A directory this cannot read keeps the old reading for the long-known runners only.
+const DIR_OPTION = /(?:^|\s)(?:--prefix|--cwd|--dir|--manifest-path|--project-dir|--directory|-C)(?:=|\s+)("[^"]*"|'[^']*'|[^\s"']+)/g;
+function testRunsElsewhere(command, toolInput, shellCwd, root) {
+  const real = (dir) => { try { const full = fsSync.realpathSync(dir); return fsSync.statSync(full).isDirectory() ? full : path.dirname(full); } catch { return null; } };
+  const top = (dir) => { const out = gitOutput(['rev-parse', '--show-toplevel'], dir); return out ? real(out) : null; };
+  const own = real(root);
+  if (!own) return false;
+  const ownTop = top(own);
+  const outside = (word, from, known) => {
+    const text = String(word).replace(/^["']|["']$/g, '').replace(/^\$\{?(?:CLAUDE_PROJECT_DIR\}?)/, own).replace(/^\$\{?PWD\}?/, from).replace(/^~(?=\/|$)/, os.homedir());
+    if (/[$`]/.test(text)) return !known;
+    const dir = real(path.resolve(from, text));
+    if (!dir) return false;
+    return ownTop ? top(dir) !== ownTop : dir !== own && !dir.startsWith(own + path.sep);
+  };
+  let at = typeof shellCwd === 'string' && path.isAbsolute(shellCwd) ? shellCwd : own;
+  for (const key of ['workdir', 'cwd']) if (typeof toolInput?.[key] === 'string') at = path.resolve(at, toolInput[key]);
+  let away = outside(at, at, true);
+  let runs = 0;
+  let elsewhere = 0;
+  for (const part of String(command || '').split(/&&|\|\||[;\n|]/)) {
+    const step = part.trim().replace(/^\(\s*/, '').replace(/\s*\)$/, '');
+    const move = step.match(/^(?:cd|pushd)\s+("[^"]*"|'[^']*'|\S+)/);
+    const found = classifyVerifierCommand(step);
+    if (move) {
+      away = outside(move[1], at, false);
+      at = path.resolve(at, move[1].replace(/^["']|["']$/g, ''));
+      continue;
+    }
+    if (!found.any) continue;
+    runs += 1;
+    const own_ = step.split(/\s--(?:\s|$)/)[0];
+    const words = own_.split(/\s+/);
+    const named = [...own_.matchAll(DIR_OPTION)].map((m) => m[1]);
+    if (/(?:^|\/)gradlew?\s/.test(own_)) named.push(...[...own_.matchAll(/\s-p\s+(\S+)/g)].map((m) => m[1]));
+    if (/(?:^|\/)mvnw?\s/.test(own_)) named.push(...[...own_.matchAll(/\s(?:-f|--file)\s+(\S+)/g)].map((m) => m[1]));
+    named.push(...words.filter((w, i) => i > 0 && /^["']?(?:\.\.\/|\/)/.test(w) && !words[i - 1].startsWith('-')));
+    if (away || named.some((w) => outside(w, at, found.base))) elsewhere += 1;
+  }
+  return runs > 0 && runs === elsewhere;
 }
 
 // Verifiable Bash-mutation evidence: a Bash command is never a write by itself. It counts
@@ -4628,7 +4672,8 @@ export async function recordExecutionReceipt({
       }
     }
   } else if (toolName === 'Bash' && !bashScope.foreign && !skippedAbsentScript(toolInput.command, payload.cwd || projectRoot)
-    && (countsAsVerification(toolInput.command, !receipt.success || backgroundLaunchAck, bashAllText(toolResponse)) || evidence || ownerCheck)) {
+    && ((countsAsVerification(toolInput.command, !receipt.success || backgroundLaunchAck, bashAllText(toolResponse))
+      && !(receipt.success && testRunsElsewhere(toolInput.command, toolInput, payload.cwd, workspaceRoot))) || evidence || ownerCheck)) {
     // TASK-009 (BL-011): a Bash command carrying an evidence attestation
     // records as a verification receipt even when the command is not a known
     // test runner — a repro command, a trace, a one-off check. The typed

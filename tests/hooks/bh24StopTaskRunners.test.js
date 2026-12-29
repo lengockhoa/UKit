@@ -54,3 +54,22 @@ describe('--if-present with no such script', () => {
     expect(await kindOf('npm test --if-present')).toBe('test-verified');
   });
 });
+
+describe('a test run aimed at another project', () => {
+  let other;
+  beforeEach(() => {
+    other = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bh24-other-')));
+    execFileSync('git', ['init', '-q'], { cwd: other });
+    fs.writeFileSync(path.join(other, 'Makefile'), 'test:\n');
+    fs.mkdirSync(path.join(root, 'pkg'));
+  });
+  afterEach(() => { fs.rmSync(other, { recursive: true, force: true }); });
+
+  it.each(['npm --prefix O test', 'yarn --cwd O test', 'pnpm -C O test', 'make -C O test', '(cd O && npm test)', 'pushd O && npm test', 'true && cd O && npm test'])('%s proves nothing here', async (command) => {
+    expect(await kindOf(command.replace('O', other))).toBeNull();
+  });
+
+  it.each(['cd pkg && npm test', 'npm --prefix pkg test', 'npm test'])('%s is this project', async (command) => {
+    expect(await kindOf(command)).toBe('test-verified');
+  });
+});
