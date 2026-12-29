@@ -60,6 +60,25 @@ async function scrubLearnedBlock(projectRoot, ids, records = []) {
   }
 }
 
+// Purge does not rewrite the copies kept for recovery (a backup is verified by its checksums), so say
+// which files under the memory folder still hold the removed text.
+async function warnKeptCopies(memoryRoot, record) {
+  const text = typeof record?.text === 'string' && record.text.length >= 8 ? record.text : null;
+  const needles = text ? [text, JSON.stringify(text).slice(1, -1)] : [record?.id].filter(Boolean);
+  const entries = await fs.readdir(memoryRoot, { recursive: true, withFileTypes: true }).catch(() => []);
+  const holding = [];
+  for (const entry of entries) {
+    if (!entry.isFile()) continue;
+    const file = path.join(entry.parentPath ?? entry.path, entry.name);
+    const content = await fs.readFile(file, 'utf8').catch(() => '');
+    if (needles.some((needle) => content.includes(needle))) holding.push(file);
+  }
+  if (holding.length > 0) {
+    console.log(`[UKit] The text is still in ${holding.length} file(s) under the memory folder (backups, quarantined or damaged copies); delete them to remove it completely:`);
+    for (const file of holding) console.log(`  ${file}`);
+  }
+}
+
 // A scrub that cannot rewrite a page must not pass silently: the forgotten text would survive there.
 async function scrubAndWarn(projectRoot, ids) {
   const res = await scrubTopicNotes(projectRoot, [...new Set(ids)]).catch((error) => ({ failed: [`(${error?.message || error})`] }));
@@ -549,6 +568,7 @@ async function runUserMemory(homeDir, args, projectRoot = process.cwd()) {
     });
     if (handled.status !== 'ok') return;
     console.log(`[UKit] Purged ${id} (tombstone recorded).`);
+    await warnKeptCopies(buildUserPaths({ homeDir }).memoryRoot, handled.record);
     return;
   }
   // op === 'stats'
@@ -1272,6 +1292,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     if (typeof gone?.text === 'string' && gone.text) await purgeLegacyMirror(projectRoot, gone);
     await fs.rm(bm25IndexPath(projectRoot), { force: true });
     console.log(`[UKit] Purged ${memoryId} (tombstone recorded).`);
+    await warnKeptCopies(buildRuntimePaths(projectRoot).memoryRoot, gone);
     return;
   }
 

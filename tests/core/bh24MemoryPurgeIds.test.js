@@ -64,4 +64,9 @@ describe('memory purge and forget act on exactly the record named', () => {
     expect(await stored(root)).toContain('"forgotten"');
   });
 
+  it('purge names the backup that still holds the text', async () => {
+    const root = await project([rule('mem_aaaaaaaaaaaa', 'Refunds within seven days')]);
+    await memory(root, 'backup');
+    expect(await memory(root, 'purge', 'mem_aaaaaaaaaaaa')).toContain('project-records.json');
+  });
 });
