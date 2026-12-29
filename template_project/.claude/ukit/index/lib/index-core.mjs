@@ -149,7 +149,7 @@ const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less']);
 const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.svelte', '.py', '.go', '.java', '.cs', '.php', '.rb', '.rs', '.sql', '.json', '.yaml', '.yml', '.md', '.sh']);
 const DISCOVERED_EXTENSIONS = new Set([...TRACKED_EXTENSIONS, ...STYLE_EXTENSIONS]);
 // Bump whenever extraction output changes, so older artifacts are never reused.
-export const INDEX_SCHEMA_VERSION = 19;
+export const INDEX_SCHEMA_VERSION = 20;
 // Files above this size are fingerprinted by size+mtime only (sha256 null) —
 // the same cap the native backend applies, so both backends agree.
 export const MAX_CONTENT_HASH_BYTES = 8 * 1024 * 1024;
@@ -926,6 +926,9 @@ async function resolveChangedHintUpdates(rootDir, changedPaths, previousRecordsB
     if (relativePath.split('/').some((segment) => EXCLUDED_DIR_NAMES.has(segment))) {
       continue;
     }
+
+    // New ignore rules add and drop files no hint names: only full discovery sees them.
+    if (path.basename(relativePath) === '.gitignore') return null;
 
     const absolutePath = path.join(rootDir, relativePath);
     let stat = null;
@@ -3296,8 +3299,9 @@ function computeSignature(content, lineStartIndex) {
 const POLYGLOT_EXT = /\.(?:py|go|java|cs|php|rb|rs)$/i;
 const POLY_MEMBER_SKIP = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'new', 'else', 'throw', 'using', 'lock', 'foreach', 'fixed', 'match', 'await', 'yield', 'do', 'try', 'sizeof', 'typeof', 'nameof', 'default', 'when', 'base', 'this']);
 const POLY_MODS = '(?:(?:public|protected|private|internal|static|final|abstract|sealed|partial|readonly|virtual|override|async|extern|unsafe|new|synchronized|native|strictfp|default|open)\\s+)*';
-const POLY_JAVA_TYPE_RE = new RegExp(`^[ \\t]*(?:@\\w+(?:\\([^)]*\\))?\\s+)*${POLY_MODS}(class|interface|enum|struct|record(?:\\s+(?:class|struct))?)\\s+([A-Za-z_]\\w*)`);
+const POLY_JAVA_TYPE_RE = new RegExp(`^[ \\t]*(?:@\\w+(?:\\([^)]*\\))?\\s+)*${POLY_MODS}(class|@?interface|enum|struct|record(?:\\s+(?:class|struct))?)\\s+([A-Za-z_]\\w*)`);
 const POLY_JAVA_METHOD_RE = new RegExp(`^[ \\t]*(?:@\\w+(?:\\([^)]*\\))?\\s+)*(?:<[^>]+>\\s+)?(?:[\\w.<>\\[\\],?]+\\s+)*?([A-Za-z_]\\w*)[ \\t]*(?:<[^>()]*>[ \\t]*)?\\(`);
+const POLY_CS_TUPLE_RE = /(?<=[\s<,])\([^()]*,[^()]*\)(?=[?\[\],]*(?:>[>?\[\],]*)?\s+(?!where\b)[A-Za-z_]\w*\s*[(<])/g;
 const POLY_PHP_TYPE_RE = /^[ \t]*(?:(?:abstract|final|readonly)\s+)*(class|interface|trait|enum)\s+([A-Za-z_]\w*)/;
 const POLY_PHP_FUNC_RE = /^[ \t]*(?:(?:public|protected|private|static|abstract|final)\s+)*function[ \t]+(?:&[ \t]*)?([A-Za-z_]\w*)/;
 const POLY_RS_PUB = '(?:pub(?:\\([^)]*\\))?\\s+)?';
@@ -3465,6 +3469,21 @@ function extractGoSymbols(content) {
   for (const m of text.matchAll(unicodeIdents(/^type[ \t]+([A-Za-z_]\w*)/gm))) {
     rows.push({ name: m[1], type: 'type', index: m.index });
   }
+  // `type ( A struct {…}; B interface {…} )`: the names one bracket inside the group, not the fields deeper down.
+  for (const group of text.matchAll(/^type[ \t]*\(/gm)) {
+    let depth = 1;
+    for (let at = group.index + group[0].length; at < text.length && depth > 0;) {
+      const nextLine = text.indexOf('\n', at) + 1 || text.length;
+      const line = text.slice(at, nextLine);
+      const m = depth === 1 ? unicodeIdents(/^[ \t]*([A-Za-z_]\w*)[ \t]*[^ \t\r\n]/).exec(line) : null;
+      if (m) rows.push({ name: m[1], type: 'type', index: at + line.search(/\S/) });
+      for (const c of line) {
+        if (c === '(' || c === '{' || c === '[') depth += 1;
+        else if ((c === ')' || c === '}' || c === ']') && (depth -= 1) === 0) break;
+      }
+      at = nextLine;
+    }
+  }
   for (const m of text.matchAll(unicodeIdents(/^func[ \t]+([A-Za-z_]\w*)[ \t]*[[(]/gm))) {
     rows.push({ name: m[1], type: /^[A-Z]/.test(m[1]) ? 'function' : 'local-function', index: m.index });
   }
@@ -3502,7 +3521,8 @@ function extractBraceLanguageSymbols(filePath, content) {
         rows.push({ name: typeMatch[2], type: kind === 'class' ? 'class' : 'type', index, parent: top?.name });
         pushContainer(kind, typeMatch[2]);
       } else if (atMember) {
-        const m = POLY_JAVA_METHOD_RE.exec(line);
+        // A C# tuple in the return type, `Task<(int Id, string Name)>`, must not read as a parameter list.
+        const m = POLY_JAVA_METHOD_RE.exec(ext === 'cs' ? line.replace(POLY_CS_TUPLE_RE, (t) => '_'.repeat(t.length)) : line);
         if (m && !POLY_MEMBER_SKIP.has(m[1]) && !(top.kind === 'enum' && /^[A-Z0-9_]+$/.test(m[1]))) {
           rows.push({ name: m[1], type: 'method', index, parent: top.name });
         }
@@ -3801,15 +3821,15 @@ export function extractSymbols(filePath, rawContent) {
   if (filePath.endsWith('.sql')) {
     const sql = blankSqlComments(content);
     const addSql = (regex, type) => {
-      for (const match of sql.matchAll(regex)) addSymbol(match[1], type, match.index);
+      for (const match of sql.matchAll(regex)) addSymbol(sqlName(match[1]), type, match.index);
     };
-    // Capture the object name, skipping an optional schema qualifier (qas.fn_rpt_billing → fn_rpt_billing).
-    const sqlIdent = '(?:(?:["`\\[]?[A-Za-z_][A-Za-z0-9_$]*["`\\]]?)\\s*\\.\\s*)?["`\\[]?([A-Za-z_][A-Za-z0-9_$]*)["`\\]]?';
+    // Capture the object name, skipping its qualifiers (qas.fn_rpt_billing → fn_rpt_billing).
+    const sqlIdent = `${SQL_QUALIFIERS}(${SQL_NAME})`;
     addSql(new RegExp(`${SQL_CREATE}${SQL_TABLE_KIND}TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'table');
     addSql(new RegExp(`${SQL_CREATE}VIEW\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'view');
     addSql(new RegExp(`${SQL_CREATE}FUNCTION\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'function');
     addSql(new RegExp(`${SQL_CREATE}PROCEDURE\\s+${sqlIdent}`, 'gi'), 'procedure');
-    addSql(new RegExp(`CREATE\\s+(?:UNIQUE\\s+)?INDEX\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'index');
+    addSql(new RegExp(`CREATE\\s+(?:UNIQUE\\s+)?(?:(?:NON)?CLUSTERED\\s+)?INDEX\\s+(?:CONCURRENTLY\\s+)?(?:IF\\s+NOT\\s+EXISTS\\s+)?(?!(?:CONCURRENTLY|ON)\\s)${sqlIdent}`, 'gi'), 'index');
     addSql(new RegExp(`CREATE\\s+(?:TYPE|DOMAIN|SEQUENCE|MATERIALIZED\\s+VIEW)\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'type');
     addSql(new RegExp(`ALTER\\s+TABLE\\s+(?:IF\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'table');
 
@@ -3935,6 +3955,10 @@ export function extractSymbols(filePath, rawContent) {
   });
 }
 
+// One SQL name as written: quoted ("Order Items", `mã`, [dbo]) or bare, in any script.
+const SQL_NAME = `(?:"[^"\\n]+"|\`[^\`\\n]+\`|\\[[^\\]\\n]+\\]|[${IDENT_LETTERS}][${IDENT_LETTERS}0-9$]*)`;
+const SQL_QUALIFIERS = `(?:${SQL_NAME}\\s*\\.\\s*){0,2}`;
+const sqlName = (raw) => (raw && /^["`[]/.test(raw) ? raw.slice(1, -1) : raw);
 const SQL_CREATE = 'CREATE\\s+(?:OR\\s+(?:REPLACE|ALTER)\\s+)?';
 const SQL_TABLE_KIND = '(?:(?:GLOBAL|LOCAL)\\s+)?(?:(?:TEMP|TEMPORARY|UNLOGGED)\\s+)?';
 
@@ -3947,7 +3971,7 @@ function blankSqlComments(content) {
 // so same-named objects in different schemas stay distinct records. Used for
 // column extraction and SQL reference segmentation.
 function findSqlObjects(content) {
-  const sqlQualifiedIdent = '(?:\\[?(["`]?[A-Za-z_][A-Za-z0-9_$]*["`]?)\\]?\\s*\\.\\s*)?["`\\[]?([A-Za-z_][A-Za-z0-9_$]*)["`\\]]?';
+  const sqlQualifiedIdent = `(?:${SQL_NAME}\\s*\\.\\s*(?=${SQL_NAME}\\s*\\.))?(?:(${SQL_NAME})\\s*\\.\\s*)?(${SQL_NAME})`;
   const patterns = [
     ['table', `${SQL_CREATE}${SQL_TABLE_KIND}TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlQualifiedIdent}`],
     ['view', `${SQL_CREATE}VIEW\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlQualifiedIdent}`],
@@ -3963,15 +3987,18 @@ function findSqlObjects(content) {
       }
       objects.push({
         type,
-        name: match[2],
-        schema: match[1] ? match[1].replace(/["`]/g, '') : null,
+        name: sqlName(match[2]),
+        schema: sqlName(match[1]) ?? null,
         matchIndex: match.index,
+        end: match.index + match[0].length,
       });
     }
   }
   return objects.sort((a, b) => a.matchIndex - b.matchIndex);
 }
 
+const SQL_COLUMN_RE = new RegExp(`^\\s*(${SQL_NAME})`);
+const SQL_ALIAS_RE = new RegExp(`\\bAS\\s+(?!(?:SELECT|WITH|VALUES|TABLE)\\b)(${SQL_NAME})\\s*(?=,|FROM|WHERE|;|\\n|$)`, 'gi');
 const SQL_COLUMN_CONSTRAINT_KEYWORDS = new Set([
   'primary', 'foreign', 'unique', 'check', 'constraint', 'key', 'index', 'exclude', 'like', 'period',
 ]);
@@ -3979,26 +4006,20 @@ const SQL_COLUMN_CONSTRAINT_KEYWORDS = new Set([
 // Slices a CREATE TABLE body's balanced paren list and emits one row per
 // top-level column definition (constraint rows are skipped).
 function extractSqlTableColumns(content, sqlObject) {
-  const headerPattern = new RegExp(
-    `${SQL_CREATE}${SQL_TABLE_KIND}TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(?:(?:["\`\\[]?[A-Za-z_][A-Za-z0-9_$]*["\`\\]]?)\\s*\\.\\s*)?["\`\\[]?${escapeRegExp(sqlObject.name)}["\`\\]]?`,
-    'gi',
-  );
-  headerPattern.lastIndex = sqlObject.matchIndex;
-  const headerMatch = headerPattern.exec(content);
-  if (!headerMatch) {
-    return [];
-  }
-  const openParenSearchEnd = Math.min(content.length, headerMatch.index + headerMatch[0].length + 500);
-  const openParen = content.slice(headerMatch.index + headerMatch[0].length - 1, openParenSearchEnd).indexOf('(');
+  const openParen = content.slice(sqlObject.end, sqlObject.end + 500).indexOf('(');
   if (openParen === -1) {
     return [];
   }
-  const openParenAbsolute = headerMatch.index + headerMatch[0].length - 1 + openParen;
+  const openParenAbsolute = sqlObject.end + openParen;
 
   let depth = 0;
   let closeParen = -1;
   for (let index = openParenAbsolute; index < content.length; index += 1) {
-    if (content[index] === '(') {
+    if (content[index] === "'") {
+      const from = index;
+      for (index += 1; index < content.length && content[index] !== "'"; index += 1) if (content[index] === '\\') index += 1;
+      if (index >= content.length) index = from; // an unpaired quote closes nothing
+    } else if (content[index] === '(') {
       depth += 1;
     } else if (content[index] === ')') {
       depth -= 1;
@@ -4035,10 +4056,10 @@ function extractSqlTableColumns(content, sqlObject) {
 
   let offset = openParenAbsolute + 1;
   for (const segment of segments) {
-    const columnMatch = segment.match(/^\s*["`[]?([A-Za-z_][A-Za-z0-9_$]*)["`\]]?/);
-    const columnName = columnMatch?.[1];
-    if (columnName && !SQL_COLUMN_CONSTRAINT_KEYWORDS.has(columnName.toLowerCase())) {
-      columns.push({ name: columnName, matchIndex: offset + columnMatch[0].indexOf(columnMatch[1]) });
+    const columnMatch = segment.match(SQL_COLUMN_RE);
+    // A quoted `key` is a column, a bare KEY starts a constraint.
+    if (columnMatch && !SQL_COLUMN_CONSTRAINT_KEYWORDS.has(columnMatch[1].toLowerCase())) {
+      columns.push({ name: sqlName(columnMatch[1]), matchIndex: offset + columnMatch[0].indexOf(columnMatch[1]) });
     }
     offset += segment.length + 1;
   }
@@ -4049,8 +4070,8 @@ function extractSqlTableColumns(content, sqlObject) {
 // alias is followed by a column-list boundary.
 function extractSqlViewAliases(viewSegment) {
   const aliases = [];
-  for (const match of viewSegment.matchAll(/\bAS\s+["`]?([A-Za-z_][A-Za-z0-9_$]*)["`]?\s*(?=\s*(?:,|FROM|WHERE|;|\n|$))/gi)) {
-    aliases.push({ name: match[1], matchIndex: match.index + match[0].indexOf(match[1]) });
+  for (const match of viewSegment.matchAll(SQL_ALIAS_RE)) {
+    aliases.push({ name: sqlName(match[1]), matchIndex: match.index + match[0].indexOf(match[1]) });
   }
   return aliases;
 }
@@ -4312,6 +4333,9 @@ function sliceBalancedBlock(content, startIndex) {
 // SQL keywords that appear before `(` in procedural/plain SQL but are not
 // object references (SELECT count(, IF(, CAST(...) — plus common column type
 // names, since `VARCHAR(20)` in a table body is a type, not a call.
+const SQL_READ_RE = new RegExp(`\\b(?:FROM|JOIN)\\s+${SQL_QUALIFIERS}(${SQL_NAME})`, 'gi');
+const SQL_EXEC_RE = new RegExp(`\\bEXEC(?:UTE)?\\s+(?:@\\w+\\s*=\\s*)?${SQL_QUALIFIERS}(${SQL_NAME})`, 'gi');
+const SQL_CALL_RE = new RegExp(`(?<![${IDENT_LETTERS}0-9$])([${IDENT_LETTERS}][${IDENT_LETTERS}0-9$]*)\\s*\\(`, 'g');
 const SQL_CALL_KEYWORDS = new Set([
   'select', 'from', 'where', 'and', 'or', 'not', 'case', 'when', 'then', 'else',
   'end', 'join', 'inner', 'left', 'right', 'outer', 'full', 'cross', 'on',
@@ -4355,7 +4379,7 @@ function extractSqlFunctionCalls(filePath, content) {
       if (!rawName) {
         return;
       }
-      const bareName = rawName.split('.').pop().replace(/["`]/g, '');
+      const bareName = sqlName(rawName);
       if (!bareName || bareName.toLowerCase() === sqlObject.name.toLowerCase()) {
         return;
       }
@@ -4367,13 +4391,13 @@ function extractSqlFunctionCalls(filePath, content) {
       }
     };
 
-    for (const match of segment.matchAll(/\b(?:FROM|JOIN)\s+["`]?([A-Za-z_][A-Za-z0-9_$]*(?:\s*\.\s*["`]?[A-Za-z_][A-Za-z0-9_$]*)?)/gi)) {
+    for (const match of segment.matchAll(SQL_READ_RE)) {
       addCall(match[1]);
     }
-    for (const match of segment.matchAll(/\bEXEC(?:UTE)?\s+(?:@\w+\s*=\s*)?["`]?([A-Za-z_][A-Za-z0-9_$]*)/gi)) {
+    for (const match of segment.matchAll(SQL_EXEC_RE)) {
       addCall(match[1]);
     }
-    for (const match of segment.matchAll(/\b([A-Za-z_][A-Za-z0-9_$]*)\s*\(/g)) {
+    for (const match of segment.matchAll(SQL_CALL_RE)) {
       addCall(match[1]);
     }
 
