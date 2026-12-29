@@ -35,6 +35,14 @@ def is_server_ready(port, timeout=30):
     return False
 
 
+def port_in_use(port):
+    try:
+        with socket.create_connection(('localhost', port), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
 def _terminate_group(process):
     """SIGTERM the whole process group on POSIX; fall back to terminate()."""
     if os.name == 'posix':
@@ -55,6 +63,20 @@ def _kill_group(process):
         except (ProcessLookupError, PermissionError):
             return
     process.kill()
+
+
+def _say(message):
+    """print() for cleanup: a closed terminal or pipe must not stop it."""
+    try:
+        print(message, flush=True)
+    except (OSError, ValueError):
+        pass
+
+
+def _exit_on_signal(signum, _frame):
+    """Leave through `finally`, so the servers are stopped with this script."""
+    signal.signal(signum, signal.SIG_IGN)  # a repeat must not cut cleanup short
+    sys.exit(128 + signum)
 
 
 def main():
@@ -83,7 +105,22 @@ def main():
     for cmd, port in zip(args.servers, args.ports):
         servers.append({'cmd': cmd, 'port': port})
 
+    # A server left over on a port would pass the readiness check in place of
+    # the new one. Checked before anything starts: one server may open several.
+    busy = [str(port) for port in args.ports if port_in_use(port)]
+    if busy:
+        print(f"Error: port {', '.join(busy)} is already in use. Stop that process, "
+              "or run the command directly if it is the server you want to test.")
+        sys.exit(1)
+
     server_processes = []
+
+    # The servers run in their own sessions: a kill of this script (tool timeout,
+    # closed terminal) does not reach them.
+    for name in ('SIGTERM', 'SIGHUP'):
+        signum = getattr(signal, name, None)
+        if signum is not None and signal.getsignal(signum) != signal.SIG_IGN:
+            signal.signal(signum, _exit_on_signal)
 
     try:
         # Start all servers
@@ -121,17 +158,29 @@ def main():
         sys.exit(result.returncode)
 
     finally:
+        # A further signal does not cut the cleanup short, it ends the waiting.
+        def _kill_rest(_signum, _frame):
+            for process in server_processes:
+                if process.returncode is None:
+                    _kill_group(process)
+
+        for name in ('SIGINT', 'SIGTERM', 'SIGHUP'):
+            if hasattr(signal, name):
+                signal.signal(getattr(signal, name), _kill_rest)
+
         # Clean up all servers
-        print(f"\nStopping {len(server_processes)} server(s)...")
+        _say(f"\nStopping {len(server_processes)} server(s)...")
+        for process in server_processes:
+            _terminate_group(process)
+        deadline = time.monotonic() + 5  # one grace period for all of them
         for i, process in enumerate(server_processes):
             try:
-                _terminate_group(process)
-                process.wait(timeout=5)
+                process.wait(timeout=max(0, deadline - time.monotonic()))
             except subprocess.TimeoutExpired:
                 _kill_group(process)
                 process.wait()
-            print(f"Server {i+1} stopped")
-        print("All servers stopped")
+            _say(f"Server {i+1} stopped")
+        _say("All servers stopped")
 
 
 if __name__ == '__main__':

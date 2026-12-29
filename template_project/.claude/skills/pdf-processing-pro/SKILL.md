@@ -1,6 +1,6 @@
 ---
 name: pdf-processing-pro
-description: Production-ready PDF processing: forms, tables, OCR, validation, batch, plus basic merge/split/rotate. Use when extracting text/tables from a PDF, filling PDF forms, OCR-ing scans, creating/modifying PDFs, or running large-volume or robust PDF workflows.
+description: Production-ready PDF processing - forms, tables, OCR, validation, batch, plus basic merge/split/rotate. Use when extracting text/tables from a PDF, filling PDF forms, OCR-ing scans, creating/modifying PDFs, or running large-volume or robust PDF workflows.
 ---
 
 # PDF Processing Pro

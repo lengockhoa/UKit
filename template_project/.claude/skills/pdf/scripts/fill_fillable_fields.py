@@ -2,8 +2,9 @@ import json
 import sys
 
 from pypdf import PdfReader, PdfWriter
+from pypdf.generic import ArrayObject, NameObject
 
-from extract_form_field_info import get_field_info
+from extract_form_field_info import get_field_info, get_full_annotation_field_id
 
 
 # Fills fillable form fields in a PDF. See forms.md.
@@ -12,16 +13,6 @@ from extract_form_field_info import get_field_info
 def fill_pdf_fields(input_pdf_path: str, fields_json_path: str, output_pdf_path: str):
     with open(fields_json_path, encoding="utf-8-sig") as f:
         fields = json.load(f)
-    # Group by page number.
-    fields_by_page = {}
-    for field in fields:
-        if "value" in field:
-            field_id = field["field_id"]
-            page = field["page"]
-            if page not in fields_by_page:
-                fields_by_page[page] = {}
-            fields_by_page[page][field_id] = field["value"]
-    
     reader = PdfReader(input_pdf_path)
 
     has_error = False
@@ -45,8 +36,7 @@ def fill_pdf_fields(input_pdf_path: str, fields_json_path: str, output_pdf_path:
         sys.exit(1)
 
     writer = PdfWriter(clone_from=reader)
-    for page, field_values in fields_by_page.items():
-        writer.update_page_form_field_values(writer.pages[page - 1], field_values, auto_regenerate=False)
+    set_field_values(writer, {f["field_id"]: f["value"] for f in fields if "value" in f})
 
     # This seems to be necessary for many PDF viewers to format the form values correctly.
     # It may cause the viewer to show a "save changes" dialog even if the user doesn't make any changes.
@@ -54,6 +44,28 @@ def fill_pdf_fields(input_pdf_path: str, fields_json_path: str, output_pdf_path:
     
     with open(output_pdf_path, "wb") as f:
         writer.write(f)
+
+
+def set_field_values(writer, values):
+    """Set each value on the widgets of exactly that field, on every page.
+
+    pypdf matches a field name against the full name or the last part of it, so
+    "name" would also fill "spouse.name"; it is only shown the field's own
+    widgets. A field can have widgets on several pages (e.g. radio buttons).
+    """
+    for page in writer.pages:
+        if "/Annots" not in page:
+            continue
+        annotations = page.raw_get("/Annots")
+        widgets_by_id = {}
+        for ref in page["/Annots"]:
+            field_id = get_full_annotation_field_id(ref.get_object())
+            if field_id in values:
+                widgets_by_id.setdefault(field_id, []).append(ref)
+        for field_id, widgets in widgets_by_id.items():
+            page[NameObject("/Annots")] = ArrayObject(widgets)
+            writer.update_page_form_field_values(page, {field_id: values[field_id]}, auto_regenerate=False)
+        page[NameObject("/Annots")] = annotations
 
 
 def validation_error_for_field_value(field_info, field_value):

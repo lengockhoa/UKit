@@ -1,0 +1,85 @@
+// Regressions for the uiux helpers (bug hunt 24).
+import { describe, it, expect, afterAll } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { analyzeFile, buildInventory, invCachePath } from '../../template_project/.claude/ukit/uiux/inventory.mjs';
+import { auditInPage } from '../../template_project/.claude/ukit/uiux/audit-script.mjs';
+import { initDesignMemory, memoryPath } from '../../template_project/.claude/ukit/uiux/memory.mjs';
+
+const dirs = [];
+afterAll(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
+
+describe('uiux helpers', () => {
+  it('lists only the own members of a props type, not those of nested types', () => {
+    const src = 'type Props = { user: { name: string; id: number }; onSelect?: (value: number, meta: string) => void; compact?: boolean };';
+    expect(analyzeFile(src, 'react', 'UserCard').props).toEqual(['user', 'onSelect', 'compact']);
+  });
+
+  it('keeps later props after a bracket inside a string literal type', () => {
+    const src = "type Props = { sep?: ')' ; open: `(` ; label: string /* ( */; size: 'sm' | 'lg' };";
+    expect(analyzeFile(src, 'react', 'Sep').props).toEqual(['sep', 'open', 'label', 'size']);
+  });
+
+  it.each([
+    ['react', "type Props = { close: '}'; label: string };", ['close', 'label']],
+    ['vue', "defineProps<{ open: '{'; size: string }>()", ['open', 'size']],
+    ['vue', "export default { props: {\n  // closes with }\n  a: String,\n  b: String,\n} }", ['a', 'b']],
+    ['react', "function Card({ close = '}', title }) { return null }", ['close', 'title']],
+    ['svelte', "let { close = '}', title } = $props();", ['close', 'title']],
+    ['vue', "defineProps({ url: { validator: (v) => /^https?:\\/\\//.test(v) },\n  label: String })", ['url', 'label']],
+    ['react', "function Card({ sep = /`/, title }) { return null }", ['sep', 'title']],
+    ['vue', "defineProps({ code: { validator: (v) => /[}]/.test(v) },\n  label: String })", ['code', 'label']],
+  ])('reads every %s prop when a bracket or slash sits in a literal: %s', (framework, src, props) => {
+    expect(analyzeFile(src, framework, 'Card').props).toEqual(props);
+  });
+
+  it.each([
+    ['vue', 'defineProps<{ tên: string; size: string }>()'],
+    ['vue', 'defineProps({ tên: String, size: String })'],
+    ['svelte', 'export let tên; export let size;'],
+    ['react', 'function Card({ tên, size }) {}'],
+  ])('reads a prop name with non-ASCII letters: %s %s', (framework, src) => {
+    expect(analyzeFile(src, framework, 'Card').props).toEqual(['tên', 'size']);
+  });
+
+  it('reads a file again when the cached inventory was written by an older version', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bh24-uiux-'));
+    dirs.push(root);
+    fs.mkdirSync(path.join(root, 'src', 'components'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'src', 'components', 'Card.tsx'), 'type Props = { title: string };');
+    const ctx = { componentDirs: [{ path: 'src/components' }] };
+    buildInventory(root, ctx);
+    const cached = JSON.parse(fs.readFileSync(invCachePath(root), 'utf8'));
+    delete cached.version; // the shape older releases wrote
+    cached.components[0].props = ['stale'];
+    fs.writeFileSync(invCachePath(root), JSON.stringify(cached));
+    expect(buildInventory(root, ctx).components[0].props).toEqual(['title']);
+  });
+
+  it('reads a slot declared as a method in defineSlots', () => {
+    const src = '<script setup lang="ts">\ndefineSlots<{ default(props: { item: string }): any }>()\n</script>';
+    expect(analyzeFile(src, 'vue', 'List').slots).toEqual(['default']);
+  });
+
+  it('skips a control the browser does not render, such as one inside a closed <details>', () => {
+    const node = (tagName, parentElement, shown = true) => ({ tagName, nodeType: 1, id: '', className: '', type: '', parentElement, children: [], childNodes: [], textContent: '', scrollWidth: 10, clientWidth: 10, checkVisibility: () => shown, contains: () => false, querySelectorAll: () => [], matches: () => tagName === 'BUTTON', getAttribute: () => 'x', cs: { display: 'block', visibility: 'visible', opacity: '1', backgroundImage: 'none', overflow: 'visible', overflowX: 'visible' }, getBoundingClientRect: () => ({ x: 0, y: 0, left: 0, top: 0, width: 10, height: 10, right: 10, bottom: 10 }) });
+    const html = node('HTML', null); const body = node('BODY', html);
+    body.querySelectorAll = () => [node('BUTTON', body, false)];
+    const saved = { window: globalThis.window, document: globalThis.document, getComputedStyle: globalThis.getComputedStyle, CSS: globalThis.CSS };
+    Object.assign(globalThis, { window: { innerWidth: 390 }, getComputedStyle: (e) => e.cs, CSS: { escape: (s) => s }, document: { documentElement: html, body, querySelector: () => 1, querySelectorAll: () => [], styleSheets: [] } });
+    try { expect(auditInPage({ mobile: true }).findings.filter((f) => f.rule === 'touch-target-size')).toEqual([]); } finally { Object.assign(globalThis, saved); }
+  });
+
+  it('does not list a nested component folder as a component in the design memory', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bh24-uiux-'));
+    dirs.push(root);
+    fs.mkdirSync(path.join(root, 'src', 'components', 'ui'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'src', 'components', 'UserCard.tsx'), '');
+    fs.writeFileSync(path.join(root, 'src', 'components', 'ui', 'button.tsx'), '');
+    initDesignMemory(root, { componentDirs: [{ path: 'src/components' }, { path: 'src/components/ui' }], _root: root });
+    const text = fs.readFileSync(path.join(root, memoryPath(root).rel), 'utf8');
+    expect(text).toContain('- button');
+    expect(text).not.toContain('- ui\n');
+  });
+});

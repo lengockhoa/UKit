@@ -9,6 +9,8 @@ const SRC_EXT = /\.(vue|svelte|tsx|jsx|ts|js|mjs|astro|html|mdx?)$/;
 const NATIVE_TAGS = new Set('address article aside audio button canvas code data details dialog embed footer form header image img input label legend link main map menu meter nav object option output progress search section select slot source summary table template textarea time title video'.split(' '));
 const PATTERN_RE = /(AppShell|Layout|Sidebar|PageHeader|Breadcrumb|ResourceList|DataTable|FilterBar|Toolbar|MasterDetail|Wizard|Timeline|EmptyState|ConfirmDialog|SettingsSection|FormPage|SearchBar|ChatWorkspace|DocumentWorkspace)/;
 const VARIANT_PROPS = new Set(['variant', 'size', 'color', 'intent', 'tone']);
+// Bump when the facts read from a file change: cached entries are reused while the file is unchanged.
+const CACHE_VERSION = 2;
 export const invCachePath = (root) => path.join(root, '.ukit', 'storage', 'uiux', 'inventory.json');
 
 const readBounded = (f) => { try { const fd = fs.openSync(f, 'r'); const b = Buffer.alloc(MAX_READ); const n = fs.readSync(fd, b, 0, MAX_READ, 0); fs.closeSync(fd); return b.toString('utf8', 0, n); } catch { return ''; } };
@@ -16,11 +18,24 @@ const fp = (f) => { try { const s = fs.statSync(f); return `${Math.round(s.mtime
 const uniq = (a) => [...new Set(a)];
 const norm = (n) => n.replace(/[-_]/g, '').toLowerCase();
 const pascal = (n) => n.replace(/(^|[-_ ]+)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
-// Drop comments (strings are kept) so a documented entry still starts with its key.
-const stripComments = (s) => s.replace(/('(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (_, str) => str ?? ' ');
-const keysOfObj = (body) => { const out = []; let depth = 0; let cur = ''; for (const ch of stripComments(body)) { if ('{[('.includes(ch)) depth++; else if ('}])'.includes(ch)) depth--; if (depth === 0 && ch === ',') { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out.map((x) => /^\s*['"]?([A-Za-z_$][\w$]*)['"]?\s*[?:=,}]?/.exec(x)?.[1]).filter(Boolean); };
-const balanced = (src, i, open = '{', close = '}') => { let d = 0; for (let j = i; j < src.length; j++) { if (src[j] === open) d++; else if (src[j] === close && --d === 0) return src.slice(i + 1, j); } return ''; };
-const membersOf = (body) => uniq([...body.matchAll(/(?:^|[;,\n{])\s*(?:readonly\s+)?([A-Za-z_$][\w$]*)\??\s*:/g)].map((m) => m[1]));
+// Drop comments (strings and regex literals are kept) so a documented entry still starts with its key.
+const LITERALS = /(\\.|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|\/(?![*/])(?<=(?:[=(,:[!&|?]|=>|\breturn)\s*\/)(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/[a-z]*)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+const stripComments = (s) => s.replace(LITERALS, (_, str) => str ?? ' ');
+// Strings are emptied too where brackets are counted: a `')'` literal type is not one.
+const blankLiterals = (s) => s.replace(LITERALS, (_, str) => (!str ? ' ' : str[0] === '\\' ? str : "''"));
+// Same length as the input, so positions line up: brackets inside strings, comments and escapes disappear.
+const maskLiterals = (s) => s.replace(LITERALS, (m, str) => (!str ? ' '.repeat(m.length) : str[0] === '\\' ? '  ' : str[0] + ' '.repeat(m.length - 2) + str[0]));
+// A prop name is any JavaScript identifier, `tên` and `đơnGiá` included.
+const IDENT = '[\\p{ID_Start}$_][\\p{ID_Continue}$]*';
+const KEY_NAME = new RegExp(`^\\s*['"]?(${IDENT})['"]?\\s*[?:=,}]?`, 'u');
+const MEMBER_NAME = new RegExp(`(?:^|[;,\\n{])\\s*(?:readonly\\s+)?(${IDENT})\\??\\s*[:(]`, 'gu');
+const keysOfObj = (body) => { const out = []; let depth = 0; let cur = ''; const text = stripComments(body); const code = maskLiterals(text); for (let k = 0; k < text.length; k++) { if ('{[('.includes(code[k])) depth++; else if ('}])'.includes(code[k])) depth--; if (depth === 0 && code[k] === ',') { out.push(cur); cur = ''; } else cur += text[k]; } out.push(cur); return out.map((x) => KEY_NAME.exec(x)?.[1]).filter(Boolean); };
+const closingAt = (s, open, close) => { let d = 0; for (let j = 0; j < s.length; j++) { if (s[j] === open) d++; else if (s[j] === close && --d === 0) return j; } return -1; };
+// Text between the bracket at `i` and its partner. The raw scan is the fallback for a lone quote that masks the partner.
+const balanced = (src, i, open = '{', close = '}') => { const rest = src.slice(i); let end = closingAt(maskLiterals(rest), open, close); if (end < 0) end = closingAt(rest, open, close); return end < 0 ? '' : rest.slice(1, end); };
+// Only the body's own members: whatever sits inside a nested type or a parameter list is emptied first.
+const ownLevel = (s) => { let d = 0; let out = ''; for (const ch of blankLiterals(s)) { if ('}])'.includes(ch)) d--; if (d === 0) out += ch; if ('{[('.includes(ch)) d++; } return out; };
+const membersOf = (body) => uniq([...ownLevel(body).matchAll(MEMBER_NAME)].map((m) => m[1]));
 const unionValues = (src, prop) => { const m = new RegExp(`\\b${prop}\\??\\s*:\\s*((?:\\|?\\s*['"][\\w-]+['"]\\s*)+)`).exec(src); return m ? [...m[1].matchAll(/['"]([\w-]+)['"]/g)].map((x) => x[1]) : []; };
 
 function extractProps(src, framework, name) {
@@ -31,12 +46,16 @@ function extractProps(src, framework, name) {
     else if ((i = src.indexOf('defineProps(')) >= 0) { const rest = src.slice(i + 12).trimStart(); if (rest[0] === '{') props = keysOfObj(balanced(rest, 0)); else if (rest[0] === '[') props = [...balanced(rest, 0, '[', ']').matchAll(/['"]([\w-]+)['"]/g)].map((m) => m[1]); }
     else if ((i = src.search(/\bprops\s*:\s*[{[]/)) >= 0) { const j = src.slice(i).search(/[{[]/) + i; props = src[j] === '{' ? keysOfObj(balanced(src, j)) : [...balanced(src, j, '[', ']').matchAll(/['"]([\w-]+)['"]/g)].map((m) => m[1]); }
   } else if (framework === 'svelte') {
-    props = [...src.matchAll(/export\s+let\s+([A-Za-z_$][\w$]*)/g)].map((m) => m[1]);
-    const r = /let\s*\{([^}]*)\}\s*(?::[^=]+)?=\s*\$props\(\)/.exec(src); if (r) props.push(...keysOfObj(r[1]));
+    props = [...src.matchAll(new RegExp(`export\\s+let\\s+(${IDENT})`, 'gu'))].map((m) => m[1]);
+    for (const m of src.matchAll(/let\s*\{/g)) {
+      const at = m.index + m[0].length - 1;
+      const body = balanced(src, at);
+      if (/^\s*(?::[^=]+)?=\s*\$props\(\)/.test(src.slice(at + body.length + 2))) { props.push(...keysOfObj(body)); break; }
+    }
   } else {
     const iface = new RegExp(`(?:interface|type)\\s+(?:${name}Props|Props)\\b[^{=]*=?\\s*\\{`).exec(src);
     if (iface) props = membersOf(balanced(src, iface.index + iface[0].length - 1));
-    if (!props.length) { const d = /(?:function\s+[A-Z]\w*|const\s+[A-Z]\w*\s*=\s*(?:React\.)?(?:memo\(|forwardRef\(|\())\s*(?:<[^>]*>)?\(?\s*\{([^}]*)\}/.exec(src); if (d) props = keysOfObj(d[1]); }
+    if (!props.length) { const d = /(?:function\s+[A-Z]\w*|const\s+[A-Z]\w*\s*=\s*(?:React\.)?(?:memo\(|forwardRef\(|\())\s*(?:<[^>]*>)?\(?\s*\{/.exec(src); if (d) props = keysOfObj(balanced(src, d.index + d[0].length - 1)); }
   }
   return uniq(props);
 }
@@ -90,6 +109,7 @@ function kindOf(rel, name, dirKind) {
 export function buildInventory(root, ctx = {}, { refresh = false } = {}) {
   const cp = invCachePath(root);
   let cache = null; if (!refresh) try { cache = JSON.parse(fs.readFileSync(cp, 'utf8')); } catch { /* none */ }
+  if (cache?.version !== CACHE_VERSION) cache = null;
   const old = new Map((cache?.components ?? []).map((c) => [c.path, c]));
   const dirs = (ctx.componentDirs ?? []).map((d) => [d.path, null]);
   const extra = ['layouts', 'composables', 'hooks'];
@@ -115,7 +135,7 @@ export function buildInventory(root, ctx = {}, { refresh = false } = {}) {
     }
   }
   const inv = { components, indexed: components.length, cache: cache && !refresh ? (parsed ? 'partial' : 'hit') : refresh ? 'refresh' : 'miss', reused, parsed };
-  try { fs.mkdirSync(path.dirname(cp), { recursive: true }); fs.writeFileSync(cp, `${JSON.stringify({ at: new Date().toISOString(), components }, null, 1)}\n`); } catch { /* best-effort */ }
+  try { fs.mkdirSync(path.dirname(cp), { recursive: true }); fs.writeFileSync(cp, `${JSON.stringify({ version: CACHE_VERSION, at: new Date().toISOString(), components }, null, 1)}\n`); } catch { /* best-effort */ }
   return inv;
 }
 

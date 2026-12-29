@@ -106,9 +106,42 @@ async function writeFileAtomic(target, data) {
   await fs.rename(tmp, target);
 }
 
-/** Append one line and fsync. */
+/**
+ * A crash mid-append leaves a last line with no newline. Appending straight after
+ * it glues two records into one terminated, unparseable line, which every later
+ * read rejects. Finish the line when it is a whole record (readers keep it),
+ * else drop it (readers discard it).
+ */
+async function closeTornTail(file) {
+  let handle;
+  try {
+    handle = await fs.open(file, 'r');
+  } catch (error) {
+    if (error.code === 'ENOENT') return;
+    throw error;
+  }
+  try {
+    const { size } = await handle.stat();
+    const last = Buffer.alloc(1);
+    if (size === 0 || ((await handle.read(last, 0, 1, size - 1)).bytesRead === 1 && last[0] === 10)) return;
+  } finally {
+    await handle.close();
+  }
+  const raw = await fs.readFile(file);
+  const keep = raw.lastIndexOf(10) + 1;
+  try {
+    JSON.parse(raw.toString('utf8', keep));
+  } catch {
+    await fs.truncate(file, keep);
+    return;
+  }
+  await fs.appendFile(file, '\n');
+}
+
+/** Append one line and fsync. Callers hold the file's lock. */
 async function appendLine(file, obj) {
   await fs.mkdir(path.dirname(file), { recursive: true });
+  await closeTornTail(file);
   const handle = await fs.open(file, 'a');
   try {
     await handle.writeFile(`${JSON.stringify(obj)}\n`, 'utf8');
@@ -432,6 +465,16 @@ export async function deriveOperationState(dir, operationId) {
   return { operationId, state, lastSeq };
 }
 
+/** appendLine for a shared sidecar: tail repair must not cut another writer's line. */
+async function appendSidecar(file, record) {
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  const written = await withFileLock(file, async () => {
+    await appendLine(file, record);
+    return true;
+  });
+  if (written === undefined) throw new EventStoreError('journal_lock_timeout', path.basename(file));
+}
+
 /**
  * Durably register a continuation BEFORE the operation it waits on can be
  * started (register-before-start invariant — this module exposes no "start"
@@ -448,7 +491,7 @@ export async function registerContinuation(dir, continuation) {
     }
   }
   const record = { ...continuation, status: 'registered' };
-  await appendLine(path.join(dir, CONTINUATIONS_FILE), record);
+  await appendSidecar(path.join(dir, CONTINUATIONS_FILE), record);
   return record;
 }
 
@@ -508,7 +551,7 @@ export async function consumeContinuation(dir, continuationId, event) {
   );
   if (hit) return { consumed: false, duplicate: true };
 
-  await appendLine(consumptionFile, {
+  await appendSidecar(consumptionFile, {
     continuationId,
     consumptionKey: cont.consumptionKey,
     eventId: event.eventId,
