@@ -383,7 +383,7 @@ function main() {
 
   // Files landing did not carry over exist only here: removing the worktree would destroy them.
   if (!Array.isArray(receipt.leftOut) || receipt.leftOut.some((p) => typeof p !== 'string' || p.length === 0)) {
-    process.stderr.write('cleanup-task-worktree: left-out-unknown: the receipt has no readable leftOut list\n');
+    process.stderr.write('cleanup-task-worktree: left-out-unknown: the receipt has no readable leftOut list; write a new one with land-worktree.mjs --adopt-applied --scope <json> --receipt <new-json> and have it approved\n');
     retain(taskId, 'left-out-unknown');
   }
   const stillHere = receipt.leftOut.filter((p) => holdsFile(path.join(sourceRoot, p)));

@@ -63,7 +63,9 @@ describe('cleanup after landing left files behind', () => {
     fs.writeFileSync(r.receiptPath, JSON.stringify(receipt));
     const approval = approve(f, r.receiptPath);
     expect(JSON.parse(fs.readFileSync(approval, 'utf8')).receiptSha256).toBe(sha(r.receiptPath));
-    expect(cleanup(['--receipt', r.receiptPath, '--approval', approval, '--apply']).json).toMatchObject({ status: 'retained', reason: 'left-out-unknown' });
+    const c = cleanup(['--receipt', r.receiptPath, '--approval', approval, '--apply']);
+    expect(c.json).toMatchObject({ status: 'retained', reason: 'left-out-unknown' });
+    expect(c.res.stderr).toContain('--adopt-applied');
     expect(fs.existsSync(f.src)).toBe(true);
   });
 });
