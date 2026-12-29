@@ -14,12 +14,17 @@ import { execFile } from 'node:child_process';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 
+import { withAsyncLock } from './async-lock.mjs';
 import { STALE_MARKER, validityRank } from './memory-recall.mjs';
 
 export { STALE_MARKER, validityRank };
 const MAX_FILES = 6;
 const MAX_HASH_BYTES = 2 * 1024 * 1024;
 const MAX_STORE_BYTES = 1024 * 1024;
+// Read limit is wider than the write limit so a store an older version let grow
+// past the write limit is trimmed on the next save instead of being discarded.
+const MAX_LOAD_BYTES = 8 * MAX_STORE_BYTES;
+const LOCK_WAIT_MS = 5000;
 const MAX_ENTRIES = 2000;
 const KNOWN_ROOTS = new Set(['src', 'tests', 'test', 'docs', 'scripts', 'lib', 'app', 'template_project', 'packages', 'bin']);
 const EXT_RE = /\.[A-Za-z][A-Za-z0-9]{0,7}$/;
@@ -77,7 +82,7 @@ export async function loadAnchors(root) {
   try {
     const file = storePath(root);
     const st = await fsp.stat(file);
-    if (!st.isFile() || st.size > MAX_STORE_BYTES) return { version: 1, anchors: {} };
+    if (!st.isFile() || st.size > MAX_LOAD_BYTES) return { version: 1, anchors: {} };
     const doc = JSON.parse(await fsp.readFile(file, 'utf8'));
     return { version: 1, anchors: doc && typeof doc.anchors === 'object' && doc.anchors ? doc.anchors : {} };
   } catch {
@@ -85,17 +90,39 @@ export async function loadAnchors(root) {
   }
 }
 
-async function saveAnchors(root, store) {
-  const keys = Object.keys(store.anchors);
-  if (keys.length > MAX_ENTRIES) {
-    keys.sort((a, b) => (store.anchors[a].at ?? 0) - (store.anchors[b].at ?? 0));
-    for (const k of keys.slice(0, keys.length - MAX_ENTRIES)) delete store.anchors[k];
+// Oldest entries go first, until both the entry cap and the byte limit hold.
+function trimAnchors(anchors) {
+  const sizeOf = (k) => Buffer.byteLength(JSON.stringify({ [k]: anchors[k] }));
+  const keys = Object.keys(anchors).sort((a, b) => (anchors[a]?.at ?? 0) - (anchors[b]?.at ?? 0));
+  let bytes = keys.reduce((sum, k) => sum + sizeOf(k), 64);
+  let count = keys.length;
+  for (const k of keys) {
+    if (count <= MAX_ENTRIES && bytes <= MAX_STORE_BYTES) break;
+    bytes -= sizeOf(k);
+    count -= 1;
+    delete anchors[k];
   }
+}
+
+async function saveAnchors(root, store) {
+  trimAnchors(store.anchors);
   const file = storePath(root);
   await fsp.mkdir(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
   await fsp.writeFile(tmp, `${JSON.stringify(store)}\n`, 'utf8');
   await fsp.rename(tmp, file);
+}
+
+// Two writers (parallel sessions, parallel `memory v2 add`) must not overwrite
+// each other: re-read and merge under the lock. Returns false when not saved.
+async function mergeAnchors(root, entries) {
+  await fsp.mkdir(path.dirname(storePath(root)), { recursive: true });
+  const outcome = await withAsyncLock(storePath(root), { deadlineMs: LOCK_WAIT_MS }, async () => {
+    const store = await loadAnchors(root);
+    Object.assign(store.anchors, entries);
+    await saveAnchors(root, store);
+  });
+  return outcome?.ok === true;
 }
 
 async function fileState(root, rel) {
@@ -209,7 +236,7 @@ export async function withValidity(root, docs, { capture = false } = {}) {
   if (!root || process.env.UKIT_MEMORY_VALIDITY === '0') return list;
   try {
     const store = await loadAnchors(root);
-    let dirty = false;
+    const captured = {};
     let commit;
     const memo = { stat: new Map(), sha1: new Map() };
     const out = await mapLimited(list, FILE_WORK_CONCURRENCY, async (doc) => {
@@ -223,11 +250,11 @@ export async function withValidity(root, docs, { capture = false } = {}) {
       if (capture && extractAnchors(doc).some(isFilePath)) {
         commit ??= headCommit(root);
         const built = await buildEntry(root, doc, await commit);
-        if (built) { store.anchors[key] = built; dirty = true; }
+        if (built) captured[key] = built;
       }
       return doc;
     });
-    if (dirty) await saveAnchors(root, store);
+    if (Object.keys(captured).length > 0) await mergeAnchors(root, captured);
     return await annotateObservations(root, out);
   } catch {
     return list;
@@ -241,16 +268,16 @@ export async function captureAnchors(root, docs) {
     // No git spawn / store read unless a doc actually names a file.
     const todo = (Array.isArray(docs) ? docs : []).filter((d) => anchorable(d) && extractAnchors(d).some(isFilePath));
     if (todo.length === 0) return 0;
-    const store = await loadAnchors(root);
+    const captured = {};
     const commit = await headCommit(root);
     let n = 0;
     for (const doc of todo) {
       const built = await buildEntry(root, doc, commit);
       if (!built) continue;
-      store.anchors[anchorKey(doc)] = built;
+      captured[anchorKey(doc)] = built;
       n += 1;
     }
-    if (n) await saveAnchors(root, store);
+    if (n && !(await mergeAnchors(root, captured))) return 0;
     return n;
   } catch {
     return 0;
