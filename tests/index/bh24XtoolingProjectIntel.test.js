@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { afterEach, describe, expect, test } from 'vitest';
-import { collectFacts, deriveComponents, extractDependencies, extractRefs, planUpdate, semanticDiff } from '../../template_project/.claude/ukit/index/project-intel.mjs';
+import { collect, deriveComponents, extractDependencies, extractRefs, planUpdate, semanticDiff } from '../../template_project/.claude/ukit/index/project-intel.mjs';
 
 let dirs = [];
 afterEach(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); dirs = []; });
@@ -88,10 +88,10 @@ describe('project-intel readers and ids', () => {
     git('init', '-q');
     git('add', '-A');
     git('commit', '-qm', 'one');
-    const first = collectFacts(root);
+    const first = collect(root);
     const previous = { ...first, components: first.components.map((c) => ({ ...c, id: 'identity-service' })) };
-    expect(collectFacts(root, { previous }).components.map((c) => c.id)).toEqual(['identity-service']);
+    expect(collect(root, { previous }).components.map((c) => c.id)).toEqual(['identity-service']);
     fs.appendFileSync(path.join(root, 'src/auth/index.js'), 'export const b = 2;\n');
-    expect(collectFacts(root, { previous }).components.map((c) => c.id)).toEqual(['identity-service']);
+    expect(collect(root, { previous }).components.map((c) => c.id)).toEqual(['identity-service']);
   });
 });

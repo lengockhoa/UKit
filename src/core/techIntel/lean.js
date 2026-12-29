@@ -221,7 +221,7 @@ async function walkDir(root, ctx) {
       const r = rel ? `${rel}/${d.name}` : d.name;
       if (d.isSymbolicLink()) continue;
       if (d.isDirectory()) {
-        if (path.join(dir, d.name) === ctx.exclude) ctx.c.line('excluded', `${r}: the records of this tool itself, not listed`);
+        if (path.join(dir, d.name) === ctx.exclude) { ctx.c.line('excluded', `${r}: the records of this tool itself, not listed`); (ctx.c.inventory.unread ??= []).push(r); }
         else if (!SKIP_DIRS.has(d.name)) await walk(path.join(dir, d.name), r, depth + 1);
         continue;
       }

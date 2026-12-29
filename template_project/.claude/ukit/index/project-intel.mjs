@@ -646,14 +646,14 @@ export function validate(docPath, opts = {}) {
   return { code: errors ? 1 : 0, summary: { errors, warnings: findings.filter((f) => f.severity === 'warn').length, references: refs.length, validReferences: okRefs }, drift, findings };
 }
 
-// -z: without it git quotes non-ASCII names ("\\304\\221..."), which then match no file. --relative: a root below the
-// work tree gets paths relative to itself, like ls-files. Returns [] for the untracked part on failure, null for diff.
 // Files git sees as moved since `commit`: changedSince lists both names of each.
 function movedSince(root, commit) {
   const out = git(root, ['diff', '--name-status', '-M', '--diff-filter=R', '--relative', '-z', commit]) || '';
   return Math.floor(out.split('\0').filter(Boolean).length / 3);
 }
 
+// -z: without it git quotes non-ASCII names ("\\304\\221..."), which then match no file. --relative: a root below the
+// work tree gets paths relative to itself, like ls-files. Returns [] for the untracked part on failure, null for diff.
 function changedSince(root, commit) {
   // --no-renames: with rename detection (git's default) a moved file is listed only under its new name, and the
   // sections that cite the old one look reusable.
