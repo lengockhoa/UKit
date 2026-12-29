@@ -65,6 +65,14 @@ export async function applySafePatch(options = {}) {
   return outcome.value;
 }
 
+// A file that mixes line endings is read with LF ones: the text as the file spells it, when exactly one place matches.
+function onDisk(needle, profile) {
+  if (profile.newline !== 'mixed' || !needle || countOccurrences(profile.text, needle).count !== 0) return needle;
+  const lines = String(needle).replace(/\r\n/g, '\n').split('\n').map((line) => line.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const hits = [...profile.text.matchAll(new RegExp(lines.join('\r?\n'), 'g'))];
+  return hits.length === 1 ? hits[0][0] : needle;
+}
+
 async function applySafePatchLocked({ projectRoot = process.cwd(), filePath, anchor, oldString, newString, contextLines = 8, expectSha, beforeCommit } = {}) {
   const resolved = resolveProjectFile(projectRoot, filePath);
   if (!resolved) throw new Error('Missing --file.');
@@ -93,6 +101,7 @@ async function applySafePatchLocked({ projectRoot = process.cwd(), filePath, anc
   if (expectSha && beforeProfile.sha256 !== String(expectSha).toLowerCase()) {
     throw new Error('Stale snapshot: file changed since expectSha was taken; re-read before patching.');
   }
+  anchor = onDisk(anchor, beforeProfile);
   if (beforeProfile.binaryLike || !beforeProfile.utf8Valid) {
     // V5-18:328: a genuinely inapplicable case, classified explicitly with its scope condition (surfaced by --json).
     throw Object.assign(new Error('Target is not strict UTF-8 text; refusing safe patch.'), {
@@ -105,8 +114,14 @@ async function applySafePatchLocked({ projectRoot = process.cwd(), filePath, anc
     throw new Error(`Anchor is ${anchorStatus}; expected unique anchor before patching.`);
   }
 
-  const oldForProfile = normalizeNewlinesForProfile(oldString, beforeProfile);
-  const newForProfile = normalizeNewlinesForProfile(newString ?? '', beforeProfile);
+  let oldForProfile = normalizeNewlinesForProfile(oldString, beforeProfile);
+  let newForProfile = normalizeNewlinesForProfile(newString ?? '', beforeProfile);
+  const spelled = onDisk(oldForProfile, beforeProfile);
+  if (spelled !== oldForProfile) { // the new lines end as the replaced ones do
+    oldForProfile = spelled;
+    newForProfile = newForProfile.replace(/\r\n/g, '\n');
+    if (spelled.includes('\r\n')) newForProfile = newForProfile.replace(/\n/g, '\r\n');
+  }
   const occurrence = countOccurrences(beforeProfile.text, oldForProfile);
   if (occurrence.count !== 1) {
     throw new Error(`Patch old text occurrence is ${occurrence.count}; expected exactly 1.`);
