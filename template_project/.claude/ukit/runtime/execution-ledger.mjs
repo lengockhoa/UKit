@@ -2023,7 +2023,13 @@ const REDIRECT = /(?:\d+|&)?(?:>>?\|?|<{1,3})(?:&\d+|&-|\s*(?:"[^"]*"|'[^']*'|[^
 const RUNNER_WORD = /(?:^|\/)(?:npm|yarn|pnpm|bun|npx|node|deno|jest|vitest|mocha|ava|pytest|python[\d.]*|tox|go|cargo|make|mvnw?|gradlew?|phpunit|rspec|rake|bundle|swift|dotnet|ctest|mix|flutter|dart)$/;
 function testRunsElsewhere(command, toolInput, shellCwd, root) {
   const real = (dir) => { try { const full = fsSync.realpathSync(dir); return fsSync.statSync(full).isDirectory() ? full : path.dirname(full); } catch { return null; } };
-  const ask = (dir, flag) => { const out = gitOutput(['rev-parse', flag], dir); return out ? real(path.resolve(dir, out)) : null; };
+  // null: git says there is no repository. undefined: git did not finish (timeout, spawn failure), so nothing is known.
+  const ask = (dir, flag) => {
+    try {
+      const out = execFileSync('git', ['rev-parse', flag], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 }).trim();
+      return out ? real(path.resolve(dir, out)) : null;
+    } catch (error) { return typeof error?.status === 'number' ? null : undefined; }
+  };
   const own = real(root);
   if (!own) return false;
   const ownTop = ask(own, '--show-toplevel');
@@ -2037,7 +2043,10 @@ function testRunsElsewhere(command, toolInput, shellCwd, root) {
     if (!dir) return false;
     if (!ownTop) return !under(dir, own);
     const top = ask(dir, '--show-toplevel');
-    return Boolean(top) && !under(top, ownTop) && ask(dir, '--git-common-dir') !== ownCommon;
+    if (top === undefined) return !under(dir, own); // only the path can still prove it is this project
+    if (!top || under(top, ownTop)) return false;
+    const common = ask(dir, '--git-common-dir');
+    return !common || common !== ownCommon;
   };
   let at = typeof shellCwd === 'string' && path.isAbsolute(shellCwd) ? shellCwd : own;
   for (const key of ['workdir', 'cwd']) if (typeof toolInput?.[key] === 'string') at = path.resolve(at, toolInput[key]);
