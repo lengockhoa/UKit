@@ -273,8 +273,12 @@ function affectedMatchesComponent(c, aff) {
   return normName(c.ecosystem, p.name) === normName(c.ecosystem, c.name) && distroOk(c, p.ecosystem);
 }
 function distroOk(c, advEco) {
-  const rel = String(advEco ?? '').split(':')[1]; if (!rel || !c.distro) return true;
-  const cr = String(c.distro).replace(/^[a-z]+-/i, '').replace(/^v/, ''); const A = cr.split('.'); const B = rel.replace(/^v/, '').split('.'); const n = Math.min(A.length, B.length); return A.slice(0, n).every((s, i) => s === B[i]);
+  const f = String(advEco ?? '').split(':'); if (!f[1] || !c.distro) return true;
+  // `Red Hat:enterprise_linux:9::baseos` names a product before the release. Only the RHEL ones are an OS release;
+  // an extended-support stream (`rhel_eus:9.2`) counts only for a system that states that minor release.
+  const redHat = f[0] === 'Red Hat'; const stream = redHat && /^rhel_(?:eus|aus|tus|e4s)$/.test(f[1]);
+  const rel = redHat && (stream || f[1] === 'enterprise_linux') ? String(f[2] ?? '') : f[1];
+  const cr = String(c.distro).replace(/^[a-z]+-/i, '').replace(/^v/, ''); const A = cr.split('.'); const B = rel.replace(/^v/, '').split('.'); const n = Math.min(A.length, B.length); return (!stream || A.length >= B.length) && A.slice(0, n).every((s, i) => s === B[i]);
 }
 
 /** Match inventory components against advisories -> RawFinding-like objects. */

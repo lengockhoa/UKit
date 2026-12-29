@@ -378,11 +378,18 @@ const isBareCue = (line) => EXAMPLE_LABEL.test(line) || DO_NOT_RUN_ONLY.test(lin
 /** Line indexes that are not requirement content: fence markers, and the whole body of closed example fences. */
 export function fenceSkipLines(lines) {
   const skip = new Set();
+  const unclosed = {}; // per marker, the shortest length no later line closes: a longer one is not closed either
   for (let i = 0; i < lines.length; i += 1) {
     const open = /^\s*(```+|~~~+)\s*([^\s`~]*)/.exec(lines[i]);
     if (!open) continue;
     const closeRe = new RegExp(`^\\s*${open[1][0] === '`' ? '`' : '~'}{${open[1].length},}\\s*$`);
-    const close = lines.findIndex((l, j) => j > i && closeRe.test(l));
+    let close = -1;
+    const [mark, length] = [open[1][0], open[1].length];
+    if (!(unclosed[mark] <= length)) {
+      // from the next line on: a search from the top read every earlier line again for each fence
+      for (let j = i + 1; j < lines.length && close < 0; j += 1) if (closeRe.test(lines[j])) close = j;
+      if (close < 0) unclosed[mark] = length;
+    }
     if (close < 0) { skip.add(i); continue; } // unclosed fence: drop the marker, never swallow the rest of the master
     let k = i - 1;
     while (k >= 0 && !lines[k].trim()) k -= 1;

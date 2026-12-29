@@ -1039,7 +1039,8 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
     try { return isTempGarbage(shellPath(t, env), { env, projectRoot }); } catch { return false; }
   };
   // A plain delete of nothing but such paths is settled here, so the literal patterns below never see it.
-  const settleTemp = (text) => text.split(/([;&|\n])/).map((segment) => {
+  // Without the letters "rm" no segment can change, and splitting a long run of separators is slow.
+  const settleTemp = (text) => (!text.includes('rm') ? text : text.split(/([;&|\n])/).map((segment) => {
     const words = segment.trim().split(/\s+/).filter((w) => !/^2?>{1,2}\/dev\/null$/.test(w));
     if (/^(?:then|do|else)$/.test(words[0])) words.shift();
     if (words[0] !== 'rm') return segment;
@@ -1048,7 +1049,7 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
     if (rest[n] === '--') n += 1;
     const targets = rest.slice(n);
     return targets.length && targets.every(isTempTarget) ? ' true ' : segment;
-  }).join('');
+  }).join(''));
 
   // The known patterns count everywhere, also in quoted text. The ones that need the words of a real
   // command (whole-tree discards, global git options, devices) skip text that nothing runs.
@@ -1095,6 +1096,9 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
 async function judgeDeletes(scan, { isTempTarget, isContained }) {
   let verdictUnsafe = false;
   let verdictGeneric = false;
+  // Every verdict below needs a switch (`-…`) and the word rm, at most split by quotes or backslashes (`r''m`).
+  // Saying so here keeps a long run of plain commands from being taken apart for nothing.
+  if (!scan.includes('-') || !/r['"\\]*m/.test(scan)) return { unsafe: false, generic: false };
 
   // R6-4: a quoted `"$P"` target is a directory this same command just created with
   // `P=$(mktemp -d …)` — safe to remove. Only when that assignment is the ONLY place the

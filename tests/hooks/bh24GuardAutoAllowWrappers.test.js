@@ -7,3 +7,12 @@ describe('auto-allow: launchers and privilege wrappers', () => {
     expect(ruleForCommand(command)).toBe('');
   });
 });
+
+describe('auto-allow: a long run of newlines does not stall', () => {
+  it('reads a command with many newlines in the middle quickly', () => {
+    const command = `ls ${'\n'.repeat(200_000)} x`;
+    const started = Date.now();
+    expect(ruleForCommand(command)).toBe('Bash(ls:*)');
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+});

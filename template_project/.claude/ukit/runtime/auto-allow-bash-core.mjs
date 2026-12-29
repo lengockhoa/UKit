@@ -161,7 +161,11 @@ export function resolveBinary(commandIn) {
 // Returns the rule to mint for a command, or '' when nothing is eligible.
 export function ruleForCommand(command) {
   // Bash command substitution strips trailing newlines (the .sh read the command that way).
-  const cmd = String(command ?? '').replace(/\n+$/, '');
+  // A loop, not /\n+$/: that regex retries from every newline of a long run.
+  const text = String(command ?? '');
+  let end = text.length;
+  while (end > 0 && text[end - 1] === '\n') end -= 1;
+  const cmd = text.slice(0, end);
   if (!cmd) return '';
   const bin = resolveBinary(cmd);
   if (!bin) return '';
