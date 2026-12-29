@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { appendEvent, readJournal, registerContinuation, recoverContinuations } from '../../../src/core/agentRuntime/eventStore.js';
+import { appendEvidence, readEvidence, evidenceFilePath } from '../../../src/core/agentRuntime/shadowRun.js';
 import { CONTRACT_VERSION } from '../../../src/core/agentRuntime/contract.js';
 
 const dirs = [];
@@ -34,5 +35,13 @@ describe('event store after a torn append', () => {
     await registerContinuation(dir, continuation('b'));
     await registerContinuation(dir, continuation('c'));
     expect((await recoverContinuations(dir)).map((c) => c.continuationId)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('keeps the next evidence record after a torn append', async () => {
+    const root = store();
+    await appendEvidence(root, { n: 1 });
+    fs.appendFileSync(evidenceFilePath(root), '{"n":2,"torn');
+    await appendEvidence(root, { n: 3 });
+    expect((await readEvidence(root)).runs).toEqual([{ n: 1 }, { n: 3 }]);
   });
 });

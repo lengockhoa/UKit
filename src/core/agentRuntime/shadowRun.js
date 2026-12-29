@@ -82,9 +82,14 @@ export async function appendEvidence(projectRoot, record, { key = 'vm' } = {}) {
       });
     }
     await fs.mkdir(path.dirname(file), { recursive: true });
-    const fh = await fs.open(file, 'a');
+    const fh = await fs.open(file, 'a+');
     try {
-      await fh.writeFile(line, 'utf8');
+      // A crash can leave a torn last line; appending straight after it would
+      // glue this record onto it and the reader would drop both.
+      const { size: end } = await fh.stat();
+      const last = Buffer.alloc(1);
+      if (end > 0) await fh.read(last, 0, 1, end - 1);
+      await fh.writeFile(end > 0 && last[0] !== 0x0a ? `\n${line}` : line, 'utf8');
       await fh.sync();
     } finally {
       await fh.close();
