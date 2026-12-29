@@ -4,6 +4,8 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { RETIRED_UKIT_HOOK_SCRIPTS } from '../../src/core/diffPlan.js';
+import { retireLegacyStopHooks } from '../../src/core/retireLegacyStopHooks.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OMP = '.omp/config.yml';
@@ -158,4 +160,17 @@ describe('a symlinked .claude/settings.json', () => {
     expect((await fs.lstat(link)).isSymbolicLink()).toBe(true);
     expect(await fs.readFile(outside, 'utf8')).toBe(original);
   }, 300000);
+});
+
+describe.skipIf(!posix)('the retired-hook backup of a private settings file', () => {
+  it('has the mode of the file it copies', async () => {
+    const [script] = RETIRED_UKIT_HOOK_SCRIPTS;
+    const root = await tempDir();
+    const file = await write(root, '.claude/settings.local.json', JSON.stringify({
+      hooks: { Stop: [{ hooks: [{ type: 'command', command: `bash .claude/hooks/${script}` }] }] },
+    }), 0o600);
+    const result = await retireLegacyStopHooks({ projectRoot: root, includeGlobal: false });
+    expect(result.files).toEqual([file]);
+    expect(await mode(`${file}.ukit-v4-backup`)).toBe(0o600);
+  });
 });

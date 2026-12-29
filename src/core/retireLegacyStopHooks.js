@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { writeFileAtomic } from './fileOps.js';
+import { fileMode, writeFileAtomic } from './fileOps.js';
 import { RETIRED_UKIT_HOOK_SCRIPTS } from './diffPlan.js';
 
 // The completion-blocking Stop gate (completion-gate.sh -> stop-coordinator.mjs) is RESTORED (v3.9 semantics),
@@ -65,7 +65,8 @@ export async function retireLegacyStopHooks({ projectRoot, homeDir = os.homedir(
     if (!settings || typeof settings !== 'object' || Array.isArray(settings)) continue;
     const found = stripRetiredStopHooks(settings);
     if (!found.length) continue;
-    await fs.writeFile(`${settingsPath}.ukit-v4-backup`, raw, 'utf8');
+    // Same mode as the original: a settings file holding a token must not be copied world-readable.
+    await writeFileAtomic(`${settingsPath}.ukit-v4-backup`, raw, { mode: await fileMode(settingsPath) });
     const stat = await fs.lstat(settingsPath);
     const writePath = stat.isSymbolicLink() ? await fs.realpath(settingsPath) : settingsPath;
     // Only the retired entries go: the owner's BOM and newline style stay as they were.
