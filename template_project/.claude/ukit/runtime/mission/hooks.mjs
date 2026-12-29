@@ -126,7 +126,7 @@ async function recordStopLimits({ projectRoot, missionId, prompt }) {
     const whole = readPromptText(projectRoot, missionId, prompt);
     const text = whole.complete ? whole.text : prompt.text;
     const limits = extractRequirements(text).requirements.filter((q) => q.kind === 'prohibition' && isRestriction(q.kind, q.text)
-      && !bansAllWork(q.text.replace(/\s+(?:else|more)[.!]*$/i, '')) && !isTurnLimit(q.text) && !HOLD_END_RE.test(q.text));
+      && !bansAllWork(q.text.replace(/\s+(?:else|more)[.!]*$/i, '')) && !isTurnLimit(q.text) && !HOLD_END_RE.test(q.text.normalize('NFC')));
     if (!limits.length) return;
     await mutateGraph({ projectRoot, missionId }, (gr) => gr.applyPrompt({ ...prompt, text }, { classification: { relation: { type: 'independent', targets: [], score: 1, method: 'owner-stop' }, extracted: { requirements: limits } } }));
   } catch { /* the STOP itself must never fail on this */ }
