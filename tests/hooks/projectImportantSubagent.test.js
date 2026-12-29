@@ -76,7 +76,7 @@ describe('project-important-subagent.mjs — SubagentStart owner-rules injection
     const settings = JSON.parse(fs.readFileSync(SETTINGS, 'utf8'));
     const cmd = settings.hooks?.SubagentStart?.[0]?.hooks?.[0]?.command ?? '';
     expect(cmd).toContain('hook-chain-runner.mjs');
-    expect(cmd).toContain('project-important-subagent.mjs":8');
+    expect(cmd).toContain('project-important-subagent.mjs:8"');
     const manifest = yaml.parse(fs.readFileSync(MANIFEST, 'utf8'));
     const item = manifest.items.find((e) => e.id === 'hook-project-important-subagent');
     expect(item?.targetPath).toBe('.claude/hooks/project-important-subagent.mjs');

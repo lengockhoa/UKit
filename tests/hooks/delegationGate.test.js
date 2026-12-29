@@ -250,7 +250,7 @@ describe('delegation guidance — real skill-router + hook-chain-runner end to e
     expect(routed.stdout).not.toMatch(/Delegation gate:|are refused until/);
     const settings = JSON.parse(fs.readFileSync(path.join(ROOT, 'template_project', '.claude', 'settings.json'), 'utf8'));
     const entry = settings.hooks.PreToolUse.find((e) => e.matcher === 'Edit|Write');
-    const command = entry.hooks[0].command.replace(/\$CLAUDE_PROJECT_DIR/g, dir);
+    const command = entry.hooks[0].command.replace(/\$\{CLAUDE_PROJECT_DIR\}/g, dir);
     const edit = spawnSync('bash', ['-c', command], {
       input: JSON.stringify({ session_id: 'e2e-gate', cwd: dir, hook_event_name: 'PreToolUse', tool_name: 'Write', tool_input: { file_path: path.join(dir, 'src', 'text.js'), content: 'export const a = 2;\n' } }),
       encoding: 'utf8', timeout: 90000, env,

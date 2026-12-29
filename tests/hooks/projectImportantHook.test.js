@@ -102,7 +102,7 @@ describe('project-important.sh — SessionStart mandate hook (TASK-041)', () => 
     expect(chainCmd).toContain('hook-chain-runner.mjs');
     expect(chainCmd.indexOf('project-important.sh')).toBeGreaterThan(-1);
     expect(chainCmd.indexOf('project-important.sh')).toBeLessThan(chainCmd.indexOf('auto-prune-bash.sh'));
-    expect(chainCmd).toContain('project-important.sh":8');
+    expect(chainCmd).toContain('project-important.sh:8"');
 
     const manifest = yaml.parse(fs.readFileSync(MANIFEST, 'utf8'));
     const item = (manifest.items ?? []).find((entry) => entry.id === 'hook-project-important');

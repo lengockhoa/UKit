@@ -51,7 +51,7 @@ describe('dispatch, Goal binding and evidence on an installed project', { timeou
     expect(S['N session start'].out).toContain('- wn [running] T-1 r1: wn -> await its result (do not relaunch)'); expect(S['N same dispatch again'].count).toBe(1); expect(D.ends).toEqual([{ session: 'N', goalId: e.goalId, toolUseId: 'wn', status: 'completed' }]);
   });
   it('V5-02:231 the registered hook command leads to the installed mission hook, the only caller that records a dispatch', () => {
-    const chain = D.registered.find((c) => c.includes('mission-capture.mjs')); expect(chain).toMatch(/^node "\$CLAUDE_PROJECT_DIR\/\.claude\/ukit\/runtime\/hook-chain-runner\.mjs" --emit-verdict - /); expect(D.registered.filter((c) => c.includes('mission-capture.mjs')).length).toBe(1);
+    const chain = D.registered.find((c) => c.includes('mission-capture.mjs')); expect(chain).toMatch(/^node "\$\{CLAUDE_PROJECT_DIR\}\/\.claude\/ukit\/runtime\/hook-chain-runner\.mjs" --emit-verdict - /); expect(D.registered.filter((c) => c.includes('mission-capture.mjs')).length).toBe(1);
     // same entry, same call: with that file emptied nothing is recorded, with it restored the dispatch is there
     expect([S['without the hook'].denied, S['without the hook'].count]).toEqual([false, 0]); expect(S['with the hook'].event).toMatchObject({ session: 'Z', toolUseId: 'z2', files: ['src/z.js'] });
   });

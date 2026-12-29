@@ -24,8 +24,8 @@ beforeAll(() => {
   spawnSync('git', ['init', '-q'], { cwd: proj, env });
   const settings = JSON.parse(fs.readFileSync(path.join(proj, '.claude/settings.json'), 'utf8'));
   const command = settings.hooks.PreToolUse.find((g) => g.matcher === 'PowerShell').hooks[0].command;
-  argv = [...command.slice('node '.length).matchAll(/"([^"]*)"(:\d+)?|(\S+)/g)]
-    .map((m) => (m[3] ?? m[1] + (m[2] ?? '')).replaceAll('$CLAUDE_PROJECT_DIR', proj));
+  argv = [...command.slice('node '.length).replace(/; exit \$LastExitCode$/, '').matchAll(/"([^"]*)"(:\d+)?|(\S+)/g)]
+    .map((m) => (m[3] ?? m[1] + (m[2] ?? '')).replaceAll('${CLAUDE_PROJECT_DIR}', proj));
 });
 
 afterAll(() => fs.rmSync(base, { recursive: true, force: true }));

@@ -155,6 +155,13 @@ jobs:
       - name: Real v3 -> candidate upgrade via old updater
         run: node scripts/e2e/real-v3-upgrade.mjs
 
+      # Every literal hook string from an installed .claude/settings.json: PowerShell with Git off
+      # PATH plus Git Bash on Windows, sh elsewhere. Red means a shipped string does not run.
+      - name: Shipped hook commands run in each host shell
+        if: always()
+        timeout-minutes: 12
+        run: node .github/ci/hook-commands-check.mjs
+
       # Runs on failure too, but only if the baseline snapshot was created.
       - name: Verify User Layer unchanged
         if: always()

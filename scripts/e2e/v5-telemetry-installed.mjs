@@ -198,8 +198,8 @@ function scenarioProvenance(proj) {
   check('source-package-installed-same', rows.every((r) => r.repoEqualsPackage && r.installedProjectCopyEqualsPackage !== false), rows, 'edited repo source, the packed package and the installed project copies of the telemetry owners are byte-identical');
   const settings = readJson(path.join(proj, '.claude', 'settings.json'));
   const cmds = Object.values(settings?.hooks || {}).flat().flatMap((g) => g.hooks.map((h) => h.command));
-  const viaRunner = cmds.filter((c) => c.includes('$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs'));
-  check('hook-entry-points-resolve', cmds.length > 10 && viaRunner.length === cmds.length, { hookCommands: cmds.length, viaInstalledChainRunner: viaRunner.length }, 'every registered hook command runs the installed hook-chain-runner under $CLAUDE_PROJECT_DIR/.claude/ukit', 'cli');
+  const viaRunner = cmds.filter((c) => c.includes('${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs'));
+  check('hook-entry-points-resolve', cmds.length > 10 && viaRunner.length === cmds.length, { hookCommands: cmds.length, viaInstalledChainRunner: viaRunner.length }, 'every registered hook command runs the installed hook-chain-runner under ${CLAUDE_PROJECT_DIR}/.claude/ukit', 'cli');
 }
 
 function scenarioChain() {

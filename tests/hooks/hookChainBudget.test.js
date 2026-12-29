@@ -22,7 +22,7 @@ const MARGIN_SECONDS = 10; // P6 residual: outer must cover Σ(:N) + 10s
 // Same contract as chainTimeoutSuffixes.test.js (read-only reuse): a chain arg
 // is `"<path>.(sh|mjs)":<seconds>` scoped to `hooks/` paths so the runner arg
 // itself is never mistaken for a step.
-const SCRIPT_ARG_RE = /"([^"]*hooks\/[^"]*\.(?:sh|mjs))"(?::(\d+))?/g;
+const SCRIPT_ARG_RE = /"([^"]*hooks\/[^"]*\.(?:sh|mjs))(?::(\d+))?"/g;
 
 function chainArgsFor(command) {
   const args = [];
@@ -134,7 +134,7 @@ describe('hookChainBudget — cap, suffixes, outer margin (template + installed)
     // pad to MAX_STEPS+1 steps; bump outer so ONLY the cap check can fire
     const extra = MAX_STEPS + 1 - groupArgs(group).length;
     for (let i = 0; i < extra; i++) {
-      group.hooks[0].command += ` "$CLAUDE_PROJECT_DIR/.claude/hooks/filler-${i}.sh":8`;
+      group.hooks[0].command += ` "\${CLAUDE_PROJECT_DIR}/.claude/hooks/filler-${i}.sh:8"`;
     }
     group.hooks[0].timeout = 999;
     expect(collectMismatches(grown)).toEqual([
@@ -146,7 +146,7 @@ describe('hookChainBudget — cap, suffixes, outer margin (template + installed)
     const dropped = JSON.parse(JSON.stringify(templateSettings));
     const group = dropped.hooks.PreToolUse.find((g) => g.matcher === 'Bash');
     group.hooks[0].command = group.hooks[0].command.replace(
-      'sensitive-data-guard.mjs":8',
+      'sensitive-data-guard.mjs:8"',
       'sensitive-data-guard.mjs"',
     );
     expect(collectMismatches(dropped)).toEqual([
