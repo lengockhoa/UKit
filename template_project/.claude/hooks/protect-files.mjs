@@ -382,7 +382,9 @@ function stretches(command, cwd, projectRoot) {
     const { text } = extractHeredocs(reading);
     const all = tokenize(text);
     const whole = JSON.stringify([all.segments, all.redirects]);
-    const cuts = RUNS_LATER.test(text) ? [] : [...text.matchAll(/[\n;&|()][^\S\n]*(?=(?:cd|chdir|pushd|popd)\b)/g)].slice(0, 32).map((m) => m.index + m[0].length).filter((c) => {
+    // Each cut is checked by reading the whole text again, so a huge command gets fewer. Fewer cuts only judge more folders.
+    const limit = Math.min(32, Math.ceil(640_000 / (text.length || 1)));
+    const cuts = RUNS_LATER.test(text) ? [] : [...text.matchAll(/[\n;&|()][^\S\n]*(?=(?:cd|chdir|pushd|popd)\b)/g)].slice(0, limit).map((m) => m.index + m[0].length).filter((c) => {
       const [x, y] = [tokenize(text.slice(0, c)), tokenize(text.slice(c))];
       return JSON.stringify([[...x.segments, ...y.segments], [...x.redirects, ...y.redirects]]) === whole
         && (text.slice(0, c).match(LOOPS) ?? []).length === x.segments.filter((w) => w[0] === 'done').length;
