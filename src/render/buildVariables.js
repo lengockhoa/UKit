@@ -13,6 +13,12 @@ UKit routing, memory, and skill activation remain primary. CodeGraph is the inde
 To disable: rerun \`ukit install\` without \`--with-codegraph\`.
 `;
 
+// npm runs only `test` by bare name (`npm lint` is an unknown command); `bun test` is bun's own runner, not the script.
+function scriptCommand(packageManager, name) {
+  const bare = packageManager === 'npm' ? name === 'test' : packageManager !== 'bun';
+  return `${packageManager} ${bare ? '' : 'run '}${name}`;
+}
+
 export function buildTemplateVariables({ projectContext, stackContext, packageVersion, providerContext, withCodegraph = false, runtimeConfig }) {
   // Derived, never hand-written: .claude/settings.json is read by Claude Code itself and so
   // cannot consult .ukit/storage/config.json at runtime. Baking the window in here keeps
@@ -47,7 +53,7 @@ export function buildTemplateVariables({ projectContext, stackContext, packageVe
       requiredBeforeCompletion: JSON.stringify(
         ['test', 'lint', 'typecheck']
           .filter((name) => projectContext?.scripts?.[name])
-          .map((name) => `${projectContext.runtime.packageManager} ${name}`),
+          .map((name) => scriptCommand(projectContext.runtime.packageManager, name)),
       ),
     },
     stack: {
