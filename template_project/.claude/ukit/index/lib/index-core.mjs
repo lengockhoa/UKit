@@ -596,12 +596,9 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
   const previousTestsMapArtifact = canReuseTestsMapCandidate
     ? await readOwn(INDEX_ARTIFACTS.testsMap)
     : null;
-  const canReuseTestsMap = canReuseTestsMapCandidate
+  let canReuseTestsMap = canReuseTestsMapCandidate
     && previousTestsMapArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
     && Array.isArray(previousTestsMapArtifact.items);
-  const testsMap = canReuseTestsMap
-    ? previousTestsMapArtifact.items
-    : buildTestsMap(fileRecords);
   const bugIndexSnapshot = await readBugIndexSnapshot(absoluteRoot);
   const previousHotspotsArtifact = canReusePrevious
     ? await readOwn(INDEX_ARTIFACTS.hotspots)
@@ -634,6 +631,10 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
   const sameSymbols = canReuseAllParsedArtifacts || (previousRows !== null && sameRowsByOwner(previousRows.symbols, symbols, (item) => item?.filePath));
   // Links also depend on path settings (pythonpath, package-dir) that no code edit shows: always compare them.
   const sameImports = (previousRows !== null && sameRowsByOwner(previousRows.imports, imports, (item) => item?.from));
+  canReuseTestsMap &&= sameImports;
+  const testsMap = canReuseTestsMap
+    ? previousTestsMapArtifact.items
+    : buildTestsMap(fileRecords, imports);
   const sameCalls = canReuseAllParsedArtifacts || (previousRows !== null && sameRowsByOwner(previousRows.calls, calls, (item) => item?.filePath));
   const canReuseGraphArtifactsCandidate = canReusePrevious
     && (filesToParse.length === 0 || (sameImports && canReuseArchetypes))
@@ -1247,11 +1248,10 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   recordFacts([...hintUpdates.upserts.values()].filter((r) => CODE_EXTENSIONS.has(r.ext)), previousRecordsByPath, parsedFiles, parsed);
   // Derived artifacts are recomputed in memory from the merged inputs — the
   // expensive work being avoided is discovery and re-parsing, not these pure
-  const canReuseTestsMap = haveStableTrackedFileIdentities(filesArtifact.items, mergedFileRecords)
+  let canReuseTestsMap = haveStableTrackedFileIdentities(filesArtifact.items, mergedFileRecords)
     && intact.has(INDEX_ARTIFACTS.testsMap)
     && testsMapArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
     && Array.isArray(testsMapArtifact.items);
-  const testsMap = canReuseTestsMap ? testsMapArtifact.items : buildTestsMap(mergedFileRecords);
 
   const bugIndexSnapshot = await readBugIndexSnapshot(absoluteRoot);
 
@@ -1282,6 +1282,8 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   const sameSymbols = !parsedArtifactsChanged || sameRowsByOwner(symbolsArtifact.items, symbols, (item) => item?.filePath);
   // Links also depend on path settings (pythonpath, package-dir) that no code edit shows: always compare them.
   const sameImports = sameRowsByOwner(importsArtifact.items, imports, (item) => item?.from);
+  canReuseTestsMap &&= sameImports;
+  const testsMap = canReuseTestsMap ? testsMapArtifact.items : buildTestsMap(mergedFileRecords, imports);
   const sameCalls = !parsedArtifactsChanged || sameRowsByOwner(callsArtifact.items, calls, (item) => item?.filePath);
   const graphInputsChanged = codeIdentitiesChanged || !sameImports || !canReuseArchetypes || !canReuseTestsMap || styleListChanged;
   const canReuseRelations = !graphInputsChanged
@@ -4400,7 +4402,27 @@ function extractFunctionCalls(filePath, content) {
   });
 }
 
-function buildTestsMap(fileRecords) {
+// The files each test imports, as project paths without their extension. An alias ("@/x") keeps only its tail.
+function importedByTest(imports) {
+  const targets = new Map();
+  for (const { from, to } of imports) {
+    if (typeof to !== 'string' || !isLikelyTestFilePath(from)) continue;
+    const target = to.startsWith('.') ? path.posix.join(path.posix.dirname(from), to)
+      : /^[@~]\//.test(to) ? to.slice(2) : null;
+    if (!target) continue;
+    if (!targets.has(from)) targets.set(from, []);
+    targets.get(from).push({ path: target.replace(/\.(?:[cm]?[jt]sx?|vue|svelte|py|java)$/, ''), tail: !to.startsWith('.') });
+  }
+  return targets;
+}
+
+function importsSource(targets, sourceFilePath) {
+  const bare = sourceFilePath.slice(0, -path.extname(sourceFilePath).length || undefined);
+  const names = [bare, bare.replace(/\/(?:index|__init__)$/, '')];
+  return (targets ?? []).some((target) => names.some((name) => name === target.path || (target.tail && name.endsWith(`/${target.path}`))));
+}
+
+function buildTestsMap(fileRecords, imports = []) {
   // A package marker under test/ is not a test of every package.
   const tests = fileRecords.filter((x) => isLikelyTestFilePath(x.filePath) && !/(?:^|\/)__init__\.py$/.test(x.filePath));
   const sources = fileRecords.filter((x) => CODE_EXTENSIONS.has(x.ext) && !isLikelyTestFilePath(x.filePath));
@@ -4409,6 +4431,8 @@ function buildTestsMap(fileRecords) {
   const allSourceParts = sources.map((source) => sourcePathParts(source.filePath));
   // user.test.ts belongs to user.ts: a test with a same-named source in its own language is not another language's test.
   const owned = new Set(sources.map((source, i) => `${languageFamily(source.filePath)}:${allSourceParts[i].stem}`));
+
+  const imported = importedByTest(imports);
 
   return sources.map((source, sourceIndex) => {
     const sourceParts = allSourceParts[sourceIndex];
@@ -4419,7 +4443,7 @@ function buildTestsMap(fileRecords) {
       .map((test, i) => ({
         filePath: test.filePath,
         native: testParts[i].family === family,
-        score: scoreTestMatch(sourceParts, testParts[i]),
+        score: scoreTestMatch(sourceParts, testParts[i], () => importsSource(imported.get(test.filePath), source.filePath)),
       }))
       .filter((match, i) => match.score > 0 && (keepsForeignTests
         || testParts[i].family === family || !owned.has(`${testParts[i].family}:${testParts[i].stem}`)))
@@ -6466,6 +6490,7 @@ function testPathParts(testFilePath) {
 function scoreTestMatch(
   { base: sourceBase, parentDir: sourceParentDir, stem: sourceStem, cased: sourceCased, asFile, asDir },
   { lower: testPathLower, stem: testStem, cased: testCased },
+  testImportsSource,
 ) {
   let score = 0;
 
@@ -6478,7 +6503,9 @@ function scoreTestMatch(
   if (
     sourceStem.length >= 4
     && testStem !== sourceStem
-    && (containsName(testStem, bare, testCased) || containsName(sourceStem, testStem, sourceCased))
+    && (containsName(testStem, bare, testCased) || containsName(sourceStem, testStem, sourceCased)
+      // A test that imports the file needs no word edge: userflow imports user.js.
+      || ((testStem.includes(bare) || sourceStem.includes(testStem)) && testImportsSource()))
   ) {
     score += 20;
   }

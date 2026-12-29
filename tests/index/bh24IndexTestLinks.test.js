@@ -44,3 +44,27 @@ describe('test links', () => {
     expect(links.get(source)).toEqual([]);
   });
 });
+
+describe('a test that imports the source', () => {
+  it('keeps its link by name, and an import added later is picked up by the refresh', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bh24-links-import-'));
+    const write = (file, text) => {
+      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      fs.writeFileSync(path.join(dir, file), text);
+    };
+    const testsOf = () => JSON.parse(fs.readFileSync(path.join(dir, '.cache/index/tests-map.json'), 'utf8'))
+      .items.find((row) => row.sourceFile === 'src/user.js').tests;
+    try {
+      execFileSync('git', ['init', '-q'], { cwd: dir });
+      write('src/user.js', 'export const u = 1;\n');
+      write('test/userflow.test.js', '\n');
+      await buildCodeIndex({ rootDir: dir });
+      expect(testsOf()).toEqual([]);
+      write('test/userflow.test.js', "import { u } from '../src/user.js';\n");
+      await buildCodeIndex({ rootDir: dir, changedFiles: ['test/userflow.test.js'] });
+      expect(testsOf()).toEqual(['test/userflow.test.js']);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
