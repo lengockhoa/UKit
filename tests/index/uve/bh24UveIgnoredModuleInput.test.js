@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildPlan, recordEnvironment } from '../../../template_project/.claude/ukit/index/uve.mjs';
+import { buildPlan, recordEnvironment, recordEvidence } from '../../../template_project/.claude/ukit/index/uve.mjs';
 import { buildIndex, makeProject, nativeProvesAll } from '../../helpers/uveFixture.mjs';
 
 const made = [];
@@ -54,5 +54,20 @@ describe('UVE inputs git does not report', () => {
     made.push(p.root);
     linkDep(p, outside);
     expect(statuses(p, 'tests/e.test.js', () => {})).toEqual(['required', 'required']);
+  });
+});
+
+describe('UVE environment record of an earlier pass', () => {
+  it('is dropped by a later pass that has no fingerprint', () => {
+    const p = makeProject({ 'src/mode.js': 'export const mode = 1;\n', 'tests/m.test.js': "import '../src/mode.js';\n" });
+    made.push(p.root);
+    execFileSync('git', ['-C', p.root, 'init', '-q']);
+    const test = 'tests/m.test.js';
+    recordEnvironment(p.root, [test], { index: buildIndex(p.root) });
+    p.write('src/mode.js', "try { require('./absent'); } catch {}\n"); // an optional import that resolves to nothing: no fingerprint
+    const index = buildIndex(p.root);
+    recordEvidence(p.root, null, { runId: 'r2', fileResults: { [test]: { count: 1, failed: 0, passed: 1, skipped: 0, batchComplete: true, batchExit: 0, collectionError: false, durationMs: 1 } } }, [test], { index });
+    const row = buildPlan({ root: p.root, universe: [test], changed: [], index, lastEnv: null, impact: nativeProvesAll([test]) }).files[test];
+    expect(row.status).toBe('required');
   });
 });

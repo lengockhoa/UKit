@@ -1659,12 +1659,12 @@ export function recordEvidence(root, plan, summary, passedFiles, { runner = {}, 
   const pid = keepProjectId(root);
   try { ensureIntegrityKey(); } catch { /* an unwritable home records nothing below */ }
   let written = 0; followImports(graph, passedFiles);
-  const invalidated = []; const passes = [];
+  const invalidated = []; const passes = []; const keyless = [];
   for (const f of passedFiles) {
     const fr = summary.fileResults?.[f];
     if (!(summary.judge?.evidence ? summary.judge.evidence.has(f) : fileOk(fr))) continue; // only a complete, passing, non-empty result is ever evidence
     const { key, parts, reason, env } = evidenceFingerprint(f, graph, hasher, shared);
-    if (!key) continue;
+    if (!key) { keyless.push(f); continue; }
     // Mid-run invalidation: inputs re-hashed now must equal the plan-time key, else the tree moved under the run.
     const planned = plan?.files?.[f]?.key;
     if (planned !== undefined && planned !== key) { invalidated.push(f); continue; }
@@ -1672,7 +1672,8 @@ export function recordEvidence(root, plan, summary, passedFiles, { runner = {}, 
     passes.push({ f, fr, key, parts, reason, env });
   }
   // No new checkpoint with the environment of an older one.
-  if (!keepEnvironments(root, shared, new Map(passes.filter((p) => p.env).map((p) => [p.f, p.env])), unlistedOf(root, graph, hasher, passedFiles))) invalidated.push(...passes.splice(0).map((p) => p.f));
+  // A pass with no fingerprint also drops the note of an earlier one, which described other files.
+  if (!keepEnvironments(root, shared, new Map([...keyless.map((f) => [f, null]), ...passes.filter((p) => p.env).map((p) => [p.f, p.env])]), unlistedOf(root, graph, hasher, passedFiles))) invalidated.push(...passes.splice(0).map((p) => p.f));
   for (const { f, fr, key, parts, reason } of passes) {
     if (reason) continue; // a pass that proves nothing about the next run is not evidence
     try {
