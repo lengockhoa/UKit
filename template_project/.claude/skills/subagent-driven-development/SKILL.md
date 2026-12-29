@@ -136,7 +136,7 @@ Worked two-task example (dispatch → review → fix → complete): [`example-wo
 - **finishing-a-development-branch** - REQUIRED: Complete development after all tasks (see Step 7)
 
 **Subagents must use:**
-- **test-driven-development** - Subagents follow TDD for each task
+- **test-driven-development** - Subagents follow TDD for each task (if installed; otherwise `testing-quality`)
 
 **Alternative workflow:**
 - **executing-plans** - Use for parallel session instead of same-session execution

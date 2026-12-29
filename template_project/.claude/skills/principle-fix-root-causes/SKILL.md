@@ -13,6 +13,6 @@ disable-model-invocation: true
 - Never add a nil-check, try/catch, or default that masks the mechanism.
 - The smallest fix that kills the mechanism ships; belt-and-suspenders does not.
 
-**Canonical workflow:** `systematic-debugging` (incl. its `references/root-cause-tracing.md`) — this leaf is the trigger; that skill is the procedure.
+**Workflow:** `debugging-toolkit`. If `.claude/skills/systematic-debugging/` exists in this project, follow it instead (incl. its `references/root-cause-tracing.md`).
 
 **Test:** Removing the fix makes the original reproduction fail again — the fix addresses the cause, not a coincidence.
