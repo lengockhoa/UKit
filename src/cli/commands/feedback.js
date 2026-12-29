@@ -22,7 +22,7 @@ import { resolveStage } from '../../core/observability/emit/config.js';
 import { getRecorder, segmentsRoot } from '../../core/observability/emit/lifecycle.js';
 import { recordOutcome } from '../../core/observability/evaluation/outcomes.js';
 
-const HELP_FLAGS = new Set(['--help', '-h', 'help']);
+const HELP_FLAGS = new Set(['--help', '-h']);
 
 function printUsage(stream = console.log) {
   stream('Usage: ukit feedback "<text>" [--target <file>]');
@@ -89,7 +89,8 @@ async function emitFeedbackOutcome(projectRoot, config, manualRecord) {
 export async function runFeedback({ projectRoot, argv = [], config } = {}) {
   const args = argv ?? [];
 
-  if (args.some((a) => HELP_FLAGS.has(a))) {
+  // A bare `help` asks for usage; inside an unquoted label it is just a word.
+  if (args.some((a) => HELP_FLAGS.has(a)) || (args.length === 1 && args[0] === 'help')) {
     printUsage();
     return;
   }
