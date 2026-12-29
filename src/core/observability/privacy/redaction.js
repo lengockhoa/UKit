@@ -36,21 +36,23 @@ export const REDACTION_RULES = [
   // KEY=value assignments for well-known secret names (.env content)
   {
     tag: 'secret',
-    re: /\b[A-Za-z_][A-Za-z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)[A-Za-z0-9_]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"']+)/g,
+    re: /\b[A-Za-z_][A-Za-z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)[A-Za-z0-9_]*\s*=\s*(?:"(?:[^"\\]|\\.)*(?:"|\\?$)|'(?:[^'\\]|\\.)*(?:'|\\?$)|[^\s"']+)/g,
   },
   // bare credential assignments: password=…, token: …, "password":"…", ?access_token=…
   {
     tag: 'secret',
-    re: /(?<![A-Za-z0-9])(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret)["']?\s*[=:]\s*(?:"[^"]*"|'[^']*'|[^\s"',;&]+)/gi,
+    re: /(?<![A-Za-z0-9])(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret)["']?\s*[=:]\s*(?:"(?:[^"\\]|\\.)*(?:"|\\?$)|'(?:[^'\\]|\\.)*(?:'|\\?$)|[^\s"',;&]+)/gi,
   },
   // HTTP Basic credentials
   { tag: 'secret', re: /\bBasic\s+[A-Za-z0-9+/]{8,}={0,2}/g },
   // UNC paths (\\host\share\…)
   { tag: 'path', re: /\\\\[\w.$-]+(?:\\[^\s"'\\]+)+/g },
   // absolute POSIX paths (two or more segments); a folder name may have letters of any language
+  // under a home or volume root, a folder name with spaces is part of the path while a slash follows it
+  { tag: 'path', re: /(?<![\p{L}\p{N}_.-])\/(?:Users|home|Volumes)\/(?:[\p{L}\p{M}\p{N}_.@+-]+(?: [\p{L}\p{M}\p{N}_.@+-]+){0,5}\/)*[\p{L}\p{M}\p{N}_.@+-]+/gu },
   { tag: 'path', re: /\/[\p{L}\p{M}\p{N}_.@+-]+(?:\/[\p{L}\p{M}\p{N}_.@+-]+)+/gu },
   // absolute Windows paths
-  { tag: 'path', re: /\b[A-Za-z]:\\(?:[^\s"']+\\)*[^\s"']*/g },
+  { tag: 'path', re: /\b[A-Za-z]:\\(?:[^\s"'\\]*(?: [^\s"'\\]+){0,5}\\)*[^\s"']*/g },
   // email addresses
   { tag: 'pii', re: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
 ];
