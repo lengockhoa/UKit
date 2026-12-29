@@ -97,11 +97,10 @@ describe('b29 lane S: the saved mission.enabled setting stays effective along th
     await feed(c, WORK);
     enabledBlock(await gate(c.projectRoot, { decision: 'complete', reason: 'x' }, 's1'));
     // operation reconciliation: the gate's own continuation counter is bounded — the same unresolved state
-    // at most MISSION_GATE_MAX_SAME (2) times, then the stop is released as no-progress (never approval)
-    expect((await gate(c.projectRoot, { decision: 'complete', reason: 'x' }, 's1')).decision).toBe('block');
+    // at most once per owner prompt (owner rule 2026-12): the second end of the same prompt is released, never approval
     const bounded = await gate(c.projectRoot, { decision: 'complete', reason: 'x' }, 's1');
     expect(bounded.decision).toBe('complete');
-    expect(bounded.systemMessage).toContain('no mission progress');
+    expect(bounded.systemMessage).toContain('already asked once');
     // a merged waitingOn decision is advised, never blocked (a block cannot produce the waited result)
     const waited = await gate(c.projectRoot, { decision: 'complete', reason: 'x', waitingOn: 'job-42' });
     expect(waited.decision).toBe('complete');

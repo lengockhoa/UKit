@@ -164,6 +164,12 @@ describe('a test run whose exit status is unproven (piped through tail) is judge
     await edit(); await bash('node src/a.js', ''); await bash(command, out);
     expect((await verdict()).continue).toBe(true);
   });
+  it('printed passes below the printed total refuse; output cut by head or grep with no totals counts for nothing', async () => {
+    await edit(); await bash('node --test src/a.test.js 2>&1 | head -3', '✔ a (1ms)\nℹ tests 2\nℹ pass 1');
+    expect((await verdict()).continue).toBe(true);
+    await edit(); await bash('node --test src/a.test.js 2>&1 | grep pass', 'ℹ pass 3');
+    expect((await verdict()).missingEvidence).toContain('verification-evidence');
+  });
   it('the strict verdict stays unproven: the evidence check without the light path does not accept it', async () => {
     await edit(); await bash('node --test src/a.test.js 2>&1 | tail -5', PASS);
     const ledger = await readExecutionLedger(root, { session_id: SESSION });

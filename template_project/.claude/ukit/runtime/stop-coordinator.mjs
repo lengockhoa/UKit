@@ -248,13 +248,15 @@ export function normalizeEvaluatorStdout(stdout) {
       ...(parsed.outcome === 'waiting' && parsed.complete === false && typeof parsed.waitingOn === 'string' && parsed.waitingOn
         ? { outcome: 'waiting', complete: false, waitingOn: parsed.waitingOn.slice(0, 80) } : {}),
       ...(typeof parsed.gateRelease === 'string' && /^[a-z-]{1,40}$/.test(parsed.gateRelease) ? { gateRelease: parsed.gateRelease } : {}),
+      ...(parsed.completeVerified === true ? { completeVerified: true } : {}),
     };
   }
   // A message-less non-completion release (the finite handback was already delivered) is never a pass.
   if (parsed && parsed.outcome === 'blocked' && parsed.complete === false) return { kind: 'none', outcome: 'blocked', complete: false };
   // A silent pass on native operation proof: the mission gate needs to know, the user sees nothing.
   return { kind: 'complete', ...(parsed?.gateRelease === 'native-operation-verified' || parsed?.gateRelease === 'light-verified' ? { gateRelease: parsed.gateRelease } : {}),
-    ...(Array.isArray(parsed?.provenGit) ? { provenGit: parsed.provenGit } : {}), ...(parsed?.operationClosable === true ? { operationClosable: true } : {}) };
+    ...(Array.isArray(parsed?.provenGit) ? { provenGit: parsed.provenGit } : {}), ...(parsed?.operationClosable === true ? { operationClosable: true } : {}),
+    ...(parsed?.completeVerified === true ? { completeVerified: true } : {}) };
 }
 
 // ─── Ordered decision merge (pure) ────────────────────────────────────────
@@ -380,6 +382,7 @@ export function coordinateStopDecisions({ completion = null, watchdog = null, ha
     ...(completion?.outcome === 'waiting' && completion?.waitingOn ? { waitingOn: completion.waitingOn } : {}),
     // R8-3: the completion gate's read-only release reason reaches the mission gate (like waitingOn).
     ...(typeof completion?.gateRelease === 'string' ? { gateRelease: completion.gateRelease } : {}),
+    ...(completion?.completeVerified === true ? { completeVerified: true } : {}),
     ...(completion?.provenGit ? { provenGit: completion.provenGit } : {}),
     ...(completion?.operationClosable ? { operationClosable: true } : {}),
   };
@@ -3355,20 +3358,25 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     // question or only asks for a report) asked for an answer, not a change: advise, never block or count against the loop-breaker.
     const readOnlyRelease = typeof merged.gateRelease === 'string' && /no-mutation|planning-only/.test(merged.gateRelease);
     let questionTurn = false;
-    let foreign = new Set(); let oneOrder = () => false; let askedNow = null; let beyondGit = (text) => text; let gitAndTest = () => false;
+    let foreign = new Set(); let joined = () => false; let oneOrder = () => false; let askedNow = null; let askedStamp = null; let beyondGit = (text) => text; let gitAndTest = () => false;
     try {
       const prompts = (await import('./mission/journal.mjs')).listPrompts(projectRoot, mid, { origin: 'user' });
       const cm = await import('./mission/classify.mjs');
       oneOrder = cm.restsOnOneOrder;
+      joined = cm.joinsSeveralOrders;
       beyondGit = cm.beyondProvenGit;
       gitAndTest = cm.isGitAndTestRun;
       const scope = cm.otherSessionReqs({ prompts, reqs: g.state.reqs, sid });
       foreign = scope.foreign;
       const lastUser = (scope.ownPrompts.length ? scope.ownPrompts : prompts).slice(-1)[0];
-      askedNow = lastUser?.promptId ?? null;
-      if (lastUser?.text) {
-        questionTurn = cm.classifyPrompt({ text: lastUser.text, requirements: [] })?.relation?.type === 'question'
-          || (declaredReadOnly(lastUser.text) === true && classifyTaskSemantics({ promptText: lastUser.text }).taskKind === 'READ_ONLY'); // "research only", "run the tests and tell me": the reply is the work
+      // A bare "continue" resumes the prompt before it: its requirements are the ones in scope, while the one-refusal count
+      // (askedStamp) belongs to the go-on prompt itself.
+      const resumed = [...(scope.ownPrompts.length ? scope.ownPrompts : prompts)].reverse().find((p) => !cm.isBareContinuation(p.text)) || lastUser;
+      askedNow = resumed?.promptId ?? null; askedStamp = lastUser?.promptId ?? null;
+      const asked = resumed?.text || lastUser?.text;
+      if (asked) {
+        questionTurn = cm.classifyPrompt({ text: asked, requirements: [] })?.relation?.type === 'question'
+          || (declaredReadOnly(asked) === true && classifyTaskSemantics({ promptText: asked }).taskKind === 'READ_ONLY'); // "research only", "run the tests and tell me": the reply is the work
       }
     } catch { /* classification is advisory */ }
     if (readOnlyRelease || questionTurn) {
@@ -3384,9 +3392,12 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     if (!Object.values(g.state.reqs).some(live)) return merged;
     // Owner decision: a check that ran after the last source edit and shows no failure lets the turn end. The open items stay
     // unverified in the graph (strict receipts still close them for release and close-check); nothing is blocked or claimed.
-    // Only the current prompt's items: an earlier prompt's open item keeps its own gate.
-    if (merged.gateRelease === 'light-verified' && askedNow
-      && Object.entries(g.state.reqs).every(([id, r]) => !live(r) || foreign.has(id) || r.promptId === askedNow)) return merged;
+    // Only the current prompt's items: an earlier prompt's open item keeps its own gate. The end was verified by the completion
+    // gate itself (a strict pass or a light check), so the items of this prompt are not asked for again.
+    // Several joined orders (numbered, "also", several changes) are not closed by one check: they keep the gate below.
+    if ((merged.gateRelease === 'light-verified' || merged.completeVerified === true) && askedNow
+      && Object.entries(g.state.reqs).every(([id, r]) => !live(r) || foreign.has(id) || r.promptId === askedNow)
+      && !(joined(Object.entries(g.state.reqs).filter(([id, r]) => live(r) && !foreign.has(id) && r.kind !== 'constraint').map(([, r]) => r.text)))) return merged;
 
     // Ledger evidence: a passing verification receipt newer than the task's done claim verifies its ACs.
     let receipt = await newestPassingVerification(projectRoot, sid);
@@ -3428,12 +3439,19 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     }
     const othersTask = (t) => foreign.size > 0 && (t?.reqIds || []).length > 0 && t.reqIds.every((id) => foreign.has(id));
     const othersRef = (ref) => foreign.has(ref) || othersTask(g.state.tasks[ref]) || othersTask(g.state.tasks[g.state.acs[ref]?.taskId]);
-    const missing = done.missing.filter((id) => !foreign.has(id));
+    // The end-of-turn decision enforces the current owner prompt's requirements only (no plan): earlier prompts' items stay
+    // recorded and visible, and release and close-check still enforce them.
+    const curScope = !hasPlan && askedNow
+      ? new Set(Object.entries(g.state.reqs).filter(([id, r]) => live(r) && !foreign.has(id) && r.promptId === askedNow).map(([id]) => id)) : null;
+    const olderReq = (id) => Boolean(curScope) && Boolean(g.state.reqs[id]) && !curScope.has(id);
+    const olderTask = (t) => Boolean(curScope) && (t?.reqIds || []).length > 0 && t.reqIds.every((id) => !curScope.has(id));
+    const missingAll = done.missing.filter((id) => !foreign.has(id));
+    const missing = missingAll.filter((id) => !olderReq(id));
     const drift = (await import('./mission/drift.mjs')).detectDrift(g, { now })
-      .filter((f) => f.severity === 'warn' && MISSION_DRIFT_ACTIONABLE.has(f.code) && !othersRef(f.ref));
-    const ready = g.readySet().filter((t) => !othersTask(t));
+      .filter((f) => f.severity === 'warn' && MISSION_DRIFT_ACTIONABLE.has(f.code) && !othersRef(f.ref) && !olderReq(f.ref) && !olderTask(g.state.tasks[f.ref]));
+    const ready = g.readySet().filter((t) => !othersTask(t) && !olderTask(t));
     // Work claimed done but never verified still needs a verification step (evidence, not claims, closes an AC).
-    const unverified = Object.values(g.state.tasks).filter((t) => t.status === 'done_unverified' && !g.state.blockers?.[t.id] && !othersTask(t));
+    const unverified = Object.values(g.state.tasks).filter((t) => t.status === 'done_unverified' && !g.state.blockers?.[t.id] && !othersTask(t) && !olderTask(t));
     const items = [
       ...ready.map((t) => `${t.id} ${String(t.title).slice(0, 80)}`),
       ...unverified.map((t) => `verify ${t.id} ${String(t.title).slice(0, 60)}`),
@@ -3442,6 +3460,7 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     const advise = (text) => ({ ...merged, systemMessage: [merged.systemMessage, text].filter(Boolean).join('\n') });
     if (!items.length) {
       const blocked = Object.keys(g.state.blockers || {}).filter((id) => !othersRef(id));
+      if (!blocked.length && missingAll.length > missing.length) return advise(`[ukit-mission] ${missingAll.length - missing.length} open requirement(s) of earlier prompts stay recorded and unverified; this stop is decided on the current prompt only (release and close-check still enforce them).`);
       if (!blocked.length) return foreign.size && done.missing.length > missing.length ? advise(`[ukit-mission] ${done.missing.length - missing.length} open requirement(s) belong to another session of this project; they stay open there and are not enforced on this stop.`) : merged;
       await missionGateEmit(projectRoot, 'RECOVERY_BLOCKED', { missionId: mid, blockedTasks: blocked.length });
       return advise(`[ukit-mission] BLOCKED: ${missing.length} requirement(s) unverified; remaining work is blocked (${blocked.slice(0, 3).join(', ')}) with no READY independent task. Stop released; report the blockers verbatim.`);
@@ -3462,7 +3481,11 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
       await missionGateEmit(projectRoot, 'RECOVERY_BLOCKED', { missionId: mid, reason: 'no-progress' });
       return advise(`[ukit-mission] stop released: no mission progress since the last continuation (${items.length} item(s) still open). Not approval; ${missing.length} requirement(s) remain unverified.`);
     }
-    try { store.writeJsonAtomicFile(gateFile, { blocks: (st.blocks || 0) + 1, sig, same, ts: now }); } catch { /* counter is best-effort */ }
+    // At most one refusal per owner prompt: this prompt was already asked to continue once; the next end passes, unverified.
+    if (!hasPlan && askedStamp && st.promptId === askedStamp && (st.blocks || 0) > 0) {
+      return advise(`[ukit-mission] stop released: this owner prompt was already asked once to continue; ${missing.length} requirement(s) stay open and unverified (not approval).`);
+    }
+    try { store.writeJsonAtomicFile(gateFile, { blocks: (st.blocks || 0) + 1, sig, same, ts: now, ...(askedStamp ? { promptId: askedStamp } : {}) }); } catch { /* counter is best-effort */ }
     await missionGateEmit(projectRoot, 'MISSION_CONTINUED', { missionId: mid, ready: ready.length, unverified: unverified.length, drift: drift.length });
     const named = items.slice(0, 3).join('; ');
     return {
