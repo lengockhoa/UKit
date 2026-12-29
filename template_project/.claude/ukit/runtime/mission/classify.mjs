@@ -43,13 +43,16 @@ function tokens(text) {
   return [...new Set(foldText(text).replace(/[^a-z0-9_]+/g, ' ').split(' ').filter((w) => w.length > 1 && !STOP.has(w)).map(stem).filter((w) => w.length > 1))];
 }
 
-export function overlapScore(a, b) {
-  const ta = tokens(a);
+function overlapOf(ta, b) {
   const tb = new Set(tokens(b));
   if (!ta.length || !tb.size) return 0;
   let common = 0;
   for (const t of ta) if (tb.has(t)) common += 1;
   return common / Math.min(ta.length, tb.size);
+}
+
+export function overlapScore(a, b) {
+  return overlapOf(tokens(a), b);
 }
 
 const RE = {
@@ -527,7 +530,8 @@ const EXTEND_MIN = 0.25;
 const REFINE_MIN = 0.5;
 
 function rank(text, reqs) {
-  return reqs.map((r) => ({ id: r.id, score: overlapScore(text, r.text), r }))
+  const asked = tokens(text); // once: a long prompt against thousands of requirements
+  return reqs.map((r) => ({ id: r.id, score: overlapOf(asked, r.text), r }))
     .filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
 }
 
