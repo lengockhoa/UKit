@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 
 import { isRunAllRequest } from '../runtime/handoff-intent.mjs';
 import { repairAsFix } from './lane-signals.mjs';
-import { isStandingPolicyPrompt } from './publication-intent.mjs';
+import { isStandingPolicyPrompt, squeezeRuns } from './publication-intent.mjs';
 import { deriveEscalationTriggers, deriveRiskFloor } from './route-resolver.mjs';
 
 const PLAYBOOK_NAME_RE = /\.md$/i;
@@ -46,6 +46,7 @@ export const PLAYBOOK_ID_ALIASES = Object.freeze({
   'issue-implementation': 'feature-implementation',
 });
 
+const ASKS_THEN_ORDERS_FIX = /\?\s{0,16}(?:(?:and|then|so|please|pls|just|r\u1ed3i|roi)\s+){0,3}(?:(?:fix|repair)\s+(?:it|this|that)(?:\s+(?:please|now))?|(?:s\u1eeda|sua|fix)(?:\s+(?:n\u00f3|no|gi\u00fap|giup))?\s+(?:\u0111i|di|lu\u00f4n|luon|nh\u00e9|nhe))\s{0,16}[.!]?\s*$/i;
 // --- Shared signal vocabulary ------------------------------------------------
 // Compiled once; every row's discriminator reads the same normalized signals so
 // confusable pairs split on the discriminator column, never trigger text.
@@ -53,7 +54,7 @@ const CREATE_VERB_RE = /\b(create|add|write|build|implement|scaffold|tạo|thêm
 // Vietnamese words never match `\b` (JS word chars are ASCII-only — 'sửa' ends
 // in a non-word char, 'đổi' starts with one), so the diacritic alternates use
 // explicit lookarounds instead. Same word list as the original literal.
-const CHANGE_VERB_RE = /(?:\b(?:fix|update|modify|change|rename|refactor|restructure|remove|delete|move|migrate|improve|patch|rework)\b|(?<![A-Za-z0-9_])(?:sửa|sua|đổi|doi|cập\s+nhật|cap\s+nhat|thay\s+thế|thay\s+the|thay|chỉnh(?:\s+sửa|\s+sua)?|chinh(?:\s+sua)?|xóa|xoa)(?![A-Za-z0-9_]))/i;
+const CHANGE_VERB_RE = /(?:\b(?:fix|update|modify|change|rename|refactor|restructure|remove|delete|move|migrate|improve|patch|rework)\b|(?<![A-Za-z0-9_])(?:tái\s+cấu\s+trúc|tai\s+cau\s+truc|cấu\s+trúc\s+lại|cau\s+truc\s+lai|sửa|sua|đổi|doi|cập\s+nhật|cap\s+nhat|thay\s+thế|thay\s+the|thay|chỉnh(?:\s+sửa|\s+sua)?|chinh(?:\s+sua)?|xóa|xoa)(?![A-Za-z0-9_]))/i;
 const INVESTIGATION_TRIGGER_RE = /\b(how does|how do|why does|why do|why is|why are|explain|what happens|investigate|understand how|validate the assumption|tại sao|như thế nào|thế nào)\b/i;
 const DEFECT_TRIGGER_RE = /\b(fix|bug|defect|broken|crash(?:es|ed)?|regression|not working|doesn['’]?t work|won['’]?t work|fails?|failing|không hoạt động|lỗi|(?:sua|bi)\s+loi)\b/i;
 // A standing/conditional instruction ("fix bug trong quá trình code và test", "fix bugs during development")
@@ -84,8 +85,32 @@ const LEAN_ORDER_VERB_RE = /\b(?:consolidate|de-?duplicate|dedupe|merge|remove|d
 // A read-only ask about dead/duplicated code ("list it, do not change anything") never takes a mutating playbook.
 const READ_ONLY_ASK_RE = /\b(?:do\s+not|don['’]?t|dont|without)\s+(?:change|chang(?:e|ing)|modify|modifying|edit|editing|touch|touching|delete|deleting|remove|removing)\b|\bread[- ]only\b|(?<![\p{L}\p{N}_])(?:đừng|không\s+được)\s+(?:sửa|xóa|xoá|thay\s+đổi)(?![\p{L}\p{N}_])/iu;
 const REFACTOR_TRIGGER_RE = /\b(extract|rename|restructure|refactor|split|move (?:this|the) (?:function|module|file|class|logic))\b/i;
+// Vietnamese pairs of "refactor/restructure", "move the data", "optimize … slow". A button or feature that
+// carries the word is a feature, "khi chuyển dữ liệu …" reports when something happens, and unaccented
+// "cham cong/diem" is attendance or scoring, not "chậm".
+const VI_REFACTOR_RE = /(?<![\p{L}\p{N}_])(?<!(?:nút|nut|tính năng|tinh nang|chức năng|chuc nang)\s)(?:tái\s+cấu\s+trúc|tai\s+cau\s+truc|cấu\s+trúc\s+lại|cau\s+truc\s+lai)(?![\p{L}\p{N}_])/iu;
+const VI_DATA_MOVE_RE = /(?<![\p{L}\p{N}_])(?<!(?:khi|lúc|luc|nút|nut)\s)(?:di\s+)?(?:chuyển|chuyen)\s+(?:(?:toàn\s+bộ|toan\s+bo|tất\s+cả|tat\s+ca|hết|het|các|cac)\s+){0,2}(?:dữ\s+liệu|du\s+lieu|data)(?![\p{L}\p{N}_])[^.;,!?\n]{0,60}?(?<![\p{L}\p{N}_])(?:từ|tu|sang|qua)(?![\p{L}\p{N}_])/iu;
+const VI_SLOW = '(?<![\\p{L}\\p{N}_])(?:chậm|cham(?!\\s+(?:công|cong|điểm|diem|sóc|soc|vào|vao)))(?![\\p{L}\\p{N}_])';
+const VI_OPTIMIZE = '(?<![\\p{L}\\p{N}_])(?:tối\\s+ưu|toi\\s+uu)(?![\\p{L}\\p{N}_])';
+const VI_OPTIMIZE_SLOW_RE = new RegExp(`${VI_OPTIMIZE}[^.;!?\\n]{0,60}?${VI_SLOW}|${VI_SLOW}[^.;!?\\n]{0,40}?${VI_OPTIMIZE}`, 'iu');
+// A fix order over a named defect stays a bug fix when it also says a refactor or a data move.
+const FIX_DEFECT_RE = /^(?=[^]*(?<![\p{L}\p{N}_])(?:fix|sửa|sua)(?![\p{L}\p{N}_]))(?=[^]*(?<![\p{L}\p{N}_])(?:bug|crash(?:es|ed)?|broken|lỗi|(?:sua|bi)\s+loi|bị|duplicates|timeout|mất)(?![\p{L}\p{N}_]))/u;
+// "Rename the helper and fix the crash" orders both, so it stays a tie for the owner to settle.
+const STRUCTURE_THEN_FIX_RE = /^(?:(?:please|ok|now)\s+)?(?:rename|extract|refactor|restructure|split|move|migrate)\b[^.;!?\n]{0,120}?\b(?:and|then)\s+fix\b/;
+const fixesDefect = (text) => FIX_DEFECT_RE.test(text) && !STRUCTURE_THEN_FIX_RE.test(text);
+// "vì sao dừng? chạy tiếp đi": the order after the question is the ask.
+// A bare "resume?" or "continue explaining" is still a question: the words must ask for the work that is left.
+const WORK_AFTER_QUESTION_RE = /^\?\s*(?:(?:ok|giờ|gio|now|please)\s+)?(?:(?:chạy|chay|làm|lam)\s+(?:tiếp|tiep|nốt|hết|het)(?![\p{L}\p{N}_])(?!\s+(?:test|xem)(?![\p{L}]))|(?:tiếp\s+tục|tiep\s+tuc)(?=(?:\s+(?:đi|di|nhé|nhe|luôn|luon|làm|lam|chạy|chay))*\s*(?:$|[.!,;]))|(?:(?:continue|finish|resume)\s+(?:(?:all|with)\s+)?(?:the\s+)?(?:rest|remaining|work|tasks?)|(?:run|do)\s+(?:the\s+)?rest)(?![\p{L}\p{N}_]))/u;
+// Only an order after the last question mark counts: a follow-up that asks again or wants an explanation is still
+// a question.
+const worksAfterQuestion = (text) => {
+  const tail = text.slice(text.lastIndexOf('?'));
+  return WORK_AFTER_QUESTION_RE.test(tail) && !/\bexplain|giải thích|giai thich/i.test(tail);
+};
+// "vì sao test này lỗi? chạy lại xem": a re-run order, so the "vì sao" wording does not make it an investigation.
+const VI_ASK_THEN_RERUN_RE = /(?<![\p{L}\p{N}_])(?:vì sao|tai sao)(?![\p{L}\p{N}_])[^?]*\?\s*(?:(?:ok|giờ|gio)\s+)?(?:chạy|chay)\s+(?:lại|lai)(?![\p{L}\p{N}_])[^?]*$/u;
 const DATA_MOVE_RE = /\b(schema|tables?|columns?|database|db|migration|data(?:base)? move|move (?:the |this )?(?:data|rows?|records?|sessions?)|migrat(?:e|ing) (?:[\w./-]*\bdata\/[\w./-]+|(?:(?!to\b|from\b|for\b)[\w-]+ ){0,3}(?:data|rows|records)(?= (?:to|from|into)\b)|[\w./-]+\.(?:json|jsonl|ndjson|csv|tsv|sqlite|db) from (?:[\w.-]+ ){1,4}to\b))\b/i;
-const PERFORMANCE_TRIGGER_RE = /\b(slow|perf(?:ormance)?|takes? ~?\d|\d+ ?(?:ms|s|seconds?|minutes?)\b|latency|optimi[sz]e|speed up|baseline)\b/i;
+const PERFORMANCE_TRIGGER_RE = /\b(slow|perf(?:ormance)?|takes? ~?\d|(?<!\d)\d+ ?(?:ms|s|seconds?|minutes?)\b|latency|optimi[sz]e|speed up|baseline)\b/i;
 // G22: an ORDER to make something faster ("giảm thời gian test … apply", "làm test chạy nhanh hơn", "make the build
 // faster") is performance work even before a number is stated — the playbook's step 1 builds the baseline. Speed/time
 // words only: a bare "optimize"/"tối ưu" (token cost, code shape) keeps needing a measurement.
@@ -225,7 +250,7 @@ const REUSE_FIRST_RE = /(?:\buse\s+(?:the\s+)?(?:existing|core|shared|same|curre
 // cannot diverge.
 export function deriveRouteOrchestrationSignals({ promptText = '', commandText = '' } = {}) {
   const signalText = [promptText, commandText]
-    .map((value) => String(value || '').trim().toLowerCase())
+    .map((value) => squeezeRuns(value || '').trim().toLowerCase())
     .filter(Boolean)
     .join('\n');
   if (!signalText) {
@@ -318,9 +343,9 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     workGroup: 'investigation',
     playbookId: 'investigation',
     lanes: ['find-cause', 'map-impact'],
-    triggers: [/how does|how do|why does|why do|why is|why are|explain|what happens|investigate|understand how|validate the assumption|find out why|figure out (?:why|what)|where (?:does|do)\b|which (?:callers|modules|files)|who (?:calls|uses)|tại sao|như thế nào|thế nào/i],
+    triggers: [/how does|how do|why does|why do|why is|why are|explain|what happens|investigate|understand how|validate the assumption|find out why|figure out (?:why|what)|where (?:does|do)\b|which (?:callers|modules|files)|who (?:calls|uses)|tại sao|tai sao|vì sao|như thế nào|thế nào/i],
     // confusable pair 4: explanation asked, no change requested.
-    discriminator: (s) => !s.instructionAudit && !s.changeRequested && !s.forensicsSignal && !(s.measurable && PERFORMANCE_TRIGGER_RE.test(s.signalText)) && !s.perfImproveOrder,
+    discriminator: (s) => !s.instructionAudit && !s.changeRequested && !s.fixOrderedAfter && !s.runAll && !worksAfterQuestion(s.signalText) && !VI_ASK_THEN_RERUN_RE.test(s.signalText) && !s.forensicsSignal && !(s.measurable && PERFORMANCE_TRIGGER_RE.test(s.signalText)) && !s.perfImproveOrder,
   },
   {
     workGroup: 'runtime-forensics',
@@ -336,18 +361,18 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     playbookId: 'refactor',
     lanes: ['shared-edit', 'map-impact'],
     // V5-13 Lean Code: consolidating duplicated code or deleting dead code is a structure-only change.
-    triggers: [/extract|rename|restructure|refactor|split|migrate all callers/i, LEAN_CODE_TRIGGER_RE],
+    triggers: [/extract|rename|restructure|refactor|split|migrate all callers/i, LEAN_CODE_TRIGGER_RE, VI_REFACTOR_RE],
     // confusable pair 7: behavior must not change — no data/contract move. A Lean-only hit claims the row
     // only as a Lean order (no defect/create/question/perf/read-only ask) so it never collides with the
     // bug-fix, small-feature, investigation or performance rows.
-    discriminator: (s) => !s.instructionAudit && !s.dataMove
-      && (/extract|rename|restructure|refactor|split|migrate all callers/i.test(s.signalText) || s.leanCodeOrder),
+    discriminator: (s) => !s.instructionAudit && !s.dataMove && !fixesDefect(s.signalText)
+      && (/extract|rename|restructure|refactor|split|migrate all callers/i.test(s.signalText) || VI_REFACTOR_RE.test(s.signalText) || s.leanCodeOrder),
   },
   {
     workGroup: 'performance',
     playbookId: 'performance',
     lanes: ['local-build', 'find-cause'],
-    triggers: [/slow|perf|takes? ~?\d|latency|optimi[sz]e|speed up|\d+ ?(?:ms|s|seconds?|minutes?)\b|baseline/i, PERF_IMPROVE_RE],
+    triggers: [/slow|perf|takes? ~?\d|latency|optimi[sz]e|speed up|(?<!\d)\d+ ?(?:ms|s|seconds?|minutes?)\b|baseline/i, PERF_IMPROVE_RE, VI_OPTIMIZE_SLOW_RE],
     // confusable pair: measured baseline exists or is step 1 — a live/
     // intermittent symptom is runtime-forensics, not performance. BL-022:
     // unmeasured slowness (trigger hit, !measurable, no other row claim)
@@ -380,6 +405,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     lanes: ['shared-edit', 'map-impact'],
     triggers: [
       /migrat|move (?:the |this |all )?[\w-]*|new schema|port (?:the|to)/i,
+      VI_DATA_MOVE_RE,
       // SQL schema work pairs a change verb with a shape noun even without a
       // "migrate" verb — "sửa cột so_created_date trong view", "alter the
       // users table". A bare noun ("fix the users table") is not enough —
@@ -390,7 +416,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     // A SQL ask that touches shape (column/table/schema vocabulary) is the same
     // class even without an explicit move verb — unless a defect verb leads the
     // ask ("fix the users table" stays bug-fix).
-    discriminator: (s) => !s.instructionAudit && (s.dataMove || (s.sqlIntent && s.sqlSchemaChange && s.defectIdx === -1)),
+    discriminator: (s) => !s.instructionAudit && !fixesDefect(s.signalText) && (s.dataMove || (s.sqlIntent && s.sqlSchemaChange && s.defectIdx === -1)),
   },
   {
     workGroup: 'verification',
@@ -559,7 +585,7 @@ async function buildRouteSignals({
   // never as an imperative. A real order ("sửa file X cho tôi?") survives
   // because no consult pattern consumes its clause.
   const verbScanText = signalText
-    .replace(/(?:^|[.!;\n]\s*)(?:should|shall|do|does|did|can|could|would|will|is|are|am)\s+(?:i|we|you)\s+[^\n?]*/g, ' ')
+    .replace(/(?:^|[.!;\n][^\S\n]*)(?:should|shall|do|does|did|can|could|would|will|is|are|am)\s+(?:i|we|you)\s+[^\n?]*/g, ' ')
     .replace(/[^\n.,;?]{0,80}\b(?:chưa|chua|được không|duoc khong|đúng không|dung khong|không nhỉ|khong nhi|không|khong|rồi|roi|nhỉ|nhi|ạ|a)\s{0,16}[?.!]?\s{0,16}$/g, ' ')
     .replace(/\b(?:có|co)\s+(?:nên|nen|cần|can|phải|phai)\s+[^\n?]*/g, ' ')
     // A mid-prompt question clause ("học hỏi gì thêm … vậy.", "apply có tốt hơn
@@ -570,17 +596,21 @@ async function buildRouteSignals({
   // "fix the build": there `build` is the thing that is broken, not a create order.
   const createIdx = stripAdverbialThem(verbScanText)
     .replace(/\b(the|a|this|our|my|ci|broken|failing)(\s+(?:(?:ci|broken|failing)\s+)?)build\b/gi, '$1$2     ')
+    // "tại sao build bị lỗi", "build fail": the build is what broke.
+    .replace(/\bbuild(?=\s+(?:(?:bị|bi)\s+(?:lỗi|loi|fail)|fails?\b|failed\b|failing\b)(?!\s+(?:tests?|cases?)\b))/gi, '     ')
     .search(CREATE_VERB_RE);
   const explainIdx = signalText.search(EXPLAIN_ASK_RE);
   const defectIdx = signalText.search(DEFECT_TRIGGER_RE);
   const checkIdx = signalText.search(CHECK_VERB_RE);
   const investigationIdx = signalText.search(INVESTIGATION_TRIGGER_RE);
-  const consultLead = /(?:^|[.!;\n]\s*)(?:should|shall|do|does|did|can|could|would|will|is|are|am)\s+(?:i|we|you)\s+/
+  const consultLead = /(?:^|[.!;\n][^\S\n]*)(?:should|shall|do|does|did|can|could|would|will|is|are|am)\s+(?:i|we|you)\s+/
     .test(signalText)
     || /\b(?:co|có)\s+(?:nên|nen|cần|can|phải|phai)\s+/.test(signalText)
     || /\b(?:chưa|chua|được không|duoc khong|đúng không|dung khong|không nhỉ|khong nhi|nhỉ|nhi|rồi|roi)\s{0,16}[?.!]?\s{0,16}$/.test(signalText);
   const firstVerbIdx = [changeIdx, createIdx].filter((i) => i !== -1).sort((a, b) => a - b)[0] ?? -1;
-  const explanationAsk = explainIdx !== -1 && (firstVerbIdx === -1 || explainIdx < firstVerbIdx);
+  // "why is it broken? fix it": the question is followed by an order of its own, which is what the turn asks for.
+  const fixOrderedAfter = ASKS_THEN_ORDERS_FIX.test(signalText);
+  const explanationAsk = !fixOrderedAfter && explainIdx !== -1 && (firstVerbIdx === -1 || explainIdx < firstVerbIdx);
   const changeRequested = !consultLead && firstVerbIdx !== -1 && (explainIdx === -1 || firstVerbIdx < explainIdx);
   const checkFirst = checkIdx !== -1 && (defectIdx === -1 || checkIdx < defectIdx);
   const buildLeadsCheck = changeRequested && checkIdx !== -1 && firstVerbIdx !== -1 && firstVerbIdx < checkIdx;
@@ -597,7 +627,7 @@ async function buildRouteSignals({
     || /(?:có|co)\s+(?:phải|phai)\s+/.test(signalText)
     || /(?:chưa|chua|được không|duoc khong|đúng không|dung khong|không nhỉ|khong nhi|thế nào|the nao|như thế nào|nhu the nao|tại sao|tai sao|là gì|la gi|bao giờ|bao gio|khi nào|khi nao|ở đâu|o dau|không biết|khong biet)/.test(signalText)
     || /(?:chưa|chua|đúng không|dung khong|không|khong)\s{0,16}[?.!]?\s{0,16}$/.test(signalText);
-  const questionAsk = questionShaped && !changeRequested;
+  const questionAsk = !fixOrderedAfter && questionShaped && !changeRequested;
   const referenceTarget = REFERENCE_TARGET_RE.test(signalText);
   const cloneIntent = CLONE_INTENT_RE.test(signalText) || hasParityIntent(signalText);
   const sqlIntent = hasSqlIntent(signalText);
@@ -612,6 +642,7 @@ async function buildRouteSignals({
     checkIdx,
     investigationIdx,
     explanationAsk,
+    fixOrderedAfter,
     changeRequested,
     questionAsk,
     checkFirst,
@@ -636,7 +667,7 @@ async function buildRouteSignals({
     testHarness: TEST_HARNESS_RE.test(signalText),
     measurable: /\d/.test(signalText) || MEASURABLE_RE.test(signalText),
     perfImproveOrder: PERF_IMPROVE_RE.test(signalText) && !SPEED_FEATURE_RE.test(signalText) && defectIdx === -1 && !questionAsk && !explanationAsk,
-    dataMove: DATA_MOVE_RE.test(signalText) && !isUiTableAsk(signalText),
+    dataMove: (DATA_MOVE_RE.test(signalText) || VI_DATA_MOVE_RE.test(signalText)) && !isUiTableAsk(signalText),
     leanCodeOrder: leanCodeOrder(signalText, verbScanText, { defectIdx, createIdx, explainIdx, consultLead, questionAsk, changeRequested, explanationAsk }),
     hasResumableRecord: await hasResumableRecord(projectRoot),
     // BL-026 review fix: ask to convert/author a skill — beats defect verbs in
@@ -659,7 +690,7 @@ async function buildRouteSignals({
 // duration, a named measure (latency/baseline/benchmark/profile), or an
 // explicit resource (cpu/memory/heap). Bare "slow"/"faster" vocabulary is a
 // symptom, not a measurement: those asks route investigation instead.
-const MEASURABLE_RE = /\b(latency|baseline|benchmark|profile|cpu|memory|heap|takes?|in \d+ ?(?:ms|s|seconds?|minutes?)|\d+ ?(?:ms|s|seconds?|minutes?)|seconds?|minutes?|ms\b)\b/i;
+const MEASURABLE_RE = /\b(latency|baseline|benchmark|profile|cpu|memory|heap|takes?|in (?<!\d)\d+ ?(?:ms|s|seconds?|minutes?)|(?<!\d)\d+ ?(?:ms|s|seconds?|minutes?)|seconds?|minutes?|ms\b)\b/i;
 
 // --- Playbook file frontmatter (registry-strict variant) ---------------------
 // Same fence grammar as src/core/userPlaybooks.js but `id:` + `lanes:` are

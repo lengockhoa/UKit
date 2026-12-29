@@ -1102,7 +1102,7 @@ export async function routeTask(input = {}, { signal = null, deadlineMs = null, 
     routingContext: preparedRoute?.routingContext ?? {},
     useIndexedContext,
   })
-    ? await buildRecentOutputSnapshot({ rootDir: absoluteRoot })
+    ? await buildRecentOutputSnapshot({ rootDir: absoluteRoot, sessionId: normalizedInput.sessionId })
     : null;
   if (budget.expired()) {
     return reduce(budget.expiredReason());
@@ -1574,6 +1574,7 @@ async function main() {
   })
     ? await buildRecentOutputSnapshot({
         rootDir,
+        sessionId,
       })
     : null;
   const previousContextSnapshot = shouldIncludePreviousContext({
@@ -4916,7 +4917,7 @@ function isInformationalPrompt({
   const folded = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/g, 'd');
   const politeAsk = /\b(?:giup|giuong|ho|dum)\b[^\n?,;]{0,60}\b(?:khong|không)\s*[?!.]?\s*$/.test(folded)
     || /\bcho\b[^\n?,;]{0,60}\b(?:khong|không)\s*[?!.]?\s*$/.test(folded);
-  const consultShape = /(?:^|[.!;\n]\s*)(?:should|shall)\s+(?:i|we)\s+(?!(?:i|we)\s)/.test(folded)
+  const consultShape = /(?:^|[.!;\n][^\S\n]*)(?:should|shall)\s+(?:i|we)\s+(?!(?:i|we)\s)/.test(folded)
     || /\b(?:co|có)\s+(?:nen|can|phai)\s+/.test(folded)
     || /\b(?:chua|duoc khong|dung khong|khong nhi|nhi|roi)\s*[.!?]*\s*$/.test(folded)
     || (!politeAsk && /\b(?:khong|không)\s*[?.!]?\s*$/.test(folded))
@@ -4947,7 +4948,7 @@ function isInformationalPrompt({
   // A leading creative/refinement imperative ("Design a landing page ...", "Improve the workspace ...") is an order even when
   // a modal elsewhere in the prompt ("it should feel premium") looks like a question. Three copies - keep identical.
   if (!strongQuestion && !consultShape && /^(?:please\s+)?(?:design|redesign|improve|restyle|polish|revamp|rework|enhance)\b/.test(raw)) return false;
-  if (!strongQuestion && !consultShape && /(?:^|[.!;\n]\s*)(?:please\s+)?(?:optimi[sz]e|speed\s+up|toi\s+uu|tang\s+toc)\b/.test(folded)) return false; // "… is slow. Optimize it.": the statement's "is" is no question
+  if (!strongQuestion && !consultShape && /(?:^|[.!;\n][^\S\n]*)(?:please\s+)?(?:optimi[sz]e|speed\s+up|toi\s+uu|tang\s+toc)\b/.test(folded)) return false; // "… is slow. Optimize it.": the statement's "is" is no question
   if (implementWords && !consultShape) return false;
   const investigationWords = /\b(why|debug|triage|root cause|investigate|tại sao)\b/.test(raw);
   if (investigationWords && !consultShape) return false;
@@ -4982,7 +4983,7 @@ function hasAdvisoryOnlyAssertion({ promptText = '', commandText = '' } = {}) {
     || /\badvisory\s+only\b/.test(trimmed)
     || /\bonly\s+(?:advis|ask|question|answer|explain|consult|report)/.test(trimmed)
     || /\bjust\s+(?:advis|ask|question|answer|explain|consult|report)/.test(trimmed)
-    || /(?:^|[.,;\n]\s*)(?:should|shall)\s+(?:i|we|you)\b/.test(trimmed)
+    || /(?:^|[.,;\n][^\S\n]*)(?:should|shall)\s+(?:i|we|you)\b/.test(trimmed)
     || /\bgiu\s+nguyen\b/.test(trimmed)
     || /\bmuon\s+giu\b/.test(trimmed)
     || /\bkhong\s+(?:can\s+|muon\s+|phai\s+)?(?:sua|thay\s+doi|tao\s+thay\s+doi|edit|fix|chinh\s+sua|trien\s+khai|cap\s+nhat)\b/
@@ -5052,7 +5053,7 @@ function hasAdvisoryOnlyAssertion({ promptText = '', commandText = '' } = {}) {
     .replace(new RegExp(`\\b(?:demand(?:ed|s)?|require(?:d|s)?|forcing|forced|forcibly|must|has\\s+to|have\\s+to)\\b${TAIL}`, 'g'), ' ')
     .replace(new RegExp(`\\b(?<!\\bvan\\s)(?:can|nen|phai|duoc)\\s+(?:duoc\\s+)?(?:sua|cau\\s+hinh|thay\\s+doi|cap\\s+nhat|edit|fix|config)\\b${TAIL}`, 'g'), ' ')
     .replace(/\bco\s+(?:can|nen)\s+sua\b[^.,;\n?]*/g, ' ')
-    .replace(/(?:^|[.,;\n]\s*)(?:should|shall)\s+(?:i|we|you)\b[^.,;\n?]*/g, ' ')
+    .replace(/(?:^|[.,;\n][^\S\n]*)(?:should|shall)\s+(?:i|we|you)\b[^.,;\n?]*/g, ' ')
     .replace(/\bchi\s+(?:tu\s+van|hoi|giai\s+thich|xem|la\s+cau\s+hoi|can|la)\b[^.,;\n]*/g, ' ')
     .replace(/\b(?:just|only|simply)\s+(?:advis\w*|asking?|a\s+question|answering?|explaining?|consulting|reporting)\b[^.,;\n]*/g, ' ')
     .replace(/\badvisory\s+only\b[^.,;\n]*/g, ' ')
@@ -5225,7 +5226,7 @@ function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
     // "chưa được cấp quyền cập nhật" / "no permission to update" reports a missing permission (read-only
     // banners); "gì thêm [nữa]" / "thêm nữa không" mean "anything else", never the verb "add".
     .replace(/\b(?:(?:chua|khong)\s+(?:duoc\s+)?(?:cap\s+|co\s+)?quyen|(?:no|not\s+have|without|lacks?)\s+permission\s+to)\s+(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\s+the|cap\s+nhat|viet|chay|cai|chinh|trien\s+khai|cau\s+hinh)(?![a-z0-9_])/g, ' ')
-    .replace(/(?<=\b(?:con|co)\b[^.?!,;:\n]{0,40})\b(?:gi|nao)\s+them(?:\s+nua)?(?:\s+(?:khong|ko))?\s*(?=[?.!,;:\n]|$)|\bthem\s+nua\s+(?:khong|ko)\s*(?=[?.!\n]|$)/g, ' ')
+    .replace(/\b(?:gi|nao)(?<=\b(?:con|co)\b[^.?!,;:\n]{0,40}(?:gi|nao))\s+them(?:\s+nua)?(?:\s+(?:khong|ko))?\s*(?=[?.!,;:\n]|$)|\bthem\s+nua\s+(?:khong|ko)\s*(?=[?.!\n]|$)/g, ' ')
 // R2: a deferred/future clause ("chua sua", "how we would later implement", "R2 onward: ...",
     // "fix strategy ...") describes work for a LATER round, not an order for this turn.
     .replace(new RegExp(`\\bchua\\s+(?:sua|fix|implement|trien\\s+khai|viet|thay\\s+doi)\\b${WAIT_TAIL}`, 'g'), ' ')
@@ -5242,7 +5243,7 @@ function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
     .replace(new RegExp(`\\b(?:demand(?:ed|s)?|require(?:d|s)?|forcing|forced|forcibly|must|has\\s+to|have\\s+to)\\b${TAIL}`, 'g'), ' ')
     .replace(new RegExp(`\\b(?<!\\bvan\\s)(?:can|nen|phai|duoc)\\s+(?:duoc\\s+)?(?:sua|cau\\s+hinh|thay\\s+doi|cap\\s+nhat|edit|fix|config)\\b${TAIL}`, 'g'), ' ')
     .replace(/\bco\s+(?:can|nen)\s+sua\b[^.,;\n?]*/g, ' ')
-    .replace(/(?:^|[.,;\n]\s*)(?:should|shall)\s+(?:i|we|you)\b[^.,;\n?]*/g, ' ')
+    .replace(/(?:^|[.,;\n][^\S\n]*)(?:should|shall)\s+(?:i|we|you)\b[^.,;\n?]*/g, ' ')
     .replace(/\bchi\s+(?:tu\s+van|hoi|giai\s+thich|xem|la\s+cau\s+hoi|can|la)\b[^.,;\n]*/g, ' ')
     .replace(/\b(?:just|only|simply)\s+(?:advis\w*|asking?|a\s+question|answering?|explaining?|consulting|reporting)\b[^.,;\n]*/g, ' ')
     .replace(/\badvisory\s+only\b[^.,;\n]*/g, ' ')
@@ -7490,7 +7491,8 @@ async function buildPreviousContextSnapshot({ rootDir = process.cwd(), routingCo
   };
 }
 
-async function buildRecentOutputSnapshot({ rootDir = process.cwd() } = {}) {
+async function buildRecentOutputSnapshot({ rootDir = process.cwd(), sessionId = null } = {}) {
+  const session = normalizeSessionId(sessionId);
   const outputHistoryPath = path.join(rootDir, '.ukit', 'storage', 'cache', 'output-history.json');
   const outputHistory = await readJson(outputHistoryPath, { entries: [] });
   const entries = Array.isArray(outputHistory?.entries) ? outputHistory.entries : [];
@@ -7500,6 +7502,9 @@ async function buildRecentOutputSnapshot({ rootDir = process.cwd() } = {}) {
       && (Date.now() - entry.timestamp) <= (30 * 60 * 1000)
       && typeof entry?.summary === 'string'
       && entry.summary.trim()
+      // Another session's command output is not this session's context. Rows without an owner, and
+      // callers without an id (Codex), keep the old view.
+      && (!entry.sessionId || !session || entry.sessionId === session)
     ))
     .sort((left, right) => Number(right?.timestamp || 0) - Number(left?.timestamp || 0));
   const entry = freshEntries[0];

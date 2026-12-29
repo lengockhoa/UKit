@@ -104,7 +104,7 @@ const FILE_RE = /(?:[\w@.-]+\/)+[\w@.-]+|\b[\w-]+(?:\.[\w-]+)*\.(?:mjs|cjs|js|js
 // every character of it.
 const filesIn = (text) => (String(text).match(/[\w@./-]+/g) ?? []).flatMap((word) => (word.length > 1024 ? [] : word.match(FILE_RE) ?? []));
 
-const cleanFiles = (a) => [...new Set((a || []).map((x) => x.replace(/[.,;:]+$/, '')))];
+const cleanFiles = (a) => [...new Set((a || []).map((x) => x.replace(/(?<![.,;:])[.,;:]+$/, '')))];
 // A status check only owns the segment when no other clause carries a work request:
 // "da fix chua?" is a question, "them nut export, chay test chua" is still work.
 // Clauses split on punctuation and conjunctions; a clause is a work order only when it
@@ -254,9 +254,9 @@ const sentencesOf = (text) => String(text ?? '').normalize('NFC').toLowerCase().
 const banOf = (part) => part.replace(/^\s*(?:[-*+•>#]+|\d+[.)])\s+/, '').trim().replace(/[.!?;\s]+$/, '').split(ORDER_CLAUSE).some((c, i) => i % 2 === 0 && (BAN_ON_ALL.test(c.trim()) || (i === 0 && !/^\s*[-*+•>\d]/.test(part) && NO_WORK.test(c.trim()))));
 export const bansAllWork = (text) => sentencesOf(text).some(banOf);
 /** "Khong publish.", "Chưa publish." as a sentence of its own holds shipping back. */
-export const bansShipping = (text) => sentencesOf(text).some((x) => SHIP_BAN.test(x.trim().replace(/[.!\s]+$/, '')));
+export const bansShipping = (text) => sentencesOf(text).some((x) => SHIP_BAN.test(x.trim().replace(/(?<![.!\s])[.!\s]+$/, '')));
 /** "Continue to hold.", "Tiếp tục đợi anh nhé.": the whole message only asks to go on waiting. */
-export const asksToHold = (text) => { const list = sentencesOf(text).map((x) => x.trim()).filter(Boolean); return list.length > 0 && list.every((x) => HOLDS_ON.test(x.replace(/[.!\s]+$/, ''))); };
+export const asksToHold = (text) => { const list = sentencesOf(text).map((x) => x.trim()).filter(Boolean); return list.length > 0 && list.every((x) => HOLDS_ON.test(x.replace(/(?<![.!\s])[.!\s]+$/, ''))); };
 export function carriesOrder(text) {
   const parts = sentencesOf(text);
   const frozen = parts.some(banOf);
@@ -432,7 +432,7 @@ function splitSegments(text) {
     const spans = [...clean.matchAll(/`[^`]*`/g)].map((m) => [m.index, m.index + m[0].length]);
     const cuts = [...clean.matchAll(/(?<=[.!?;])\s+/g)].filter((m) => !spans.some(([from, to]) => m.index > from && m.index < to));
     for (const s of [...cuts, { index: clean.length }].map((m, i) => clean.slice(i ? cuts[i - 1].index : 0, m.index))) {
-      const t = s.trim().replace(/[.;]+$/, '').trim();
+      const t = s.trim().replace(/(?<![.;])[.;]+$/, '').trim();
       if (t.length >= 3) out.push(t);
     }
   }
