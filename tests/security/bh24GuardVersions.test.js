@@ -26,5 +26,12 @@ describe('advisory version comparison', () => {
     expect(cmp('Red Hat', '1.1.1k-7.el8', '1:1.1.1k-7.el8')).toBe(0);
     expect(cmp('Red Hat', '1.0^git1', '1.0.1')).toBe(-1);
     expect(cmp('Red Hat', '1.0^git1', '1.0')).toBe(1);
+    // version and release are compared apart
+    expect(cmp('Red Hat', '1.0-2.el9', '1.0^20240101git-3.el9')).toBe(-1);
+    expect(cmp('Red Hat', '1.0^20240101git-3.el9', '1.0-2.el9')).toBe(1);
+    expect(cmp('Red Hat', '1.0^20240101git-3.el9', '1.0.1-1.el9')).toBe(-1);
+    expect(cmp('Red Hat', '1.0~rc1-9.el9', '1.0-1.el9')).toBe(-1);
+    expect(cmp('Red Hat', '1.0-1.el9', '1.0')).toBe(1);
+    expect(cmp('Red Hat', '1.0', '1.0-1.el9')).toBe(-1);
   });
 });

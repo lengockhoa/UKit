@@ -82,11 +82,8 @@ export function compareDpkg(a, b) {
   return x.e !== y.e ? cmpN(x.e, y.e) : dpkgPart(x.u, y.u) || dpkgPart(x.r, y.r);
 }
 
-export function compareRpm(a, b) {
-  // epochs decide only when both sides state one: installed versions often omit theirs
-  const E = /^(\d+):/; const ea = E.exec(String(a)); const eb = E.exec(String(b));
-  if (ea && eb) { const c = cmpNumStr(ea[1], eb[1]); if (c) return c; }
-  a = String(a).replace(E, ''); b = String(b).replace(E, '');
+// rpmvercmp: `~` sorts before the end of the string, `^` after it but before anything else
+function rpmvercmp(a, b) {
   const seg = (s) => s.match(/~|\^|\d+|[A-Za-z]+/g) ?? [];
   const x = seg(a); const y = seg(b);
   for (let i = 0; i < Math.max(x.length, y.length); i++) {
@@ -99,6 +96,16 @@ export function compareRpm(a, b) {
     const c = pn ? cmpNumStr(p, q) : cmpN(p, q); if (c) return c;
   }
   return 0;
+}
+
+export function compareRpm(a, b) {
+  // epochs decide only when both sides state one: installed versions often omit theirs
+  const E = /^(\d+):/; const ea = E.exec(String(a)); const eb = E.exec(String(b));
+  if (ea && eb) { const c = cmpNumStr(ea[1], eb[1]); if (c) return c; }
+  // version and release compare separately, so a `^` in the version never meets the release
+  const vr = (v) => { const s = String(v).replace(E, ''); const h = s.lastIndexOf('-'); return h < 0 ? [s, ''] : [s.slice(0, h), s.slice(h + 1)]; };
+  const [va, ra] = vr(a); const [vb, rb] = vr(b);
+  return rpmvercmp(va, vb) || rpmvercmp(ra, rb);
 }
 
 export function compareApk(a, b) {
