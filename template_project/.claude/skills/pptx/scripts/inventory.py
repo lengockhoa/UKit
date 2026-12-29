@@ -27,6 +27,7 @@ import json
 import platform
 import re
 import sys
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
@@ -46,6 +47,22 @@ InventoryData = Dict[
     str, Dict[str, "ShapeData"]
 ]  # Dict of slide_id -> {shape_id -> ShapeData}
 InventoryDict = Dict[str, Dict[str, ShapeDict]]  # JSON-serializable inventory
+
+
+def require_package(path):
+    """Exit with a reason when the file cannot be a .pptx package."""
+    with open(path, "rb") as handle:
+        head = handle.read(8)
+    # Office stores an encrypted .pptx in the old binary container
+    if head == bytes.fromhex("D0CF11E0A1B11AE1"):
+        print(
+            f"Error: {path} is password protected or in the old .ppt format. "
+            "Open it in PowerPoint, remove the password and save it as .pptx."
+        )
+        sys.exit(1)
+    if not zipfile.is_zipfile(path):
+        print(f"Error: {path} is not a .pptx package: it is damaged or incomplete.")
+        sys.exit(1)
 
 
 def main():
@@ -88,6 +105,8 @@ The output JSON includes:
     if not input_path.suffix.lower() == ".pptx":
         print("Error: Input must be a PowerPoint file (.pptx)")
         sys.exit(1)
+
+    require_package(input_path)
 
     try:
         print(f"Extracting text inventory from: {args.input}")

@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List
 
-from inventory import InventoryData, extract_text_inventory
+from inventory import InventoryData, extract_text_inventory, require_package
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.dml import MSO_THEME_COLOR
@@ -370,6 +370,7 @@ def main():
     if not input_pptx.exists():
         print(f"Error: Input file '{input_pptx}' not found")
         sys.exit(1)
+    require_package(input_pptx)
 
     if not replacements_json.exists():
         print(f"Error: Replacements JSON file '{replacements_json}' not found")

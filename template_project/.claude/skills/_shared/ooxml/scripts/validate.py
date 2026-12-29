@@ -10,6 +10,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from pack import package_problem
 from validation import DOCXSchemaValidator, PPTXSchemaValidator, RedliningValidator
 
 
@@ -41,6 +42,10 @@ def main():
     assert file_extension in [".docx", ".pptx", ".xlsx"], (
         f"Error: {original_file} must be a .docx, .pptx, or .xlsx file"
     )
+
+    problem = package_problem(original_file)
+    if problem:
+        sys.exit(f"Error: {problem}")
 
     # Run validations
     if file_extension == ".docx":

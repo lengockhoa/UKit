@@ -139,6 +139,24 @@ def validate_document(doc_path):
 _MARKS = {"\r": "\ufdd0", "\n": "\ufdd1", "\t": "\ufdd2"}
 
 
+def package_problem(path):
+    """Why a file cannot be opened as an Office package, or None when it can."""
+    path = Path(path)
+    if not path.is_file():
+        return f"{path} not found"
+    with path.open("rb") as handle:
+        head = handle.read(8)
+    # Office stores an encrypted .docx/.pptx/.xlsx in the old binary container
+    if head == bytes.fromhex("D0CF11E0A1B11AE1"):
+        return (
+            f"{path} is password protected or in the old binary format. Open it "
+            "in Office, remove the password and save it as .docx, .pptx or .xlsx."
+        )
+    if not zipfile.is_zipfile(path):
+        return f"{path} is not an Office package: it is damaged or incomplete."
+    return None
+
+
 def serialize(dom, encoding, indent=""):
     """dom.toxml/toprettyxml that keeps &#13; &#10; &#9; as references.
 

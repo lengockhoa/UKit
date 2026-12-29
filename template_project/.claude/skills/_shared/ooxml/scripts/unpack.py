@@ -8,11 +8,15 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pack import serialize
+from pack import package_problem, serialize
 
 # Get command line arguments
 assert len(sys.argv) == 3, "Usage: python unpack.py <office_file> <output_dir>"
 input_file, output_dir = sys.argv[1], sys.argv[2]
+
+problem = package_problem(input_file)
+if problem:
+    sys.exit(f"Error: {problem}")
 
 # Extract and format
 output_path = Path(output_dir)
