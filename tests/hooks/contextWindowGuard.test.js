@@ -156,10 +156,10 @@ describe('context-window-guard.sh', () => {
 
   it('measures real API usage and ignores transcript-only hook attachments', async () => {
     const hookNoise = { type: 'attachment', attachment: { type: 'hook_success', stdout: 'h'.repeat(2_000_000) } };
-    const assistant = { type: 'assistant', message: { model: 'claude-opus-5-5', usage: { input_tokens: 2, cache_read_input_tokens: 100_000, cache_creation_input_tokens: 0, output_tokens: 100 }, content: [{ type: 'text', text: 'ok' }] } };
+    const assistant = { type: 'assistant', message: { model: 'claude-opus-5-5', usage: { input_tokens: 2, cache_read_input_tokens: 160_000, cache_creation_input_tokens: 0, output_tokens: 100 }, content: [{ type: 'text', text: 'ok' }] } };
     const res = runHook({ transcript_path: writeTranscript([userEntry(100), hookNoise, assistant, hookNoise]) });
     expect(res.status).toBe(0);
-    expect(res.stdout).toMatch(/context ~100,10\d tokens/);
+    expect(res.stdout).toMatch(/context ~160,10\d tokens/);
     expect(res.stdout).not.toMatch(/UKIT CONTEXT STOP/);
   });
 
@@ -193,7 +193,7 @@ describe('context-window-guard.sh', () => {
 
   it('reports subagent entries separately without inflating the main estimate', async () => {
     const transcript = writeTranscript([
-      userEntry(680_000),
+      userEntry(780_000), // ~195k: past the OK tier (180k), under the ALERT tier (210k)
       userEntry(400_000, { isSidechain: true }),
       userEntry(400_000, { isSidechain: true }),
     ]);
@@ -342,7 +342,7 @@ describe('context-window-guard.sh', () => {
   });
 
   it('re-issues the full directive when phase escalates from soft to hard', async () => {
-    const softTranscript = writeTranscript([userEntry(680_000)]); // ~170k, orange
+    const softTranscript = writeTranscript([userEntry(780_000)]); // ~195k, orange (180k-210k)
     const soft = runHook({ transcript_path: softTranscript });
     expect(soft.stdout).toMatch(/UKIT CONTEXT WARNING/);
     expect(soft.stdout).toMatch(/ACTION THIS TURN/);
@@ -411,7 +411,7 @@ describe('context-window-guard.sh', () => {
     setCap(500_000);
     const transcript = writeTranscript([
       assistantEntryWithModel('claude-sonnet-4-5'),
-      userEntry(800_000), // ~200k tokens
+      userEntry(860_000), // ~215k tokens: past the 210k ALERT tier
     ]);
     const res = runHook({ transcript_path: transcript });
     expect(res.status).toBe(0);
@@ -424,7 +424,7 @@ describe('context-window-guard.sh', () => {
     // env=100k window -> derived cap 50k even though config hardCapTokens says 160k:
     // the negotiated capacity tightens, the operator ceiling still applies.
     setCap(160_000);
-    const transcript = writeTranscript([userEntry(400_000)]); // ~100k tokens
+    const transcript = writeTranscript([userEntry(640_000)]); // ~160k tokens: yellow (150k-180k)
     const result = spawnSync('bash', [HOOK], {
       cwd: sandbox,
       env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox, UKIT_CONTEXT_WINDOW_TOKENS: '100000' },
@@ -433,7 +433,7 @@ describe('context-window-guard.sh', () => {
       timeout: 20000,
     });
     expect(result.status).toBe(0);
-    // env window is diagnostic only: ~100k tokens stays at the yellow advisory.
+    // env window is diagnostic only: ~160k tokens stays at the yellow advisory.
     expect(result.stdout).toMatch(/\(OK\)/);
     expect(result.stdout).not.toMatch(/UKIT CONTEXT/);
   });
@@ -454,7 +454,7 @@ describe('context-window-guard.sh', () => {
     const transcript = writeTranscript([
       assistantEntryWithModel('gpt-4.1'),
       assistantEntryWithModel('claude-sonnet-4-5'),
-      userEntry(800_000), // ~200k tokens: 200% of the latest model's cap, 40% of the first's
+      userEntry(860_000), // ~215k tokens: past the 210k ALERT tier whatever either model's window
     ]);
     const res = runHook({ transcript_path: transcript });
     expect(res.status).toBe(0);
@@ -469,7 +469,7 @@ describe('context-window-guard.sh', () => {
     // 500k advisory cap sat at 40% here and stayed silent while the real provider window of a
     // 128k/200k route was about to be crossed.
     fs.rmSync(path.join(sandbox, '.ukit', 'storage', 'config.json'), { force: true });
-    const transcript = writeTranscript([userEntry(800_000)]); // ~200k tokens
+    const transcript = writeTranscript([userEntry(860_000)]); // ~215k tokens: past the 210k ALERT tier
     const res = runHook({ transcript_path: transcript });
     expect(res.status).toBe(0);
     expect(res.stdout).toMatch(/UKIT CONTEXT ALERT/);
