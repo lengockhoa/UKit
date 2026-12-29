@@ -162,6 +162,27 @@
       "adds": "env.OMP_SESSION_ID || env.PI_SESSION_ID",
       "contract": "a session of omp is recognised by the name omp gives its own shell; the verdict still opens and closes nothing",
       "test": "tests/decision/w66ConsentDefaultsAndHosts.test.js"
+    },
+    {
+      "commit": "bd1f6236af8765198502b0a50cac5c97766b97f4",
+      "file": "template_project/.claude/hooks/sol-review-gate.mjs",
+      "adds": "e.isCompactSummary",
+      "contract": "a codex rescue the owner typed is allowed although the host wrote its own user entries after the command; one the owner did not type is still denied",
+      "test": "tests/hooks/bh24MissionCodexRescue.test.js"
+    },
+    {
+      "commit": "90ef104e416e5e0e81678f4fa35b468b35076b37",
+      "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+      "adds": "jobLive",
+      "contract": "a review job older than its own timeout blocks nothing and its process id is not signalled; the verdict still opens and closes nothing",
+      "test": "tests/hooks/bh24MissionSolStaleCall.test.js"
+    },
+    {
+      "commit": "90ef104e416e5e0e81678f4fa35b468b35076b37",
+      "file": "template_project/.claude/ukit/runtime/sol-advisor.mjs",
+      "adds": "mayStillRun",
+      "contract": "an advisor call older than its own timeout is neither waited for nor signalled",
+      "test": "tests/hooks/bh24MissionSolStaleCall.test.js"
     }
   ],
   "scope": {

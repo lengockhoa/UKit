@@ -24,7 +24,13 @@
   "tests/mission/bugHunt5297RelatedLimit.test.js",
   "tests/trace/b50/c7.test.js",
   "tests/trace/b50/defects.test.js",
-  "tests/trace/b50/stop-gate.test.js"
+  "tests/trace/b50/stop-gate.test.js",
+  "tests/hooks/bh24MissionCodexRescue.test.js",
+  "tests/hooks/bh24MissionSolStaleCall.test.js",
+  "tests/mission/bh24MissionCore.test.js",
+  "tests/mission/bh24MissionMetaLag.test.js",
+  "tests/mission/bh24MissionPlanCli.test.js",
+  "tests/mission/bh24MissionTornTail.test.js"
  ],
  "platform": "darwin-arm64",
  "node": "v22.22.1",
