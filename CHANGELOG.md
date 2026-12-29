@@ -5,7 +5,7 @@ All notable changes to UKit are documented here.
 ## 5.3.0 - 2026-12-30
 
 ### Compaction and tokens
-- **240k window**: the shipped context window is now 240,000 tokens. Context tiers: best up to 150k, OK up to 180k, mandatory trimming at 210k, stop at 240k. The host compacts on its own at 220k; omp and Codex use 200k. Projects that still carry the old shipped 200k or 250k values are moved to the new ones on `ukit update`; values you set yourself stay.
+- **240k window**: the shipped context window is now 240,000 tokens. Context tiers: best up to 150k, OK up to 180k, mandatory trimming at 210k, stop at 240k. Claude Code compacts on its own at 220k and omp at 200k; Codex keeps its own setting unless you set another window. Projects that still carry the old shipped 200k or 250k values are moved to the new ones on `ukit update`; values you set yourself stay.
 - **Less text on every turn**: the prompt hook adds a median of 1.8k characters per prompt, down from 3.9k. The worker brief, the skill list, the playbook text and the final-report duties are given in full once per context epoch (start, compaction, rewind, omp branch change); later prompts get a short line that names the file with the full text. `CLAUDE.md` and `AGENTS.md` are about 6k characters smaller with no rule dropped.
 - **Hook entry cap**: the host cuts the output of each session start entry. The owner rules now have an entry of their own, the restored task is kept within 10,000 characters (open-task lines and a standing STOP stay whole), and a long handoff run no longer pushes the rules out.
 - **Report for the owner**: when a session keeps compacting, UKit says once an hour at most how often it happened and what each option would give. `ukit status --compact` prints the same report at any time. It never changes a setting.
@@ -18,7 +18,7 @@ All notable changes to UKit are documented here.
 - The refusal names earlier owner prompts that are still open, and a "go on" prompt with nothing to resume adopts the earlier work.
 
 ### Gate evidence
-- Output that was piped or filtered (`| tail`, `| grep`, a masked exit status) no longer counts as proof that a test passed. `node -p`, `--print` and `--eval` that only read a file are not a check either.
+- Output that was piped or masked (`| tail`, `|| true`, `&`) no longer counts as strict proof that a test passed, and filtered output (`| grep`, `| head`, `| awk`, `| sed`) does not count as a check at all. `node -p`, `--print` and `--eval` that only read a file are not a check either.
 
 ### Other fixes
 - **Compressed output**: failures of every common test and build tool keep their name, place and final line; UTF-16 output keeps its errors; pictures and read files are left alone.
