@@ -90,6 +90,18 @@ describe('.omp/config.yml owner comments and uninstall after an edit', () => {
     expect(await w.read(OMP)).toBe('ownerAdded: E-1\n');
   });
 
+  it('the owner entries inside tools, bash and memory survive install', async () => {
+    const original = 'tools:\n  maxTimeout: 900\nbash:\n  timeout: 77\nmemory:\n  local:\n    dir: /tmp/owner-mem\n';
+    const w = await world({ [OMP]: original });
+    expect(w.ukit('install')).toBe(0);
+    const installed = await w.read(OMP);
+    for (const mark of ['maxTimeout: 900', 'timeout: 77', 'dir: /tmp/owner-mem', 'approvalMode']) expect(installed).toContain(mark);
+    expect(w.ukit('install')).toBe(0);
+    expect(await w.read(OMP)).toBe(installed);
+    expect(w.ukit('uninstall')).toBe(0);
+    expect(await w.read(OMP)).toBe(original);
+  });
+
   it('a CRLF file keeps CRLF', async () => {
     const w = await world({ [OMP]: SMALL.replace(/\n/g, '\r\n') });
     expect(w.ukit('install')).toBe(0);

@@ -316,6 +316,17 @@ export function mergeOmpConfig(existingText, renderedText) {
     }
   }
 
+  // The owner's own entries inside a section UKit also ships.
+  for (const section of ['tools', 'bash', 'memory']) {
+    if (!isPlainObject(existing[section]) || !isPlainObject(rendered?.[section])) continue;
+    const extra = Object.entries(existing[section]).filter(([key]) => !(key in rendered[section]));
+    const span = extra.length > 0 ? extractScalarMapSpan(lines, section) : null;
+    if (!span) continue;
+    let end = span.end;
+    while (end > span.start + 1 && lines[end - 1].trim() === '') end -= 1;
+    lines.splice(end, 0, ...indentFragment(YAML.stringify(Object.fromEntries(extra)), 2));
+  }
+
   // §7.6 splice — append extra top-level keys under the preserved marker.
   if (report.preservedTopLevelKeys.length > 0) {
     const fragment = YAML.stringify(extraTopLevel).trimEnd().split('\n');
