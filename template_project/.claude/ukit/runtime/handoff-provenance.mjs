@@ -32,10 +32,30 @@ async function locked(file, callback) {
 
 // This protocol requires an fsync-able directory and atomic same-directory
 // replacement. Failure is closed; remote filesystems and hardware may still
-// offer weaker guarantees than local POSIX filesystems.
+// offer weaker guarantees than local POSIX filesystems. Windows refuses to flush
+// a directory handle at all, so there the synced file plus atomic rename is all
+// the platform can give.
+const NO_DIRECTORY_SYNC = new Set(['EPERM', 'EISDIR', 'EACCES']);
 async function syncDirectory(dir) {
-  const handle = await fs.open(dir, 'r');
-  try { await handle.sync(); } finally { await handle.close(); }
+  try {
+    const handle = await fs.open(dir, 'r');
+    try { await handle.sync(); } finally { await handle.close(); }
+  } catch (error) {
+    if (process.platform !== 'win32' || !NO_DIRECTORY_SYNC.has(error.code)) throw error;
+  }
+}
+// Volumes without hard links (exFAT/FAT, some network shares) answer with one of these.
+const NO_LINK = new Set(['EPERM', 'EISDIR', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EINVAL']);
+// Publishes tmp as file without overwriting. The rename fallback is safe because every writer of a binding holds the
+// authority lock, so nothing can appear between the check and the rename.
+async function publishNew(tmp, file) {
+  try { await fs.link(tmp, file); }
+  catch (error) {
+    if (!NO_LINK.has(error.code)) throw error;
+    try { await fs.lstat(file); }
+    catch (missing) { if (missing.code !== 'ENOENT') throw missing; return fs.rename(tmp, file); }
+    throw Object.assign(new Error('handoff binding exists'), { code: 'EEXIST' });
+  }
 }
 async function writeSynced(file, bytes) {
   const handle = await fs.open(file, 'wx', 0o600);
@@ -45,8 +65,8 @@ async function commitAuthority(file, record) {
   const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   try {
     await writeSynced(tmp, `${JSON.stringify(record)}\n`);
-    // Refuse unsupported directory sync before committing, rather than silently
-    // claiming durability on platforms that cannot provide it.
+    // Refuse a failing directory sync before committing, rather than silently
+    // claiming durability where the platform offers it and it did not work.
     await syncDirectory(path.dirname(file));
     await fs.rename(tmp, file); // sole ownership transfer commit point
     await syncDirectory(path.dirname(file));
@@ -103,7 +123,7 @@ async function bindWhileLocked({ projectRoot, runId, binding }) {
     const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
     try {
       await writeSynced(tmp, `${JSON.stringify(binding)}\n`);
-      try { await fs.link(tmp, file); }
+      try { await publishNew(tmp, file); }
       catch (error) {
         if (error.code !== 'EEXIST') throw error;
         const existing = JSON.parse(await fs.readFile(file, 'utf8'));

@@ -116,17 +116,36 @@ const GENERIC_CREDENTIAL = {
   re: GENERIC_CREDENTIAL_RE,
 };
 
+// Shapes masked only in copies written to disk. They are too loose for the guards, which would block
+// normal work on them. Group 1 is the key or prefix that stays readable, group 2 the value.
+const STORED_PATTERNS = [
+  { label: 'npm token', re: /()\b(npm_[A-Za-z0-9]{36})\b/g },
+  { label: 'Hugging Face token', re: /()\b(hf_[A-Za-z0-9]{30,})\b/g },
+  { label: 'SendGrid key', re: /()\b(SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,})/g },
+  { label: 'Google OAuth token', re: /()\b(ya29\.[A-Za-z0-9_-]{20,})/g },
+  { label: 'Slack webhook', re: /(hooks\.slack\.com\/services\/)([A-Za-z0-9/_-]{20,})/g },
+  { label: 'authorization header', re: /(\bauthorization['"]?\s*[:=]\s*['"]?(?:bearer|basic|token)[ \t]+)([A-Za-z0-9._~+/=-]{8,})/gi },
+  { label: 'password in URL', re: /(:\/\/[^\s/:@'"]{0,64}:)([^\s/@'"$<[{]+)(?=@)/g },
+  // The value needs a digit or a symbol, so `--token <value>` and help text stay.
+  { label: 'password option', re: /(--(?:password|passwd|token|secret|api-key)(?:=|[ \t]+)['"]?)(?![-$<[])((?=[^\s'"]*[^A-Za-z\s'"])[^\s'"]{4,})/gi },
+  { label: 'secret variable', re: /(\b[A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|PRIVATE_KEY)=['"]?)([^\s'"$<[{(]{8,})/g },
+];
+// A lower-case path (`/var/run/files/db-password`) names where a secret is, it is not one.
+const PLAIN_PATH_RE = /^(?:~|\.{1,2})?(?:\/[a-z0-9._-]+){2,}$/;
+const KEY_PREFIX_RE = /^[^:=]*[:=]\s*['"]?/;
+
 /**
  * Replace each secret value in `text` with `[REDACTED:<label>]`; same result as
  * redactText in src/core/sensitiveValueScanner.js. Allowlisted exact values stay,
  * gate-off is a passthrough. Never throws.
+ * `storedCopy`: for text written to disk; also masks STORED_PATTERNS, keeps key names and plain paths.
  *
  * @param {string} text
  * @param {{ allowlistHashes?: string[], gateEnabled?: boolean }} [options]
  * @returns {{ text: string, redacted: boolean, labels: string[] }}
  */
 export function redactText(text, options = {}) {
-  const { allowlistHashes = [], gateEnabled = true } = options || {};
+  const { allowlistHashes = [], gateEnabled = true, storedCopy = false } = options || {};
   const clean = { text, redacted: false, labels: [] };
   if (gateEnabled === false || typeof text !== 'string' || text.length === 0) return clean;
   const allowed = new Set(Array.isArray(allowlistHashes)
@@ -139,8 +158,20 @@ export function redactText(text, options = {}) {
   for (const { label, re } of [...TOKEN_PATTERNS, GENERIC_CREDENTIAL]) {
     out = out.replace(re, (match) => {
       if (allowed.size > 0 && isAllowed(label, match)) return match;
+      let key = '';
+      if (storedCopy && label === GENERIC_CREDENTIAL.label) {
+        key = KEY_PREFIX_RE.exec(match)?.[0] ?? '';
+        if (PLAIN_PATH_RE.test(match.slice(key.length))) return match;
+      }
       labels.add(label);
-      return `[REDACTED:${label}]`;
+      return `${key}[REDACTED:${label}]`;
+    });
+  }
+  for (const { label, re } of storedCopy ? STORED_PATTERNS : []) {
+    out = out.replace(re, (match, key, value) => {
+      if (PLAIN_PATH_RE.test(value) || allowed.has(sha256(value))) return match;
+      labels.add(label);
+      return `${key}[REDACTED:${label}]`;
     });
   }
   return { text: out, redacted: labels.size > 0, labels: [...labels] };

@@ -425,9 +425,9 @@ async function scenarioMain(world, predTgz, predVersion, candVersion, candTgz) {
   const dups = findDuplicateHooks(pA);
   const sNow = readJson(path.join(pA, '.claude', 'settings.json'));
   const hookCmds = Object.values(sNow?.hooks || {}).flat().flatMap((g) => g.hooks.map((h) => h.command));
-  const viaRunner = hookCmds.filter((c) => c.includes('$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs'));
+  const viaRunner = hookCmds.filter((c) => c.includes('${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs'));
   const stopCmds = (sNow?.hooks?.Stop || []).flatMap((g) => g.hooks.map((h) => h.command));
-  const missingTargets = viaRunner.map((c) => (c.match(/\$CLAUDE_PROJECT_DIR\/(\S+?)(?:"|\s|:)/g) || []).map((m) => m.replace(/\$CLAUDE_PROJECT_DIR\/|"|:|\s/g, ''))).flat().filter((rel) => rel && !exists(path.join(pA, rel)));
+  const missingTargets = viaRunner.map((c) => (c.match(/\$\{CLAUDE_PROJECT_DIR\}\/(\S+?)(?:"|\s|:)/g) || []).map((m) => m.replace(/\$\{CLAUDE_PROJECT_DIR\}\/|"|:|\s/g, ''))).flat().filter((rel) => rel && !exists(path.join(pA, rel)));
   check('hooks-single-owner', dups.length === 0 && hookCmds.length > 10 && viaRunner.length === hookCmds.length && stopCmds.length === 1 && /completion-gate\.sh/.test(stopCmds[0]) && missingTargets.length === 0, { hookCommands: hookCmds.length, viaInstalledChainRunner: viaRunner.length, duplicateRegistrations: dups.length, stopRegistrations: stopCmds.length, missingHookTargets: missingTargets.slice(0, 5) }, 'after the update every hook command runs the installed chain runner, none is registered twice, the Stop gate appears exactly once and every referenced hook file exists');
 
   // ---- custom skill still routes

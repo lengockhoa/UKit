@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 import { analyzeTextBuffer, analyzeTextFile, publicTextProfile } from '../runtime/text-profile.mjs';
 import { classifySafePatchRisk, isSafePatchAdvisoryOnly, parseJsonInput, pathExists, readRuntimeSafePatchConfig, readBoundWorktree, resolveEditTarget } from '../runtime/safe-patch-core.mjs';
 import { emitSystemMessage, getFilePath, readStdin } from './lib/kit.mjs';
@@ -76,6 +77,27 @@ async function findLatestBackup(projectRoot, relativePath) {
     }
   }
   return null;
+}
+
+// A large pre-edit copy is gzipped (`-before.gz`); older and small ones are plain.
+async function readBackup(rollbackPath) {
+  const bytes = await fs.readFile(rollbackPath);
+  return rollbackPath.endsWith('-before.gz') ? gunzipSync(bytes) : bytes;
+}
+
+// One line that restores a gzipped copy, for sh and for PowerShell. No `gzip` needed, and no
+// `>`, which rewrites the bytes in PowerShell. PowerShell also reads curly quotes as quotes.
+function unpackCommand(copyPath, filePath) {
+  let paths = [copyPath, filePath].map((value) => value.split(path.sep).join('/'));
+  const quote = !paths.some((value) => /["$`\\!\u201c-\u201e]/.test(value)) ? '"'
+    : !paths.some((value) => /['\u2018-\u201b]/.test(value)) ? "'" : '';
+  let args = 'process.argv.slice(1)';
+  if (!quote) { // no quoting reads the same in both shells: pass the paths encoded
+    paths = paths.map((value) => Buffer.from(value).toString('base64url'));
+    args = "process.argv.slice(1).map((a)=>Buffer.from(a,'base64url').toString())";
+  }
+  const script = `const [from,to]=${args};const fs=require('fs');fs.writeFileSync(to,require('zlib').gunzipSync(fs.readFileSync(from)))`;
+  return `node -e "${script}" ${paths.map((value) => `${quote}${value}${quote}`).join(' ')}`;
 }
 
 // Unchanged head and tail never take part in the comparison: the changed-line count is the same as over the whole file,
@@ -182,7 +204,7 @@ export async function verifyPostEdit({ projectRoot = process.cwd(), payload = {}
   if (!latest || latest.consumed) return { status: 'skipped', reason: 'no-backup', file: resolved.relative };
 
   const rollbackPath = path.resolve(projectRoot, latest.entry.rollbackPath);
-  const beforeBuffer = await fs.readFile(rollbackPath).catch(() => null);
+  const beforeBuffer = await readBackup(rollbackPath).catch(() => null);
   if (!beforeBuffer) return { status: 'skipped', reason: 'no-backup', file: resolved.relative };
   const beforeProfile = analyzeTextBuffer(beforeBuffer);
   // Self-validating baseline: when the producer recorded beforeHash, the blob
@@ -220,7 +242,7 @@ export async function verifyPostEdit({ projectRoot = process.cwd(), payload = {}
     ...postEntry,
     ...(testSelection ? { testSelection } : {}),
     message: status === 'blocked' || status === 'advisory'
-      ? `${status === 'advisory' ? 'ADVISORY' : 'BLOCKED'}: '${resolved.relative}' exceeded Safe Patch delta budget (changedLines=${delta.changedLines}/${config.deltaMaxChangedLines}, hunks=${delta.hunkCount}/${config.deltaMaxHunks}). Review diff or restore from ${latest.entry.rollbackPath}.`
+      ? `${status === 'advisory' ? 'ADVISORY' : 'BLOCKED'}: '${resolved.relative}' exceeded Safe Patch delta budget (changedLines=${delta.changedLines}/${config.deltaMaxChangedLines}, hunks=${delta.hunkCount}/${config.deltaMaxHunks}). Review diff or restore from ${latest.entry.rollbackPath}${latest.entry.rollbackPath.endsWith('-before.gz') ? ` (gzip-compressed; this command writes it back: ${unpackCommand(rollbackPath, resolved.absolute)})` : ''}.`
       : `OK: '${resolved.relative}' delta changedLines=${delta.changedLines}, hunks=${delta.hunkCount}.`,
   };
 }

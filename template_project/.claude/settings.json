@@ -65,7 +65,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/owner-stop-gate.mjs\":5",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/owner-stop-gate.mjs:5\"; exit $LastExitCode",
             "timeout": 15
           }
         ]
@@ -75,7 +75,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/sensitive-data-guard.mjs\":8",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/sensitive-data-guard.mjs:8\"; exit $LastExitCode",
             "timeout": 18
           }
         ]
@@ -85,7 +85,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/sol-review-gate.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/security-batch-guard.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-files.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/stale-spec-guard.mjs\":11 \"$CLAUDE_PROJECT_DIR/.claude/hooks/pre-edit-backup.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill-router.sh\":20 \"$CLAUDE_PROJECT_DIR/.claude/hooks/delegation-gate.mjs\":10 \"$CLAUDE_PROJECT_DIR/.claude/hooks/handoff-model-guard.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/context-hardcap-gate.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/tmp-clean.mjs\":5",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/sol-review-gate.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/security-batch-guard.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/protect-files.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/stale-spec-guard.mjs:11\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-edit-backup.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/skill-router.sh:20\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/delegation-gate.mjs:10\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/handoff-model-guard.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/context-hardcap-gate.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/tmp-clean.mjs:5\"; exit $LastExitCode",
             "timeout": 105
           }
         ]
@@ -95,7 +95,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill-router.sh\":20",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/skill-router.sh:20\"; exit $LastExitCode",
             "timeout": 30
           }
         ]
@@ -105,7 +105,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/sol-review-gate.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/security-batch-guard.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-files.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/delegation-gate.mjs\":10 \"$CLAUDE_PROJECT_DIR/.claude/hooks/handoff-model-guard.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/mission-capture.mjs\":8",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/sol-review-gate.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/security-batch-guard.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/protect-files.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/delegation-gate.mjs:10\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/handoff-model-guard.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/mission-capture.mjs:8\"; exit $LastExitCode",
             "timeout": 61
           }
         ]
@@ -115,8 +115,18 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/auto-allow-bash.mjs\":15 \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-dangerous.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-files.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/sensitive-data-guard.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/delegation-gate.mjs\":10 \"$CLAUDE_PROJECT_DIR/.claude/hooks/handoff-model-guard.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/context-hardcap-gate.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/verification-guard.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/tmp-clean.mjs\":5",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/auto-allow-bash.mjs:15\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/block-dangerous.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/protect-files.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/sensitive-data-guard.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/delegation-gate.mjs:10\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/handoff-model-guard.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/context-hardcap-gate.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/verification-guard.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/tmp-clean.mjs:5\"; exit $LastExitCode",
             "timeout": 88
+          }
+        ]
+      },
+      {
+        "matcher": "PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/block-dangerous.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/protect-files.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/sensitive-data-guard.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/delegation-gate.mjs:10\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/handoff-model-guard.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/context-hardcap-gate.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/verification-guard.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/tmp-clean.mjs:5\"; exit $LastExitCode",
+            "timeout": 73
           }
         ]
       }
@@ -137,7 +147,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/record-execution.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/mission-capture.mjs\":8",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/record-execution.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/mission-capture.mjs:8\"; exit $LastExitCode",
             "timeout": 26
           }
         ]
@@ -147,7 +157,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/record-execution.mjs\":8",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/record-execution.mjs:8\"; exit $LastExitCode",
             "timeout": 18
           }
         ]
@@ -157,7 +167,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/post-edit-verify.sh\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/record-execution.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/task-watchdog.sh\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/edit-hint.mjs\":8",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/post-edit-verify.sh:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/record-execution.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/task-watchdog.sh:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/edit-hint.mjs:8\"; exit $LastExitCode",
             "timeout": 42
           }
         ]
@@ -167,7 +177,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/record-execution.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/mission-capture.mjs\":8",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/record-execution.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/mission-capture.mjs:8\"; exit $LastExitCode",
             "timeout": 26
           }
         ]
@@ -177,7 +187,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/mission-capture.mjs\":8",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/mission-capture.mjs:8\"; exit $LastExitCode",
             "timeout": 18
           }
         ]
@@ -187,8 +197,18 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/compress-output.mjs\":12 \"$CLAUDE_PROJECT_DIR/.claude/hooks/record-execution.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/mission-capture.mjs\":8",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/compress-output.mjs:12\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/record-execution.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/mission-capture.mjs:8\"; exit $LastExitCode",
             "timeout": 38
+          }
+        ]
+      },
+      {
+        "matcher": "PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/record-execution.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/mission-capture.mjs:8\"; exit $LastExitCode",
+            "timeout": 26
           }
         ]
       }
@@ -199,7 +219,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/record-execution.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/mission-capture.mjs\":8",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/record-execution.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/mission-capture.mjs:8\"; exit $LastExitCode",
             "timeout": 26
           }
         ]
@@ -211,7 +231,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill-router.sh\":20",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/skill-router.sh:20\"; exit $LastExitCode",
             "timeout": 30
           }
         ]
@@ -221,7 +241,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/sol-review-gate.mjs\":30 \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill-router.sh\":20",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/sol-review-gate.mjs:30\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/skill-router.sh:20\"; exit $LastExitCode",
             "timeout": 60
           }
         ]
@@ -232,7 +252,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/sensitive-data-guard.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/record-execution.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/sol-review-gate.mjs\":30 \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill-router.sh\":20 \"$CLAUDE_PROJECT_DIR/.claude/hooks/vision-router.sh\":12 \"$CLAUDE_PROJECT_DIR/.claude/hooks/context-window-guard.sh\":10 \"$CLAUDE_PROJECT_DIR/.claude/hooks/mission-capture.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/shell-watch.mjs\":8",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/sensitive-data-guard.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/record-execution.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/sol-review-gate.mjs:30\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/skill-router.sh:20\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/vision-router.sh:12\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/context-window-guard.sh:10\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/mission-capture.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/shell-watch.mjs:8\"; exit $LastExitCode",
             "timeout": 114
           }
         ]
@@ -243,7 +263,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/mission-capture.mjs\":8",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/mission-capture.mjs:8\"; exit $LastExitCode",
             "timeout": 18
           }
         ]
@@ -254,7 +274,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/completion-gate.sh\":16 \"$CLAUDE_PROJECT_DIR/.claude/hooks/tmp-clean.mjs\":5",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/completion-gate.sh:16\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/tmp-clean.mjs:5\"; exit $LastExitCode",
             "timeout": 31
           }
         ]
@@ -265,7 +285,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-failure-rescue.mjs\":8",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/stop-failure-rescue.mjs:8\"; exit $LastExitCode",
             "timeout": 18
           }
         ]
@@ -276,7 +296,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/post-compact-observe.mjs\":8",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/post-compact-observe.mjs:8\"; exit $LastExitCode",
             "timeout": 18
           }
         ]
@@ -287,7 +307,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/reinject-context.sh\":8",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/reinject-context.sh:8\"; exit $LastExitCode",
             "timeout": 18
           }
         ]
@@ -298,7 +318,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/project-important.sh\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/auto-prune-bash.sh\":12 \"$CLAUDE_PROJECT_DIR/.claude/hooks/reset-compact-pressure.sh\":12 \"$CLAUDE_PROJECT_DIR/.claude/hooks/handoff-resume.sh\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/reinject-context.sh\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/observability-emit.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-episode-start.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/sol-review-gate.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/tmp-clean.mjs\":5",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/project-important.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/auto-prune-bash.sh:12\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/reset-compact-pressure.sh:12\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/handoff-resume.sh:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/reinject-context.sh:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/observability-emit.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/session-episode-start.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/sol-review-gate.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/tmp-clean.mjs:5\"; exit $LastExitCode",
             "timeout": 87
           }
         ]
@@ -309,7 +329,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/project-important-subagent.mjs\":8",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/project-important-subagent.mjs:8\"; exit $LastExitCode",
             "timeout": 20
           }
         ]
@@ -320,7 +340,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-episode.sh\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/mission-capture.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/tmp-clean.mjs\":5",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/session-episode.sh:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/mission-capture.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/tmp-clean.mjs:5\"; exit $LastExitCode",
             "timeout": 31
           }
         ]

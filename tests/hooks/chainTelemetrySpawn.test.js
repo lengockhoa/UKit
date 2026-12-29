@@ -182,7 +182,8 @@ describe('chained .sh telemetry ownership (BUG-3)', () => {
     );
     const res2 = runChain(p2, [blocker]);
     expect(res2.status).toBe(2);
-    expect(res2.stdout).toBe('');
+    // A PreToolUse refusal is also a JSON deny with the same reason, so it holds if the exit status is lost.
+    expect(JSON.parse(res2.stdout)).toEqual({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: res2.stderr.trim() } });
     expect(res2.stderr).toContain('blocked by probe');
   });
 

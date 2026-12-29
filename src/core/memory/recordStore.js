@@ -61,15 +61,65 @@ export async function readRecordStore(recordsPath) {
 
   const rawRecords = Array.isArray(doc.records) ? doc.records : [];
   const records = [];
+  const unread = [];
+  const storedIds = [];
   let invalidSkipped = Array.isArray(doc.records) ? 0 : 1;
   for (const raw of rawRecords) {
     const normalized = normalizeRecord(raw);
-    if (normalized) records.push(normalized);
-    else invalidSkipped += 1;
+    if (normalized) {
+      records.push(normalized);
+      storedIds.push(String(raw.id ?? normalized.id));
+    } else {
+      invalidSkipped += 1;
+      if (typeof raw?.id === 'string') unread.push(raw);
+    }
   }
   const generation = Number.isInteger(doc.generation) && doc.generation >= 0 ? doc.generation : 0;
   const tombstones = Array.isArray(doc.tombstones) ? doc.tombstones : [];
-  return { records, invalidSkipped, state: records.length > 0 ? 'ok' : 'empty', generation, tombstones };
+  // `unread`: records on disk this build cannot read; only forget and purge act on them, by raw id.
+  const read = { records, unread, invalidSkipped, state: records.length > 0 ? 'ok' : 'empty', generation, tombstones };
+  // The id of records[i] as written on disk (an older spelling reads as a mem_ id).
+  return Object.defineProperty(read, 'storedIds', { value: storedIds });
+}
+
+/**
+ * A record this build reads only in part (a newer UKit sharing the store may have written it): a
+ * field it does not know, or a value it had to reset or replace to read the record.
+ */
+function isForeign(raw, read) {
+  return Object.keys(raw).some((key) => !Object.hasOwn(read, key)
+    || (raw[key] != null && JSON.stringify(raw[key]) !== JSON.stringify(read[key])));
+}
+
+/**
+ * The records to persist. What was read only in part keeps its bytes on disk, apart from the fields
+ * this write really changed; what could not be read at all stays unless it was tombstoned.
+ * `rawPatch` = {rawId: fields} changes such a record in place.
+ */
+function keepForeign(records, priorRaw, tombstones, rawPatch = {}) {
+  const readable = new Map(); // id as read -> [[raw, read]]
+  const unread = [];
+  for (const raw of priorRaw) {
+    if (!raw || typeof raw !== 'object') continue;
+    const read = normalizeRecord(raw);
+    if (read) {
+      if (!readable.has(read.id)) readable.set(read.id, []);
+      readable.get(read.id).push([raw, read]);
+    } else if (typeof raw.id === 'string' && !isTombstoned({ tombstones }, { id: raw.id })) {
+      unread.push(Object.hasOwn(rawPatch, raw.id) ? { ...raw, ...rawPatch[raw.id] } : raw);
+    }
+  }
+  const written = records.map((next) => {
+    const [raw, read] = readable.get(next.id)?.shift() ?? [];
+    if (!raw || !isForeign(raw, read)) return next;
+    // created_at is never patched; reading a value in another form stamps the current time.
+    const changed = Object.keys(next).filter((key) => key !== 'created_at'
+      && JSON.stringify(next[key]) !== JSON.stringify(read[key]));
+    // status and reason only mean something together.
+    if (changed.includes('status') || changed.includes('reason')) changed.push('status', 'reason');
+    return { ...raw, ...Object.fromEntries(changed.map((key) => [key, next[key]])) };
+  });
+  return [...written, ...unread];
 }
 
 /**
@@ -77,7 +127,8 @@ export async function readRecordStore(recordsPath) {
  * telemetry?}) → {generation, recordCount} of the persisted doc.
  * `telemetry` = {projectRoot, config, op} → one metadata-only memory.write
  * record after the rename lands (DF2-FR08); absent → no emit.
- * Atomic write; drops unrecoverable entries.
+ * Atomic write. New entries this build cannot read are dropped; ones already on disk are kept
+ * (see keepForeign), as are unknown top-level fields.
  *
  * Generation is strictly monotonic (SPEC §5 FR-005): the persisted value is
  * `max(supplied, on-disk prior) + 1`, so a caller that passes a stale or
@@ -85,7 +136,7 @@ export async function readRecordStore(recordsPath) {
  * (one stat+parse) and keeps this function safe even when invoked outside
  * mutateRecordStore's lock.
  */
-export async function writeRecordStore(recordsPath, records, { generation, tombstones, telemetry } = {}) {
+export async function writeRecordStore(recordsPath, records, { generation, tombstones, telemetry, rawPatch } = {}) {
   const normalized = (Array.isArray(records) ? records : [])
     .map((raw) => normalizeRecord(raw))
     .filter(Boolean);
@@ -95,11 +146,14 @@ export async function writeRecordStore(recordsPath, records, { generation, tombs
   const baseTombstones = tombstones === undefined ? prior.tombstones : tombstones;
   const nextTombstones = (Array.isArray(baseTombstones) ? baseTombstones : []).slice(-TOMBSTONE_MAX);
   const nextGeneration = baseGeneration + 1;
+  const priorDoc = prior.state === 'ok' || prior.state === 'empty'
+    ? await readJsonIfExists(recordsPath).catch(() => null) : null;
   await writeJson(recordsPath, {
+    ...priorDoc,
     schemaVersion: SCHEMA_VERSION,
     generation: nextGeneration,
     tombstones: nextTombstones,
-    records: normalized,
+    records: keepForeign(normalized, Array.isArray(priorDoc?.records) ? priorDoc.records : [], nextTombstones, rawPatch),
   }, { fsync: true });
   // TASK-007 (DF2-FR08): one memory.write record per persisted doc write,
   // emitted only after the tmp+rename lands. Metadata-only (op, counts,
@@ -166,6 +220,7 @@ export function applyRecordPatch(records, id, patch = {}) {
  * corrupt caller state worse than an error.
  */
 export async function mutateRecordStore(recordsPath, mutate, opts = {}) {
+  let cause;
   const outcome = await withFileLock(recordsPath, async () => {
     const prior = await readRecordStore(recordsPath);
     let { records } = prior;
@@ -197,6 +252,7 @@ export async function mutateRecordStore(recordsPath, mutate, opts = {}) {
       await writeRecordStore(recordsPath, mutation.records, {
         generation: prior.generation,
         tombstones: mutation.tombstones ?? prior.tombstones,
+        rawPatch: mutation.rawPatch,
         // Emit contract (TASK-007): the caller supplies the observability
         // binding once ({projectRoot, config}); the subject — the record(s)
         // this write changed — is derived from the mutation's own result so
@@ -213,9 +269,10 @@ export async function mutateRecordStore(recordsPath, mutate, opts = {}) {
       if (typeof mutation.postWrite === 'function') await mutation.postWrite();
     }
     return mutation.result ?? null;
-  });
+  }, { onDrop: (dropped) => { cause = dropped?.cause; } });
   if (outcome === undefined) {
-    throw new Error(`mutateRecordStore: lock wait expired for ${recordsPath} — mutation skipped`);
+    const why = cause ? `could not write the lock (${cause})` : 'lock wait expired';
+    throw new Error(`mutateRecordStore: ${why} for ${recordsPath} — mutation skipped`);
   }
   return outcome;
 }
@@ -234,6 +291,13 @@ async function quarantineStoreFile(recordsPath) {
     `${path.basename(recordsPath)}-${Date.now()}.json`,
   );
   try {
+    // A refused write is retried again and again: one copy per content is enough.
+    const bytes = await fs.readFile(recordsPath);
+    const names = await fs.readdir(path.dirname(quarantinePath)).catch(() => []);
+    for (const name of names.filter((n) => n.startsWith(`${path.basename(recordsPath)}-`))) {
+      const kept = path.join(path.dirname(quarantinePath), name);
+      if (bytes.equals(await fs.readFile(kept))) return kept;
+    }
     await copyFileRawExclusive(recordsPath, quarantinePath);
     await fs.chmod(quarantinePath, 0o600).catch(() => {});
   } catch {

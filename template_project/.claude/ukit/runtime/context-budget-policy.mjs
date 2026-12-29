@@ -5,7 +5,6 @@
 // that only applies when pricing metadata says the model has a tier above it;
 // with no metadata the boundary is `unknown` and is never assumed to be a cliff.
 import crypto from 'node:crypto';
-import { estimateTokenCount } from './token-utils.mjs';
 
 export const COST_BOUNDARY_TOKENS = 100_000;
 
@@ -97,11 +96,6 @@ export function shouldDecompose({
   const costs = { original, decomposed: decomposedCost, savingsRatio: Number(savings.toFixed(3)) };
   if (savings < limits.minSavingsRatio) return { decompose: false, reason: 'not-cost-effective', fingerprint, costs };
   return { decompose: true, reason: 'cost-effective-split', fingerprint, costs };
-}
-
-/** Estimate a context's tokens with the shared estimator (no LLM, no tokenizer). */
-export function estimateContextTokens(parts = []) {
-  return parts.reduce((sum, p) => sum + estimateTokenCount(p), 0);
 }
 
 const HANDOFF_TOKENS = 6_000;
@@ -287,18 +281,6 @@ export function carryProgress(oldPlan, newPlan) {
   };
   const done = (oldPlan.done ?? []).filter((id) => newPlan.tasks.some((t) => t.id === id && same(t)));
   return { ...newPlan, done };
-}
-
-/** The scoped dispatch text for one subtask: its own files/criteria only, no parent history. */
-export function buildSubtaskPrompt(task) {
-  return [
-    `[ukit-subtask ${task.id}]`,
-    `Goal: ${task.goal}`,
-    task.files.length ? `Files: ${task.files.join(', ')}` : null,
-    task.tests.length ? `Tests: ${task.tests.join(', ')}` : null,
-    task.acceptance.length ? `Acceptance: ${task.acceptance.join(' | ')}` : null,
-    task.handoff,
-  ].filter(Boolean).join('\n');
 }
 
 // ---- layered context-size estimate -------------------------------------------------

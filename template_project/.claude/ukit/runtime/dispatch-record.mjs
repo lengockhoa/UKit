@@ -74,7 +74,16 @@ export async function appendDispatchRecord(root, record, maxBytes = DISPATCH_REC
     try {
       if ((await fsp.stat(target)).size >= maxBytes) await fsp.rename(target, `${target}.1`);
     } catch { /* missing file or lost rotation race: append anyway */ }
-    await fsp.appendFile(target, `${JSON.stringify(record)}\n`, 'utf8');
+    // A crash can leave the last line unterminated: end it, or this record is glued to it and lost.
+    const handle = await fsp.open(target, 'a+');
+    try {
+      const { size } = await handle.stat();
+      const last = Buffer.alloc(1);
+      const torn = size > 0 && (await handle.read(last, 0, 1, size - 1)).bytesRead === 1 && last[0] !== 10;
+      await handle.write(`${torn ? '\n' : ''}${JSON.stringify(record)}\n`);
+    } finally {
+      await handle.close();
+    }
     return true;
   } catch {
     return false;

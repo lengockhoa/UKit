@@ -253,13 +253,18 @@ it('shortens project-root absolute paths and dedupes repeated compressed history
     expect(first).toContain('node .claude/ukit/index/triage.mjs "invalid token"');
     expect(first).toContain('src/auth/login.js:41:13');
     expect(first).not.toContain(tmpDir);
-    expect(second).toBe(first);
+    // Each run cites the log of its own output; everything else of the two messages is the same.
+    const teeLog = /\.ukit\/storage\/cache\/tee\/[^\s"\\)]+/g;
+    expect(second.replace(teeLog, 'LOG')).toBe(first.replace(teeLog, 'LOG'));
+    const logOf = (message) => fs.readFile(path.join(tmpDir, message.match(teeLog)[0]), 'utf8');
+    expect(await logOf(first)).toContain('DEBUG retry attempt=1');
+    expect(await logOf(second)).toContain('DEBUG retry attempt=2');
 
     const outputHistory = JSON.parse(
       await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
     );
     expect(outputHistory.entries).toHaveLength(1);
-    expect(outputHistory.entries[0]?.summary).toBe(first);
+    expect(outputHistory.entries[0]?.summary).toBe(second);
   });
 it('applies search-aware compression for ripgrep-style output without dropping key anchors', async () => {
     const payload = JSON.stringify({

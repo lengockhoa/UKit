@@ -1,7 +1,8 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { ensureDir, writeJson, readJsonIfExists, withFileLock } from './fileOps.js';
+import { ensureDir, fileMode, writeJson, readJsonIfExists, withFileLock } from './fileOps.js';
+import { settingsFormatOf } from './diffPlan.js';
 
 // FR-015 (W2-C2): install.json is the project's install ledger — a corrupt
 // file must never read as "not installed" (data loss: reinstall would wipe the
@@ -24,7 +25,10 @@ export class InstallMetadataError extends Error {
  */
 export async function readInstallMetadata(installMetaPath) {
   try {
-    return await readJsonIfExists(installMetaPath);
+    const data = await readJsonIfExists(installMetaPath);
+    if (data !== null && (typeof data !== 'object' || Array.isArray(data))) throw new SyntaxError('not a JSON object');
+    if (data !== null && data.files != null && !Array.isArray(data.files)) throw new SyntaxError('"files" is not a list');
+    return data;
   } catch (error) {
     if (error instanceof SyntaxError) {
       throw new InstallMetadataError(
@@ -91,6 +95,7 @@ export async function writeInstallMetadata({
   ompConfigOwnership = null,
   settingsDefaultsMigration = null,
   settingsShippedDefaults = null,
+  settingsFormat = null,
   managedHashes = null,
   managedSections = null,
   operation = null,
@@ -208,6 +213,10 @@ export async function writeInstallMetadata({
     // Provenance of the settings.json defaults UKit wrote on a fresh create. Kept across runs.
     const shippedDefaults = settingsShippedDefaults ?? (previousData?.tool === 'ukit' ? previousData.settingsShippedDefaults : null);
     if (shippedDefaults) metadata.settingsShippedDefaults = shippedDefaults;
+    // Layout of settings.json as the FIRST install found it, so uninstall can write it back that way. Never re-captured.
+    // An older record held the whole file (`settingsOriginal`): only its layout is carried over.
+    const format = previousData?.tool === 'ukit' ? previousData.settingsFormat ?? settingsFormatOf(previousData.settingsOriginal) : settingsFormat;
+    if (format) metadata.settingsFormat = format;
 
     // Per-section template hashes (section-merge baseline for managed templates). Kept across
     // runs; entries for files rewritten this run are replaced.
@@ -244,7 +253,10 @@ export async function writeInstallMetadata({
     if (Object.keys(verifiedSidecars).length > 0) metadata.sidecars = verifiedSidecars;
 
     await ensureDir(path.dirname(installMetaPath));
-    await writeJson(installMetaPath, metadata);
+    // It can hold the whole of .omp/config.yml: never readable by more people than that file is.
+    const ownerMode = metadata.ompConfigOwnership && projectRoot ? await fileMode(path.join(projectRoot, '.omp', 'config.yml')) : null;
+    const narrow = ownerMode !== null && (ownerMode & 0o044) !== 0o044;
+    await writeJson(installMetaPath, metadata, narrow ? { mode: ownerMode | 0o600 } : undefined);
     return 'written';
   }, { staleMs: lockStaleMs, maxWaitMs: lockMaxWaitMs });
 

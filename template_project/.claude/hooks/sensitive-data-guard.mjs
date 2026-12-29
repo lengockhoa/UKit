@@ -271,6 +271,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
   const DQ_ESCAPABLE = '"$`\\\n';
   const stripQuotes = (token) => {
     const src = String(token ?? '');
+    if (!/['"\\]/.test(src)) return src;
     let out = '';
     let i = 0;
     while (i < src.length) {
@@ -323,6 +324,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
   // `$f.env` is `${f}.env` to the shell.
   const removeSubstSpans = (token) => {
     const src = String(token ?? '');
+    if (!/[$`]/.test(src)) return src;
     let out = '';
     let i = 0;
     while (i < src.length) {
@@ -705,7 +707,138 @@ async function evaluate({ rawInput, projectRoot, env }) {
     return idx;
   };
 
+  // A segment as the program sees it: redirects are not arguments. Returns the
+  // raw words without them, plus the files fed in by `<`.
+  const REDIRECT_AT_WORD_RE = /(?:\d+|&)?(<<<|<<-?|<>|<&|<|>>|>\||>&|>)/y;
+  const REDIRECT_RE = /&?(<<<|<<-?|<>|<&|<|>>|>\||>&|>)/y;
+  const splitRedirects = (segment) => {
+    const src = String(segment ?? '');
+    let marked = '';
+    let quote = '';
+    // no redirect character, nothing to take out
+    if (!/[<>]/.test(src)) return { words: splitShellWords(src).filter((t) => stripQuotes(t) !== ''), inputs: [] };
+    for (let i = 0; i < src.length; i += 1) {
+      const ch = src[i];
+      if (ch === '\\' && quote !== "'") { marked += src.slice(i, i + 2); i += 1; continue; }
+      if (quote) { if (ch === quote) quote = ''; marked += ch; continue; }
+      if (ch === "'" || ch === '"') { quote = ch; marked += ch; continue; }
+      // `2>` is a descriptor only at the start of a word. The digits are tried
+      // there alone, and in place: trying them at every position is quadratic.
+      const digit = ch >= '0' && ch <= '9';
+      if (!digit && ch !== '<' && ch !== '>' && ch !== '&') { marked += ch; continue; }
+      const redirect = i === 0 || /\s/.test(src[i - 1]) ? REDIRECT_AT_WORD_RE : REDIRECT_RE;
+      redirect.lastIndex = i;
+      const op = redirect.exec(src);
+      if (!op) { marked += ch; continue; }
+      marked += op[1] === '<' || op[1] === '<>' ? ' \x01in ' : ' \x01out ';
+      i += op[0].length - 1;
+    }
+    const words = [];
+    const inputs = [];
+    const raw = splitShellWords(marked).filter((t) => stripQuotes(t) !== '');
+    for (let k = 0; k < raw.length; k += 1) {
+      if (raw[k] === '\x01in') { if (raw[k + 1] !== undefined) inputs.push(raw[k += 1]); continue; }
+      if (raw[k] === '\x01out') { k += 1; continue; }
+      words.push(raw[k]);
+    }
+    return { words, inputs };
+  };
+
+  // jq/yq print what their FILE operands hold; the filter is a program, not a
+  // path (`jq .key config.json`). Returns the indexes of the words that name a
+  // file whose content reaches the output.
+  const jsonQueryFileIndexes = (tool, words) => {
+    const files = [];
+    const positionals = [];
+    let filterGiven = false;
+    let stringsFrom = Infinity;
+    let endOfFlags = false;
+    let inPlace = false;
+    const yqValueFlag = /^-[A-Za-z]*[opIsf]$|^--(output-format|input-format|indent|split-exp|front-matter)$/;
+    for (let k = 0; k < words.length; k += 1) {
+      const w = stripQuotes(words[k]);
+      if (!endOfFlags && w === '--') { endOfFlags = true; continue; }
+      if (!endOfFlags && w.startsWith('-') && w.length > 1) {
+        if (/^--(slurpfile|rawfile|argfile)$/.test(w)) { files.push(k + 2); k += 2; }
+        else if (/^--(arg|argjson)$/.test(w)) k += 2;
+        else if (/^--(args|jsonargs)$/.test(w)) stringsFrom = Math.min(stringsFrom, k);
+        else if (w === '-L') k += 1;
+        else if (tool === 'jq') { if (w === '--indent') k += 1; }
+        else if (/^--(from-file|expression)$/.test(w)) { filterGiven = true; k += 1; }
+        else if (yqValueFlag.test(w)) k += 1;
+        else if (w === '--inplace' || /^-[A-Za-z]*i$/.test(w)) inPlace = true;
+        continue;
+      }
+      if (tool === 'yq' && !positionals.length && /^(eval|e|eval-all|ea)$/.test(w)) continue;
+      positionals.push(k);
+    }
+    // yq may omit the expression: a lone plain path is then the file.
+    const lone = positionals.length === 1 ? stripQuotes(words[positionals[0]]) : '';
+    const loneFile = tool === 'yq' && lone && !/[\s(){}\[\]|=]/.test(lone) && (!lone.startsWith('.') || /^\.\.?\//.test(lone));
+    const operands = filterGiven || loneFile ? positionals : positionals.slice(1);
+    // yq -i writes the result back to the file instead of printing it
+    if (!inPlace) files.push(...operands.filter((k) => k < stringsFrom));
+    return files;
+  };
+
+  // `REV:path`, `:path`, `:0:path`; not `:(magic)`, `:!x`, `:/message`
+  const REV_PATH_RE = /^(?:[^-:][^:]*:|:(?![(!^/])(?:[0-3]:)?)(.+)$/;
   const JQ_SECRET_FIELD_RE = /(token|secret|password|passwd|api[_-]?key|auth|credential|private)/i;
+  // `.env.X`, `.env["X"]`, `.env | .X` naming a credential field. `has("X")` only asks whether it is there, and a
+  // name such as MAX_OUTPUT_TOKENS is a count.
+  const jqPullsSecret = (filter) => /^\(?\s*\.env\b/.test(filter)
+    && JQ_SECRET_FIELD_RE.test(filter.replace(/\b(?:has|in)\(\s*"[^"]*"\s*\)/g, '').replace(/\b\w+\b/g, (w) => (/^[A-Za-z_]+$/.test(w) && w.endsWith('_TOKENS') && w.slice(0, -7).includes('MAX') ? '' : w)));
+  // the whole block, as `.env`, `(.env)` or `.env | .`: every token in it
+  const jqDumpsEnv = (filter) => /^[\s(]*\.env\??[\s)]*(\|[\s(]*\.[\s)]*)*$/.test(filter);
+  const isSettingsFile = (f) => /(^|\/)settings(\.local)?\.json$/.test(f) && !pathAllowed(f);
+  // Literal paths a `python -c` / `node -e` one-liner opens for reading
+  const CODE_READS = [
+    /\bopen(?:Sync)?\(\s*(['"])([^'"\n]{1,300})\1(?!\s{0,20},\s{0,20}(?:mode\s{0,20}=\s{0,20})?['"][wax])/g,
+    /\b(?:readFile(?:Sync)?|createReadStream)\(\s*(['"`])([^'"`\n]{1,300})\1/g,
+    /\bPath\(\s*(['"])([^'"\n]{1,300})\1\s*\)\s*\.(?:read_text|read_bytes|open\((?!\s*['"][wax]))/g,
+    /\brequire\(\s*(['"])([^'"\n]{1,300}\.json)\1/g,
+  ];
+  // The words of a `git <sub>` call whose file content it prints. A summary
+  // (--stat and friends) hides it only when no patch is asked for as well.
+  const gitPrintedWords = (sub, rest) => {
+    const end = rest.indexOf('--');
+    const flags = end === -1 ? rest : rest.slice(0, end);
+    const has = (re) => flags.some((t) => re.test(t));
+    const operands = (from, valueFlag) => from.filter((t, i) => !t.startsWith('-') && !valueFlag.test(from[i - 1] ?? ''));
+    const patch = has(/^(-\d*[pu]|-p\d+|-U\d*|--unified(=.*)?|--patch(-with-(stat|raw))?)$/);
+    const silent = has(/^(--(no-patch|quiet|name-only|name-status))$/)
+      || (!patch && has(/^--(stat|numstat|shortstat|summary)(=|$)/));
+    const LOG_VALUE = /^(-[SGn]|--(grep|author|committer|since|until|after|before|max-count|skip|date))$/;
+    if (sub === 'diff') return silent ? [] : operands(rest, /^-[SG]$/);
+    if (sub === 'log' || sub === 'whatchanged') {
+      // `-L 1,5:.env`, `-L1,5:.env`, `-L:fn:.env` print those lines of the file
+      const ranged = flags.flatMap((t, i) => {
+        if (!t.startsWith('-L')) return [];
+        const spec = t === '-L' ? flags[i + 1] ?? '' : t.slice(2);
+        return spec.includes(':') ? [spec.slice(spec.lastIndexOf(':') + 1)] : [];
+      });
+      if (silent || (!patch && !ranged.length)) return [];
+      return [...ranged, ...(patch ? operands(rest, LOG_VALUE) : [])];
+    }
+    if (sub === 'format-patch') return has(/^--stdout$/) ? operands(rest, /^(-o|--(output-directory|subject-prefix))$/) : [];
+    if (sub === 'stash') return rest[0] === 'show' && patch && !silent ? operands(rest.slice(1), LOG_VALUE) : [];
+    if (sub === 'show') {
+      const summaryOnly = has(/^(-s|--(no-patch|quiet|name-only|name-status))$/)
+        || (!patch && has(/^--(stat|numstat|shortstat|summary)(=|$)/));
+      // `REV:path` words are judged by the caller
+      return summaryOnly ? [] : operands(rest, LOG_VALUE).filter((t) => !t.includes(':'));
+    }
+    if (sub === 'blame' || sub === 'annotate') return operands(rest, /^(-[LS]|--(contents|ignore-rev|ignore-revs-file|since|date))$/);
+    if (sub === 'grep') {
+      // names or counts only
+      if (has(/^(-[A-Za-z]*[lLcq][A-Za-z]*|--(name-only|files-with(out)?-match(es)?|count|quiet))$/)) return [];
+      // in a cluster such as `-ne` the next word is the value when the first letter that takes one comes last
+      const words = operands(rest, /^(-(?![A-Za-z]*[efABCm][A-Za-z])[A-Za-z]*[efABCm]|--(max-depth|threads|max-count|context|after-context|before-context))$/);
+      return has(/^-[A-Za-z]*[ef]/) ? words : words.slice(1);
+    }
+    if (sub === 'archive') return operands(rest, /^(-o|--(output|format|prefix|remote|exec))$/).slice(1);
+    return [];
+  };
   // Count-only / list-only grep flags (-c, -q, -l, -L, --count, --quiet,
   // --files-with-matches) print a number or file names, never matched text.
   // `-o`/`-n`/`-h` and friends are NOT in this set, so `grep -oE '^KEY_' .env`
@@ -769,7 +902,13 @@ async function evaluate({ rawInput, projectRoot, env }) {
     return isCountOnlyGrep(next, 0);
   };
 
+  // One text is reached by several routes (a substitution body, then the same
+  // words as a command string). Scanning it each time doubles the work at every
+  // level, so a scan from the same or a shallower depth is reused.
+  const scanned = new Map();
   const scanBashShapes = (command, depth = 0) => {
+    const cached = scanned.get(command);
+    if (cached && cached.depth <= depth) return cached.result;
     const found = [];
     const { segments, seps, stripped, heredocBodies } = splitTopLevel(command);
     // Substitution bodies are extracted BEFORE segment splitting — a `;`
@@ -791,6 +930,12 @@ async function evaluate({ rawInput, projectRoot, env }) {
           if (!segTokens.length) continue;
           const segHead = cleanPathToken(segTokens[0]).replace(/^.*\//, '');
           const skip = new Set();
+          if (segHead === 'jq' || segHead === 'yq') {
+            const files = new Set(jsonQueryFileIndexes(segHead, segTokens.slice(1)).map((i) => i + 1));
+            // a redirect operand is read too: `$(jq .a < secrets.json)`
+            const fed = new Set(splitRedirects(bodySeg.trim()).inputs);
+            segTokens.forEach((t, i) => { if (i > 0 && !files.has(i) && !fed.has(t)) skip.add(i); });
+          }
           if (PATTERN_VERBS.has(segHead)) {
             const pi = patternOperandIndex(segTokens, 0);
             if (pi !== -1) skip.add(pi);
@@ -800,18 +945,19 @@ async function evaluate({ rawInput, projectRoot, env }) {
           // `ssh -v -i KEY … 2>&1` all echo the filename, which an outer
           // `cat $(…)` or a later `cat $L` then reads (3.5.19 review rounds 4-5).
           segTokens.forEach((rawTok, ti) => {
-            if (skip.has(ti)) return;
+            if (skip.has(ti)) {
+              // a jq/yq filter is not a file, but it can pull a credential out
+              // of a JSON document (`.env.API_TOKEN` in a settings file)
+              const filter = segHead === 'jq' || segHead === 'yq' ? cleanPathToken(rawTok) : '';
+              if (jqPullsSecret(filter) || (jqDumpsEnv(filter) && segTokens.some((t) => isSettingsFile(cleanPathToken(t))))) {
+                found.push({ label: 'jq path reads a credential field of a JSON document referenced in command substitution', value: filter, isPath: true });
+              }
+              return;
+            }
             const files0 = /^--files0-from=(.+)$/.exec(stripQuotes(rawTok));
             const cleaned = cleanPathToken(files0 ? files0[1] : rawTok);
             const kind = classifySecretFile(cleaned);
             if (!kind || pathAllowed(cleaned)) return;
-            if (segHead === 'jq' && /^\.env\./.test(cleaned)) {
-              // jq path into a JSON document: only credential-named fields matter.
-              if (JQ_SECRET_FIELD_RE.test(cleaned)) {
-                found.push({ label: 'jq path reads a credential field of a JSON document referenced in command substitution', value: cleaned, isPath: true });
-              }
-              return;
-            }
             found.push({ label: `${kind} referenced in command substitution`, value: cleaned, isPath: true });
           });
         }
@@ -1014,6 +1160,111 @@ async function evaluate({ rawInput, projectRoot, env }) {
         }
       }
 
+      const redirects = splitRedirects(segment);
+      const headAt = redirects.words.indexOf(tokens[headIdx]);
+      const args = headAt === -1 ? tokens.slice(headIdx + 1) : redirects.words.slice(headAt + 1);
+      // `jq . credentials.json` prints the file like cat.
+      if (headBase === 'jq' || headBase === 'yq') {
+        const named = jsonQueryFileIndexes(headBase, args).map((i) => args[i]);
+        for (const token of [...named, ...redirects.inputs]) {
+          const cleaned = cleanPathToken(token ?? '');
+          const kind = classifySecretFile(cleaned);
+          if (kind && !pathAllowed(cleaned)) found.push({ label: `${effectiveHead} reads ${kind}`, value: cleaned, isPath: true });
+        }
+        // the env block of a settings file holds tokens
+        const settings = [...named, ...redirects.inputs].map((t) => cleanPathToken(t ?? ''))
+          .find(isSettingsFile);
+        const filter = settings && args.map(stripQuotes).find((a) => jqPullsSecret(a) || jqDumpsEnv(a));
+        if (filter) found.push({ label: 'jq path reads a credential field of a settings file', value: filter, isPath: true });
+      }
+      const codeFlag = /^(python[\d.]*|py)$/.test(headBase) ? /^-[A-Za-z]*c$/
+        : /^(node|nodejs)$/.test(headBase) ? /^(-[ep]{1,2}|--eval|--print)$/ : null;
+      if (codeFlag) {
+        const at = args.findIndex((t) => codeFlag.test(unquote(t)));
+        const code = at === -1 ? '' : unquote(args[at + 1] ?? '').replace(/\\(['"])/g, '$1');
+        for (const read of CODE_READS) {
+          for (const m of code.matchAll(read)) {
+            const kind = classifySecretFile(m[2]);
+            if (kind && !pathAllowed(m[2])) found.push({ label: `${headBase} code reads ${kind}`, value: m[2], isPath: true });
+          }
+        }
+      }
+      // `git show REV:path` / `git cat-file -p REV:path` print the committed file.
+      if (headBase === 'git') {
+        let k = 0;
+        while (k < args.length && unquote(args[k]).startsWith('-')) k += /^(-[Cc]|--(git-dir|work-tree|namespace))$/.test(unquote(args[k])) ? 2 : 1;
+        const sub = unquote(args[k] ?? '');
+        const rest = args.slice(k + 1).map(unquote);
+        // -e/-t/-s answer exists/type/size and print no content
+        const metadataOnly = sub === 'cat-file' && rest.some((t) => /^-[ets]$/.test(t));
+        // `git diff .env`, `git log -p .env`, `git blame .env`, `git grep X .env`
+        // and the like print its lines too.
+        for (const t of gitPrintedWords(sub, rest)) {
+          const word = cleanPathToken(t);
+          const file = REV_PATH_RE.exec(word)?.[1] ?? word;
+          if (/^[-:]/.test(file)) continue;
+          const kind = classifySecretFile(file);
+          if (kind && !pathAllowed(file)) found.push({ label: `git ${sub} reads ${kind}`, value: file, isPath: true });
+        }
+        if (['show', 'cat-file'].includes(sub) && !metadataOnly) {
+          const paths = [];
+          const dashes = rest.indexOf('--');
+          // `REV:path`, and the index forms `:path` / `:0:path` (`:(magic)`, `:!x`, `:/msg` are not files)
+          for (const word of dashes === -1 ? rest : rest.slice(0, dashes)) {
+            const spec = REV_PATH_RE.exec(cleanPathToken(word));
+            if (spec) paths.push(spec[1]);
+          }
+          // `git show REV -- path` prints that file's diff unless only a summary was asked for
+          const summaryOnly = rest.some((t) => /^(-s|--(no-patch|stat|numstat|shortstat|name-only|name-status|summary|quiet))(=|$)/.test(t))
+            && !rest.some((t) => /^(-p|--patch)$/.test(t));
+          if (sub === 'show' && dashes !== -1 && !summaryOnly) paths.push(...rest.slice(dashes + 1).map(cleanPathToken).filter((p) => !p.startsWith(':')));
+          for (const file of paths) {
+            const kind = classifySecretFile(file);
+            if (kind && !pathAllowed(file)) found.push({ label: `git ${sub} reads ${kind}`, value: file, isPath: true });
+          }
+        }
+      }
+      const sent = [];
+      if (headBase === 'curl' || headBase === 'wget') {
+        const words = args.map(unquote);
+        words.forEach((word, k) => {
+          const m = /^(--(?:form|data|data-ascii|data-binary|data-urlencode|json|upload-file|post-file|body-file)(?![A-Za-z-])|-[A-Za-z]*?[FdT])=?/.exec(word);
+          if (!m) return;
+          const flag = m[1];
+          const value = word.length > m[0].length ? word.slice(m[0].length) : words[k + 1] ?? '';
+          const files = [];
+          if (/^--(upload-file|post-file|body-file)$/.test(flag) || /^-[A-Za-z]*T$/.test(flag)) {
+            // `-T "{a,b}"` uploads each
+            files.push(...(/^\{.*\}$/.test(value) ? value.slice(1, -1).split(',') : [value]));
+          } else if (/^(--form|-[A-Za-z]*F)$/.test(flag)) {
+            // `name=@a,b;type=x` sends both a and b
+            const list = /^[^=]*=[@<](.+)$/.exec(value)?.[1];
+            if (list) files.push(...list.split(',').map((part) => part.split(';')[0]));
+          } else files.push((flag === '--data-urlencode' ? /^[^=]*@(.+)$/ : /^@(.+)$/).exec(value)?.[1]);
+          // `@-`, `-T -`: the body comes from the input redirect
+          sent.push(...files.flatMap((file) => (file === '-' || file === '.' ? redirects.inputs : [file])));
+        });
+      }
+      if (headBase === 'scp' || headBase === 'rsync') {
+        const takesValue = headBase === 'scp' ? /^-[A-Za-z]*[ioPFJclSXD]$/
+          : /^(-[A-Za-z]*[efTB]|--(rsh|exclude|include|exclude-from|include-from|exclude-if-present|filter|files-from|password-file|log-file|compare-dest|copy-dest|link-dest|backup-dir|temp-dir|partial-dir))$/;
+        const operands = [];
+        for (let k = 0; k < args.length; k += 1) {
+          const word = unquote(args[k]);
+          if (takesValue.test(word)) k += 1;
+          else if (word && !word.startsWith('-')) operands.push(word);
+        }
+        // `host:path`, `[::1]:path`; a single letter is a drive on Windows and a host elsewhere
+        const isRemote = (o) => /^(rsync|scp):\/\/|^([^/\\:[]+@)?\[[^\]]*\]:|^[^/\\:]{2,}:/.test(o)
+          || (process.platform !== 'win32' && /^[A-Za-z]:/.test(o));
+        if (isRemote(operands.at(-1) ?? '')) sent.push(...operands.slice(0, -1).filter((o) => !isRemote(o)));
+      }
+      for (const file of sent) {
+        const cleaned = cleanPathToken(file ?? '');
+        const kind = classifySecretFile(cleaned);
+        if (kind && !pathAllowed(cleaned)) found.push({ label: `${headBase} sends ${kind}`, value: cleaned, isPath: true });
+      }
+
       // W2-D03: loop/read indirection — `for f in .env; do cat "$f"; done`
       // reads the file even though no protected token sits in a dump-verb
       // arg slot. Flag a protected literal in the `in` list (or the words
@@ -1052,12 +1303,14 @@ async function evaluate({ rawInput, projectRoot, env }) {
     // AND a dump-verb slot in the same command) reports once — same verdict,
     // less noise.
     const seenPathValues = new Set();
-    return found.filter((finding) => {
+    const result = found.filter((finding) => {
       if (!finding.isPath) return true;
       if (seenPathValues.has(finding.value)) return false;
       seenPathValues.add(finding.value);
       return true;
     });
+    scanned.set(command, { depth, result });
+    return result;
   };
 
   // --- channel wiring ---

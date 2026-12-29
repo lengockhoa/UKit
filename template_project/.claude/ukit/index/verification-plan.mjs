@@ -37,6 +37,95 @@ const RISKY_SKILL_IDS = new Set(['discover-security', 'repo-maintenance']);
 // SPEC-typed-verdicts §2.5: commands matching a test runner can mint a
 // `test-verified` verdict; everything else a plan routes is `check-only`.
 const TEST_RUNNER_COMMAND = /(?:^|\s)(?:vitest|jest|mocha|ava|pytest|py\.test)(?:\s|$)|(?:^|\s)cargo\s+(?:\+[\w.\-]+\s+)?(?:test|nextest)(?:\s|$)|(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+test(?::[^\s]+)?(?:\s|$)/i;
+// A test script that is only a JavaScript runner cannot run a related test of another language (mixed repos).
+// Read word by word: anything not recognised counts as "may run it", so the related test is still handed over.
+function shellCommands(script) {
+  const out = [[]]; let word = null; let quote = null;
+  const end = () => { if (word !== null) out.at(-1).push(word); word = null; };
+  for (let i = 0; i < script.length; i += 1) {
+    const c = script[i];
+    if (quote) { if (c === quote) quote = null; else word += c; }
+    else if (c === '"' || c === "'") { quote = c; word ??= ''; }
+    else if (c === ' ' || c === '\t' || c === '\r') end();
+    else if (';|\n'.includes(c) || (c === '&' && script[i - 1] !== '>' && script[i + 1] !== '>')) { end(); out.push([]); }
+    else word = (word ?? '') + c;
+  }
+  end();
+  return out.filter((words) => words.length);
+}
+// Programs that run no tests: they may stand beside a runner.
+const NO_TESTS = new Set(['echo', 'true', 'exit', 'tsc', 'eslint', 'prettier', 'is-ci', 'rimraf']);
+// Wrapper -> the flags of it that take the next word; what follows its flags and assignments is the real command.
+const WRAPPERS = {
+  'cross-env': [], 'cross-env-shell': [], env: ['-u', '-C'], npx: ['-p', '--package'], bunx: ['-p', '--package'],
+  dotenv: ['-e', '-v', '-p', '-c'], 'env-cmd': ['-f', '-e', '-r'],
+  c8: ['-r', '--reporter', '-x', '--exclude', '-n', '--include', '-o', '--reports-dir'], nyc: ['-r', '--reporter', '-x', '--exclude', '-n', '--include', '-t', '--temp-dir'],
+};
+/** 'js' | 'none' (runs no tests) | 'other' (something else, or unknown) for one command of a test script. */
+function commandKind(words, scripts, seen) {
+  let i = 0;
+  const assignments = () => { while (/^[A-Za-z_]\w*=/.test(words[i] ?? '')) i += 1; };
+  const flags = (takesValue) => {
+    while (words[i]?.startsWith('-')) { if (words[i] === '--') { i += 1; return; } i += takesValue.includes(words[i]) ? 2 : 1; }
+  };
+  const named = (name) => {
+    if (seen.has(name)) return 'other';
+    return scriptKind(String(scripts[name]), scripts, new Set([...seen, name]));
+  };
+  for (;;) {
+    assignments();
+    const word = words[i] ?? '';
+    const name = /(?:^|\/)node_modules\/\.bin\/([^/]+)$/.exec(word)?.[1] ?? word;
+    if (WRAPPERS[name]) { i += 1; flags(WRAPPERS[name]); continue; }
+    if (/^(?:npm|pnpm|yarn|bun)$/.test(name)) {
+      i += 1;
+      // A workspace or filter option runs the scripts of other packages, which are not read here.
+      if (words.slice(i).some((w) => /^(?:-r|-w|--recursive|--workspaces?(?:=.*)?|--filter(?:=.*)?|workspaces?)$/.test(w))) return 'other';
+      flags([]);
+      const sub = words[i] ?? '';
+      if (/^(?:exec|dlx|x)$/.test(sub)) { i += 1; flags(['-p', '--package']); continue; }
+      if (sub === 'run' || sub === 'run-script') { i += 1; flags([]); if (Object.hasOwn(scripts, words[i] ?? '')) return named(words[i]); if (name === 'npm') return 'other'; continue; }
+      if (name === 'bun' && sub === 'test') return 'js';
+      if (Object.hasOwn(scripts, sub)) return named(sub);
+      if (name === 'npm') return sub === 'exec' ? 'js' : 'other';
+      continue;
+    }
+    i += 1;
+    const next = words[i] ?? '';
+    if (/^(?:vitest|jest|mocha|ava)$/.test(name)) return 'js';
+    if ((name === 'react-scripts' || name === 'craco' || name === 'ng') && next === 'test') return 'js';
+    if (name === 'vue-cli-service' && /^test(?::|$)/.test(next)) return 'js';
+    if (name === 'playwright' && next === 'test') return 'js';
+    if (name === 'cypress' && next === 'run') return 'js';
+    if (name === 'tsx' && next === '--test') return 'js';
+    if (name === 'node') {
+      while (words[i]?.startsWith('-')) { if (words[i] === '--test') return 'js'; i += /^(?:-r|--require|--import|--loader)$/.test(words[i]) ? 2 : 1; }
+      return /(?:^|\/)node_modules\/(?:jest|vitest|mocha)\/[^ ]*?(?:jest|vitest|mocha)(?:\.[cm]?js)?$/.test(words[i] ?? '') ? 'js' : 'other';
+    }
+    return NO_TESTS.has(name) ? 'none' : 'other';
+  }
+}
+function scriptKind(script, scripts, seen = new Set(['test'])) {
+  if (/\$\(|`|[<>]\(/.test(script)) return 'other'; // a command substitution runs a command the words do not show
+  const kinds = shellCommands(script).map((words) => commandKind(words, scripts, seen));
+  if (kinds.includes('other')) return 'other';
+  return kinds.includes('js') ? 'js' : 'none';
+}
+// A script that runs the tests of another package (workspaces, another folder) reads a file path from that folder, not
+// from the project root. Unsure counts as yes: the whole script is run then, and no file is appended to it.
+const OTHER_FOLDER_FLAG = /^(?:-r|-w|-F|-C|--recursive|--workspaces?(?:=.*)?|--filter(?:=.*)?|--prefix(?:=.*)?|--cwd(?:=.*)?|--dir(?:=.*)?|workspaces?)$/;
+function runsElsewhere(script, scripts, seen = new Set(['test'])) {
+  return shellCommands(script).some((words) => {
+    const runner = words.findIndex((w) => /(?:^|\/)(?:vitest|jest|mocha|ava)$/.test(w));
+    const own = runner < 0 ? words : words.slice(0, runner); // flags after a runner are the runner's
+    if (own.some((w) => /^(?:cd|pushd|lerna|turbo|nx)$/.test(w))) return true;
+    const pm = own.findIndex((w) => /^(?:npm|pnpm|yarn|bun)$/.test(w));
+    if (pm < 0) return false;
+    if (own.slice(pm + 1).some((w) => OTHER_FOLDER_FLAG.test(w))) return true;
+    return own.slice(pm + 1).some((w) => Object.hasOwn(scripts, w) && !seen.has(w) && runsElsewhere(String(scripts[w]), scripts, new Set([...seen, w])));
+  });
+}
+const OTHER_LANGUAGE_TEST = /\.(?:py|go|rs|rb|java|kt|php|swift|cs|dart|exs?)$/i;
 const TRACKED_VERIFICATION_FILES = [
   'package.json',
   'package-lock.json',
@@ -119,6 +208,10 @@ export async function deriveVerificationPlan({
         ...(context.relatedTests ?? []),
         ...(targetFile && isTestLikeFile(targetFile) ? [targetFile] : []),
       ]);
+    const jsOnly = scriptKind(String(scripts.test ?? ''), scripts) === 'js';
+    const runsUnderScript = (testFile) => !(jsOnly && OTHER_LANGUAGE_TEST.test(testFile));
+    const delegated = runsElsewhere(String(scripts.test ?? ''), scripts);
+    const testCommand = (testFile) => buildScriptCommand(packageManager, 'test', delegated ? [] : [testFile]);
     const commands = [];
     const fallbackCommands = [];
     const reasons = [];
@@ -151,8 +244,8 @@ export async function deriveVerificationPlan({
         mode = 'targeted-tests-first';
         reasons.push('relatedTests');
         if (scripts.test) {
-          for (const testFile of relatedTests.slice(0, 2)) {
-            commands.push(buildScriptCommand(packageManager, 'test', [testFile]));
+          for (const testFile of relatedTests.filter(runsUnderScript).slice(0, 2)) {
+            commands.push(testCommand(testFile));
           }
         } else {
           notes.push(`Run related tests first: ${relatedTests.slice(0, 2).join(', ')}`);
@@ -162,10 +255,15 @@ export async function deriveVerificationPlan({
       if (impactTests.length > 0 && scripts.test) {
         mode = relatedTests.length > 0 ? mode : 'impact-tests-first';
         reasons.push('impactTests');
-        for (const testFile of impactTests.slice(0, 2)) {
-          commands.push(buildScriptCommand(packageManager, 'test', [testFile]));
+        for (const testFile of impactTests.filter(runsUnderScript).slice(0, 2)) {
+          commands.push(testCommand(testFile));
         }
       }
+
+      if (delegated && commands.length > 0) notes.push(`The test script runs other folders, so it is run whole; related tests: ${unique([...relatedTests, ...impactTests]).slice(0, 2).join(', ')}`);
+
+      const others = unique([...relatedTests, ...impactTests]).filter((testFile) => !runsUnderScript(testFile));
+      if (others.length > 0) notes.push(`Run related tests with their own runner: ${others.slice(0, 2).join(', ')}`);
 
       if (risky) {
         reasons.push('riskySkillOrTask');

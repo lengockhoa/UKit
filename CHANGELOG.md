@@ -2,18 +2,28 @@
 
 All notable changes to UKit are documented here.
 
-## 5.2.97 - 2026-12-28
+## 5.2.99 - 2026-12-29
+
+### Faster
+- **Long missions**: the first prompt and the restore after a compaction no longer slow down with the size of the task store. Measured on this Mac: 3.7 s to 0.8 s with a 101 MiB store, 16-21 s to 3.3-4 s with 190 MiB. An oversized store is rewritten small, and the restore says what it left out.
+- **Long pastes and commands** no longer push the prompt router, the mission capture, the file guard or auto-allow past their deadline.
+- `ukit` loads only the module of the command that runs.
 
 ### Fixes
-- **Command guard**: text written to a file and run in the same command, a shell named by a variable, and a delete of several folders of which only one is a cleanup folder are now judged correctly. Commit messages read from standard input, messages after `git -c user.name=...` and text that is only stored or printed are no longer refused.
-- **Publication intent**: more ways to forbid a release are understood ("stop publishing", "dừng phát hành", "publish đang bị cấm", "không sửa, commit, phát hành"); "chưa bị cấm" and "no known bugs, publish it" are no longer read as bans.
-- **Stop and resume**: a stop word followed by a concrete order carries out the order, and a new session takes over the open work of an earlier one when told so in other words than "continue".
-- **Evidence**: a check inside a skipped or failing-silently shell block no longer counts as a passed test run, and the last labelled review verdict decides; a doubtful approval counts as none.
-- **Security**: the report of `/ukit:security` shows the result of the verification that just ran instead of a stale `fix-not-verified`.
-- **Project index**: an apostrophe or an address in JSX text no longer hides imports, more symbols are found, and indexing is faster. The index is rebuilt once after the update.
-- **Secret scanners**: more random passwords written like a call or a configuration path are hidden.
-- **Task store**: a store filled with millions of links by a version before 5.0.1 is cut down to at most 16 related requirements each on the next write (measured: 198 MB to 15 MB).
-- **Test audit**: saving a big result that holds one secret is about 300 times faster (50 s to 0.15 s for 300,000 entries).
-- Small faults: test command of the impact report, orphan memory marker, choice of the newest ledger, empty message part, paths with non-English letters, and a clearer message when Windows refuses links.
+- **Test selection**: tests are no longer skipped when a git-ignored `.env` file, a linked or git-ignored package, a nearer `node_modules` folder, a Django settings module, a `conftest`/`pytest_plugins` entry or a further Python import form changes what they load. Python, Go and Rust tests are not handed to a JavaScript-only test script. Rust, JVM and PHPUnit tests are found in more forms.
+- **Memory**: `purge` and `forget` act on exactly the named record and name the kept copies. `export` and `status` say when a store cannot be read; an export no longer writes a partial file. A project backup and a user backup can share a folder, and a backup refuses a folder whose manifest it cannot read. Vietnamese notes are found when the question is typed without accents. Entries that an already finished migration dropped do not come back.
+- **Install and uninstall**: comments, own entries and edited lists in `.omp/config.yml` are kept. A file with two keys of the same name, or with list, map or alias keys, is left as it is and the install says why. A linked `settings.json` stays a link. A rolled-back update is recorded as restored. Uninstall names what it leaves in `.omp/config.yml` and `.claude/settings.local.json`.
+- **Git hooks**: the index refresh block also runs when the owner's hook exits early, and its removal gives the file back.
+- **Secret files**: the guard also stops `git show`, `git diff`, `git log -p`, `git blame`, `git grep`, `jq`, `yq`, uploads with `curl`, `wget`, `scp` or `rsync`, and `python`/`node` one-liners that print or send a secret file. Everyday filters and metadata queries run. Secret values are masked in stored tool output, and renamed environment files stay out of the advisor's diff.
+- **Windows**: hook commands run in PowerShell, Git Bash and sh, a refused tool call stays refused when the exit status is lost, the guard reads PowerShell commands, and project rules reach a session without bash.
+- **Orders in the prompt**: publish, wait, ban and playbook choice are read better in English and Vietnamese; a report, a product name or a question is no longer taken for a publish order.
+- **Missions and handoff**: a journal of several sessions keeps every event, a lock of a dead process is taken over, a reused job id ends the older job, and a hand-written `paused: yes` line pauses the run.
+- **Worktrees**: landing carries force-added ignored files, and cleanup keeps a worktree that still holds files the landing left behind.
+- **Safe Patch**: mixed line endings are kept line by line, and a multi-line anchor is found in a CRLF file.
+- **Security scan**: version order for rpm, composer and SUSE/Red Hat releases is right, and a scan that could not load its rules or was cut off no longer closes findings.
+- **Skills**: Office files with very large parts no longer take gigabytes of memory; PDF forms on rotated pages, flattening and the field list are right; the UI skill reads the stack of workspace members; skills arrive with the files they point to.
 
-Entries for 1.0.0 through 5.2.96 are archived in `docs/archive/CHANGELOG-*.md` (GitHub repository).
+### Smaller package
+- Code, schema files and scratch tests that nothing installed uses are no longer shipped.
+
+Entries for 1.0.0 through 5.2.98 are archived in `docs/archive/CHANGELOG-*.md` (GitHub repository).

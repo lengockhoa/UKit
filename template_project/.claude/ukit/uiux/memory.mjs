@@ -18,7 +18,8 @@ export function skeleton(ctx = {}) {
   if (ctx._root) ctx = { ...ctx, layoutDirs: ['layouts', 'src/layouts', 'app/layouts', 'src/components/layout', 'src/components/layouts'].filter((d) => { try { return fs.statSync(path.join(ctx._root, d)).isDirectory(); } catch { return false; } }) };
   const names = []; // component names only; listing is cheap and bounded
   for (const d of dirs.slice(0, 4)) {
-    try { for (const f of fs.readdirSync(path.join(ctx._root ?? '.', d.path)).slice(0, 60)) { const n = f.replace(/\.[^.]+$/, ''); if (/^[A-Za-z]/.test(n) && !/\.(stories|test|spec)$/.test(n) && !names.includes(n)) names.push(n); } } catch { /* ignore */ }
+    // A sub-folder that is itself a component folder (components/ui) is not a component.
+    try { for (const f of fs.readdirSync(path.join(ctx._root ?? '.', d.path)).slice(0, 60)) { const n = f.replace(/\.[^.]+$/, ''); if (!dirs.some((x) => x.path === `${d.path}/${f}`) && /^[A-Za-z]/.test(n) && !/\.(stories|test|spec)$/.test(n) && !names.includes(n)) names.push(n); } } catch { /* ignore */ }
   }
   const patternNames = names.filter((n) => /(AppShell|Layout|Sidebar|PageHeader|Breadcrumb|ResourceList|DataTable|FilterBar|Toolbar|MasterDetail|Wizard|Timeline|EmptyState|ConfirmDialog|SettingsSection|FormPage|SearchBar|ChatWorkspace|DocumentWorkspace)/.test(n));
   const globalCss = (ctx.tokenFiles ?? []).filter((t) => /\.(css|scss)$/.test(t));

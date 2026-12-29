@@ -16,6 +16,7 @@ import sys
 from copy import deepcopy
 from pathlib import Path
 
+from inventory import require_package
 from pptx import Presentation
 
 RELATIONSHIPS_NS = (
@@ -61,6 +62,7 @@ Note: Slide indices are 0-based (first slide is 0, second is 1, etc.)
     if not template_path.exists():
         print(f"Error: Template file not found: {args.template}")
         sys.exit(1)
+    require_package(template_path)
 
     # Create output directory if needed
     output_path = Path(args.output)

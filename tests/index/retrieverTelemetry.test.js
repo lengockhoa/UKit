@@ -141,12 +141,12 @@ const RETRIEVER_PATH = fileURLToPath(new URL('../../src/core/codeintel/retriever
 
 it('parallel retrieve() processes keep every telemetry event under rotation', async () => {
   await seedIndex(tmpDir);
-  // Oversized seed (~>256KB) so every writer's stat sees the cap and races a
+  // Seed past the 3 MiB cap so the writers meet the trim and race a
   // truncate+append — the interleaving that used to destroy sibling appends.
   const cacheDir = path.join(tmpDir, '.ukit', 'storage', 'cache');
   await fs.mkdir(cacheDir, { recursive: true });
-  const fatLine = `${JSON.stringify({ ts: 0, pad: 'x'.repeat(2000) })}\n`;
-  await fs.writeFile(telemetryPath(tmpDir), fatLine.repeat(140)); // ~280KB
+  const fatLine = `${JSON.stringify({ ts: 0, pad: 'x'.repeat(20000) })}\n`;
+  await fs.writeFile(telemetryPath(tmpDir), fatLine.repeat(170)); // ~3.4 MB
 
   const N = 8;
   const results = await Promise.all(Array.from({ length: N }, (_, i) => execFileAsync(
@@ -159,7 +159,7 @@ it('parallel retrieve() processes keep every telemetry event under rotation', as
   )));
   expect(results).toEqual(Array.from({ length: N }, () => 'ok'));
 
-  // Every line parses; the rotation kept the newest ~2000 lines; exactly N
+  // Every line parses; the rotation dropped old lines; exactly N
   // real events exist — each either on disk or journaled as a lock-drop.
   const events = await readTelemetryLines(tmpDir);
   const real = events.filter((event) => typeof event?.ts === 'number' && event.ts > 0 && event.lanes);
@@ -168,21 +168,23 @@ it('parallel retrieve() processes keep every telemetry event under rotation', as
     .catch(() => []);
   expect(real.length + drops.length).toBe(N);
   expect((await fs.readFile(telemetryPath(tmpDir), 'utf8')).split('\n').filter(Boolean).length)
-    .toBeLessThanOrEqual(2000 + N);
+    .toBeLessThan(170);
+  expect((await fs.stat(telemetryPath(tmpDir))).size).toBeLessThan(3 * 1024 * 1024);
 }, 60000);
 
-it('keeps the newest ~2000 lines once the file exceeds the 256KB cap', async () => {
+it('keeps the newest lines once the file exceeds the 3 MiB cap', async () => {
   await seedIndex(tmpDir);
   const cacheDir = path.join(tmpDir, '.ukit', 'storage', 'cache');
   await fs.mkdir(cacheDir, { recursive: true });
-  const fatLine = `${JSON.stringify({ ts: 0, pad: 'x'.repeat(2000) })}\n`;
-  await fs.writeFile(telemetryPath(tmpDir), fatLine.repeat(140)); // ~280KB
+  const fatLine = `${JSON.stringify({ ts: 0, pad: 'x'.repeat(20000) })}\n`;
+  await fs.writeFile(telemetryPath(tmpDir), fatLine.repeat(170)); // ~3.4 MB
 
   const result = await retrieve(tmpDir, 'leaf.js');
   expect(result.anchors.length).toBeGreaterThan(0);
 
   const lines = (await fs.readFile(telemetryPath(tmpDir), 'utf8')).split('\n').filter(Boolean);
-  expect(lines.length).toBeLessThanOrEqual(2000);
+  expect(lines.length).toBeLessThan(170); // the oldest were dropped
+  expect((await fs.stat(telemetryPath(tmpDir))).size).toBeLessThan(2.1 * 1024 * 1024);
   for (const line of lines) JSON.parse(line); // every kept line parses
   const newest = JSON.parse(lines[lines.length - 1]);
   expect(newest.lanes).toBeTypeOf('object');

@@ -32,6 +32,12 @@ export async function runUninstall({ projectRoot, argv = [] }) {
   const dryRun = argv.includes('--dry-run');
   const result = await uninstallUkit({ projectRoot, dryRun });
 
+  if (!result.wasInstalled && result.interrupted) {
+    console.log(`[UKit] An install was interrupted (phase: ${result.interrupted.phase}) before it recorded its files, so nothing was removed. Run \`ukit install\` to finish it, then \`ukit uninstall\`.`);
+    process.exitCode = 1;
+    return;
+  }
+
   if (!result.wasInstalled) {
     console.log('[UKit] UKit does not appear to be installed in this project. Nothing to remove.');
     return;

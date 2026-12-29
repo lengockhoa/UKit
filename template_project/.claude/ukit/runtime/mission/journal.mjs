@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { redactText } from './redact.mjs';
 import {
-  appendEvent, appendJsonlSync, claimPromptId, ensureMission, missionDir, readJsonl, repairTornTail,
+  appendEvent, appendJsonlSync, claimPromptId, ensureMission, missionDir, readJsonl,
 } from './store.mjs';
 
 export const PROMPT_TEXT_CAP = 32 * 1024;
@@ -65,7 +65,8 @@ export async function recordPrompt(input = {}) {
       ...(typeof input.masterFile === 'string' && input.masterFile ? { masterFile: input.masterFile.split(path.sep).join('/') } : {}),
     };
     const base = path.join(missionDir(projectRoot, mid), 'journal');
-    repairTornTail(base);
+    // Written before any wait: an owner STOP has to be on disk while others still hold the mission. Nothing is cut here
+    // (a cut needs the lock); the append starts its own line after one a crash left torn.
     if (!appendJsonlSync(base, prompt)) return { ok: false, reason: 'write' };
     const ev = await appendEvent(projectRoot, mid, {
       kind: 'prompt', dedupeKey: promptId, sessionKey, engine, ref: { promptId },

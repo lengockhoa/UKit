@@ -55,9 +55,9 @@ describe('instructions are read along each affected normal entry path', () => {
     // Claude session: installed SessionStart chain runs the installed hook; hook is wired first.
     const settings = JSON.parse(fs.readFileSync(path.join(root, '.claude', 'settings.json'), 'utf8'));
     const chain = settings.hooks.SessionStart[0].hooks[0].command;
-    expect(chain.indexOf('project-important.sh')).toBeGreaterThan(-1);
-    expect(chain.indexOf('project-important.sh')).toBeLessThan(chain.indexOf('auto-prune-bash.sh'));
-    const session = spawnSync('node', [runner, '--emit-verdict', '-', `${path.join(root, '.claude', 'hooks', 'project-important.sh')}:8`], {
+    expect(chain.indexOf('project-important.mjs')).toBeGreaterThan(-1);
+    expect(chain.indexOf('project-important.mjs')).toBeLessThan(chain.indexOf('auto-prune-bash.sh'));
+    const session = spawnSync('node', [runner, '--emit-verdict', '-', `${path.join(root, '.claude', 'hooks', 'project-important.mjs')}:8`], {
       input: JSON.stringify({ hook_event_name: 'SessionStart', source: 'startup', cwd: root }), env, encoding: 'utf8', timeout: 20_000,
     });
     expect(session.status).toBe(0);
@@ -157,12 +157,12 @@ describe('instructions are read along each affected normal entry path', () => {
     const env = { ...process.env, CLAUDE_PROJECT_DIR: root };
     // Claude filters SessionStart by matcher: the installed entry running project-important.sh must fire on resume + compact.
     const settings = JSON.parse(fs.readFileSync(path.join(root, '.claude', 'settings.json'), 'utf8'));
-    const entry = settings.hooks.SessionStart.find((e) => e.hooks.some((h) => String(h.command).includes('project-important.sh')));
+    const entry = settings.hooks.SessionStart.find((e) => e.hooks.some((h) => String(h.command).includes('project-important.mjs')));
     expect(entry).toBeTruthy();
     for (const source of ['resume', 'compact']) {
       if (entry.matcher !== undefined && entry.matcher !== '') expect(new RegExp(`^(?:${entry.matcher})$`).test(source), `matcher ${entry.matcher} vs ${source}`).toBe(true);
     }
-    const cmd = entry.hooks.find((h) => String(h.command).includes('project-important.sh')).command;
+    const cmd = entry.hooks.find((h) => String(h.command).includes('project-important.mjs')).command;
     for (const source of ['resume', 'compact']) {
       const r = spawnSync(cmd, { shell: true, cwd: root, input: JSON.stringify({ hook_event_name: 'SessionStart', source, cwd: root }), env, encoding: 'utf8', timeout: 30_000 });
       expect(r.stdout, `${source}: ${r.stderr}`).toContain(HEADER);

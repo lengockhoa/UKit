@@ -233,6 +233,7 @@ For each task that reported back:
 2. Land with ONE simple command, literal paths:
    `node .claude/ukit/index/land-worktree.mjs --scope docs/AI_HANDOFF/benchmark/TASK-xxx-scope.json --receipt docs/AI_HANDOFF/benchmark/TASK-xxx-landing.json`
    — exit 0 → landed; exit 2 → refused (untouched); exit 1 → apply/receipt failure. Landing is self-fencing: it reads the destination claims store under the claims lock held through apply+receipt, and exits 2 `worker-not-terminated` while any delegated worker claim for the task remains (handback must release it; lease expiry does not), or `claims-unreadable`/`claims-busy` (fail closed). Never fabricate a claim or receipt to pass.
+   `leftOut` in the JSON names git-ignored files that did NOT land and exist only in the source worktree: carry each one over or report it; cleanup keeps the worktree while any of them is still there.
 3. After each exit-0 landing, checkpoint-commit the landed paths (receipt stays outside
    the target set) BEFORE landing the next task: the helper refuses a destination with
    tracked modifications (destination-dirty), so uncommitted landed work would block every

@@ -63,6 +63,15 @@ describe('runInstall', () => {
     provisionSupportDir.mockResolvedValue({ status: 'created', dir: '/home/u/Documents/UKit Support' });
   });
 
+  it('says which hooks it left alone because they are not shell scripts', async () => {
+    installIndexRefreshHooks.mockResolvedValueOnce({ installed: 2, unchanged: 0, skipped: 1 });
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await runInstall({ packageRoot: '/pkg', projectRoot: '/proj', packageVersion: '1.4.0', argv: [] });
+
+    expect(log.mock.calls.flat().join('\n')).toContain('skipped=1: an existing hook is not a shell script');
+    log.mockRestore();
+  });
+
   it('builds index cache and installs auto-refresh hooks after install', async () => {
     await runInstall({
       packageRoot: '/pkg',

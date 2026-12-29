@@ -1,5 +1,7 @@
 // route.mjs — picks one primary design approach + bounded supporting modules, with an explicit precedence ladder.
 // Module ids map to .claude/skills/uiux/references/<id>.md.
+import fs from 'node:fs';
+
 export const PRECEDENCE = [
   '1. owner requirements + safety/authorization',
   '2. product requirements/workflows',
@@ -29,7 +31,6 @@ const SYSTEM_TASK = /\b(design[- ]system|tokens?|theme|theming|migrat\w*|rebrand
 const COLOR_RE = /\b(colou?rs?|palette|theme|theming|dark[- ]?mode|contrast|brand)\b|màu|giao diện tối/i;
 const VISUAL_DIR_RE = /\b(visual direction|art direction|brand\w*|palette|colou?r scheme|theme|look and feel|aesthetic|mood ?board|style guide)\b/i;
 const NEW_SCREEN_RE = /\b(new|add|create|build)\b[^.]{0,40}\b(page|screen|dashboard|workspace)\b/i;
-const FRESH_DAYS = 180;
 // Public vocabulary only: seeds never carry words from the prompt, project names, paths or URLs.
 const SEED_FRAMEWORKS = new Set(['react', 'next', 'vue', 'nuxt', 'svelte', 'angular', 'astro']);
 const SEED_LIBS = new Set(['shadcn', 'radix', 'headlessui', 'reka-ui', 'react-aria', 'ark-ui', 'nuxt-ui', 'bootstrap', 'antd', 'mui', 'chakra', 'mantine', 'tailwind', 'primevue', 'element-plus']);
@@ -147,7 +148,8 @@ export function routeDesign(detection = {}, context = {}) {
 
   const hints = [];
   const fw = c.framework;
-  if (fw === 'vue' || fw === 'nuxt') hints.push('.claude/skills/frontend-vue/SKILL.md');
+  // only the frontend pack installs frontend-vue; a Vue app in a workspace member may not have it
+  if ((fw === 'vue' || fw === 'nuxt') && fs.existsSync(new URL('../../skills/frontend-vue/SKILL.md', import.meta.url))) hints.push('.claude/skills/frontend-vue/SKILL.md');
   if (c.hasComponentsJson || has(libs, 'shadcn')) hints.push('shadcn present — follow its registry conventions, never run npx shadcn@latest automatically');
   if (libs.length) hints.push(`use existing component library: ${libs.join(', ')}`);
 

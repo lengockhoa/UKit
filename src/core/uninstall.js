@@ -6,6 +6,7 @@ import { loadManifest } from '../manifest/loadManifest.js';
 import {
   cleanupEmptyParents,
   copyFileRawExclusive,
+  linkedFileInProject,
   removeFileOrLinkOnly,
   removeLinkOrDir,
   removeLinkOnly,
@@ -13,9 +14,11 @@ import {
   writeFileAtomic,
 } from './fileOps.js';
 import { readInstallMetadata } from './metadata.js';
+import { describeInterruption, readJournal } from './installJournal.js';
 import { OWNER_BACKUP_SUFFIX } from './applyPlan.js';
 import { cleanupOmpProjectConfig } from './ompProjectConfig.js';
-import { ownerSettingsRemainder } from './diffPlan.js';
+import { ukitSettingsLeft } from './ompOwnerText.js';
+import { ownerSettingsRemainder, settingsFormatOf } from './diffPlan.js';
 import { GATEWAY_RESILIENCE_ENV_DEFAULTS } from './gatewayResilienceEnv.js';
 import { removeGitignoreBlock } from './ensureGitignore.js';
 import { getIndexDir } from '../index/paths.js';
@@ -429,6 +432,29 @@ async function classifyLegacyFallbackPaths(filePaths, dirPaths) {
   return regularPaths;
 }
 
+// Read-only, symlinks followed: '' for anything that is not a readable file.
+async function readOwnerText(file) {
+  const stats = await fs.stat(file).catch(() => null);
+  return stats?.isFile() ? fs.readFile(file, 'utf8').catch(() => '') : '';
+}
+
+// Broad entries of the settings.local.json seed. The file is the owner's and stays, so say what it still grants.
+const BROAD_SEED_ALLOWS = ['Bash(bash:*)', 'Bash(curl:*)', 'Bash(python3:*)'];
+
+async function warnBroadLocalAllows(file) {
+  let found = [];
+  try {
+    const { permissions } = JSON.parse((await readOwnerText(file)).replace(/^\uFEFF/, ''));
+    const held = [permissions.deny, permissions.ask].flat();
+    found = BROAD_SEED_ALLOWS.filter((entry) => permissions.allow.includes(entry) && !held.includes(entry));
+  } catch {
+    return;
+  }
+  if (found.length > 0) {
+    console.warn(`[UKit] .claude/settings.local.json stays and still allows commands such as ${found.join(', ')} without asking. Review or remove it by hand.`);
+  }
+}
+
 export async function uninstallUkit({ projectRoot, dryRun = false }) {
   const installMetaPath = path.join(projectRoot, '.claude', 'ukit', '.ukit', 'install.json');
 
@@ -443,7 +469,9 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
   // alone still maps to null → wasInstalled:false.
   const installData = await readInstallMetadata(installMetaPath);
   if (!installData || installData.tool !== 'ukit') {
-    return { removed: 0, attempted: 0, wasInstalled: false };
+    // A first install stopped before its ledger was written leaves files that only its journal remembers.
+    const interrupted = describeInterruption(await readJournal(installMetaPath));
+    return { removed: 0, attempted: 0, wasInstalled: false, ...(interrupted ? { interrupted } : {}) };
   }
 
   // Build the deletion list. When install.json contains a 'files' manifest (written
@@ -571,7 +599,10 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
   const ompConfigAbs = path.join(projectRoot, '.omp', 'config.yml');
   let ompConfigRewrite = null;
   const ompIdx = regularPaths.findIndex((p) => p.abs === ompConfigAbs);
-  if (ompIdx !== -1) {
+  // Edited since the last install: UKit's part still comes out, unless the path is a link the owner made.
+  const ompEdited = preservedOwnerEdited.indexOf(ompConfigAbs);
+  const ompOwnerLink = ompEdited !== -1 && await fs.lstat(ompConfigAbs).then((st) => st.isSymbolicLink(), () => false);
+  if (ompIdx !== -1 || (ompEdited !== -1 && !ompOwnerLink)) {
     const currentText = await fs.readFile(ompConfigAbs, 'utf8').catch(() => null);
     if (currentText !== null) {
       let outcome;
@@ -583,29 +614,50 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
       if (outcome.warning) {
         console.warn(`[UKit] .omp/config.yml kept: ${outcome.warning}`);
       }
+      const left = outcome.text === null ? [] : ukitSettingsLeft(outcome.text, installData.ompConfigOwnership);
+      if (left.length > 0) {
+        console.warn(`[UKit] .omp/config.yml still holds UKit settings: ${left.join(', ')}. Remove them by hand.`);
+      }
       if (outcome.text !== null) {
-        regularPaths.splice(ompIdx, 1); // not deleted: rewritten (or kept) below
+        if (ompIdx !== -1) regularPaths.splice(ompIdx, 1); // not deleted: rewritten (or kept) below
         if (outcome.text !== currentText) ompConfigRewrite = outcome.text;
+      } else if (ompEdited !== -1) {
+        preservedOwnerEdited.splice(ompEdited, 1);
+        regularPaths.push({ abs: ompConfigAbs, recursive: false });
       }
     }
   }
+
+  const settingsLocalAbs = path.join(projectRoot, '.claude', 'settings.local.json');
+  if (!regularPaths.some((p) => p.abs === settingsLocalAbs)) await warnBroadLocalAllows(settingsLocalAbs);
 
   // .claude/settings.json is user-shared too: take out UKit's hooks and defaults, keep the owner's. An edit made after
   // the last install lands in preservedOwnerEdited; it gets the same treatment, or its hooks would call deleted scripts.
   const settingsAbs = path.join(projectRoot, '.claude', 'settings.json');
   let settingsRewrite = null;
+  let settingsTarget = settingsAbs;
   const settingsIdx = regularPaths.findIndex((p) => p.abs === settingsAbs);
   const settingsEdited = preservedOwnerEdited.indexOf(settingsAbs);
   if (settingsIdx !== -1 || settingsEdited !== -1) {
-    const isFile = await fs.lstat(settingsAbs).then((st) => st.isFile(), () => false);
-    const currentText = isFile ? await fs.readFile(settingsAbs, 'utf8').catch(() => null) : null;
+    // A symlinked settings file is the owner's arrangement: the link stays. Install wrote through it only inside the
+    // project, so only there is there anything to take out.
+    const linked = await linkedFileInProject(projectRoot, settingsAbs);
+    if (linked === null && settingsIdx !== -1) regularPaths.splice(settingsIdx, 1);
+    if (linked) settingsTarget = linked;
+    const isFile = linked !== null && await fs.stat(settingsTarget).then((st) => st.isFile(), () => false);
+    const currentText = isFile ? await fs.readFile(settingsTarget, 'utf8').catch(() => null) : null;
     const template = await fs.readFile(path.join(PACKAGE_ROOT, 'template_project', '.claude', 'settings.json'), 'utf8').catch(() => null);
     if (currentText !== null) {
       const text = ownerSettingsRemainder(currentText, template, {
         gatewayDefaults: GATEWAY_RESILIENCE_ENV_DEFAULTS,
         shippedDefaults: installData.settingsShippedDefaults ?? null,
+        format: installData.settingsFormat ?? settingsFormatOf(installData.settingsOriginal),
       });
-      if (text === null && settingsEdited !== -1) {
+      if (linked && text === null) {
+        // Nothing of the owner's is left in the target; the link and the file stay, emptied of UKit's part.
+        if (settingsIdx !== -1) regularPaths.splice(settingsIdx, 1);
+        settingsRewrite = '{}\n';
+      } else if (text === null && settingsEdited !== -1) {
         preservedOwnerEdited.splice(settingsEdited, 1);
         regularPaths.push({ abs: settingsAbs, recursive: false });
       } else if (text !== null) {
@@ -705,6 +757,8 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
   }
   if (settingsRewrite !== null && await hasSymlinkedParent(projectRoot, settingsAbs)) {
     console.warn('[UKit] Refusing to rewrite .claude/settings.json: a parent directory is a symlink.');
+  } else if (settingsRewrite !== null && settingsTarget !== settingsAbs) {
+    await writeFileAtomic(settingsTarget, settingsRewrite);
   } else if (settingsRewrite !== null) {
     await writeFileAtomic(settingsAbs, settingsRewrite);
   }

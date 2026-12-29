@@ -87,7 +87,7 @@ function safeReadJson(filePath) {
   const raw = safeReadFile(filePath);
   if (raw == null) return null;
   try {
-    return JSON.parse(raw);
+    return JSON.parse(raw.replace(/^\uFEFF/, ''));
   } catch {
     return null;
   }
@@ -301,7 +301,12 @@ function main() {
 
 const isMainModule = (() => {
   try {
-    return path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1] ?? '');
+    const invoked = process.argv[1] ?? '';
+    const self = path.resolve(fileURLToPath(import.meta.url));
+    if (self === path.resolve(invoked)) return true;
+    // `.codex/ukit` links to `.claude/ukit`: argv keeps the link, import.meta.url does not.
+    // The name test keeps a plain import from touching the file system.
+    return path.basename(invoked) === 'unic-gateway.mjs' && fs.realpathSync(invoked) === self;
   } catch {
     return false;
   }

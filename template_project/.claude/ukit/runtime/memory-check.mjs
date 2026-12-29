@@ -47,6 +47,41 @@ export function jaccard(aSet, bSet) {
   return inter / (aSet.size + bSet.size - inter);
 }
 
+// The tokenizer drops one-character words, so "room A" / "room B" or "floor 1" /
+// "floor 2" give the same token set although they state different facts. A lone
+// digit or capital letter names a thing: notes that differ in one are distinct.
+const LONE_ID_RE = /(?<![\p{L}\p{M}\p{N}._-])[A-Za-z0-9](?![\p{L}\p{M}\p{N}_-]|\.[\p{L}\p{N}])/gu;
+// Not names: a leading list marker, an "A" or "I" that opens a sentence, the zeros of "08".
+const plainNote = (text) => String(text ?? '').normalize('NFC')
+  .replace(/^\s*(?:[-*+•]\s+)?(?:\d+[.)]\s+)?/, '');
+function loneIds(text) {
+  const plain = plainNote(text)
+    .replace(/(^|[.!?]\s+)[AI](?=\s+\p{Ll})/gu, '$1')
+    .replace(/(?<![\p{L}\p{N}.,])0+(?=\d(?!\p{N}))/gu, '');
+  const found = plain.match(LONE_ID_RE) ?? [];
+  return { named: found.filter((c) => !/[a-z]/.test(c)), any: new Set(found.map((c) => c.toUpperCase())) };
+}
+// A capital in one note matches either case in the other ("room A" / "room a"); a lowercase
+// letter alone ("open a file") names nothing.
+const sameIds = (a, b) => a.named.every((c) => b.any.has(c)) && b.named.every((c) => a.any.has(c));
+
+// Nor does the token set carry what a note claims: "not", "before" and "after" are
+// stopwords, "1.05" and "C#" are cut apart, and one changed number barely moves the
+// score. Notes that differ in a number, a negation, an order word or "C#"/"C++" are distinct.
+const NEGATION_RE = /^(?:not|no|never|none|cannot|cant|dont|doesnt|didnt|isnt|arent|wont|shouldnt|mustnt|không|khong|chưa|chẳng|đừng|chớ|\p{L}+n['’]t)$/u;
+const ORDER_WORDS = new Set(['before', 'after', 'trước', 'sau']);
+function claims(text) {
+  const plain = plainNote(text).toLowerCase();
+  const numbers = (plain.match(/\d+(?:[.,]\d+)*/g) ?? []).map((n) => n.replace(/^0+(?=\d)/, ''));
+  const words = plain.match(/[\p{L}\p{M}'’]+/gu) ?? [];
+  return JSON.stringify([
+    [...new Set(numbers)].sort(),
+    words.filter((w) => NEGATION_RE.test(w)).length,
+    words.filter((w) => ORDER_WORDS.has(w)).sort(),
+    [...new Set(plain.match(/(?<![\p{L}\p{N}])[a-z]{1,3}(?:\+\+|#)(?![\p{L}\p{N}])/gu) ?? [])].sort(),
+  ]);
+}
+
 /**
  * findNearDuplicate(text, candidates, tokenize, threshold) -> { id, similarity } | null
  * candidates: [{ id, text }]. Notes under NEAR_DUP_MIN_TOKENS tokens are skipped
@@ -55,12 +90,14 @@ export function jaccard(aSet, bSet) {
 export function findNearDuplicate(text, candidates, tokenize, threshold = NEAR_DUP_JACCARD) {
   const a = new Set(tokenize(String(text ?? '')));
   if (a.size < NEAR_DUP_MIN_TOKENS) return null;
+  const ids = loneIds(text);
+  const said = claims(text);
   let best = null;
   for (const c of candidates) {
     const b = new Set(tokenize(String(c?.text ?? '')));
     if (b.size < NEAR_DUP_MIN_TOKENS) continue;
     const similarity = jaccard(a, b);
-    if (similarity >= threshold && (!best || similarity > best.similarity)) best = { id: c.id, similarity };
+    if (similarity >= threshold && (!best || similarity > best.similarity) && sameIds(ids, loneIds(c.text)) && said === claims(c.text)) best = { id: c.id, similarity };
   }
   return best;
 }

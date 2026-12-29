@@ -115,7 +115,8 @@ export function classifyConfirmationReply(text) {
   const tokens = norm(raw).replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
   if (!tokens.length || tokens.length > 8) return null;
   if (tokens.some((t) => STOP_TOKENS.has(t))) return null;
-  let rest = ` ${tokens.join(' ')} `;
+  // "Dạ không" / "dạ thôi": before a refusal, "dạ" is politeness, not a yes.
+  let rest = ` ${(tokens[0] === 'da' && (NO_CORE.has(tokens[1]) || tokens[1] === 'bo') ? tokens.slice(1) : tokens).join(' ')} `;
   let yes = false; let no = false;
   for (const ph of NO_PHRASES) if (rest.includes(` ${ph} `)) { no = true; rest = rest.split(` ${ph} `).join(' '); }
   for (const ph of YES_PHRASES) if (rest.includes(` ${ph} `)) { yes = true; rest = rest.split(` ${ph} `).join(' '); }

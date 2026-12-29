@@ -345,7 +345,7 @@ defineScenario('S01', async () => {
   // wired targets
   const settings = readJson(path.join(p, '.claude/settings.json'));
   const targets = new Set();
-  for (const groups of Object.values(settings?.hooks || {})) for (const g of groups) for (const h of g.hooks) for (const m of h.command.matchAll(/\$CLAUDE_PROJECT_DIR\/([^"\s]+)/g)) targets.add(m[1]);
+  for (const groups of Object.values(settings?.hooks || {})) for (const g of groups) for (const h of g.hooks) for (const m of h.command.matchAll(/\$\{?CLAUDE_PROJECT_DIR\}?\/([^"\s:;]+)/g)) targets.add(m[1]);
   const missing = [...targets].filter((t) => !exists(path.join(p, t)));
   const bridge = fs.readFileSync(path.join(p, '.omp/hooks/pre/ukit-bridge.js'), 'utf8');
   const imports = [...bridge.matchAll(/from '(\.[^']+)'/g)].map((m) => m[1]);

@@ -15,10 +15,15 @@ export async function pathExists(targetPath) {
   }
 }
 
+// Host JSON (settings.json and friends) edited on Windows may start with a BOM; it is still readable.
+export function parseHostJson(text) {
+  return JSON.parse(String(text).replace(/^\uFEFF/, ''));
+}
+
 export async function readJsonIfExists(filePath) {
   try {
     const raw = await fs.readFile(filePath, 'utf8');
-    return JSON.parse(raw.replace(/^\uFEFF/, ''));
+    return parseHostJson(raw);
   } catch (error) {
     if (error?.code === 'ENOENT') {
       return null;
@@ -187,7 +192,7 @@ export async function ensureDir(dirPath) {
   await fs.mkdir(dirPath, { recursive: true });
 }
 
-export async function writeFileAtomic(filePath, content, { fsync = false } = {}) {
+export async function writeFileAtomic(filePath, content, { fsync = false, mode = null } = {}) {
   const dir = path.dirname(filePath);
   await ensureDir(dir);
 
@@ -207,12 +212,13 @@ export async function writeFileAtomic(filePath, content, { fsync = false } = {})
     // transient-open EAGAIN observed on external APFS volumes under metadata
     // churn. Non-transient codes (EXDEV, EISDIR) throw immediately, unchanged.
     if (Buffer.isBuffer(content)) {
-      await withTransientFsRetry(() => fs.writeFile(tempPath, content));
+      await withTransientFsRetry(() => fs.writeFile(tempPath, content, mode === null ? undefined : { mode }));
     } else {
-      await withTransientFsRetry(() => fs.writeFile(tempPath, content, 'utf8'));
+      await withTransientFsRetry(() => fs.writeFile(tempPath, content, { encoding: 'utf8', ...(mode === null ? {} : { mode }) }));
     }
-    if (existingMode !== null) {
-      await fs.chmod(tempPath, existingMode).catch(() => {});
+    const keep = mode ?? existingMode;
+    if (keep !== null) {
+      await fs.chmod(tempPath, keep).catch(() => {});
     }
     if (fsync) {
       // Best-effort durability: flush the tmp file to stable storage before
@@ -291,7 +297,13 @@ export async function copyFileSafe(fromPath, toPath) {
  */
 export async function writeFileExclusive(filePath, content) {
   await ensureDir(path.dirname(filePath));
-  await fs.writeFile(filePath, content, { flag: 'wx' });
+  try {
+    await fs.writeFile(filePath, content, { flag: 'wx' });
+  } catch (error) {
+    // A full disk leaves half a file behind, and the next run would keep it as the owner's.
+    if (['ENOSPC', 'EDQUOT', 'EFBIG', 'EIO'].includes(error?.code)) await fs.rm(filePath, { force: true }).catch(() => {});
+    throw error;
+  }
 }
 
 /**
@@ -305,6 +317,39 @@ export async function writeFileExclusive(filePath, content) {
 export async function copyFileRawExclusive(fromPath, toPath) {
   await ensureDir(path.dirname(toPath));
   await fs.copyFile(fromPath, toPath, fs.constants.COPYFILE_EXCL);
+}
+
+/** Permission bits of a file, or null when it cannot be read. A copy of a file is written with them. */
+export async function fileMode(filePath) {
+  try {
+    return (await fs.stat(filePath)).mode & 0o777;
+  } catch {
+    return null;
+  }
+}
+
+/** Narrow a copy to its source's permission bits; never widens it. Best effort. */
+export async function tightenMode(copyPath, sourcePath) {
+  const [copy, source] = await Promise.all([fileMode(copyPath), fileMode(sourcePath)]);
+  if (copy === null || source === null) return;
+  const next = copy & (source | 0o400);
+  if (next !== copy) await fs.chmod(copyPath, next).catch(() => {});
+}
+
+/**
+ * For a symlinked file: the file it leads to when that exists inside the project, otherwise null (it leaves the
+ * project or leads nowhere, so it is not ours to write). undefined when the path is not a link.
+ */
+export async function linkedFileInProject(projectRoot, filePath) {
+  const stat = await fs.lstat(filePath).catch(() => null);
+  if (!stat?.isSymbolicLink()) return undefined;
+  try {
+    const real = await fs.realpath(filePath);
+    const relative = path.relative(await fs.realpath(projectRoot), real);
+    return relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative) ? null : real;
+  } catch {
+    return null;
+  }
 }
 
 export async function writeJson(filePath, data, opts) {
@@ -336,7 +381,7 @@ const LOCK_MAX_WAIT_MS = 5_000;
  * @returns {Promise<*|undefined>} whatever fn resolves with, or undefined when the
  *   lock wait expired and the mutation was skipped (journaled)
  */
-export async function withFileLock(filePath, fn, { staleMs = LOCK_STALE_MS, maxWaitMs = LOCK_MAX_WAIT_MS } = {}) {
+export async function withFileLock(filePath, fn, { staleMs = LOCK_STALE_MS, maxWaitMs = LOCK_MAX_WAIT_MS, onDrop } = {}) {
   const outcome = await withAsyncLock(filePath, { deadlineMs: maxWaitMs, staleMs }, fn);
   if (outcome?.ok === true) return outcome.value;
   // Fail closed: the mutation is dropped, never run unlocked. The drop is
@@ -346,6 +391,7 @@ export async function withFileLock(filePath, fn, { staleMs = LOCK_STALE_MS, maxW
     reason: 'lock-wait-expired',
     waitedMs: outcome?.waitedMs ?? maxWaitMs,
   });
+  onDrop?.(outcome);
   return undefined;
 }
 

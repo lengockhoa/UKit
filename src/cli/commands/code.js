@@ -1,3 +1,5 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { compileContext } from '../../core/codeintel/compiler.js';
 import { packetToText, validatePacket } from '../../core/codeintel/packet.js';
 import { IndexFileSyntaxProvider } from '../../core/codeintel/providers.js';
@@ -118,6 +120,11 @@ export async function runCode({ projectRoot, argv = [] }) {
     const filePath = args[0];
     if (!filePath) {
       console.error('[UKit] Missing file path. Usage: ukit code peek <path> [--lines a-b] [--json]');
+      process.exitCode = 1;
+      return;
+    }
+    if (!(await fs.stat(path.resolve(projectRoot, filePath)).then((s) => s.isFile(), () => false))) {
+      console.error(`[UKit] Not a file: ${filePath}`);
       process.exitCode = 1;
       return;
     }

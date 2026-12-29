@@ -19,7 +19,14 @@ afterEach(async () => {
   process.exitCode = undefined;
 });
 
+// `code peek` refuses a path that is not a file on disk, so an indexed file has to exist too.
+async function writeSource(rootDir, rel) {
+  await fs.mkdir(path.dirname(path.join(rootDir, rel)), { recursive: true });
+  await fs.writeFile(path.join(rootDir, rel), 'export {};\n');
+}
+
 async function seedIndex(rootDir) {
+  await writeSource(rootDir, 'src/cli/index.js');
   const indexDir = path.join(rootDir, '.cache', 'index');
   await fs.mkdir(indexDir, { recursive: true });
   await fs.writeFile(
@@ -365,6 +372,7 @@ describe('runCode --flag=value parsing (TASK-C92-013)', () => {
     );
     const log = captureLog();
     try {
+      await writeSource(tmpDir, 'src/a=b.js');
       await runCode({ projectRoot: tmpDir, argv: ['peek', 'src/a=b.js'] });
       const out = log.output();
       expect(out).toContain('task_type: peek');

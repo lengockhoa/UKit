@@ -27,7 +27,7 @@ const BRIDGE_INSTALLED = path.join(ROOT, '.omp/hooks/pre/ukit-bridge.js');
 // step (FR-001). Suffix-less args are still captured so the guard can flag them.
 // Scoped to `hooks/` paths so the runner arg itself (`hook-chain-runner.mjs`,
 // which legitimately carries no :N) is never mistaken for a chain step.
-const SCRIPT_ARG_RE = /"([^"]*hooks\/[^"]*\.(?:sh|mjs))"(?::(\d+))?/g;
+const SCRIPT_ARG_RE = /"([^"]*hooks\/[^"]*\.(?:sh|mjs))(?::(\d+))?"/g;
 
 function chainArgsFor(command) {
   const args = [];

@@ -57,9 +57,8 @@ Based on feedback:
 ### Step 5: Complete Development
 
 After all tasks complete and verified:
-- Announce: "I'm using the finishing-a-development-branch skill to complete this work."
-- **REQUIRED SUB-SKILL:** Use superpowers:finishing-a-development-branch
-- Follow that skill to verify tests, present options, execute choice
+- **REQUIRED SUB-SKILL:** Use `verification-before-completion`
+- Report the branch and its test result, offer the options (merge, open a PR, keep the branch), and do only what your partner chooses
 
 ## Blocker Classifier
 

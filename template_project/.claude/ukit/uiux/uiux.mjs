@@ -66,6 +66,11 @@ export async function stopped(root, flags = {}, env = process.env) {
 }
 
 const csv = (v) => (typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : []);
+// Printed commands are copied into a shell: quote what a shell would split or expand ($, backticks and ! need single quotes).
+const shellArg = (s) => {
+  if (!/[\s"'`$&|;<>()*?[\]{}!#]|^[~=]/.test(s)) return s;
+  return /["$`!]/.test(s) ? `'${s.replace(/'/g, `'\\''`)}'` : `"${s}"`;
+};
 const readText = (root, f) => { try { return fs.readFileSync(path.resolve(root, f), 'utf8'); } catch { return null; } };
 const readJsonFile = (root, f) => { try { return JSON.parse(fs.readFileSync(path.resolve(root, f), 'utf8')); } catch (e) { return { __error: String(e.message).slice(0, 120) }; } };
 
@@ -109,6 +114,7 @@ export async function main(argv, { cwd = process.cwd(), env = process.env, stdou
         const ctx = discoverDesignContext(root, {}); const r = scanDebt(root, ctx, { files: csv(flags.files), baseline: typeof flags.baseline === 'string' ? flags.baseline : null });
         const by = new Map(); for (const f of r.findings) (by.get(f.rule) ?? by.set(f.rule, []).get(f.rule)).push(f);
         const lines = [`UI debt: ${r.total} finding(s) in ${r.scanned} file(s)${r.truncated ? ' (scan truncated at 400 files)' : ''} | css ${r.cssBytes} B${r.bundle ? ` | bundle css ${r.bundle.css} B, js ${r.bundle.js} B` : ''}`];
+        if (r.notChecked) lines.push(`Not checked (missing, too large or not a UI source file): ${r.notChecked.join(', ')}`);
         for (const [rule, fl] of by) { lines.push(`${rule} (${fl.length}) — ${fl[0].interpret.split('. ')[0]}`); for (const f of fl.slice(0, 3)) lines.push(`  ${f.file}:${f.line} ${f.detail}`); }
         if (r.delta) lines.push(`Delta vs ${r.baseline.name}: ${Object.entries(r.delta.rules).filter(([, v]) => v).map(([k, v]) => `${k} ${v > 0 ? '+' : ''}${v}`).join(', ') || 'no rule change'} | css ${r.delta.cssBytes >= 0 ? '+' : ''}${r.delta.cssBytes} B`);
         else if (r.baseline) lines.push(`Baseline ${r.baseline.name} saved.`);
@@ -136,7 +142,7 @@ export async function main(argv, { cwd = process.cwd(), env = process.env, stdou
           for (const c of r.conflicts) lines.push(`Conflict [${c.topic}]: ${c.resolution}`);
           for (const h of r.hints) lines.push(`Hint: ${h}`);
           if (context.componentDirs.length) { let n = 0; try { n = buildInventory(root, context, {}).indexed; } catch { /* optional */ } lines.push(`Reuse: run \`uiux.mjs inventory --query <thing>\` before creating any component (${n} components indexed)`); }
-          lines.push(`Before done: \`uiux.mjs debt --files ${csv(flags.files).join(',') || '<touched>'}\``);
+          lines.push(`Before done: \`uiux.mjs debt --files ${csv(flags.files).length ? shellArg(csv(flags.files).join(',')) : '<touched>'}\``);
           lines.push(`Design memory: ${memState}`, `Precedence: ${r.precedence.join(' > ')}`);
         }
         out(res, lines.join('\n')); return 0;

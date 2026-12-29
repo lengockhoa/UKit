@@ -40,8 +40,8 @@ describe('facts about lanes, characterization, limits and hosts on an installed 
   });
   it('V5-05:070 each host integration has a named dependency: with it missing the product says which one and how to get it back', () => {
     const h = D.hosts; expect([h.whole.exit, h.whole.failed]).toEqual([0, []]);
-    expect([h.claude.exit, h.claude.failed]).toEqual([1, ['Claude settings SessionStart order (project-important.sh first)']]);
-    expect([h.omp.exit, h.omp.failed]).toEqual([1, ['omp bridge session_start order (project-important.sh first)', 'safety guard enabled']]);
+    expect([h.claude.exit, h.claude.failed]).toEqual([1, ['Claude settings SessionStart order (project-important first)']]);
+    expect([h.omp.exit, h.omp.failed]).toEqual([1, ['omp bridge session_start order (project-important first)', 'safety guard enabled']]);
     expect([h.codex.exit, h.codex.failed]).toEqual([1, ['Codex fallback present (AGENTS.md owner-instructions section)']]);
     for (const k of ['claude', 'omp', 'codex', 'shared']) expect(h[k].remedy, k).toBe(true);
     // Codex: what it can never enforce, and what its advisor needs first

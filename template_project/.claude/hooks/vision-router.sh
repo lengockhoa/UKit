@@ -156,7 +156,21 @@ async function readTextSafe(filePath) {
 
   // URL images are checked first and stripped out so the local-path regex never
   // re-matches the tail of a URL (case c is a hint-only lane — no download here).
-  const URL_IMAGE_RE = /https?:\/\/\S+\.(?:png|jpe?g|gif|webp)\b/gi;
+  // Matched one whitespace-free token at a time, from its first scheme: a
+  // global `https?://\S+.ext` retried from every scheme inside one long token
+  // and ran past the hook deadline on a large paste.
+  const URL_IMAGE_RE = /^https?:\/\/\S+\.(?:png|jpe?g|gif|webp)\b/i;
+  function takeImageUrls(text) {
+    const urls = [];
+    const rest = text.replace(/\S+/g, (token) => {
+      const at = token.search(/https?:\/\//i);
+      const match = at < 0 ? null : URL_IMAGE_RE.exec(token.slice(at));
+      if (!match) return token;
+      urls.push(match[0]);
+      return `${token.slice(0, at)} ${token.slice(at + match[0].length)}`;
+    });
+    return { urls, rest };
+  }
   // Local path regex deliberately tolerates a trailing run of punctuation /
   // brackets / quotes after the extension. A bare \b would stop at the first
   // closing quote and drop `'.` from `'/tmp/x.png'.`, leaving an unpairable
@@ -170,7 +184,7 @@ async function readTextSafe(filePath) {
   // then trips the unresolved-path advisory on every prompt of every
   // installed project). The lookahead keeps the trailing-punctuation
   // tolerance unchanged for real paths.
-  const LOCAL_PATH_RE = /\S+\.(?:png|jpe?g|gif|webp|bmp)(?![A-Za-z0-9])[()\[\]{}.,;:!?'"`]*/gi;
+  const LOCAL_PATH_RE = /(?<!\S)\S+\.(?:png|jpe?g|gif|webp|bmp)(?![A-Za-z0-9])[()\[\]{}.,;:!?'"`]*/gi;
 
   // Mirror of extract-image.mjs's stripPathNoise() — the regex above greedily
   // captures trailing punctuation/quotes an LLM sometimes leaves on a named
@@ -183,11 +197,16 @@ async function readTextSafe(filePath) {
     const value = String(raw ?? '').trim();
     if (!value) return value;
     const pairs = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'" };
-    const trailingSoftPunctRe = /[.,;:]+$/;
-    const trailingAnyPunctRe = /[.,;:)\]}"']+$/;
+    // Walked from the end: an `[...]+$` regex is quadratic on a long
+    // punctuation run that another character follows.
+    const trimEndOf = (text, set) => {
+      let end = text.length;
+      while (end > 0 && set.includes(text[end - 1])) end -= 1;
+      return text.slice(0, end);
+    };
     const candidates = [];
     candidates.push(value);
-    const noSoft = value.replace(trailingSoftPunctRe, '');
+    const noSoft = trimEndOf(value, '.,;:');
     if (noSoft !== value) candidates.push(noSoft);
     if (value.length >= 2) {
       const o = value[0];
@@ -199,7 +218,7 @@ async function readTextSafe(filePath) {
       const c = value[value.length - 1];
       if (pairs[o] === c) {
         const inner = value.slice(1, -1);
-        const innerTrim = inner.replace(trailingAnyPunctRe, '');
+        const innerTrim = trimEndOf(inner, '.,;:)]}"\'');
         if (innerTrim !== inner) candidates.push(innerTrim);
         if (innerTrim !== value.slice(1, -1)) candidates.push(innerTrim);
       }
@@ -271,8 +290,7 @@ async function readTextSafe(filePath) {
     });
   }
 
-  const urlMatches = promptText.match(URL_IMAGE_RE) || [];
-  const textWithoutUrls = promptText.replace(URL_IMAGE_RE, ' ');
+  const { urls: urlMatches, rest: textWithoutUrls } = takeImageUrls(promptText);
   const localMatches = textWithoutUrls.match(LOCAL_PATH_RE) || [];
 
   // Shell out to the single owner of image detection + marker writing. Runs on every

@@ -155,7 +155,6 @@ function makeDisabledRecorder() {
 // --- module state ------------------------------------------------------------
 
 const recorders = new Map(); // projectRoot → recorder
-const DISABLED_KEY = Symbol('disabled');
 let disabledRecorder = null;
 let lastProjectRoot = null;
 

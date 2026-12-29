@@ -10,7 +10,7 @@ import { spawn as nodeSpawn, execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { scanText } from './sensitive-value-scanner.mjs';
 import { URL_CRED_RE, redactBearer } from './mission/redact.mjs';
-import { sessionScope, userGoalSection, projectRules, runAdvise, renderAdvice, cancelAdvisor, semanticTokens, jaccard, STAGES, readAdvisorState, advisorSummary, appendStderr, failureText, sensitivePath } from './sol-advisor.mjs';
+import { sessionScope, userGoalSection, projectRules, runAdvise, renderAdvice, cancelAdvisor, semanticTokens, jaccard, STAGES, readAdvisorState, advisorSummary, appendStderr, failureText, sensitivePath, diffHasSecret, patchHeadersAllowed, PLAIN_PATCH } from './sol-advisor.mjs';
 
 const SCHEMA = 'ukit-sol-review/1';
 const HINT = 'Trong lúc đó task vẫn chạy tiếp theo default của UKit.';
@@ -181,7 +181,7 @@ function readCodexAlias(alias, effort, env) {
   const cat = toml.match(/^\s*model_catalog_json\s*=\s*["']([^"']+)["']/m);
   if (cat) {
     try {
-      const raw = JSON.parse(fs.readFileSync(path.resolve(home, cat[1].replace(/^~(?=\/|$)/, os.homedir())), 'utf8'));
+      const raw = JSON.parse(fs.readFileSync(path.resolve(home, cat[1].replace(/^~(?=\/|$)/, os.homedir())), 'utf8').replace(/^\uFEFF/, ''));
       const list = Array.isArray(raw) ? raw : (raw.models || []);
       const entry = list.find((m) => m && (m.slug === alias || m.id === alias || m.name === alias));
       if (entry) {
@@ -224,7 +224,7 @@ export function runAsync(cmd, args, { env = process.env, input = null, timeoutMs
 }
 
 // Step budgets keep the whole preflight (28s worst case) inside the gate's 30s chain-step deadline
-// (settings.json `sol-review-gate.mjs":30`; outer UserPromptExpansion timeout 60). A live probe takes ~7s.
+// (settings.json `sol-review-gate.mjs:30"`; outer UserPromptExpansion timeout 60). A live probe takes ~7s.
 export const PREFLIGHT_TIMEOUTS = Object.freeze({ version: 3000, help: 3000, login: 5000, probe: 17000 });
 
 export async function preflight({ projectRoot, payload = {}, env = process.env, spawn = runAsync, probe = true, timeouts = PREFLIGHT_TIMEOUTS } = {}) {
@@ -544,7 +544,7 @@ export function attachTask(projectRoot, { sessionId, fromTaskId, toTaskId }) {
     if (!from || from.cancelled || s.activeTaskId !== fromTaskId) return NOWRITE;
     const since = Date.parse(from.activatedAt || '') || 0;
     if (ownerStopSince(projectRoot, sessionId, since)) return NOWRITE;
-    if ((from.jobs || []).some((j) => j.status === 'running' && (!j.pid || pidAlive(j.pid)))) return NOWRITE;
+    if ((from.jobs || []).some((j) => jobLive(projectRoot, j))) return NOWRITE;
     const existing = s.tasks[toTaskId];
     const other = existing && !existing.cancelled ? existing : null;
     const base = other && reviewRichness(other) > reviewRichness(from) ? other : from;
@@ -573,7 +573,7 @@ export async function adoptOpenTask(projectRoot, { sessionId, prompt }) {
     .map(([sid]) => { const s = readSolState(projectRoot, sid); return { sid, id: s?.activeTaskId, t: s?.tasks?.[s.activeTaskId] }; })
     .filter((x) => x.t).sort((a, b) => String(b.t.adoptedAt || b.t.activatedAt).localeCompare(String(a.t.adoptedAt || a.t.activatedAt)))[0];
   if (!left || !isSolTaskOpen(left.t) || ownerStopSince(projectRoot, left.sid, Date.parse(left.t.activatedAt || '') || 0)) return null;
-  if ((left.t.jobs || []).some((j) => j.status === 'running' && (!j.pid || pidAlive(j.pid)))) return null;
+  if ((left.t.jobs || []).some((j) => jobLive(projectRoot, j))) return null;
   const { carriedFrom: _c, claimSeq: _q, ...rest } = left.t;
   const task = { ...rest, goals: taskGoals(left.t), adoptedFrom: { sessionId: left.sid, taskId: left.id }, adoptedAt: new Date().toISOString() };
   return mutate(projectRoot, sessionId, (s) => {
@@ -658,6 +658,14 @@ export function activeFor(projectRoot, sessionId, taskInstanceId) {
   return t && !t.cancelled ? t : null;
 }
 
+// A review job cannot outlive its timeout: a "running" record older than that was left by a killed host process, and
+// its pid may by now belong to another program. Such a job blocks nothing and is never signalled.
+function jobLive(projectRoot, j, now = Date.now()) {
+  if (j.status !== 'running') return false;
+  if (now - Date.parse(j.startedAt) >= (j.timeoutMs || readSolReviewConfig(projectRoot).timeoutMs) + 60000) return false; // its own limit: the config may have changed since
+  return !j.pid || pidAlive(j.pid);
+}
+
 function pidAlive(pid) {
   if (!(pid > 0)) return false; // 0 and negatives address process groups, and a caller may signal what it finds alive
   try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; }
@@ -707,7 +715,7 @@ export function solObligations(projectRoot, sessionId, taskInstanceId, { fingerp
   if (!(t.final && t.final.verdict === 'ĐẠT' && fingerprint && t.final.fingerprint === fingerprint)) {
     if (t.final?.reviewerUnavailable) degraded.push({ phase: 'final', reason: t.final.reviewerUnavailable.reason }); else missing.push('sol-review-final-approval');
   }
-  const live = (t.jobs || []).find((j) => j.status === 'running' && j.pid && pidAlive(j.pid));
+  const live = (t.jobs || []).find((j) => j.pid && jobLive(projectRoot, j));
   const decisionPending = []; const counterPending = [];
   for (const ph of ['plan', 'final']) {
     const l = t.review?.[ph]; if (!l) continue;
@@ -779,10 +787,7 @@ function untracked(cwd) {
 // Second check on the patch itself: every `diff --git a/X b/Y` header must name a path
 // the sensitive filter allows, so a file the listing never saw can't slip through.
 export function patchPathsAllowed(patch, sens) {
-  for (const m of String(patch ?? '').matchAll(/^diff --git a\/(.+?) b\/(.+)$/gm)) {
-    if (sens(m[1]) || sens(m[2])) return false;
-  }
-  return true;
+  return patchHeadersAllowed(patch, sens);
 }
 export function diffIfListingStable(diff, before, after, skipped) {
   if (before === after) return diff;
@@ -823,7 +828,7 @@ function buildBundle({ projectRoot, phase, planText, approvedPlan, goalText = ''
       if (ps.some((f) => f && sens(f))) for (const f of ps) if (f && !trackedSensitive.includes(f)) trackedSensitive.push(f);
     }
     skipped.push(...trackedSensitive);
-    const diffArgs = ['-c', 'diff.relative=false', 'diff', base, '--no-ext-diff', '--no-renames', '--', '.', ':(exclude).ukit', ':(exclude).claude/ukit', ...trackedSensitive.map((f) => `:(top,exclude,literal)${f}`)];
+    const diffArgs = ['-c', 'diff.relative=false', 'diff', base, ...PLAIN_PATCH, '--no-ext-diff', '--no-renames', '--', '.', ':(exclude).ukit', ':(exclude).claude/ukit', ...trackedSensitive.map((f) => `:(top,exclude,literal)${f}`)];
     if (!names.ok) diff = '[diff omitted: could not list changed files]';
     else {
       const patch = gitOk(projectRoot, diffArgs);
@@ -836,7 +841,7 @@ function buildBundle({ projectRoot, phase, planText, approvedPlan, goalText = ''
         diff = diffIfListingStable(diff, names.out, again.ok ? again.out : null, skipped);
       }
     }
-    if (names.ok && scanText(diff).hasSecret) { diff = '[diff omitted: sensitive content detected]'; skipped.push('(git diff)'); }
+    if (names.ok && diffHasSecret(diff)) { diff = '[diff omitted: sensitive content detected]'; skipped.push('(git diff)'); }
   }
   parts.push(`# DIFF vs HEAD\n${diff || '(none)'}\n`);
   if (phase === 'final') {
@@ -1174,7 +1179,7 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
     const t = s.tasks[taskId];
     if (!t || t.cancelled) { early = { status: 'cancelled' }; return NOWRITE; }
     if (s.activeTaskId !== taskId) { early = { status: 'failed', reason: 'no-active-task' }; return NOWRITE; }
-    const busy = (t.jobs || []).find((j) => j.phase === phase && j.status === 'running' && (j.pid ? pidAlive(j.pid) : now() - Date.parse(j.startedAt) < cfg.timeoutMs + 60000));
+    const busy = (t.jobs || []).find((j) => j.phase === phase && jobLive(projectRoot, j, now()));
     if (busy) { early = { status: 'busy', job: busy.id }; return NOWRITE; }
     const ph = ensureLedger(t, phase);
     // The next call after a plan review is usually `final`: a decision on a finding of the other phase is recorded there.
@@ -1240,7 +1245,7 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
       t.final = { ...(t.final || {}), attempt: (t.final?.attempt || 0) + 1, fingerprint: null, verdict: null, grounds: [], findings: [], at: null };
       attempt = t.final.attempt;
     }
-    t.jobs.push({ id: jobId, phase, attempt, pid: null, startedAt: new Date(now()).toISOString(), status: 'running', reason: null, ...(scopeRef ? { scopeRef } : {}) });
+    t.jobs.push({ id: jobId, phase, attempt, pid: null, startedAt: new Date(now()).toISOString(), status: 'running', reason: null, timeoutMs: readSolReviewConfig(projectRoot).timeoutMs, ...(scopeRef ? { scopeRef } : {}) });
   });
   if (early) return early;
   const setJob = (patch) => mutate(projectRoot, sessionId, (s) => {
@@ -1374,7 +1379,7 @@ export function cancelSession(projectRoot, sessionId, reason = 'cancelled') {
       t.cancelled = true; t.cancelReason = reason;
       for (const j of t.jobs || []) {
         if (j.status === 'running') {
-          if (j.pid && pidAlive(j.pid)) { try { process.kill(j.pid, 'SIGTERM'); } catch { /* gone */ } }
+          if (j.pid && jobLive(projectRoot, j)) { try { process.kill(j.pid, 'SIGTERM'); } catch { /* gone */ } }
           j.status = 'cancelled'; j.reason = reason; n++;
         }
       }

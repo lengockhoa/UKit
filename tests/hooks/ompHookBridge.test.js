@@ -816,7 +816,7 @@ describe('case 10: compaction lane maps both events in settings.json order', () 
   it("HOOK_EVENT_MAP['session_start'] deep-equals SessionStart's ordered script list", () => {
     expect(HOOK_EVENT_MAP.session_start).toEqual(scriptsForNoMatcher(settings.hooks.SessionStart));
     expect(HOOK_EVENT_MAP.session_start).toEqual([
-      'project-important.sh',
+      'project-important.mjs',
       'auto-prune-bash.sh',
       'reset-compact-pressure.sh',
       'handoff-resume.sh',
@@ -847,7 +847,7 @@ describe('TASK-042: project-important mandate wiring and exact-once compact deli
 
   it('case 4 (ordering): session_start leads with project-important.sh and it is advisory-only', () => {
     expect(HOOK_EVENT_MAP.session_start).toEqual([
-      'project-important.sh',
+      'project-important.mjs',
       'auto-prune-bash.sh',
       'reset-compact-pressure.sh',
       'handoff-resume.sh',
@@ -857,13 +857,13 @@ describe('TASK-042: project-important mandate wiring and exact-once compact deli
       'sol-review-gate.mjs',
       'tmp-clean.mjs',
     ]);
-    expect(ADVISORY_SCRIPTS.has('project-important.sh')).toBe(true);
-    expect(FAIL_CLOSED_SCRIPTS.has('project-important.sh')).toBe(false);
+    expect(ADVISORY_SCRIPTS.has('project-important.mjs')).toBe(true);
+    expect(FAIL_CLOSED_SCRIPTS.has('project-important.mjs')).toBe(false);
   });
 
   it('case 1 (regression): post-compact sends exactly one copy — never steer+nextTurn together', async () => {
     const { pi, messages } = makeFakePi({
-      'project-important.sh': { stdout: MANDATE_ENVELOPE },
+      'project-important.mjs': { stdout: MANDATE_ENVELOPE },
       'handoff-resume.sh': { stdout: 'Resume immediately from cursor P2' },
     });
     await runSessionCompact(
@@ -878,7 +878,7 @@ describe('TASK-042: project-important mandate wiring and exact-once compact deli
 
   it('case 2 (happy): cold start emits one message with the mandate envelope preceding dynamic context', async () => {
     const { pi, messages, calls } = makeFakePi({
-      'project-important.sh': { stdout: MANDATE_ENVELOPE },
+      'project-important.mjs': { stdout: MANDATE_ENVELOPE },
       'handoff-resume.sh': { stdout: 'Resume immediately from cursor P2' },
     });
     await runSessionStart(
@@ -887,7 +887,7 @@ describe('TASK-042: project-important mandate wiring and exact-once compact deli
       { projectRoot: '/proj', context: makeContext() },
     );
 
-    expect(calls[0]).toBe('project-important.sh');
+    expect(calls[0]).toBe('project-important.mjs');
     expect(messages).toHaveLength(1);
     const content = messages[0].message.content;
     const mandateAt = content.indexOf(MANDATE_ENVELOPE);
@@ -908,7 +908,7 @@ describe('TASK-042: project-important mandate wiring and exact-once compact deli
         const scriptPaths = args.slice(2);
         const results = scriptPaths.map((scriptPath) => {
           const name = path.basename(scriptPath);
-          if (name === 'project-important.sh') {
+          if (name === 'project-important.mjs') {
             return { scriptName: name, code: 1, stdout: '', stderr: 'renderer boom', killed: false };
           }
           if (name === 'handoff-resume.sh') {
@@ -961,7 +961,7 @@ describe('TASK-042: project-important mandate wiring and exact-once compact deli
 
   it('case 6 (leak): a secret-blocked mandate emits only the frozen warning, never the secret', async () => {
     const { pi, messages } = makeFakePi({
-      'project-important.sh': { stdout: SECRET_BLOCKED_WARNING },
+      'project-important.mjs': { stdout: SECRET_BLOCKED_WARNING },
     });
     await runSessionStart(
       pi,
@@ -1076,7 +1076,7 @@ describe('classification tables', () => {
       'compress-output.sh',
       'compress-output.mjs',
       'reinject-context.sh',
-      'project-important.sh',
+      'project-important.mjs',
       'auto-prune-bash.sh',
       'reset-compact-pressure.sh',
       'handoff-resume.sh',

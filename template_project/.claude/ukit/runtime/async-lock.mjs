@@ -541,7 +541,8 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
         }
         if (inProcessLockHolders.get(lockPath) === ownerToken) inProcessLockHolders.delete(lockPath);
         // `unstamped` tells a caller this is failing storage, not another holder: the mkdir succeeded.
-        return { ok: false, reason: 'busy', waitedMs: Date.now() - startedAt, unstamped: stampError?.code || 'write-failed' };
+        // `cause` (disk full, permissions) lets a caller name the real error.
+        return { ok: false, reason: 'busy', waitedMs: Date.now() - startedAt, unstamped: stampError?.code || 'write-failed', ...(stampError?.code ? { cause: stampError.code } : {}) };
       }
       owned = true;
       break;

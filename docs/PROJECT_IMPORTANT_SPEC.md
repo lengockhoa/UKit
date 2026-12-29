@@ -29,14 +29,16 @@
 - `src/core/projectImportant.js` — inspector + deterministic envelope renderer (§3–§6, §12.1).
 - `src/core/uninstall.js` — preservation + sibling backup contract (§15).
 - `src/cli/commands/install.js` — seed-once install path.
-- `.claude/hooks/` SessionStart wiring + `.claude/ukit/runtime/project-important.mjs` — shared renderer runtime.
+- `.claude/hooks/project-important.mjs` — first SessionStart step (Claude Code settings and omp bridge); it runs inside the chain runner, so it needs no bash. If settings name it and the file is gone while `PROJECT_IMPORTANT.md` exists, the runner says so once per session. `.claude/hooks/project-important.sh` is only a thin call for settings written by an older version.
+- `.claude/ukit/runtime/project-important.mjs` — shared renderer runtime.
 - `.claude/hooks/project-important-subagent.mjs` (3.7.9) — SubagentStart step: Claude Code never runs SessionStart for subagents, so delegated workers get the same envelope as `additionalContext` (fail-open, never blocks a spawn). omp/Codex workers have no subagent context hook and follow the AGENTS.md OWN-01 pointer (read the root file when no `<ukit_project_important>` block is present).
-- Envelope header (3.7.9) states MANDATORY owner authority, equal to CLAUDE.md/AGENTS.md and applying to delegated work; the oversized warning tells the agent later rules are missing and to read the full file. The SessionStart fingerprint includes the renderer checksum so a renderer upgrade re-injects.
+- Envelope header (3.7.9) states MANDATORY owner authority, equal to CLAUDE.md/AGENTS.md and applying to delegated work; the oversized warning tells the agent later rules are missing and to read the full file. The SessionStart step renders from the file every time (no cache).
 
 ## Tests
 
 - `tests/integration/ownerPreservation.test.js` — owner file survives install/update/uninstall untouched.
-- `tests/hooks/projectImportantHook.test.js` — bounded-input hook wrapper, epoch injection, warning line.
+- `tests/hooks/projectImportantHook.test.js` — thin `.sh` call, SessionStart wiring, epoch injection, warning lines.
+- `tests/hooks/projectImportantSessionStart.test.js` — the `.mjs` step without bash, and the once-per-session notice.
 - `tests/hooks/projectImportantSubagent.test.js` — SubagentStart injection, fail-open, runner JSON, wiring.
 - `tests/core/uninstall.test.js` — backup destination, dry run, collision walk.
 

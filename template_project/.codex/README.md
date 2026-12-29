@@ -194,6 +194,8 @@ gates are mechanical and read from disk, never from session memory:
   (exclusive create, never overwrites; if it cannot run, state `source snapshot MISSING`).
 - Implementation lands through the receipt-backed helper, never a manual copy:
   `node .claude/ukit/index/land-worktree.mjs --scope <scope.json> --receipt <receipt.json>`.
+  `leftOut` in its JSON names git-ignored files that did NOT land: carry each one over or report it;
+  cleanup keeps the worktree while any of them is still there.
 - Overwriting PLAN/SPEC/LEDGER needs an `amendments/rev-<NN>/` copy first, verified with
   `node .claude/ukit/index/amend-guard.mjs`.
 

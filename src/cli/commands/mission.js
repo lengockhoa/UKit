@@ -289,8 +289,13 @@ const heldBy = (r) => (r?.holder ? `; held by session ${r.holder.owner}, generat
 async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, sessionKey = null, actor = null }) {
   const sub = (args.shift() || 'show').toLowerCase();
   const ctx = { projectRoot, missionId, sessionKey, actor };
-  const done = (r, what) => {
-    if (r?.ok) { log(`[UKit] mission plan: ${what}.`); return; }
+  const done = (r, what, { needsPlan = true } = {}) => {
+    if (r?.ok) {
+      // Without a plan the write stays in the mission journal (close-check and evidence readers use it there) but the plan view skips it: say so.
+      const unlisted = needsPlan && !plan.readPlan(projectRoot, missionId);
+      log(`[UKit] mission plan: ${what}.${unlisted ? ' No plan is set, so `ukit mission plan show` will not list this; it is kept in the mission journal only.' : ''}`);
+      return;
+    }
     // V5-09 (Codex has no PreToolUse gate): a standing owner STOP refuses new jobs and side-effect intents here.
     if (r?.reason === 'owner-stop') { fail(`refused: owner STOP is in effect for this task — no new job or side effect (commit/tag/publish) may start until the owner explicitly resumes. Record the outcome of an action already in flight with \`ukit mission plan receipt <id> success|failure|absent\`.`); return; }
     if (r?.reason === 'excluded' || r?.reason === 'effect-not-authorized') { fail(`refused (${r.reason}): this plan ${r.reason === 'excluded' ? `excludes ${r.detail}` : `authorizes only ${r.detail}`}; "${r.effect}" was not started. The owner widens it by updating the plan.`); return; }
@@ -328,11 +333,11 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   if (sub === 'job') {
     const op = args.shift();
     if (op === 'start') {
-      const min = Number(flag(args, '--deadline-min'));
+      const dl = flag(args, '--deadline-min'); const min = dl === true ? NaN : Number(dl); // flag() consumes: read once
       const str = (v) => (typeof v === 'string' ? v : '');
       const key = str(flag(args, '--key')); const hostId = str(flag(args, '--host-id')); const blocks = str(flag(args, '--blocks')); const scope = str(flag(args, '--scope')); const owner = str(flag(args, '--owner')); const command = str(flag(args, '--command'));
       const r = await plan.startJob({ ...ctx, jobId: args[0], kind: args[1], key, hostId, blocks, scope, owner, command, deadlineMs: Number.isFinite(min) && min > 0 ? min * 60000 : undefined });
-      done(r, `job ${args[0]} started (attempt ${r.attempt ?? '?'})`);
+      done(r, `job ${args[0]} started (attempt ${r.attempt ?? '?'})`, { needsPlan: false });
       return;
     }
     if (op === 'end') {
@@ -344,7 +349,7 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
       const known = plan.readPlan(projectRoot, missionId);
       if (known && args[0] && !known.jobs.some((j) => j.jobId === String(args[0]).slice(0, 80))) { fail(safe(`no job ${args[0]} is recorded in this plan; nothing ended.`)); return; }
       const r = await plan.endJob({ ...ctx, jobId: args[0], outcome: args[1], ref: args.slice(2).join(' '), reported: typeof rep === 'string' ? rep : '', scope: typeof sc === 'string' ? sc : '', candidate: typeof cand === 'string' ? cand : '', owner: typeof own === 'string' ? own : '', command: typeof cmd === 'string' ? cmd : '' });
-      done(r, r?.ownerMismatch ? `job ${args[0]} recorded as failure: result came from owner "${r.ownerMismatch.executed}", not the job owner "${r.ownerMismatch.requested}"` : r?.commandMismatch ? `job ${args[0]} recorded as failure: result is for command "${r.commandMismatch.executed}", not the job command "${r.commandMismatch.requested}"` : r?.candidateMismatch ? `job ${args[0]} recorded as failure: result ran on candidate "${r.candidateMismatch.executed}", not the job candidate "${r.candidateMismatch.requested}"` : r?.scopeMismatch ? `job ${args[0]} recorded as failure: executed scope "${r.scopeMismatch.executed}" is not the requested "${r.scopeMismatch.requested}"` : `job ${args[0]} ${args[1]}`);
+      done(r, r?.ownerMismatch ? `job ${args[0]} recorded as failure: result came from owner "${r.ownerMismatch.executed}", not the job owner "${r.ownerMismatch.requested}"` : r?.commandMismatch ? `job ${args[0]} recorded as failure: result is for command "${r.commandMismatch.executed}", not the job command "${r.commandMismatch.requested}"` : r?.candidateMismatch ? `job ${args[0]} recorded as failure: result ran on candidate "${r.candidateMismatch.executed}", not the job candidate "${r.candidateMismatch.requested}"` : r?.scopeMismatch ? `job ${args[0]} recorded as failure: executed scope "${r.scopeMismatch.executed}" is not the requested "${r.scopeMismatch.requested}"` : `job ${args[0]} ${args[1]}`, { needsPlan: false });
       return;
     }
     fail('plan job start|end');
@@ -378,7 +383,7 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
     if (r.reason === 'invalid-scope') fail(`plan release-scope <R-n> <${closure.RELEASE_SCOPES.join('|')}> [--prompt P-n]`);
     else if (r.reason === 'prompt-does-not-lift-publish') fail(`release-scope ${reqId} ${scope} refused: ${p || reqId} does not take the publish away; name the owner prompt that cancels it, hands it over or limits it.`);
     else if (r.reason === 'owner-prompt-required') fail(`release-scope ${reqId} ${scope} refused: name the owner prompt that says so with --prompt P-n (an owner prompt no older than ${reqId}).`);
-    else done(r, `release scope of ${reqId}: ${scope} (${r.promptId})`);
+    else done(r, `release scope of ${reqId}: ${scope} (${r.promptId})`, { needsPlan: false });
     return;
   }
   if (sub === 'blocker') {
@@ -875,7 +880,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       if (!missionId) { fail('controller needs an active mission.'); return; }
       const base = { projectRoot, missionId, sessionKey };
       if (op === 'status') { const st = ctl.controllerStatus(projectRoot, missionId); log(safe(st.held ? `[UKit] mission: controller ${st.owner} generation ${st.generation} ${st.active ? 'active' : 'expired'}${st.claim ? `; claim ${Object.entries(st.claim).map(([k, v]) => `${k} ${v}`).join(', ')}` : ''}${st.source?.head ? `; granted on ${st.source.branch || 'detached'}@${st.source.head.slice(0, 10)}` : ''}` : '[UKit] mission: no controller lease (unfenced).')); return; }
-      const min = Number(flag(rest, '--ttl-min'));
+      const ttl = flag(rest, '--ttl-min'); const min = ttl === true ? NaN : Number(ttl); // a bare flag is not "1"
       // V5-08 #122: --task/--project/--worktree assert which task, repository and worktree this session means to control; a mismatch is refused.
       const claim = {}; for (const k of ['task', 'project', 'worktree']) { const v = flag(rest, `--${k}`); if (typeof v === 'string' && v) claim[k] = v; }
       const r = op === 'acquire' ? await ctl.acquireController({ ...base, ...(Number.isFinite(min) && min > 0 ? { ttlMs: min * 60000 } : {}), ...(Object.keys(claim).length ? { claim } : {}) })

@@ -25,6 +25,7 @@ import { readJsonIfExists, writeJson } from '../fileOps.js';
 import { buildRuntimePaths } from '../runtimePaths.js';
 import { readRecordStore } from './recordStore.js';
 import { mutateMemory } from './mutateMemory.js';
+import { recordIdFor } from './records.js';
 import { createBackup } from './storeBackup.js';
 import { LEGACY_EPISODE_TEXT_RE } from './episodes.js';
 
@@ -120,16 +121,19 @@ export async function archiveLegacyEpisodes(projectRoot, { dryRun = false, homeD
 }
 
 /**
- * purgeArchivedEpisode(projectRoot, id) → boolean (true when a copy was removed)
+ * purgeArchivedEpisode(projectRoot, id, removed?) → boolean (true when a copy was removed)
+ * `removed`, when given, receives the records taken out.
  * `ukit memory purge <id>` must also remove the archived copy: an archived stub
  * is no longer in the live store, so the store purge alone would leave its text
  * on disk.
  */
-export async function purgeArchivedEpisode(projectRoot, id) {
+export async function purgeArchivedEpisode(projectRoot, id, removed = []) {
   const archivePath = archivePathFor(projectRoot);
   const existing = await readArchive(archivePath);
-  const kept = existing.filter((r) => r?.id !== id);
+  const named = (r) => r?.id === id || r?.id === recordIdFor(id);
+  const kept = existing.filter((r) => !named(r));
   if (kept.length === existing.length) return false;
+  removed.push(...existing.filter((r) => r && named(r)));
   await writeJson(archivePath, {
     version: ARCHIVE_VERSION,
     updatedAt: new Date().toISOString(),

@@ -755,6 +755,8 @@ const acts = (rest) => (PREVIEW_RE.test(rest) ? '' : rest);
 function dangerousAnywhere(seg, ends = WORD_ENDS) {
   // "rm -rf \.?\.([[:space:]]|$)" — rm -rf . / rm -rf .. (+ trailing ws/EOL)
   if (/rm -rf \.?\.(?:\s|$)/.test(seg)) return true;
+  // every other check below needs `git `; a command can have very many segments
+  if (!seg.includes('git ')) return false;
   // git clean with any flag cluster/order containing f (-df, -xdf, -f -d, --force)
   if (new RegExp(`^.* (?:${FORCE_WORD}|--force)${ends}`).test(acts(after(seg, /git clean(?=\s)/)))) return true;
   // git push with -f/--force/+refspec AFTER the remote/branch
@@ -946,7 +948,7 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   // Only the plain `$x` or `${x}` counts: arithmetic, `${x@P}` and an index run what the text holds.
   // The bare word is read as a variable only where the command holds such a place, not in `--body` or "msg: …".
   let keptNames = 0;
-  const evaluates = /\(\(|\$\[|\$\{[^}]*(?:[!@[]|:(?![-=+?]))|\[\[|\w\[|\s-(?:eq|ne|lt|le|gt|ge|v)\s|(?:^|[\s;&|(])(?:let|declare|typeset|local|integer|readonly|eval)\s/.test(live);
+  const evaluates = /\(\(|\$\[|\$\{(?:(?!\$\{)[^}])*(?:[!@[]|:(?![-=+?]))|\[\[|\w\[|\s-(?:eq|ne|lt|le|gt|ge|v)\s|(?:^|[\s;&|(])(?:let|declare|typeset|local|integer|readonly|eval)\s/.test(live);
   const onlyPrinted = (name) => {
     if ((keptNames += 1) > 100 || !new RegExp(`^${PLAIN_NAME}$`).test(name)) return false;
     const word = new RegExp(`\\b${name}\\b`);
@@ -956,7 +958,7 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
       if (!word.test(seg)) return true;
       const left = seg.replace(assigned, '').replace(plain, '\u00a7');
       if (!left.includes('\u00a7') && (!evaluates || !word.test(left))) return true;
-      if (evaluates && (word.test(left) || /\$\[|\$\{[^}]*\u00a7|\w\[[^\]]*\u00a7|\s-(?:eq|ne|lt|le|gt|ge|v)\s/.test(left))) return false;
+      if (evaluates && (word.test(left) || /\$\[|\$\{(?:(?!\$\{)[^}])*\u00a7|\w\[(?:(?!\w\[)[^\]])*\u00a7|\s-(?:eq|ne|lt|le|gt|ge|v)\s/.test(left))) return false;
       return /^(?:echo|printf|\[|test)$/.test(normalizeExecWord(headOf(seg))) || takesMessage(seg);
     });
   };
@@ -1037,7 +1039,8 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
     try { return isTempGarbage(shellPath(t, env), { env, projectRoot }); } catch { return false; }
   };
   // A plain delete of nothing but such paths is settled here, so the literal patterns below never see it.
-  const settleTemp = (text) => text.split(/([;&|\n])/).map((segment) => {
+  // Without the letters "rm" no segment can change, and splitting a long run of separators is slow.
+  const settleTemp = (text) => (!text.includes('rm') ? text : text.split(/([;&|\n])/).map((segment) => {
     const words = segment.trim().split(/\s+/).filter((w) => !/^2?>{1,2}\/dev\/null$/.test(w));
     if (/^(?:then|do|else)$/.test(words[0])) words.shift();
     if (words[0] !== 'rm') return segment;
@@ -1046,7 +1049,7 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
     if (rest[n] === '--') n += 1;
     const targets = rest.slice(n);
     return targets.length && targets.every(isTempTarget) ? ' true ' : segment;
-  }).join('');
+  }).join(''));
 
   // The known patterns count everywhere, also in quoted text. The ones that need the words of a real
   // command (whole-tree discards, global git options, devices) skip text that nothing runs.
@@ -1093,6 +1096,9 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
 async function judgeDeletes(scan, { isTempTarget, isContained }) {
   let verdictUnsafe = false;
   let verdictGeneric = false;
+  // Every verdict below needs a switch (`-…`) and the word rm, at most split by quotes or backslashes (`r''m`).
+  // Saying so here keeps a long run of plain commands from being taken apart for nothing.
+  if (!scan.includes('-') || !/r['"\\]*m/.test(scan)) return { unsafe: false, generic: false };
 
   // R6-4: a quoted `"$P"` target is a directory this same command just created with
   // `P=$(mktemp -d …)` — safe to remove. Only when that assignment is the ONLY place the
@@ -1331,6 +1337,9 @@ export async function runHook(ctx) {
             return '';
           }
         })();
+
+  // an encoded, computed or disk-level PowerShell command (shell-tools.mjs)
+  if (ctx?.payload?.ukit_shell_defer) return emitDangerous(REASON_DANGEROUS, env);
 
   let extracted = extractCommand({ rawInput, env });
   if (extracted.unparseable) {

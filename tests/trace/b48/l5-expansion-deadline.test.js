@@ -18,7 +18,7 @@ it('the router keeps its 3 s limit for a tool call, gets 8 s for a prompt and 12
   expect(limit('PreToolUse')).toBe('limit=default'); expect(limit('UserPromptSubmit')).toBe('limit=8000'); expect(limit('UserPromptExpansion')).toBe('limit=12000'); expect(limit('UserPromptExpansion', { UKIT_HOOK_DEADLINE_MS: '2500' })).toBe('limit=2500');
   fs.writeFileSync(core, real);
   const chains = JSON.parse(fs.readFileSync(path.join(root, '.claude/settings.json'), 'utf8')).hooks; const routed = [...chains.UserPromptExpansion, ...chains.UserPromptSubmit].flatMap((e) => e.hooks.map((h) => h.command)).filter((c) => c.includes('skill-router.sh'));
-  expect(routed).toHaveLength(3); for (const c of routed) expect(Number(c.match(/skill-router\.sh":(\d+)/)[1])).toBeGreaterThan(12); // the chain budget stays above the router's own limit
+  expect(routed).toHaveLength(3); for (const c of routed) expect(Number(c.match(/skill-router\.sh:(\d+)"/)[1])).toBeGreaterThan(12); // the chain budget stays above the router's own limit
   expect(8000 + 2000).toBeLessThan(resolveChainChildBudgetMs({})); // omp declares no budget: its default also covers the 2 s input stage
 
   // the activation exists, the route does not: refused as before, now with the next step

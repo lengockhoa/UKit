@@ -181,6 +181,22 @@ it('continues a blocked run on an authorized explicit invocation', async () => {
       expect(resume.stdout).toContain('resolve blocker');
     } finally { await rm(projectRoot, { recursive: true, force: true }); }
   });
+it('lifts a pause line that carries text after the yes, and keeps the text', async () => {
+    const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-handoff-paused-text-'));
+    try {
+      await copyTemplateClaude(projectRoot);
+      const runId = `handoff-${'8'.repeat(64)}`;
+      await bindHandoffRun({ projectRoot, sessionId: 'owner', taskInstanceId: 'task-owner', routeGeneration: 'task-owner', runId });
+      const dir = path.join(projectRoot, 'docs/AI_HANDOFF');
+      await mkdir(dir, { recursive: true });
+      const cursor = `Command: handoff-fullstack\nRunId: ${runId}\nPhase: blocked\nPaused: yes (waiting for a key)\nPaused: yes.\nNext: resolve blocker\n`;
+      await writeFile(path.join(dir, 'RUN.md'), cursor);
+      const settings = JSON.parse(await readFile(path.join(projectRoot, '.claude/settings.json'), 'utf8'));
+      const result = spawnSync('bash', ['-c', settings.hooks.UserPromptExpansion[0].hooks[0].command], { cwd: projectRoot, env: { ...process.env, CLAUDE_PROJECT_DIR: projectRoot }, input: JSON.stringify({ hook_event_name: 'UserPromptExpansion', session_id: 'new', expansion_type: 'slash_command', command_name: 'ukit:handoff-fullstack', command_args: `--resume-run=${runId}` }), encoding: 'utf8' });
+      expect(result.status, result.stderr).toBe(0);
+      expect(await readFile(path.join(dir, 'RUN.md'), 'utf8')).toBe(cursor.replaceAll('Paused: yes', 'Paused: no'));
+    } finally { await rm(projectRoot, { recursive: true, force: true }); }
+  });
 it('refuses ambiguous legacy transfer state rather than recovering it', async () => {
     const projectRoot = await mkdtemp(path.join(tmpdir(), 'ukit-handoff-recover-'));
     try {
