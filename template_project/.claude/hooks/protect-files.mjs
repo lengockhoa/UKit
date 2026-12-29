@@ -190,6 +190,16 @@ function commandWords(raw) {
   return words;
 }
 
+// The switch that edits in place, alone or in a cluster (`-pi`, `-0pi`). The
+// letters after a switch that takes a value are that value, not switches: the
+// `i` of `-Mstrict`, `-Ilib` or `-rdigest` edits nothing.
+const IN_PLACE_FLAG = {
+  sed: /^-[A-Za-z]*i|^--in-place/,
+  // `-C` and `-0x` values are taken whole, then the cluster goes on (`-CSDpi`).
+  perl: /^-(?:C[0-9SIOEioeALaD]*(?![0-9SIOEioeALaD])|0x[0-9A-Fa-f]+(?![0-9A-Fa-f])|[^-iCMmIeEFxVdD:=.])*i/,
+  ruby: /^-[^-ieEFIrCKXx:=]*i/,
+};
+
 /** Literal mutation targets of a shell command: [{ action, target }]. Unknown commands yield nothing. */
 export function shellMutationTargets(command, depth = 0) {
   const raw = String(command ?? '');
@@ -215,7 +225,7 @@ function targetsOfText(text, depth) {
     if (cmd === 'tee') {
       for (const t of plain) out.push({ action: 'write (tee)', target: t });
     } else if (cmd === 'sed' || cmd === 'perl' || cmd === 'ruby') {
-      const inPlace = args.some((a) => (cmd === 'sed' ? /^-[A-Za-z]*i|^--in-place/ : /^-[A-Za-z]*i/).test(a));
+      const inPlace = args.some((a) => IN_PLACE_FLAG[cmd].test(a));
       if (inPlace) {
         const eIndex = args.findIndex((a) => a === '-e' || a === '-f');
         const files = args.filter((a, idx) => a !== '' && !isFlag(a) && !(eIndex >= 0 && idx === eIndex + 1));
