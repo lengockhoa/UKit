@@ -63,6 +63,30 @@ describe('edit hints in a long-used project', () => {
     expect((await runHook({ ...edit, signal: undefined, deps: undefined })).stdout).toBe('');
   });
 
+  it('keeps a UI file unmarked when the deadline passes before there is a hint', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'bh24-early-'));
+    roots.push(root);
+    for (const file of ['src/App.tsx', 'tests/App.test.js', '.claude/skills/uiux/SKILL.md']) {
+      await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
+      await fs.writeFile(path.join(root, file), 'export const a = 1;\n');
+    }
+    const edit = {
+      projectRoot: root, env: {},
+      payload: { tool_name: 'Edit', session_id: 's1', tool_input: { file_path: path.join(root, 'src/App.tsx') }, tool_response: {} },
+    };
+    const deadline = new AbortController();
+    const cut = await runHook({
+      ...edit, signal: deadline.signal,
+      deps: { deadlineMs: 60000, loadEditGraph: async () => { deadline.abort(); return null; }, neighboursOf: () => null },
+    });
+    expect(cut.stdout).toContain('[ukit uiux]');
+    const next = await runHook({
+      ...edit,
+      deps: { deadlineMs: 60000, loadEditGraph: async () => ({}), neighboursOf: () => ({ tests: ['tests/App.test.js'] }), loadMemory: async () => [[], []] },
+    });
+    expect(next.stdout).toContain('tests/App.test.js');
+  });
+
   it('does not mark an observation stale when records.json is too large to check its episodes', async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'bh24-obs-'));
     roots.push(root);
