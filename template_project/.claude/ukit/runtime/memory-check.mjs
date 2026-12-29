@@ -47,6 +47,12 @@ export function jaccard(aSet, bSet) {
   return inter / (aSet.size + bSet.size - inter);
 }
 
+// The tokenizer drops one-character words, so "room A" / "room B" or "floor 1" /
+// "floor 2" give the same token set although they state different facts. A lone
+// digit or capital letter names a thing: notes that differ in one are distinct.
+const LONE_ID_RE = /(?<![\p{L}\p{M}\p{N}._-])[A-Z0-9](?![\p{L}\p{M}\p{N}_-]|\.[\p{L}\p{N}])/gu;
+const loneIds = (text) => [...new Set(String(text ?? '').normalize('NFC').match(LONE_ID_RE))].sort().join();
+
 /**
  * findNearDuplicate(text, candidates, tokenize, threshold) -> { id, similarity } | null
  * candidates: [{ id, text }]. Notes under NEAR_DUP_MIN_TOKENS tokens are skipped
@@ -55,8 +61,10 @@ export function jaccard(aSet, bSet) {
 export function findNearDuplicate(text, candidates, tokenize, threshold = NEAR_DUP_JACCARD) {
   const a = new Set(tokenize(String(text ?? '')));
   if (a.size < NEAR_DUP_MIN_TOKENS) return null;
+  const ids = loneIds(text);
   let best = null;
   for (const c of candidates) {
+    if (loneIds(c?.text) !== ids) continue;
     const b = new Set(tokenize(String(c?.text ?? '')));
     if (b.size < NEAR_DUP_MIN_TOKENS) continue;
     const similarity = jaccard(a, b);
