@@ -69,11 +69,14 @@ describe('a folder shared by the user backup and the project backup', () => {
       await fs.writeFile(file, GOOD);
     }
     await createBackup({ homeDir, outDir, includeUser: true });
+    // A user backup on its own restores without --user.
+    const alone = await restoreBackup(outDir, { projectRoot: root, homeDir, dryRun: true, includeUser: false });
+    expect(alone.plan).toMatchObject([{ kind: 'user', action: 'dry-run' }]);
     const { manifest } = await createBackup({ projectRoot: root, outDir });
     expect(manifest.stores.map((entry) => entry.kind).sort()).toEqual(['project', 'user']);
 
     const project = await restoreBackup(outDir, { projectRoot: root, homeDir, dryRun: true, includeUser: false });
-    expect(project.plan.find((entry) => entry.kind === 'user').action).toBe('skip');
+    expect(project.plan.find((entry) => entry.kind === 'user').reason).toBe('user store not restored; add --user');
     const user = await restoreBackup(outDir, { homeDir, dryRun: true });
     expect(user.plan.find((entry) => entry.kind === 'user').action).toBe('dry-run');
 

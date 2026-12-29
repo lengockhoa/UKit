@@ -155,14 +155,18 @@ export async function restoreBackup(backupDir, { projectRoot, homeDir, dryRun, i
     return { restored, skipped, plan: [{ kind: 'manifest', action: 'skip', reason: 'manifest-missing-or-invalid' }] };
   }
 
-  const stores = resolveStores({ projectRoot, homeDir, includeUser });
+  // includeUser false spares the user store only where the folder also holds a project store:
+  // a user backup on its own restores without asking twice.
+  const userAsked = includeUser || !manifest.stores.some((entry) => entry.kind === 'project');
+  const stores = resolveStores({ projectRoot, homeDir, includeUser: userAsked });
   const byKind = new Map(stores.map((s) => [s.kind, s]));
 
   for (const entry of manifest.stores) {
     const store = byKind.get(entry.kind);
     if (!store) {
       skipped += 1;
-      plan.push({ kind: entry.kind, action: 'skip', reason: 'no-target' });
+      const reason = entry.kind === 'user' && !userAsked ? 'user store not restored; add --user' : 'no-target';
+      plan.push({ kind: entry.kind, action: 'skip', reason });
       continue;
     }
     if (!entry.file) {
