@@ -915,12 +915,41 @@ function keepEnvironments(root, shared, envs, unlisted) {
     writeAtomic(environmentsPath(root), `${integrityOf({ environments: sha256(body) })}\n${body}`); return true;
   } catch { return false; } finally { if (lock) releaseLock(lock.lp, lock.body); }
 }
+// The present environment of these tests, ready to be noted. null: it cannot be worked out. A test without a fingerprint has none.
+function environmentsOf(root, files, runner, index) {
+  if (!index.ok) return null;
+  const graph = buildGraph(root, index); const hasher = createHasher(root); const shared = sharedInputs(root, hasher, runner); try { ensureIntegrityKey(); } catch { return null; }
+  followImports(graph, files); const envs = new Map(files.map((f) => [f, evidenceFingerprint(f, graph, hasher, shared).env]));
+  const unlisted = unlistedOf(root, graph, hasher, files); const digests = new Map(files.map((f) => [f, unlisted(f)]));
+  return { shared, envs, unlisted: (f) => digests.get(f) };
+}
 /** Note the present environment as that of the last pass of these tests: a pass used again belongs to it too. False: not all could be noted. */
 export function recordEnvironment(root, files, { runner = {}, index = loadIndex(root) } = {}) {
-  if (!files.length) return true; if (!index.ok) return false;
-  const graph = buildGraph(root, index); const hasher = createHasher(root); const shared = sharedInputs(root, hasher, runner); try { ensureIntegrityKey(); } catch { return false; }
-  followImports(graph, files); const envs = new Map(files.map((f) => [f, evidenceFingerprint(f, graph, hasher, shared).env]));
-  return keepEnvironments(root, shared, envs, unlistedOf(root, graph, hasher, files)) && [...envs.values()].every(Boolean); // a test without a fingerprint costs only itself
+  if (!files.length) return true;
+  const now = environmentsOf(root, files, runner, index);
+  return Boolean(now) && keepEnvironments(root, now.shared, now.envs, now.unlisted) && [...now.envs.values()].every(Boolean); // a test without a fingerprint costs only itself
+}
+/**
+ * Commit the checkpoint of a verified run together with its environment notes; nothing else writes them for a run. First the notes of
+ * the tests that `ran` (or whose pass was used again) and of the tests the plan does not cover go: they would describe the older
+ * checkpoint. Then the checkpoint, then the new notes of the `passed` ones. A stop in between leaves notes missing: those tests run.
+ */
+export async function commitVerified(root, plan, ran, passed, { runner = {}, index = loadIndex(root), nativeImpactImpl, options } = {}) {
+  if (!canCheckpoint(plan)) return { committed: false, reason: 'no-native-plan' };
+  const no = (reason) => ({ committed: false, reason });
+  const now = environmentsOf(root, passed, runner, index); if (!now) return no('the environment of the passes could not be worked out');
+  const dir = latestDir(root); if (!stateDirSafe(root, dir)) return no('the store of the environment notes is not safe');
+  let lock = null;
+  try {
+    fs.mkdirSync(dir, { recursive: true }); lock = acquireOwnerLock(path.join(dir, 'verified.lock')); if (!lock) return no('another run is marking the state verified');
+    // Another run's checkpoint since this one was planned: the notes left out of this run may be of that one.
+    if (readText(environmentsPath(root)) !== plan.notes) return no('another run moved the verified state');
+    const old = [...ran, ...Object.keys(readEnvironments(root, now.shared)?.tests ?? {}).filter((f) => !Object.hasOwn(plan.files, f))];
+    if (!keepEnvironments(root, now.shared, new Map(old.map((f) => [f, null])), () => null)) return no('the old environment notes could not be removed');
+    const done = await commitImpactCheckpoint(plan, { nativeImpactImpl, options });
+    if (done.committed) keepEnvironments(root, now.shared, now.envs, now.unlisted);
+    return done;
+  } catch (e) { return no(String(e?.message ?? e)); } finally { if (lock) releaseLock(lock.lp, lock.body); }
 }
 
 /** Why a test has no reusable evidence: the inputs that changed since its last recorded pass, or what is wrong with the evidence. */
@@ -1340,6 +1369,8 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
     native: { producerVersion: auth.producerVersion, backend: auth.backend, protocol: auth.protocol, uncertain: auth.uncertain, why: auth.why, reasons: auth.reasons, changes: changeKinds(impact), metrics: impact?.metrics ?? null, state: impact?.state ?? null }, semantic: { status: 'skipped', reason: 'not-run' }, orderedBy: RANK_MODEL, order: [] };
   // The native request is kept for the post-run checkpoint commit, but never serialised into plan JSON.
   if (impact?.request) Object.defineProperty(plan, 'impactRequest', { value: impact.request, enumerable: false });
+  // The environment notes this plan was made with: commitVerified refuses when another run has changed them since.
+  Object.defineProperty(plan, 'notes', { value: readText(environmentsPath(root)), enumerable: false });
   // True when the stored checkpoint is not this tree: there is none, or a file moved since.
   Object.defineProperty(plan, 'checkpointBehind', { value: Boolean(impact?.cold) || Object.values(impact?.changes ?? {}).some((v) => v?.length > 0), enumerable: false });
   const cost = { analysisMs: 0, cachingMs: 0, modelMs: 0, rankingMs: 0 }; Object.defineProperty(plan, 'cost', { value: cost, enumerable: false }); // where planning time went; not part of the answer
@@ -1837,23 +1868,18 @@ export function recordEvidence(root, plan, summary, passedFiles, { runner = {}, 
   const pid = keepProjectId(root);
   try { ensureIntegrityKey(); } catch { /* an unwritable home records nothing below */ }
   let written = 0; followImports(graph, passedFiles);
-  const invalidated = []; const passes = []; const keyless = [];
+  const invalidated = []; const passes = []; // the environment notes are not written here: they change only with the checkpoint (commitVerified)
   for (const f of passedFiles) {
     const fr = summary.fileResults?.[f];
     if (!(summary.judge?.evidence ? summary.judge.evidence.has(f) : fileOk(fr))) continue; // only a complete, passing, non-empty result is ever evidence
-    const { key, parts, reason, env } = evidenceFingerprint(f, graph, hasher, shared);
-    if (!key) { keyless.push(f); continue; }
+    const { key, parts, reason } = evidenceFingerprint(f, graph, hasher, shared);
+    if (!key) continue;
     // Mid-run invalidation: inputs re-hashed now must equal the plan-time key, else the tree moved under the run.
     const planned = plan?.files?.[f]?.key;
     if (planned !== undefined && planned !== key) { invalidated.push(f); continue; }
     if (plan?.keysFrozen && planned === undefined && plan.files?.[f]) { invalidated.push(f); continue; }
-    passes.push({ f, fr, key, parts, reason, env });
+    passes.push({ f, fr, key, parts, reason });
   }
-  // No new checkpoint with the environment of an older one.
-  // A pass with no fingerprint also drops the note of an earlier one, which described other files. Without the native
-  // program the checkpoint stays where it is, and the note beside it still describes that same state.
-  if (plan && !canCheckpoint(plan)) keyless.length = 0;
-  if (!keepEnvironments(root, shared, new Map([...keyless.map((f) => [f, null]), ...passes.filter((p) => p.env).map((p) => [p.f, p.env])]), unlistedOf(root, graph, hasher, passedFiles))) invalidated.push(...passes.splice(0).map((p) => p.f));
   for (const { f, fr, key, parts, reason } of passes) {
     if (reason) continue; // a pass that proves nothing about the next run is not evidence
     try {

@@ -2193,7 +2193,7 @@ export async function uveChanged(ctx, args, framework, root) {
   const out = { framework, frameworkVersion: disc.version, plan, selection: { execute: selection.execute.length, wouldSkip: selection.wouldSkip.length, skipped: selection.skipped.length, cached: selection.cached.length, gateOpen: gate.open, gateReason: gate.reason } };
   const depsBefore = dependencyIntegrity(root);
   // The state is verified in the present environment, also for the tests whose older pass was used again.
-  const verified = () => (uve.recordEnvironment(root, selection.cached, { runner }) ? uve.commitImpactCheckpoint(plan) : { committed: false, reason: 'the environment of a pass used again could not be noted' });
+  const verified = (passed = []) => uve.commitVerified(root, plan, [...selection.execute, ...selection.cached], [...selection.cached.filter((f) => !selection.execute.includes(f)), ...passed], { runner });
   // Report lines are facts of this run: a check that did not happen says so, and a number is printed only when measured.
   const report = (run) => { out.report = candidateReport({ root, plan, args, startedMs, depsBefore, run, runner: framework }); return `${uve.renderPlan(plan, selection, { explain: args.explain })}\n${renderReport(out.report)}`; };
   const text = report(null);
@@ -2224,7 +2224,7 @@ export async function uveChanged(ctx, args, framework, root) {
   // Warm the native checkpoint ("last verified state") only after a clean PASS on a tree that did not move during the run.
   // planStillCurrent re-hashes only the planned changed set; a file edited mid-run outside that set (whose dependents were
   // skipped/cached) would be persisted as verified by the commit's whole-tree hash, so the changed-file set must also match.
-  if (rec.verdict === 'PASS' && !out.uveEvidence?.invalidated?.length && stable) out.uveImpactCheckpoint = await verified();
+  if (rec.verdict === 'PASS' && !out.uveEvidence?.invalidated?.length && stable) out.uveImpactCheckpoint = await verified(rec.passed.filter(storable(summary)));
   if (rec.verdict === 'PASS' && !gate.open && ctx.config.autoCalibrate) out.calibration = (await import('./uve-shadow.mjs')).autoCalibrate(root, { setting: ctx.config.autoCalibrate, suiteMs: Date.now() - startedMs, framework });
   const uvePlanText = report({ verdict: rec.verdict, executed: selection.execute, failedIds: summary.failedIds, fileErrors: summary.fileErrors, problems: rec.problems, stable, invalidated: out.uveEvidence?.invalidated ?? [] });
   if (out.calibration) process.stderr.write(`[test-batches] calibration: ${out.calibration.reason}\n`);
