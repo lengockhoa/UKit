@@ -157,6 +157,15 @@ const RUN_TOTAL_PATTERNS = [
   /^\s*\d+ (?:passing|failing|pending)\b/, // mocha
   /^\s*test result: /, // cargo
   /^\s*Found \d+ errors?\b/, // tsc
+  /^\s*(?:Test Suites|Tests):\s+\d.*\btotal\b/, // jest
+  /^\s*(?:Test Files|Tests)\s+\d+ (?:passed|failed|skipped|todo)\b/, // vitest
+  /^\s*(?:Passed|Failed)!\s+-\s+Failed:\s*\d/, // dotnet test
+  /^\s*(?:Total tests|Passed|Failed|Skipped): \d+\s*$/, // dotnet vstest logger
+  /^\s*(?:\[\w+\]\s*)?BUILD (?:SUCCESS(?:FUL)?|FAIL(?:ED|URE))\b/, // gradle, maven
+  /^\s*\d+ tests? completed, \d+ failed/, // gradle
+  /^\s*(?:\[\w+\]\s*)?Tests run: \d+, Failures: \d+, Errors: \d+, Skipped: \d+\s*$/, // maven totals, not per class
+  /^\s*(?:FAILURES!|ERRORS!|Tests: \d+, Assertions: \d+)/, // phpunit
+  /^\s*\d+ examples?, \d+ failures?\b/, // rspec
 ];
 const GENERIC_TAIL_PATTERNS = [
   ...RUN_TOTAL_PATTERNS,
@@ -1259,7 +1268,7 @@ function selectCandidateLines(lines, profile = null) {
       ...uniqueLines([...failureFirst, ...tail]).slice(0, 6),
       // Read from the raw lines: a total that also looks "important" never reaches `tail`.
       ...lines.map((line) => String(line ?? '').trim())
-        .filter((line) => matchesAnyPattern(line, RUN_TOTAL_PATTERNS)).slice(-4),
+        .filter((line) => matchesAnyPattern(line, RUN_TOTAL_PATTERNS)).slice(-6),
     ]),
     candidateLines: uniqueLines([...important, ...tail, ...fallback]),
   };

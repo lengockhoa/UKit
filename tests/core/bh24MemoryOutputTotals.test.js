@@ -13,6 +13,15 @@ describe('run totals survive compression', () => {
     ['go test ./...', many((i) => `--- PASS: TestX${i} (0.00s)`), 'ok  \texample.com/pkg\t0.5s'],
     ['yarn build', many((i) => `compiled chunk ${i} in module graph`), 'Found 3 errors in 2 files.'],
     ['npm test', many((i) => `✔ does thing number ${i} (0.1ms)`), 'ℹ pass 200'],
+    ['npx jest', many((i) => `PASS src/a${i}.test.js`), 'Tests:       900 passed, 900 total'],
+    ['yarn jest', many((i) => `PASS src/a${i}.test.js`), 'Test Suites: 200 passed, 200 total'],
+    ['npx vitest run', many((i) => ` ✓ tests/a${i}.test.js (3 tests) 5ms`), 'Tests  600 passed (600)'],
+    ['dotnet test', many((i) => `  Passed Ns.Tests.Case${i} [1 ms]`), 'Passed!  - Failed:     0, Passed:   200, Total:   200'],
+    ['dotnet test --logger console', many((i) => `  Passed Ns.Tests.Case${i} [1 ms]`), 'Total tests: 208'],
+    ['./gradlew test', many((i) => `ATest > case${i}() PASSED`), 'BUILD SUCCESSFUL in 12s'],
+    ['mvn test', many((i) => `[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.01 s - in a.C${i}Test`), '[INFO] Tests run: 200, Failures: 0, Errors: 0, Skipped: 0'],
+    ['vendor/bin/phpunit', many((i) => ` ✔ Case number ${i}`), 'FAILURES!'],
+    ['bundle exec rspec', many((i) => `  does thing ${i}`), '200 examples, 0 failures'],
   ])('%s keeps its total line', (command, lines, total) => {
     const { summary } = compressToolOutput({ command, stdout: `${[...lines, total].join('\n')}\n` });
     expect(summary.replace(/\s+/g, ' ')).toContain(`- ${total.replace(/\s+/g, ' ')}`);
