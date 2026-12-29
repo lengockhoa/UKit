@@ -38,6 +38,8 @@ export const DEFAULT_CAPS = Object.freeze({
   maxRecords: 2000,
 });
 
+const SUMMARY_TITLE = '# UKit Support — projection summary';
+const GENERATED_MAX_BYTES = 16 * 1024 * 1024;
 const REQUIRED_FILES = ['README.md', 'SUMMARY.md', 'manifest.json'];
 const ID_FIELDS = [
   'record_id',
@@ -143,7 +145,7 @@ function renderReadme() {
 
 function renderSummary({ generatedAt, lagMs, coverage, caps, traces, anomalies }) {
   const lines = [
-    '# UKit Support — projection summary',
+    SUMMARY_TITLE,
     '',
     `generated_at: ${generatedAt}`,
     `lag_ms: ${lagMs === null ? 'unknown' : lagMs}`,
@@ -248,6 +250,25 @@ function projectKeyFor(snapshot, options) {
   return { key: 'unknown', source: 'unknown' };
 }
 
+// True when the file at a static owned name carries what this projector writes there. It keeps a view that no
+// manifest lists (an interrupted first projection, a deleted manifest) ours, and a user's own file theirs.
+async function looksGenerated(target, name) {
+  try {
+    const st = await fs.promises.lstat(target);
+    if (!st.isFile() || st.size > GENERATED_MAX_BYTES) return false;
+    const text = await fs.promises.readFile(target, 'utf8');
+    if (name === 'README.md') return text === renderReadme();
+    if (name === 'SUMMARY.md') return text.startsWith(`${SUMMARY_TITLE}\n`);
+    if (name === 'manifest.json') return text.startsWith(`{\n  "format": "${SUPPORT_FORMAT}"`);
+    if (name !== 'records.jsonl') return false;
+    if (text === '') return true;
+    const first = JSON.parse(text.slice(0, text.indexOf('\n')));
+    return typeof first.record_id === 'string' && typeof first.semantic_name === 'string';
+  } catch {
+    return false;
+  }
+}
+
 export function projectDirName(key) {
   return `proj-${sha256Hex(String(key)).slice(0, 12)}`;
 }
@@ -300,8 +321,8 @@ export async function invalidateSupportView(dir) {
   for (const name of entries) {
     const owned =
       (manifestOwned !== null && manifestOwned.has(name)) ||
-      isOwnedName(name) ||
-      name.startsWith('digest-');
+      name.startsWith('digest-') ||
+      (isOwnedName(name) && await looksGenerated(path.join(dir, name), name));
     if (!owned) continue;
     let target;
     try {
@@ -511,6 +532,42 @@ export async function projectSupport(snapshot = {}, options = {}) {
     files[t.digestName] = renderTraceDigest(t.summary, { records: t.records, coverage: coverage.store });
   }
 
+  // Ownership is settled before anything is rendered: a name we will not write must not be listed in the manifest,
+  // or the next run takes the user's file for ours. Ours: listed in the previous manifest, or visibly generated.
+  // Only a manifest carrying our format marker confers ownership — a foreign manifest.json must not make foreign
+  // files overwritable.
+  let prevFiles = null;
+  try {
+    const prev = JSON.parse(await fs.promises.readFile(path.join(dir, 'manifest.json'), 'utf8'));
+    if (isPlainObject(prev) && prev.format === SUPPORT_FORMAT && isPlainObject(prev.files)) {
+      prevFiles = new Set(Object.keys(prev.files));
+    }
+  } catch {
+    prevFiles = null;
+  }
+  const skipped = new Set();
+  for (const name of [...Object.keys(files), 'SUMMARY.md', 'manifest.json']) {
+    const target = path.join(dir, name);
+    let existing = null;
+    try {
+      existing = await fs.promises.lstat(target);
+    } catch (err) {
+      if (!err || err.code !== 'ENOENT') {
+        return { status: 'degraded', reason: ioReason(err), bytes: 0 };
+      }
+    }
+    if (!existing) continue;
+    let owned = false;
+    if (existing.isFile() && !existing.isSymbolicLink()) {
+      owned = name === 'manifest.json'
+        ? prevFiles !== null // a parseable manifest marks the folder as ours
+        : Boolean(prevFiles?.has(name)) || await looksGenerated(target, name);
+    }
+    if (!owned) skipped.add(name);
+  }
+  coverage.skipped_files.push(...skipped);
+  const listed = () => Object.fromEntries(Object.entries(files).filter(([name]) => !skipped.has(name)));
+
   const digestBytes = () => shown.reduce((s, t) => s + Buffer.byteLength(files[t.digestName], 'utf8'), 0);
   const manifestBytes = (manifest) => Buffer.byteLength(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
   const fixedBytes = () =>
@@ -533,7 +590,7 @@ export async function projectSupport(snapshot = {}, options = {}) {
   const renderFixed = () => {
     coverage.digests_written = shown.length;
     files['SUMMARY.md'] = renderSummaryCurrent();
-    files['manifest.json'] = buildManifest({ generatedAt, pseudonym: projectPseudonym, coverage, caps, files, projectIdSource });
+    files['manifest.json'] = buildManifest({ generatedAt, pseudonym: projectPseudonym, coverage, caps, files: listed(), projectIdSource });
   };
 
   // Drop lowest-ranked digests until the whole fixed set fits the cap.
@@ -569,56 +626,17 @@ export async function projectSupport(snapshot = {}, options = {}) {
   // Final render at true coverage: SUMMARY declares the real truncated
   // count, manifest carries checksums/sizes at written size.
   files['SUMMARY.md'] = renderSummaryCurrent();
-  files['manifest.json'] = `${JSON.stringify(buildManifest({ generatedAt, pseudonym: projectPseudonym, coverage, caps, files, projectIdSource }), null, 2)}\n`;
+  files['manifest.json'] = `${JSON.stringify(buildManifest({ generatedAt, pseudonym: projectPseudonym, coverage, caps, files: listed(), projectIdSource }), null, 2)}\n`;
 
   // --- write phase: per-file atomic temp-rename, manifest last ---
   await fs.promises.mkdir(dir, { recursive: true });
 
-  // Ownership: files listed in the previous manifest are ours to replace or
-  // remove. Without a manifest, convention-named digests are ours; anything
-  // else pre-existing is foreign and skipped.
-  let prevFiles = null;
-  try {
-    const prev = JSON.parse(await fs.promises.readFile(path.join(dir, 'manifest.json'), 'utf8'));
-    // Only a manifest carrying our format marker confers ownership — a
-    // foreign manifest.json must not make foreign files overwritable.
-    if (isPlainObject(prev) && prev.format === SUPPORT_FORMAT && isPlainObject(prev.files)) {
-      prevFiles = new Set(Object.keys(prev.files));
-    }
-  } catch {
-    prevFiles = null;
-  }
-
   let bytes = 0;
-  let requiredBlocked = false;
+  const requiredBlocked = REQUIRED_FILES.some((name) => skipped.has(name));
   const writeOrder = [...Object.keys(files).filter((n) => n !== 'manifest.json'), 'manifest.json'];
   for (const name of writeOrder) {
+    if (skipped.has(name)) continue;
     const target = path.join(dir, name);
-    let existing = null;
-    try {
-      existing = await fs.promises.lstat(target);
-    } catch (err) {
-      if (!err || err.code !== 'ENOENT') {
-        return { status: 'degraded', reason: ioReason(err), bytes };
-      }
-    }
-    if (existing) {
-      if (existing.isSymbolicLink() || !existing.isFile()) {
-        coverage.skipped_files.push(name);
-        if (REQUIRED_FILES.includes(name)) requiredBlocked = true;
-        continue;
-      }
-      // regular file at our name: overwrite only if owned
-      const owned =
-        name === 'manifest.json'
-          ? prevFiles !== null // a parseable manifest marks the folder as ours
-          : (prevFiles !== null ? prevFiles.has(name) : false);
-      if (!owned) {
-        coverage.skipped_files.push(name);
-        if (REQUIRED_FILES.includes(name)) requiredBlocked = true;
-        continue;
-      }
-    }
     try {
       await writeFileAtomic(target, files[name]);
       bytes += Buffer.byteLength(files[name], 'utf8');
