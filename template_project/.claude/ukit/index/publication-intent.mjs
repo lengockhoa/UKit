@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:a8e48a30088f80e3d1e6937e6e650444b7fbfdfc6809945044690e1e8a2eead9';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:c301af680016e637173f398da524d2f082f839d1836453bfa2a8eb1e39be8b0a';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -460,6 +460,15 @@ const RUNTIME_OBJECT = /^(?:(?:please|just|now|also)\s+)*(?:release|publish)\s+(
 const FAILURE_REPORT = /^(?:(?:please|just|now|also)\s+)*(?:npm\s+publish|publish|release)\s+(?:(?:len|to)\s+npm\s+)?(?:(?:is|are|was|were|keeps?)\s+(?:still\s+)?(?:broken|failing|failed|down|blocked|stuck|erroring|hanging|slow|wrong|crashing|timing|refused|rejected|off|disabled)|fails?|failed|failing|errors?\s+(?:out|with)|errored|broke|crashes|crashed|hangs|hung|times?\s+out|bi\s+(?:loi|fail\w*|hong|tu choi))(?=$|\s|[.:!?,])/;
 // …unless the same line goes on to ask for another try: "publish failed, retry it", "release failed so release it today".
 const TRY_AGAIN = /(?:[,.;]|\b(?:and|so|then|roi)\b)\s*(?:(?:please|just|now|then|so|and)\s+)*(?:(?:re-?try|re-?run)(?:\s+(?:it|that|now|please|the (?:publish|release)))*|try\s+(?:(?:it|that|to publish)\s+)?(?:again|once more)(?:\s+(?:now|please))*|(?:publish|release|ship)(?:\s+(?:it|this|now|today|again|please))*|(?:thu|chay|lam)\s+lai(?:\s+(?:di|nhe|nha|giup|minh|anh|luon))*)\s*(?=$|[,.;!]|\band\b)/;
+// "sửa lỗi rồi publish bản mới", "test xong thì release luôn": the Vietnamese "then" orders the publish too. Only words
+// of an order may follow, so "publish rồi" (done) and "… rồi publish được chưa" (a question) stay out.
+// What stands before it must not already be a report ("đã xong: commit, tag, push và publish").
+const VI_DONE_BEFORE = /\b(?:da|vua|hom qua)\b/;
+const VI_THEN = '(?:va|roi|xong(?:\\s+roi)?(?:\\s+thi)?|thi)\\s+';
+const VI_THEN_PUBLISH = new RegExp('^(?![^.;\\n]*\\bkhi (?:nao )?(?:anh|toi|minh)\\b)(?:(?:sua|fix|kiem thu|test|chay|hoan tat|bump|tang|merge|commit|push|lam|build|cap nhat|them|viet|update|tag|sau khi)\\b'
+  + `(?![^.;\\n]*\\bkhi (?:nao )?(?:anh|toi|minh)\\b)(?:[^.;\\n]|\\.(?=\\d))*?\\s${VI_THEN}|(?:(?:va|roi|nho)\\s+|xong(?:\\s+roi)?(?:\\s+thi)?\\s+))`
+  + '(?:publish|release)(?:\\s+(?:npm|len|to|vao|ban|moi|nay|luon|di|nhe|nha|ngay|giup|anh|em|lai|v?\\d[\\w.]*))*\\s*[.!]*$');
+
 function ordersPublicationFromText(scopedText = '') {
   let active = collapseInspectionSentences(scopedText).replace(/```[^]*?```|~~~[^]*?~~~/g, '')
     .replace(/^[ \t]*>.*$/gm, '').replace(/[“"][^”"\n]*[”"]|‘[^’\n]*’/g, '');
@@ -486,7 +495,7 @@ function ordersPublicationFromText(scopedText = '') {
           const viPublish = /^(?:(?:su dung(?: lenh)?|phat hanh bang)\s+`?npm\s+publish\b|(?:dua|phat hanh|xuat ban|deploy|day)\b(?:[^.;\n]|\.(?=\d)){0,60}\b(?:len|to|vao)\s+npm\b)/.test(politeItem)
             || /^(?:(?:sua|fix|kiem thu|hoan tat)\b[^.;\n]*\b(?:va|roi|xong|sau do)\s+|(?:va|roi)\s+)(?:(?:phat hanh|xuat ban)(?:\s+(?:len|to|vao))?|(?:day|dua)\s+(?:len|vao))\s+npm\b/.test(politeItem)
             || /^(?:phat hanh|xuat ban)\s+npm(?:\s+(?:nhe|nha|di|luon|ngay))*\s*[.!]?$/.test(politeItem);
-          if (!negated && !(FAILURE_REPORT.test(politeItem) && !TRY_AGAIN.test(line.slice(line.indexOf(raw)))) && (releaseOrder || viPublish || (publication && (
+          if (!negated && !(FAILURE_REPORT.test(politeItem) && !TRY_AGAIN.test(line.slice(line.indexOf(raw)))) && (releaseOrder || viPublish || (VI_THEN_PUBLISH.test(politeItem) && !VI_DONE_BEFORE.test(line.slice(0, line.indexOf(raw)))) || (publication && (
             (/^npm\s+publish\b/.test(politeItem) && (/^(?:[\s*•-]|\d+[.)])*(?:(?:please|just|now|also)\s+)*(?:npm\s+publish|run|execute|perform|commit|push|tag)\b/.test(hard.trim()) || /\bcontinue the release workflow:/.test(hard))) || PUBLISH_ORDER_IMPERATIVE.test(item)
             || /\b(?:chay|run)\s+`?npm\s+publish\b/.test(item)
             || /continue the release workflow:/.test(item))))) ordered = true;
@@ -807,14 +816,15 @@ function neutralizeBannedLists(text) {
 }
 
 const OWNER_CONTROL_HOOK_TEXT = /^\s*(?:UKit completion gate:|UKit handoff|\[ukit[-\w]*\]|<system-reminder|<task-notification)/i;
-const OWNER_STOP_EN = /^(?:please\s+)?(?:stop|halt|pause|cancel|abort)(?:\s+(?:all|everything|execution|executing|work|working|now|immediately|here|this|the|current|session|run|task|tasks|handoff|processing))*$/;
-const OWNER_STOP_VI = /^(?:(?:tam\s+)?(?:dừng|ngừng)|(?:tạm\s+)?(?:dừng|ngừng)|hủy|huỷ|tam\s+dung|tam\s+ngung|ngung|dung\s+(?:lai|thuc\s+thi|ngay)|huy)(?:\s+(?:thực\s+thi|thuc\s+thi|phiên\s+này|phien\s+nay|phiên|phien|lại|lai|ngay|ngay\s+lập\s+tức|tất\s+cả|tat\s+ca|mọi\s+thứ|moi\s+thu|việc|viec|công\s+việc|cong\s+viec|run|handoff|session|task))*$/;
+const OWNER_STOP_EN = /^(?:please\s+)?(?:stop|halt|pause|cancel|abort)(?:\s+(?:all|everything|execution|executing|work|working|now|immediately|here|this|the|current|session|run|task|tasks|handoff|processing|it|that))*$/;
+const OWNER_STOP_VI = /^(?:(?:tam\s+)?(?:dừng|ngừng)|(?:tạm\s+)?(?:dừng|ngừng)|hủy|huỷ|tam\s+dung|tam\s+ngung|ngung|dung\s+(?:lai|thuc\s+thi|ngay)|huy|đừng\s+làm\s+nữa|dung\s+lam\s+nua)(?:\s+(?:thực\s+thi|thuc\s+thi|phiên\s+này|phien\s+nay|phiên|phien|lại|lai|ngay|ngay\s+lập\s+tức|tất\s+cả|tat\s+ca|mọi\s+thứ|moi\s+thu|việc|viec|công\s+việc|cong\s+viec|run|handoff|session|task|đã|tay))*$/;
 // A stop phrase may be followed by a reinforcing tail that adds no instruction ("dừng lại, không làm gì nữa",
 // "stop, do nothing more"). CLOSED token list on accent-folded text; any other word keeps the prompt a task.
 const OWNER_STOP_TAIL = /^(?:(?:(?:khong|dung)\s+lam\s+gi(?:\s+(?:nua|them))?|(?:cho|doi)\s+(?:toi|da)|do\s+nothing(?:\s+(?:more|else))?|(?:do\s+not|don't|dont)\s+do\s+anything(?:\s+(?:else|more))?|(?:khong|dung)\s+(?:nua|them)|(?:do\s+not|don't|dont|khong|dung)\s+(?:continue|proceed|go\s+on|tiep\s+tuc|lam\s+tiep)|het|lai|di|nua|them|thoi|nhe|ngay|now|wait|please|and|va)(?:\s+|$))+$/;
+// "ok stop", "wait, stop", "thôi dừng": an opening acknowledgement or interjection is not part of the order.
+const OWNER_STOP_OPENER = /^(?:(?:(?:ok(?:ay)?|wait|hey|vâng|vang|ừ|thôi|thoi)\s*,?|no\s*,)\s+)+/;
 const ownerStopWithTail = (first) => {
   const words = first.replace(/,/g, ' ').trim().split(/\s+/);
-  if (words[0] === 'thôi' || words[0] === 'thoi') words.shift();
   for (let i = 1; i < words.length; i += 1) {
     const head = words.slice(0, i).join(' ');
     if (!OWNER_STOP_EN.test(head) && !OWNER_STOP_VI.test(head)) continue;
@@ -965,7 +975,7 @@ export function classifyOwnerControl(promptText = '') {
   if (/^[>"'`\u201c\u2018]/.test(stripped)) return { kind: null };
   const sentences = stripped.split(/[.!?\n]/);
   const [lead, ...rest] = sentences[0].split(/[:;]/);
-  const first = lead.trim().toLowerCase().replace(/\s+/g, ' ');
+  const first = lead.trim().toLowerCase().replace(/\s+/g, ' ').replace(OWNER_STOP_OPENER, '');
   if (!first || first.length > 80) return { kind: null };
   if (OWNER_CONTROL_TASK_WORD.test(rest.join(' ').toLowerCase())) return { kind: null };
   if (!OWNER_STOP_EN.test(first) && !OWNER_STOP_VI.test(first) && !ownerStopWithTail(first)) return { kind: null };
