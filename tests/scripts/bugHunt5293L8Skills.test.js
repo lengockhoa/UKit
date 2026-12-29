@@ -209,7 +209,7 @@ print(re.findall('paraIdParent="([0-9A-F]+)"', open('out/word/commentsExtended.x
     const dir = tmp();
     fs.writeFileSync(path.join(dir, 'a.xml'), `<?xml version="1.0"?>
 <w:document xmlns:w="urn:w"><w:p><w:r><w:t>Hello</w:t></w:r><w:r><w:t xml:space="preserve"> </w:t></w:r><w:r><w:t>world</w:t></w:r></w:p></w:document>`);
-    const res = py(dir, `import sys; sys.path.append(sys.argv[1]+'/docx'); sys.path.append(sys.argv[2])
+    const res = py(dir, `import sys; sys.path[:0]=[sys.argv[1]+'/docx', sys.argv[1]+'/_shared']; sys.path.append(sys.argv[2])
 from scripts.utilities import XMLEditor
 print(XMLEditor('a.xml').get_node(tag='w:p', contains='Hello world').tagName)`, [SKILLS, stubs()]);
     expect(res.stdout.trim(), res.stderr).toBe('w:p');

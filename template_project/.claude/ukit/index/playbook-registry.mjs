@@ -93,10 +93,11 @@ const VI_DATA_MOVE_RE = /(?<![\p{L}\p{N}_])(?<!(?:khi|lúc|luc|nút|nut)\s)(?:di
 const VI_SLOW = '(?<![\\p{L}\\p{N}_])(?:chậm|cham(?!\\s+(?:công|cong|điểm|diem|sóc|soc|vào|vao)))(?![\\p{L}\\p{N}_])';
 const VI_OPTIMIZE = '(?<![\\p{L}\\p{N}_])(?:tối\\s+ưu|toi\\s+uu)(?![\\p{L}\\p{N}_])';
 const VI_OPTIMIZE_SLOW_RE = new RegExp(`${VI_OPTIMIZE}[^.;!?\\n]{0,60}?${VI_SLOW}|${VI_SLOW}[^.;!?\\n]{0,40}?${VI_OPTIMIZE}`, 'iu');
-// A fix order over a named defect stays a bug fix when it also says a refactor or a data move.
+// A fix order over a named defect stays a bug fix when it also says a refactor or a Vietnamese data move.
+// "Fix the crash in the migration" may ask for either, so that one stays a tie.
 const FIX_DEFECT_RE = /^(?=[^]*(?<![\p{L}\p{N}_])(?:fix|sửa|sua)(?![\p{L}\p{N}_]))(?=[^]*(?<![\p{L}\p{N}_])(?:bug|crash(?:es|ed)?|broken|lỗi|(?:sua|bi)\s+loi|bị|duplicates|timeout|mất)(?![\p{L}\p{N}_]))/u;
 // "Rename the helper and fix the crash" orders both, so it stays a tie for the owner to settle.
-const STRUCTURE_THEN_FIX_RE = /^(?:(?:please|ok|now)\s+)?(?:rename|extract|refactor|restructure|split|move|migrate)\b[^.;!?\n]{0,120}?\b(?:and|then)\s+fix\b/;
+const STRUCTURE_THEN_FIX_RE = /^(?:(?:please|ok|now)\s+)?(?:rename|extract|refactor|restructure|split|move|migrate)\b(?:[^.;!?\n]|\.(?=\S)){0,120}?\b(?:and|then)\s+fix\b/;
 const fixesDefect = (text) => FIX_DEFECT_RE.test(text) && !STRUCTURE_THEN_FIX_RE.test(text);
 // "vì sao dừng? chạy tiếp đi": the order after the question is the ask.
 // A bare "resume?" or "continue explaining" is still a question: the words must ask for the work that is left.
@@ -416,7 +417,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     // A SQL ask that touches shape (column/table/schema vocabulary) is the same
     // class even without an explicit move verb — unless a defect verb leads the
     // ask ("fix the users table" stays bug-fix).
-    discriminator: (s) => !s.instructionAudit && !fixesDefect(s.signalText) && (s.dataMove || (s.sqlIntent && s.sqlSchemaChange && s.defectIdx === -1)),
+    discriminator: (s) => !s.instructionAudit && !(VI_DATA_MOVE_RE.test(s.signalText) && fixesDefect(s.signalText)) && (s.dataMove || (s.sqlIntent && s.sqlSchemaChange && s.defectIdx === -1)),
   },
   {
     workGroup: 'verification',

@@ -382,7 +382,11 @@ describe('V5-01 immutable journal intake', () => {
     await rec(c, 'Add an audit log.');
     const ids = listPrompts(c.projectRoot, c.missionId).map((p) => p.promptId);
     expect(ids).toEqual(['P-1', 'P-2']);
-    expect(fs.readFileSync(file, 'utf8')).not.toContain('half wri');
+    // "Cut" means cut off from the next record: the torn piece stays alone on its line. Removing it without the lock could cut a record another session is writing.
+    const lines = fs.readFileSync(file, 'utf8').trim().split('\n');
+    expect(lines).toHaveLength(3);
+    expect(lines[1]).toBe('{"promptId":"P-9","text":"half wri');
+    expect([lines[0], lines[2]].map((l) => JSON.parse(l).promptId)).toEqual(['P-1', 'P-2']);
   });
 
   // V5-01 #277

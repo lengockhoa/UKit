@@ -5,6 +5,7 @@ import { cleanRoots, setup } from './_wp3-helpers.js';
 import { bashJobStep, captureStep, dispatchStep, ompJobNoticeStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
 import { goalStatus } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { loadGraph, mutateGraph, persistGraph } from '../../template_project/.claude/ukit/runtime/mission/graph.mjs';
+import { hostProbe, processIdentity } from '../../template_project/.claude/ukit/runtime/mission/hostproc.mjs';
 import { readPlan, reconcile, setPlan } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 import { appendEvent, appendEvents, drainSpool, missionDir, readEvents, withMissionLock } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { withAsyncLock } from '../../template_project/.claude/ukit/runtime/async-lock.mjs';
@@ -128,6 +129,7 @@ describe('omp job ids are counters of one host process', () => {
   const launch = (c, sessionKey, command, call) => bashJobStep({ projectRoot: c.projectRoot, config, payload: { ...omp(c, sessionKey), hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_use_id: call, tool_input: { command, async: true }, tool_response: { details: { async: { state: 'running', jobId: 'bg_1' } } } } });
   const done = (c, sessionKey) => ompJobNoticeStep({ projectRoot: c.projectRoot, config, payload: { ...omp(c, sessionKey), ukit_omp_jobs: [{ jobId: 'bg_1', type: 'bash', status: 'completed' }] } });
   const open = (c, sessionKey) => goalStatus(c.projectRoot, c.missionId, sessionKey).openJobs.filter((j) => j.kind === 'bash').map((j) => j.command);
+  const withPlan = (c) => setPlan({ projectRoot: c.projectRoot, missionId: c.missionId, objective: 'o', milestones: [{ id: 'M1' }] });
   const agentIn = (c, sessionKey) => dispatchStep({ projectRoot: c.projectRoot, config, payload: { hook_event_name: 'PreToolUse', tool_name: 'Agent', session_id: sessionKey, tool_use_id: `goal-${sessionKey}`, tool_input: { description: 'x', subagent_type: 'general-purpose' } } });
 
   it('keeps each session its own bg_1 and ends only that one', async () => {
@@ -155,7 +157,8 @@ describe('omp job ids are counters of one host process', () => {
 
   it('lets a resumed session end the job of the session its host process replaced, but not a live neighbour\'s', async () => {
     const c = await setup();
-    const host = { pid: 4242, start: 'proc:1', status: 'verified' };
+    const host = processIdentity(process.pid, { probe: hostProbe }); // a host that is really alive: a dead one ends its jobs by itself
+    await withPlan(c);
     await agentIn(c, c.sessionKey);
     await bashJobStep({ projectRoot: c.projectRoot, config, hostProc: host, payload: { ...omp(c, c.sessionKey), hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_use_id: 'call-1', tool_input: { command: 'yarn build', async: true }, tool_response: { details: { async: { state: 'running', jobId: 'bg_1' } } } } });
     await captureStep({ projectRoot: c.projectRoot, config, payload: { ...omp(c, 'resumed'), hook_event_name: 'UserPromptSubmit', prompt: 'continue' } });
@@ -169,6 +172,7 @@ describe('omp job ids are counters of one host process', () => {
 
   it('does not leave the older job running when the same id is launched again', async () => {
     const c = await setup();
+    await withPlan(c);
     await agentIn(c, c.sessionKey);
     await launch(c, c.sessionKey, 'yarn build', 'call-1');
     await launch(c, c.sessionKey, 'yarn migrate', 'call-2');

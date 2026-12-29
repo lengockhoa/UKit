@@ -49,7 +49,7 @@ describe('rows from the real output writer', () => {
     const shown = async (sessionId) => {
       const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-route-output-'));
       roots.push(root);
-      await fs.copy(path.resolve('template_project/.claude/skills'), path.join(root, '.claude/skills'));
+      await fs.cp(path.resolve('template_project/.claude/skills'), path.join(root, '.claude/skills'), { recursive: true });
       const stdout = Array.from({ length: 300 }, (_, i) => `row ${i} of the export`).join('\n');
       await compressHookPayload({ session_id: 'session-B', tool_input: { command: 'node export-OTHER.js' }, tool_response: { stdout, stderr: '' } }, { projectRoot: root });
       const result = await routeTask({ rootDir: root, sessionId, promptText: 'fix the crash in the payment module, pay() returns the wrong total' });

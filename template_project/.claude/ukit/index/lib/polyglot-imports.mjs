@@ -139,6 +139,25 @@ function extractRust(filePath, content) {
   return out;
 }
 
+// The names a Python `body` takes from the files `targets`; null when an import of one of them cannot be read.
+export function importedPyNames(body, targets) {
+  const stems = new Set(targets.map((t) => path.posix.basename(t.endsWith('/__init__.py') ? path.posix.dirname(t) : t, '.py')));
+  const names = []; const found = new Set();
+  for (const m of body.matchAll(/^[ \t]*(?:from[ \t]+([\w.]+)[ \t]+)?import[ \t]+(\([^)]*\)|[^\n#;]*)/gm)) {
+    const module = m[1]?.split('.').filter(Boolean).at(-1);
+    for (const part of m[2].replace(/#.*$/gm, '').replace(/[()\\]/g, ' ').split(',')) {
+      const [name, , alias] = part.trim().split(/\s+/);
+      if (!name) continue;
+      const stem = [module, ...name.split('.')].find((s) => stems.has(s));
+      if (!stem) continue;
+      if (name === '*') return null;
+      found.add(stem);
+      names.push(alias ?? name.split('.')[0]);
+    }
+  }
+  return found.size === stems.size ? names : null;
+}
+
 // ---------------------------------------------------------------- resolution
 
 function makeCtx(files, rootDir, readText) {

@@ -23,6 +23,7 @@ import { SPAWN_SPECS, acquireOwnerLock, isTestPath, releaseLock } from './lib/im
 import { CONFIG_COPY_RE, GENERATED_RE, projectFiles } from './uve-candidate.mjs';
 import { commonInputs, declaredNeeds, declaredRelations, evidenceContracts, externalInputs, externalStateOf, factsIn, inPaths, isRunnerInput, nearerPackages, needsOf, once, readsFiles, RELATION_KINDS } from './uve-evidence-inputs.mjs';
 import { FACT_RULES, hasNonLiteralLoad, langOf } from './lib/file-facts.mjs';
+import { importedPyNames } from './lib/polyglot-imports.mjs';
 import { packageNameOf, readJson, readText, realOf, sha256, toPosix, writeAtomic } from './lib/kit.mjs';
 import { KEY_KINDS, canonical, computation, digestOf, keyOf, keyed, kindOf, nodeId, sayKey } from './uve-keys.mjs';
 export { canonical, sha256 };
@@ -304,24 +305,6 @@ function pyBlocks(body) {
   }
   return blocks;
 }
-// The names `body` takes from the files `targets`; null when an import of one of them cannot be read.
-function importedNames(body, targets) {
-  const stems = new Set(targets.map((t) => path.posix.basename(t.endsWith('/__init__.py') ? path.posix.dirname(t) : t, '.py')));
-  const names = []; const found = new Set();
-  for (const m of body.matchAll(/^[ \t]*(?:from[ \t]+([\w.]+)[ \t]+)?import[ \t]+(\([^)]*\)|[^\n#;]*)/gm)) {
-    const module = m[1]?.split('.').filter(Boolean).at(-1);
-    for (const part of m[2].replace(/#.*$/gm, '').replace(/[()\\]/g, ' ').split(',')) {
-      const [name, , alias] = part.trim().split(/\s+/);
-      if (!name) continue;
-      const stem = [module, ...name.split('.')].find((s) => stems.has(s));
-      if (!stem) continue;
-      if (name === '*') return null;
-      found.add(stem);
-      names.push(alias ?? name.split('.')[0]);
-    }
-  }
-  return found.size === stems.size ? names : null;
-}
 // Every `*APPS` in the settings is a list of strings, or a sum of such lists: the forms the import scan reads in full.
 const APPS_LIST = /^[A-Z_]*APPS[ \t]*\+?=[ \t]*[[(](?:\s|,|(['"])[\w.]+\1|#[^\n\])]*(?=\n))*[\])](?=[ \t]*(?:#[^\n]*)?$)/gm;
 const APPS_SUM = /^[A-Z_]*APPS[ \t]*=[ \t]*[A-Z_]*APPS(?:[ \t]*\+[ \t]*[A-Z_]*APPS)*(?=[ \t]*(?:#[^\n]*)?$)/gm;
@@ -391,7 +374,7 @@ function djangoRequestImports(root, files, imports) {
   for (const [f] of shared) {
     const used = (out.get(f) ?? []).filter(([, to]) => seen.has(to));
     if (!used.length) continue;
-    const names = importedNames(text(f), used.map(([, to]) => to));
+    const names = importedPyNames(text(f), used.map(([, to]) => to));
     if (!names) return imports;
     helpers.set(f, names);
   }
@@ -1694,13 +1677,14 @@ export function planStillCurrent(root, plan) {
   return sha256(canonical({ head: plan.head, base: plan.base, changed: plan.changed.map((f) => [f, hasher.file(f)]) })).slice(0, 16) === plan.candidate;
 }
 
+const canCheckpoint = (plan) => Boolean(plan?.impactRequest) && plan.native.backend === 'native';
 /**
  * The answer to the kernel's impact plan: persist its checkpoint (the "last verified state"). Call only after a fully passing,
  * unmodified run. It goes out under the candidate the batches ran for, and an answer for another candidate does not count.
  */
 export async function commitImpactCheckpoint(plan, { nativeImpactImpl = nativeImpact, options = {} } = {}) {
   const request = plan?.impactRequest;
-  if (!request || plan.native.backend !== 'native') return { committed: false, reason: 'no-native-plan' };
+  if (!canCheckpoint(plan)) return { committed: false, reason: 'no-native-plan' };
   const store = (q) => nativeImpactImpl({ ...q, persist: true, gc: true }, { candidateId: plan.candidate, ...options });
   try { let r = request.inKeptForm ? await store(request.inKeptForm) : null; if (!r?.persisted && !['cancelled', 'timeout'].includes(r?.status) && typeof r?.shardsRead !== 'number') r = await store(request); return { committed: Boolean(r?.persisted), reason: r?.commit ?? r?.reason ?? null }; } catch (e) { return { committed: false, reason: String(e?.message ?? e) }; }
 }
@@ -1866,7 +1850,9 @@ export function recordEvidence(root, plan, summary, passedFiles, { runner = {}, 
     passes.push({ f, fr, key, parts, reason, env });
   }
   // No new checkpoint with the environment of an older one.
-  // A pass with no fingerprint also drops the note of an earlier one, which described other files.
+  // A pass with no fingerprint also drops the note of an earlier one, which described other files. Without the native
+  // program the checkpoint stays where it is, and the note beside it still describes that same state.
+  if (plan && !canCheckpoint(plan)) keyless.length = 0;
   if (!keepEnvironments(root, shared, new Map([...keyless.map((f) => [f, null]), ...passes.filter((p) => p.env).map((p) => [p.f, p.env])]), unlistedOf(root, graph, hasher, passedFiles))) invalidated.push(...passes.splice(0).map((p) => p.f));
   for (const { f, fr, key, parts, reason } of passes) {
     if (reason) continue; // a pass that proves nothing about the next run is not evidence
