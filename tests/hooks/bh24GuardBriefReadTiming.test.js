@@ -1,3 +1,4 @@
+// @test-serial compares real wall times: the release suite runs it alone
 import { describe, expect, it } from 'vitest';
 import { isReadOnlyBrief, declaredFiles } from '../../template_project/.claude/ukit/runtime/mission/schedule.mjs';
 import { extractRequirements } from '../../template_project/.claude/ukit/runtime/mission/classify.mjs';

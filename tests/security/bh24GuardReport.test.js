@@ -1,3 +1,4 @@
+// @test-serial compares real wall times: the release suite runs it alone
 import { describe, it, expect, afterEach } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';

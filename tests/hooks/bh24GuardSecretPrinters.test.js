@@ -1,3 +1,4 @@
+// @test-serial compares real wall times: the release suite runs it alone
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';

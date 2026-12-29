@@ -1,3 +1,4 @@
+// @test-serial compares real wall times: the release suite runs it alone
 import { describe, it, expect } from 'vitest';
 import * as I from '../../template_project/.claude/ukit/security/intel.mjs';
 

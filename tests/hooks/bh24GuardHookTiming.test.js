@@ -1,3 +1,4 @@
+// @test-serial compares real wall times: the release suite runs it alone
 import { describe, it, expect } from 'vitest';
 import os from 'node:os';
 import { runHook as secretGuard } from '../../template_project/.claude/hooks/sensitive-data-guard.mjs';
