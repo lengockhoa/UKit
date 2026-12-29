@@ -139,7 +139,7 @@ export async function readJournal(installMetaPath) {
 
 /** Summarise a leftover journal for the install result; null when the last run completed. */
 export function describeInterruption(journal) {
-  if (!journal || journal.status === 'complete') return null;
+  if (!journal || journal.status === 'complete' || journal.restored) return null;
   return {
     interrupted: true,
     phase: journal.phase ?? 'unknown',
@@ -191,15 +191,16 @@ export async function rewindJournalPrunes(installMetaPath, keepPaths = []) {
 }
 
 /**
- * The refresh this `ukit update` started failed and the project was put back exactly: nothing is half-installed, so
- * its journal must not read as an interrupted run. Only a journal written for this process's own child. Never throws.
+ * The refresh this `ukit update` started failed and the project was put back exactly: nothing is half-installed. The
+ * record of where it stopped stays, marked `restored` so it no longer reads as an interrupted run.
+ * Only a journal written for this process's own child. Never throws.
  */
 export async function settleRolledBackJournal(installMetaPath, { controllerPid = process.pid } = {}) {
   try {
     const file = journalPathFor(installMetaPath);
     const data = await readJsonIfExists(file);
     if (data?.status !== 'in-progress' || data.operation?.kind !== 'update' || data.operation.controllerPid !== controllerPid) return false;
-    await writeJson(file, { ...data, status: 'complete' });
+    await writeJson(file, { ...data, restored: true });
     return true;
   } catch {
     return false;
@@ -208,7 +209,7 @@ export async function settleRolledBackJournal(installMetaPath, { controllerPid =
 
 export class InstallJournal {
   constructor(installMetaPath, previous = null) {
-    this.interrupted = previous && previous.status !== 'complete' ? [...(previous.resumes ?? []), ...(previous.operation ? [previous.operation] : [])] : [];
+    this.interrupted = describeInterruption(previous) ? [...(previous.resumes ?? []), ...(previous.operation ? [previous.operation] : [])] : [];
     this.file = journalPathFor(installMetaPath);
     // Paths a prior interrupted run already unlinked: never unlink them again.
     this.alreadyPruned = new Set(
