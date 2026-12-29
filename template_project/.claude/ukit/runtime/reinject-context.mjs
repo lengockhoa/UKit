@@ -176,7 +176,12 @@ export const HOST_CONTEXT_CAP = 10000;
 // What the steps of the same hook printed before this one counts against the host's limit too (hook-chain-runner.mjs).
 // The reserve is for the step after it (a pending owner question).
 const SPOKEN_CHARS = Math.max(0, Number(process.env.UKIT_HOOK_CONTEXT_USED) || 0);
-const CONTEXT_ROOM = Math.max(1500, SPOKEN_CHARS ? HOST_CONTEXT_CAP - SPOKEN_CHARS - 400 : HOST_CONTEXT_CAP);
+// When little is left the reserve is given up, never the limit: the entry stays within 10,000 characters and the
+// hint block goes first (finalizeOutput keeps the restored task, cuts the hints).
+const ROOM_WITH_RESERVE = SPOKEN_CHARS ? HOST_CONTEXT_CAP - SPOKEN_CHARS - 400 : HOST_CONTEXT_CAP;
+const CONTEXT_ROOM = ROOM_WITH_RESERVE >= 1500
+  ? ROOM_WITH_RESERVE
+  : Math.max(0, Math.min(1500, HOST_CONTEXT_CAP - SPOKEN_CHARS - 1));
 // Around a compaction the hint block carries only what this session's route state adds; the fixed rules are in CLAUDE.md
 // and AGENTS.md, which the host keeps in context (Fast Classification, Execution Contract, Long-Run Continuity, Index-First Loop).
 const HINT_MAX_TOKENS = 240;
@@ -277,7 +282,10 @@ async function main() {
   const hookEvent = typeof hookPayload.hook_event_name === 'string' ? hookPayload.hook_event_name : '';
   // A new context epoch (compaction, /clear, new session; not resume): once-per-epoch text is given in full again.
   if (startsEpoch(hookEvent, hookPayload.source)) resetEpoch(projectRoot, hookPayload.session_id ?? hookPayload.sessionId);
-  const keepReady = (text) => { ready = text && `${text}\n${SHORTENED_NOTE}`; };
+  const keepReady = (text) => {
+    const withNote = text && `${text}\n${SHORTENED_NOTE}`;
+    ready = withNote && (withNote.length <= CONTEXT_ROOM ? withNote : text.slice(0, CONTEXT_ROOM).replace(/[\uD800-\uDBFF]$/, ''));
+  };
   // Settings that cannot be read in time count as unset: the mission step falls back to its defaults.
   const missionOptions = async (onReady) => ({ onReady, config: (await within(configRead, OPTIONAL_READ_MS)) ?? {}, room: CONTEXT_ROOM - 1 });
   // Claude Code only injects SessionStart stdout into model context, so the restoration block
