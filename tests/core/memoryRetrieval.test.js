@@ -253,7 +253,9 @@ describe('memory forget', () => {
 
     expect(result.removed).toBe(false);
     expect(result.type).toBe('session');
-    expect(result.path).toBe(null);
+    // `..%2Foutside` is a plain file name inside the sessions folder (a name that only begins with two dots is not
+    // traversal, 79cf4bb2d): it is looked up there, found missing, and the outside file stays.
+    expect(path.relative(path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions'), result.path)).toBe('..%2Foutside.json');
     await expect(fs.readFile(outsidePath, 'utf8')).resolves.toContain('outside');
   });
 
