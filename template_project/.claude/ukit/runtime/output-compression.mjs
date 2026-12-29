@@ -1285,7 +1285,6 @@ const FAILED_TEST_PATTERNS = [
   /^not ok \d+ (?:- )?(?!.*# (?:TODO|SKIP)\b)(.+)$/i, // TAP (node --test)
   /^✖ (.+?) \([\d.]+m?s\)$/, // node --test spec
   /^[✕×✗] (.+?)(?: \(?[\d.]+ ?m?s\)?)?$/, // jest, vitest
-  /^● (?!Console$)(.+)$/, // jest
   /^FAIL\s+\S+ > (.+)$/, // vitest
   /^test (\S+) \.\.\. FAILED$/, // cargo
   /^--- FAIL: (\S+)/, // go
@@ -1293,21 +1292,27 @@ const FAILED_TEST_PATTERNS = [
   /^(?:FAIL|ERROR): (\S+ \(\S+\))/, // unittest
   // No `[` inside the duration: every ` [` of a long line would rescan the rest of it.
   /^Failed (\S.*?) \[[^[\]]*\d ?m?s\]$/, // dotnet test
-  /^(\S+ > .+?) FAILED$/, // gradle
   /^\[ERROR\]\s+(\S+(?: \S+)?)\s+Time elapsed: .*<<< (?:FAILURE|ERROR)!/, // maven
   /^rspec \S+ # (.+)$/,
 ];
-// `1) name` is an ordinary list item unless the run itself reports failures (mocha, phpunit, rspec).
-const NUMBERED_FAILURE_PATTERN = /^\d+\) (.+)$/;
-const NUMBERED_FAILURE_GATE = /^(?:\d+ failing\b|There (?:was|were) \d+ (?:failure|error)|Failures:$)/;
+// Shapes that ordinary output shares (a status bullet, a numbered list, `a > b FAILED`) name a
+// test only when the output also carries what their runner prints around them.
+const GATED_FAILED_TEST_PATTERNS = [
+  // jest; `●` also marks systemd units and the `next build` legend.
+  { gate: /^(?:Test Suites:|Tests:|FAIL\s+\S+\.\w)/, pattern: /^● (?!Console$)(.+)$/ },
+  // mocha, phpunit, rspec, jasmine: only a run that totals its failures.
+  { gate: /^(?:\d+ failing\b|There (?:was|were) \d+ (?:failure|error)|\d+ (?:examples?|specs?), [1-9]\d* failures?\b)/, pattern: /^\d+\) (.+)$/ },
+  { gate: /^\d+ tests? completed, \d+ failed/, pattern: /^(\S+ > .+?) FAILED$/ }, // gradle
+];
 const MAX_FAILED_TEST_NAMES = 40;
 const MAX_FAILED_TEST_CHARS = 3000;
 
 function collectFailedTestNames(lines) {
   const texts = lines.map((line) => String(line ?? '').replace(/^stderr:\s*/, '').trim());
-  const patterns = texts.some((text) => NUMBERED_FAILURE_GATE.test(text))
-    ? [...FAILED_TEST_PATTERNS, NUMBERED_FAILURE_PATTERN]
-    : FAILED_TEST_PATTERNS;
+  const patterns = [
+    ...FAILED_TEST_PATTERNS,
+    ...GATED_FAILED_TEST_PATTERNS.filter(({ gate }) => texts.some((text) => gate.test(text))).map(({ pattern }) => pattern),
+  ];
   const names = new Set();
   for (const text of texts) {
     for (const pattern of patterns) {

@@ -12,7 +12,7 @@ describe('failing test names survive compression', () => {
   it.each([
     ['node tap', 'npm test', (n, i) => `    not ok ${300 + i} - ${n}`],
     ['node spec', 'node --test', (n) => `✖ ${n} (0.2ms)`],
-    ['jest', 'npx jest', (n) => `  ● Suite › ${n}\n\n    expect(received).toBe(expected)`],
+    ['jest', 'npx jest', (n) => `  ● Suite › ${n}\n\n    expect(received).toBe(expected)`, ['Tests:       8 failed, 8 total']],
     ['vitest', 'npx vitest run', (n) => ` FAIL  tests/b.test.js > suite > ${n}`],
     ['cargo', 'cargo test', (n) => `test m::${n} ... FAILED`],
     ['go', 'go test ./...', (n) => `--- FAIL: ${n} (0.00s)`],
@@ -20,7 +20,7 @@ describe('failing test names survive compression', () => {
     ['unittest', 'python -m unittest', (n) => `FAIL: ${n} (t.T.${n})`],
     ['mocha', 'npx mocha', (n, i) => `    ${i + 1}) ${n}`, ['  8 failing']],
     ['dotnet', 'dotnet test', (n) => `  Failed Ns.Tests.${n} [2 ms]`],
-    ['gradle', './gradlew test', (n) => `ATest > ${n}() FAILED`],
+    ['gradle', './gradlew test', (n) => `ATest > ${n}() FAILED`, ['8 tests completed, 8 failed']],
     ['maven', 'mvn test', (n) => `[ERROR] a.CTest.${n}  Time elapsed: 0.01 s  <<< FAILURE!`],
     ['phpunit', 'vendor/bin/phpunit', (n, i) => `${i + 1}) Tests\\FooTest::${n}`, ['There were 8 failures:']],
     ['rspec', 'bundle exec rspec', (n, i) => `rspec ./spec/a_spec.rb:${i} # Thing ${n}`],
@@ -42,10 +42,25 @@ describe('failing test names survive compression', () => {
     const summary = summarize('bundle exec rspec', (n, i) => `  ${i + 1}) Thing ${n}`, {
       count: 60,
       head: ['Failures:'],
-      tail: many(60, (i) => `rspec ./spec/a_spec.rb:${i} # Thing ${name(i)}`),
+      tail: ['60 examples, 60 failures', ...many(60, (i) => `rspec ./spec/a_spec.rb:${i} # Thing ${name(i)}`)],
     });
     const kept = many(60, name).filter((n) => summary.includes(n)).length;
     expect(kept + Number(/\+(\d+) more failed tests/.exec(summary)?.[1] ?? 0)).toBe(60);
+  });
+
+  it.each([
+    ['a systemd unit list', 'systemctl status', (n) => `● ${n}.service - worker`],
+    ['the next build legend', 'next build', (n) => `●  (SSG)      prerendered ${n}`],
+    ['a numbered list under Failures:', './report.sh', (n, i) => `${i + 1}) ${n}`, ['Failures:']],
+    ['a failed deploy step', './deploy.sh', (n, i) => `host${i} > step ${n} FAILED`],
+  ])('names no failed test for %s', (_what, command, line, head) => {
+    expect(summarize(command, line, { count: 60, head })).not.toContain('Failed test:');
+  });
+
+  it('keeps pytest parameter ids that hold spaces apart', () => {
+    const summary = summarize('pytest', (n, i) => `FAILED tests/test_x.py::test_p[a b ${i}] - assert`, { count: 60 });
+    expect(summary).toContain('test_p[a b 0]');
+    expect(summary).toContain('test_p[a b 1]');
   });
 
   it('reads a 200 KB line of brackets in linear time', () => {
