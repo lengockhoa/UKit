@@ -61,4 +61,9 @@ describe('html2pptx.js text', () => {
     expect(ol.map((r) => r.options.bullet.type)).toEqual(['number', 'number']);
     expect(ul[0].options.bullet.type).toBeUndefined();
   });
+
+  it('keeps a leading minus sign or asterisk in a list item', async () => {
+    const [items] = await convert(list('UL', '-5% churn', '*.log files', '- dash bullet'));
+    expect(items.map((r) => r.text)).toEqual(['-5% churn', '*.log files', 'dash bullet']);
+  });
 });
