@@ -18,6 +18,26 @@ afterEach(async () => {
   while (created.length) await fs.rm(created.pop(), { recursive: true, force: true });
 });
 
+describe.skipIf(process.platform === 'win32')('install respects an owner hook', () => {
+  it.each([0o700, 0o644])('keeps mode %i', async (mode) => {
+    const { projectRoot, hook } = await repo();
+    await fs.writeFile(hook('post-commit'), '#!/bin/sh\necho a\n');
+    await fs.chmod(hook('post-commit'), mode);
+    await installIndexRefreshHooks({ projectRoot });
+    expect((await fs.stat(hook('post-commit'))).mode & 0o777).toBe(mode);
+  });
+
+  it('leaves a linked hook a link and its target unchanged', async () => {
+    const { projectRoot, hook } = await repo();
+    const target = path.join(projectRoot, 'own.sh');
+    await fs.writeFile(target, '#!/bin/sh\necho mine\n');
+    await fs.symlink(target, hook('post-commit'));
+    await installIndexRefreshHooks({ projectRoot });
+    expect((await fs.lstat(hook('post-commit'))).isSymbolicLink()).toBe(true);
+    expect(await fs.readFile(target, 'utf8')).toBe('#!/bin/sh\necho mine\n');
+  });
+});
+
 describe('uninstall takes its block out of the git hooks', () => {
   it('leaves the owner hook byte for byte and drops the hooks UKit created', async () => {
     const { projectRoot, hook } = await repo();

@@ -23,7 +23,13 @@ export async function installIndexRefreshHooks({ projectRoot }) {
     // C90-20: serialize the read-modify-write — two ukit processes touching the
     // same hook file interleave without a lock, and writeFileAtomic's tmp+rename
     // guarantees a crash mid-write never publishes a torn hook to git.
+    // A linked hook is the owner's file elsewhere: a rename over it would replace the link.
     const found = await fs.lstat(hookPath).catch(() => null);
+    if (found?.isSymbolicLink()) {
+      console.log(`[UKit] ${hookPath} is a link, so it was left alone: UKit's index refresh does not run from it.`);
+      continue;
+    }
+
     const result = await withFileLock(hookPath, async () => {
       const existing = await readHook(hookPath);
 
@@ -37,7 +43,11 @@ export async function installIndexRefreshHooks({ projectRoot }) {
       const next = placeManagedBlock(existing || (found ? '#!/bin/sh\n' : CREATED_HOOK));
       if (next === existing) return 'unchanged';
       await writeHook(hookPath, next);
-      await fs.chmod(hookPath, 0o755);
+      // A new hook is made executable; an owner's keeps its mode, also when that keeps git from running it.
+      if (!found) await fs.chmod(hookPath, 0o755);
+      else if (process.platform !== 'win32' && !(found.mode & 0o111)) {
+        console.log(`[UKit] ${hookPath} is not executable, so git does not run it, UKit's index refresh included. Its mode was kept.`);
+      }
       return 'installed';
     });
 
@@ -69,7 +79,6 @@ export async function removeIndexRefreshHooks({ projectRoot }) {
 
       const next = removeManagedBlockFragments(existing);
       await writeHook(hookPath, next.trim().length === 0 ? '#!/bin/sh\n' : next);
-      await fs.chmod(hookPath, 0o755);
       return 'removed';
     });
 
