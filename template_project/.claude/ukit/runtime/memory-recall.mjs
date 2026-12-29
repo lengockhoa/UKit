@@ -168,8 +168,12 @@ export function tokenize(text, { camel = false } = {}) {
   const source = camel ? String(text ?? '').replace(CAMEL_RE, splitCamel) : text;
   for (const raw of normalize(source).split(/\s+/)) {
     if (!raw) continue;
-    const parts = raw.split(/[./:_-]+/).filter((part) => part.length > 1 && !/^\d+$/.test(part));
-    const candidates = parts.length > 1 || (parts.length === 1 && parts[0] !== raw) ? [raw, ...parts] : [raw];
+    let candidates = [raw];
+    // Most words hold no separator: splitting each of them is a large part of a recall.
+    if (/[./:_-]/.test(raw)) {
+      const parts = raw.split(/[./:_-]+/).filter((part) => part.length > 1 && !/^\d+$/.test(part));
+      if (parts.length > 1 || (parts.length === 1 && parts[0] !== raw)) candidates = [raw, ...parts];
+    }
     for (const candidate of candidates) {
       if (candidate.length < 2 || STOPWORDS.has(candidate)) continue;
       out.push(stem(candidate));
@@ -223,16 +227,24 @@ export function docTokens(doc) {
   return tokenize(text.replace(EPISODE_LABEL_RE, ' '));
 }
 
-// Vietnamese is often typed without accents. An accented document term is also indexed
-// without them, under a prefix normalize() cannot produce, so it never counts as an exact
-// match. Only Latin words are folded: in other scripts a mark changes the word.
+// Vietnamese is often typed without accents. A plain query word also meets an accented
+// document term, under a prefix normalize() cannot produce, so that never counts as an
+// exact match. Only Latin words are folded: in other scripts a mark changes the word.
 const FOLD_PREFIX = '~';
 const FOLDED_MATCH_WEIGHT = 0.8;
 const FOLDED_MIN_COVERAGE = 0.2;
+const FOLD_MEMO_MAX = 50000;
+const foldMemo = new Map();
 function foldAccents(token) {
   if (!/[^\x00-\x7f]/.test(token)) return token;
-  const plain = token.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
-  return /^[a-z0-9./:_-]+$/.test(plain) ? stem(plain) : token;
+  let folded = foldMemo.get(token);
+  if (folded === undefined) {
+    const plain = token.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
+    folded = /^[a-z0-9./:_-]+$/.test(plain) ? stem(plain) : token;
+    if (foldMemo.size >= FOLD_MEMO_MAX) foldMemo.clear();
+    foldMemo.set(token, folded);
+  }
+  return folded;
 }
 
 // The other spelling each query word may match. An accented word meets only the same
@@ -253,12 +265,23 @@ function otherSpellings(tokens, queryTokens) {
 export function docTermStats(doc) {
   const tokens = docTokens(doc);
   const tf = new Map();
-  for (const token of tokens) {
-    tf.set(token, (tf.get(token) ?? 0) + 1);
-    const plain = foldAccents(token);
-    if (plain !== token) tf.set(FOLD_PREFIX + plain, (tf.get(FOLD_PREFIX + plain) ?? 0) + 1);
-  }
+  for (const token of tokens) tf.set(token, (tf.get(token) ?? 0) + 1);
   return { tf, length: tokens.length };
+}
+
+// {'~word' -> frequency} of the document's accented terms that read as a wanted plain word,
+// or null. Built per query and only for those words: indexing every term both ways made each
+// recall over a large store about twice as slow.
+function accentedHits(tf, plainWanted) {
+  let hits = null;
+  // A cached document's terms are not a Map; they list the foldable ones themselves.
+  for (const [token, count] of tf.accented?.() ?? tf) {
+    const plain = foldAccents(token);
+    if (plain === token || !plainWanted.has(plain)) continue;
+    hits ??= new Map();
+    hits.set(FOLD_PREFIX + plain, (hits.get(FOLD_PREFIX + plain) ?? 0) + count);
+  }
+  return hits;
 }
 
 // Source-validity marker shown next to an item whose anchored file changed or
@@ -347,7 +370,16 @@ export function rankDocs(docs, query, { limit = 10, twins = 'detail', statsOf = 
   const fileSpec = docs.length >= SMALL_CORPUS_DOCS ? queryFileSpec(query) : null;
   const wanted = new Set([...queryTokens, ...(fileSpec?.fileTokens ?? []), ...(fileSpec?.restTokens ?? [])]);
   const spellings = otherSpellings(wanted, queryTokens);
-  const has = (tf, token) => tf.has(token) || (spellings.get(token) != null && tf.has(spellings.get(token)));
+  const plainWanted = new Set([...spellings.values()]
+    .filter((spelling) => spelling?.startsWith(FOLD_PREFIX))
+    .map((spelling) => spelling.slice(FOLD_PREFIX.length)));
+  // How often the document holds the other spelling of `token`.
+  const otherFreq = (tf, hits, token) => {
+    const spelling = spellings.get(token);
+    if (spelling == null) return undefined;
+    return spelling.startsWith(FOLD_PREFIX) ? hits?.get(spelling) : tf.get(spelling);
+  };
+  const has = (tf, hits, token) => tf.has(token) || otherFreq(tf, hits, token) !== undefined;
   const stats = [];
   const docFreq = new Map();
   // Documents holding either spelling: weighs a match made only through the other one,
@@ -359,12 +391,13 @@ export function rankDocs(docs, query, { limit = 10, twins = 'detail', statsOf = 
     // `statsOf(doc) -> {tf: Map, length}` is an optional precomputed (persisted)
     // forward index; it must equal docTermStats(doc) - results never change.
     const { tf, length } = (typeof statsOf === 'function' && statsOf(doc)) || docTermStats(doc);
+    const hits = plainWanted.size > 0 ? accentedHits(tf, plainWanted) : null;
     for (const token of wanted) {
       if (tf.has(token)) docFreq.set(token, (docFreq.get(token) ?? 0) + 1);
-      if (has(tf, token)) anyFreq.set(token, (anyFreq.get(token) ?? 0) + 1);
+      if (has(tf, hits, token)) anyFreq.set(token, (anyFreq.get(token) ?? 0) + 1);
     }
     totalLength += length;
-    stats.push({ doc, tf, length });
+    stats.push({ doc, tf, hits, length });
   }
   const total = stats.length;
   if (total === 0) return empty;
@@ -385,15 +418,15 @@ export function rankDocs(docs, query, { limit = 10, twins = 'detail', statsOf = 
   }]));
 
   // The match of one document, or null. `folded` also accepts the other spelling.
-  const judge = (doc, tf, length, folded) => {
-    const holds = (token) => (folded ? has(tf, token) : tf.has(token));
+  const judge = ({ doc, tf, hits, length }, folded) => {
+    const holds = (token) => (folded ? has(tf, hits, token) : tf.has(token));
     let score = 0;
     let idfMass = 0;
     let matched = 0;
     let viaOther = 0;
     for (const token of queryTokens) {
       const exact = tf.get(token);
-      const freq = exact || (folded && spellings.get(token) != null ? tf.get(spellings.get(token)) : 0);
+      const freq = exact || (folded ? otherFreq(tf, hits, token) : 0);
       if (!freq) continue;
       const weight = idf(total, exact ? docFreq.get(token) : anyFreq.get(token));
       matched += 1;
@@ -430,9 +463,9 @@ export function rankDocs(docs, query, { limit = 10, twins = 'detail', statsOf = 
 
   const tiers = [[], []];
   let candidateCount = 0;
-  for (const { doc, tf, length } of stats) {
-    const asTyped = accentedQuery ? judge(doc, tf, length, false) : null;
-    const best = asTyped && !asTyped.dropped ? asTyped : judge(doc, tf, length, true);
+  for (const stat of stats) {
+    const asTyped = accentedQuery ? judge(stat, false) : null;
+    const best = asTyped && !asTyped.dropped ? asTyped : judge(stat, true);
     if (asTyped || best) candidateCount += 1;
     if (!best || best.dropped) continue;
     tiers[accentedQuery && best !== asTyped ? 1 : 0].push(best);

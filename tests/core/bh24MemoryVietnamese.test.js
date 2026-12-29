@@ -1,5 +1,8 @@
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { loadBm25Cache } from '../../src/core/memory/bm25Cache.js';
 import { docTermStats, rankDocs, tokenize } from '../../template_project/.claude/ukit/runtime/memory-recall.mjs';
 
 const TEXTS = [
@@ -58,5 +61,16 @@ describe('recall of Vietnamese notes', () => {
     const { tf, length } = docTermStats(docs[1]);
     expect(length).toBe(tokenize(docs[1].text).length);
     expect(tf.has('phien')).toBe(false);
+  });
+
+  it('ranks the same through the persisted index', async () => {
+    // Nothing is flushed, so the missing folder is never created.
+    const cache = await loadBm25Cache(path.join(os.tmpdir(), 'bh24-vi-no-such-project'));
+    for (const query of ['phien dang nhap het han', 'phiên đăng nhập hết hạn', 'retries the upload']) {
+      const cached = () => rankDocs(docs, query, { limit: 5, statsOf: cache.statsOf }).ranked.map((r) => [r.doc.id, r.score]);
+      const direct = rankDocs(docs, query, { limit: 5 }).ranked.map((r) => [r.doc.id, r.score]);
+      expect(cached()).toEqual(direct);
+      expect(cached()).toEqual(direct); // the second call reads the stored entries
+    }
   });
 });
