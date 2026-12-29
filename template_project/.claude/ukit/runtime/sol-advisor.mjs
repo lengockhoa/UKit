@@ -629,7 +629,7 @@ const pidAlive = (pid) => { if (!(pid > 0)) return false; /* 0 and negatives add
 
 // A call cannot outlive its timeout: a "running" record older than that was left by a killed host process, and its pid
 // may by now belong to another program. Such a record is neither waited for nor signalled.
-const mayStillRun = (c, cfg) => !(Date.now() - Date.parse(c.at) >= cfg.timeoutMs + 30000);
+const mayStillRun = (c, cfg) => !(Date.now() - Date.parse(c.at) >= (c.timeoutMs || cfg.timeoutMs) + 30000); // its own limit: the config may have changed since
 
 // Per-finding lifecycle (V5-07): raised / reopened (with its cause) / resolved / dismissed, bounded.
 const pushHistory = (f, ev) => { f.history = [...(Array.isArray(f.history) ? f.history : []), ev].slice(-20); };
@@ -828,7 +828,7 @@ async function runAdviseInner({
     l.attempts = attempts + 1;
     // Packet provenance (V5-07): the exact candidate revision + prompt revisions the packet was bound to; the stored
     // question is scrubbed like the packet itself, so a secret pasted into it never lands in the routine ledger.
-    l.calls.push({ id: callId, stage, question: safe(clipBytes(String(question), 2000), 'question'), requestHash, at: new Date().toISOString(), status: 'running', pid: null, bytes: ctx.bytes,
+    l.calls.push({ id: callId, stage, question: safe(clipBytes(String(question), 2000), 'question'), requestHash, at: new Date().toISOString(), status: 'running', pid: null, timeoutMs: cfg.timeoutMs, bytes: ctx.bytes,
       rev: ctx.binding?.rev || null, promptRevs: ctx.binding?.promptRevs || [], ...(ctx.scopeRef ? { scopeRef: ctx.scopeRef } : {}) });
     if (l.calls.length > 60) l.calls = l.calls.slice(-60);
     return null;

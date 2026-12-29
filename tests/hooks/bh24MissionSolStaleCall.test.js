@@ -43,4 +43,13 @@ describe('a "running" call older than its timeout', () => {
     other.kill('SIGKILL'); // had it been signalled before, that signal would be the one reported
     expect(await ended).toBe('SIGKILL');
   });
+
+  it('stays running while the limit it started with has not passed, even if the config now allows less', async () => {
+    const timeoutMs = 3 * 24 * 3600 * 1000;
+    write(adv.advisorStateFile(root, SID), { sessionId: SID, idv: 2, advisor: { session: { findings: [], calls: [{ id: 'adv-long', status: 'running', pid: other.pid, at: OLD, timeoutMs }] } } });
+    write(sol.solStateFile(root, SID), { schema: 'ukit-sol-review/1', sessionId: SID, activeTaskId: 'T1', tasks: { T1: { goal: 'g', activatedAt: OLD, review: {}, jobs: [{ id: 'job-long', phase: 'plan', status: 'running', pid: other.pid, startedAt: OLD, timeoutMs }] } } });
+    const r = await adv.runAdvise({ projectRoot: root, sessionId: SID, question: 'q?', env: {}, ownerStop: async () => false, spawn: () => { throw new Error('spawn-reached'); } });
+    expect(r.status).toBe('busy');
+    expect(sol.attachTask(root, { sessionId: SID, fromTaskId: 'T1', toTaskId: 'T2' })).toBe(false);
+  });
 });

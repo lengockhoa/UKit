@@ -662,7 +662,7 @@ export function activeFor(projectRoot, sessionId, taskInstanceId) {
 // its pid may by now belong to another program. Such a job blocks nothing and is never signalled.
 function jobLive(projectRoot, j, now = Date.now()) {
   if (j.status !== 'running') return false;
-  if (now - Date.parse(j.startedAt) >= readSolReviewConfig(projectRoot).timeoutMs + 60000) return false;
+  if (now - Date.parse(j.startedAt) >= (j.timeoutMs || readSolReviewConfig(projectRoot).timeoutMs) + 60000) return false; // its own limit: the config may have changed since
   return !j.pid || pidAlive(j.pid);
 }
 
@@ -1248,7 +1248,7 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
       t.final = { ...(t.final || {}), attempt: (t.final?.attempt || 0) + 1, fingerprint: null, verdict: null, grounds: [], findings: [], at: null };
       attempt = t.final.attempt;
     }
-    t.jobs.push({ id: jobId, phase, attempt, pid: null, startedAt: new Date(now()).toISOString(), status: 'running', reason: null, ...(scopeRef ? { scopeRef } : {}) });
+    t.jobs.push({ id: jobId, phase, attempt, pid: null, startedAt: new Date(now()).toISOString(), status: 'running', reason: null, timeoutMs: readSolReviewConfig(projectRoot).timeoutMs, ...(scopeRef ? { scopeRef } : {}) });
   });
   if (early) return early;
   const setJob = (patch) => mutate(projectRoot, sessionId, (s) => {
