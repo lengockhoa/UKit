@@ -452,6 +452,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       outputMaxTokens: 600,
       outputMaxLines: 40,
       maxResultCharacters: 8000,
+      delegationAdvice: true,
     },
     router: {
       enabled: true,
@@ -949,6 +950,9 @@ export function validateRuntimeConfig(config) {
     pushBooleanError(errors, config.tokenPipeline.inputCompression, 'tokenPipeline.inputCompression');
     pushBooleanError(errors, config.tokenPipeline.outputCompression, 'tokenPipeline.outputCompression');
     pushBooleanError(errors, config.tokenPipeline.promptCache, 'tokenPipeline.promptCache');
+    if (config.tokenPipeline.delegationAdvice !== undefined) {
+      pushBooleanError(errors, config.tokenPipeline.delegationAdvice, 'tokenPipeline.delegationAdvice');
+    }
     // FR-001: optional-present — absent keys fall back to code defaults on merge;
     // when present they must be positive numbers.
     if (config.tokenPipeline.outputMaxTokens !== undefined) {

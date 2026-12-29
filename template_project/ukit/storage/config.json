@@ -97,7 +97,8 @@
     "promptCache": true,
     "outputMaxTokens": 600,
     "outputMaxLines": 40,
-    "maxResultCharacters": 8000
+    "maxResultCharacters": 8000,
+    "delegationAdvice": true
   },
   "router": {
     "enabled": true,
@@ -799,7 +800,8 @@
       "promptCache": "D\u00f9ng cache prompt/context compact \u0111\u1ec3 gi\u1ea3m l\u1eb7p l\u1ea1i.",
       "outputMaxTokens": "Ng\u00e2n s\u00e1ch token t\u1ed1i \u0111a cho output command sau khi n\u00e9n. Output nh\u1ecf h\u01a1n ng\u01b0\u1ee1ng n\u00e0y \u0111\u01b0\u1ee3c b\u1ecf qua n\u00e9n ho\u00e0n to\u00e0n. M\u1eb7c \u0111\u1ecbnh 600.",
       "outputMaxLines": "S\u1ed1 d\u00f2ng t\u1ed1i \u0111a trong b\u1ea3n t\u00f3m t\u1eaft output \u0111\u00e3 n\u00e9n. M\u1eb7c \u0111\u1ecbnh 40.",
-      "maxResultCharacters": "S\u1ed1 k\u00fd t\u1ef1 t\u1ed1i \u0111a c\u1ee7a M\u1ed8T k\u1ebft qu\u1ea3 Bash \u0111\u01b0\u1ee3c gi\u1eef nguy\u00ean v\u0103n (\u0111\u1ecdc file, patch, nhi\u1ec1u l\u1ec7nh n\u1ed1i nhau). D\u00e0i h\u01a1n th\u00ec UKit l\u01b0u to\u00e0n b\u1ed9 ra file, gi\u1eef \u0111\u1ea7u, cu\u1ed1i v\u00e0 c\u00e1c d\u00f2ng l\u1ed7i, k\u00e8m l\u1ec7nh sed \u0111\u1ec3 \u0111\u1ecdc ph\u1ea7n b\u1ecb c\u1eaft. M\u1eb7c \u0111\u1ecbnh 8000, t\u1ed1i thi\u1ec3u 2000, 0 = t\u1eaft."
+      "maxResultCharacters": "S\u1ed1 k\u00fd t\u1ef1 t\u1ed1i \u0111a c\u1ee7a M\u1ed8T k\u1ebft qu\u1ea3 Bash \u0111\u01b0\u1ee3c gi\u1eef nguy\u00ean v\u0103n (\u0111\u1ecdc file, patch, nhi\u1ec1u l\u1ec7nh n\u1ed1i nhau). D\u00e0i h\u01a1n th\u00ec UKit l\u01b0u to\u00e0n b\u1ed9 ra file, gi\u1eef \u0111\u1ea7u, cu\u1ed1i v\u00e0 c\u00e1c d\u00f2ng l\u1ed7i, k\u00e8m l\u1ec7nh sed \u0111\u1ec3 \u0111\u1ecdc ph\u1ea7n b\u1ecb c\u1eaft. M\u1eb7c \u0111\u1ecbnh 8000, t\u1ed1i thi\u1ec3u 2000, 0 = t\u1eaft.",
+      "delegationAdvice": "Khi agent ch\u00ednh \u0111\u1ecdc file ho\u1eb7c ch\u1ea1y l\u1ec7nh t\u1eeb 8 l\u01b0\u1ee3t li\u1ec1n v\u00e0 th\u00eam kho\u1ea3ng 8.000 token, UKit nh\u1eafc m\u1ed9t d\u00f2ng: giao ph\u1ea7n \u0111\u1ecdc nhi\u1ec1u c\u00f2n l\u1ea1i cho agent ph\u1ee5. Ch\u1ec9 l\u00e0 l\u1eddi nh\u1eafc, kh\u00f4ng ch\u1eb7n g\u00ec (Claude Code v\u00e0 omp). M\u1eb7c \u0111\u1ecbnh b\u1eadt, false = t\u1eaft."
     },
     "router": {
       "enabled": "B\u1eadt task routing n\u1ed9i b\u1ed9.",
