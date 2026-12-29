@@ -58,7 +58,7 @@ describe('ukit diff: obsolete files', () => {
   });
 
   it('does not announce files of a deselected adapter, which install asks about', async () => {
-    seedObsolete('.omp/agents/bh24-old.md');
+    seedObsolete('.omp/agents/bug-debugger.md');
     await diff(['--tools=claude']);
     expect(logs.join('\n')).not.toMatch(/\[remove\]|remove=/);
   });
