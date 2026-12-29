@@ -69,8 +69,23 @@ export async function applySafePatch(options = {}) {
 function onDisk(needle, profile) {
   if (profile.newline !== 'mixed' || !needle || countOccurrences(profile.text, needle).count !== 0) return needle;
   const lines = String(needle).replace(/\r\n/g, '\n').split('\n').map((line) => line.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  const hits = [...profile.text.matchAll(new RegExp(lines.join('\r?\n'), 'g'))];
-  return hits.length === 1 ? hits[0][0] : needle;
+  // A lookahead, so that places which overlap are each counted and refused as ambiguous.
+  const hits = [...profile.text.matchAll(new RegExp(`(?=(${lines.join('\r?\n')}))`, 'g'))];
+  return hits.length === 1 ? hits[0][1] : needle;
+}
+
+// The new lines of a block matched in another spelling: a line kept at the start or the end of the block keeps its
+// ending, a changed one takes that of the matched line at its place, an added one the last.
+function endedAs(matched, text) {
+  const old = matched.split(/\r?\n/); const ends = matched.match(/\r?\n/g) ?? []; const next = String(text).split(/\r?\n/);
+  const most = Math.min(old.length, next.length);
+  let head = 0; while (head < most && old[head] === next[head]) head += 1;
+  let tail = 0; while (tail < most - head && old[old.length - 1 - tail] === next[next.length - 1 - tail]) tail += 1;
+  return next.map((line, i) => {
+    if (i === next.length - 1) return line;
+    const at = i >= head && i >= next.length - tail ? i + old.length - next.length : i;
+    return line + (ends[Math.min(at, ends.length - 1)] ?? '\n');
+  }).join('');
 }
 
 async function applySafePatchLocked({ projectRoot = process.cwd(), filePath, anchor, oldString, newString, contextLines = 8, expectSha, beforeCommit } = {}) {
@@ -119,8 +134,7 @@ async function applySafePatchLocked({ projectRoot = process.cwd(), filePath, anc
   const spelled = onDisk(oldForProfile, beforeProfile);
   if (spelled !== oldForProfile) { // the new lines end as the replaced ones do
     oldForProfile = spelled;
-    newForProfile = newForProfile.replace(/\r\n/g, '\n');
-    if (spelled.includes('\r\n')) newForProfile = newForProfile.replace(/\n/g, '\r\n');
+    newForProfile = endedAs(spelled, newForProfile);
   }
   const occurrence = countOccurrences(beforeProfile.text, oldForProfile);
   if (occurrence.count !== 1) {

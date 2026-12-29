@@ -24,4 +24,23 @@ describe('safe patch on a file with mixed line endings', () => {
 
     expect(fs.readFileSync(path.join(root, 'a.js'), 'utf8')).toBe('const a = 9;\r\nconst b = 8;\r\nconst c = 3;\nx\r\n');
   });
+
+  const patch = async (text, oldString, newString, anchor = oldString) => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bh24-uve-sp-'));
+    fs.writeFileSync(path.join(root, 'a.js'), text);
+    await applySafePatch({ projectRoot: root, filePath: 'a.js', anchor, oldString, newString });
+    return fs.readFileSync(path.join(root, 'a.js'), 'utf8');
+  };
+
+  it('keeps the ending of each line of a block that mixes them', async () => {
+    expect(await patch('a\r\nb\nc\r\nz\n', 'a\nb\nc', 'A\nb\nc', 'a')).toBe('A\r\nb\nc\r\nz\n');
+  });
+
+  it('keeps the endings around a line added inside the block', async () => {
+    expect(await patch('a\r\nb\nc\r\nz\n', 'a\nb\nc', 'a\nnew\nb\nc', 'a')).toBe('a\r\nnew\nb\nc\r\nz\n');
+  });
+
+  it('refuses a block that is found at two overlapping places', async () => {
+    await expect(patch('x\r\ny\nx\ny\r\nx', 'x\ny\nx', 'Z', 'x\r\ny')).rejects.toThrow('expected exactly 1');
+  });
 });
