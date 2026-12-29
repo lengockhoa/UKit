@@ -363,6 +363,22 @@ export function settingsFormatOf(text) {
   };
 }
 
+// The layout plus which of the owner's list entries UKit also ships, with their positions: only public template strings,
+// never an owner value. A file that already runs UKit's hooks is not the owner's original, so it proves nothing.
+export function settingsRecordOf(existingContent, templateRender) {
+  const format = settingsFormatOf(existingContent);
+  const existing = parseSettingsJson(existingContent);
+  if (!existing || existingContent.includes('hook-chain-runner')) return format;
+  const shipped = parseSettingsJson(templateRender)?.permissions;
+  const shared = {};
+  for (const key of PERMISSION_LIST_KEYS) {
+    const list = existing.permissions?.[key];
+    if (!Array.isArray(list) || !Array.isArray(shipped?.[key])) continue;
+    shared[key] = list.flatMap((item, at) => (shipped[key].includes(item) ? [[at, item]] : []));
+  }
+  return { ...format, shared };
+}
+
 function writeInFormat(value, { bom, eol, finalNewline, indent, keyOrder }) {
   const newline = eol === '\r\n' ? '\r\n' : '\n';
   const text = JSON.stringify(inKeyOrder(value, keyOrder), null, indent).replace(/\n/g, newline);
@@ -377,6 +393,9 @@ export function ownerSettingsRemainder(currentContent, templateContent, { gatewa
   const template = parseSettingsJson(templateContent);
   if (!current || !template) return currentContent;
   const same = (a, b) => JSON.stringify(canonicalize(a)) === JSON.stringify(canonicalize(b));
+  // With a record of the owner's original, a key it named stays even when its value equals a UKit default.
+  const had = new Map((format?.shared && format.keyOrder) || []);
+  const hadIn = (section) => new Set((had.get(section) ?? []).map(([name]) => name));
   const left = {};
   for (const [key, value] of Object.entries(current)) {
     if (BLOCKED_KEYS.has(key)) continue;
@@ -389,22 +408,27 @@ export function ownerSettingsRemainder(currentContent, templateContent, { gatewa
           .filter((g) => g.hooks.length > 0);
         if (kept.length > 0) hooks[event] = kept;
       }
-      if (Object.keys(hooks).length > 0) left.hooks = hooks;
+      if (Object.keys(hooks).length > 0 || had.has(key)) left.hooks = hooks;
     } else if (key === 'env' && isPlainObject(value)) {
-      const env = Object.fromEntries(Object.entries(value)
-        .filter(([k, v]) => !(k in (template.env ?? {})) && !(k in gatewayDefaults && String(gatewayDefaults[k]) === String(v))));
-      if (Object.keys(env).length > 0) left.env = env;
+      const owned = hadIn(key);
+      const env = Object.fromEntries(Object.entries(value).filter(([k, v]) => owned.has(k)
+        || (!(k in (template.env ?? {})) && !(k in gatewayDefaults && String(gatewayDefaults[k]) === String(v)))));
+      if (Object.keys(env).length > 0 || had.has(key)) left.env = env;
     } else if (key === 'permissions' && isPlainObject(value)) {
       const permissions = {};
+      const owned = hadIn(key);
       for (const [pKey, pValue] of Object.entries(value)) {
         const shipped = template.permissions?.[pKey];
         if (PERMISSION_LIST_KEYS.has(pKey) && Array.isArray(pValue)) {
           const own = pValue.filter((item) => !(Array.isArray(shipped) ? shipped : []).some((t) => same(t, item)));
-          if (own.length > 0) permissions[pKey] = own;
-        } else if (!same(pValue, shipped ?? null)) permissions[pKey] = pValue;
+          for (const [at, item] of format?.shared?.[pKey] ?? []) {
+            if (pValue.includes(item)) own.splice(at, 0, item);
+          }
+          if (own.length > 0 || owned.has(pKey)) permissions[pKey] = own;
+        } else if (owned.has(pKey) || !same(pValue, shipped ?? null)) permissions[pKey] = pValue;
       }
-      if (Object.keys(permissions).length > 0) left.permissions = permissions;
-    } else if (!(key in template) || !(same(value, template[key]) || same(value, shippedDefaults?.[key] ?? null))) {
+      if (Object.keys(permissions).length > 0 || had.has(key)) left.permissions = permissions;
+    } else if (had.has(key) || !(key in template) || !(same(value, template[key]) || same(value, shippedDefaults?.[key] ?? null))) {
       left[key] = value;
     }
   }
@@ -609,7 +633,7 @@ function resolveFileAction(entry, existingContent, ompOwnership = null, settings
     const merged = mergeSettingsJson(existingContent, entry.renderedContent, mergeOptions);
     action = settingsJsonIgnoresGatewayEnvDiff(existingContent, entry.renderedContent, mergeOptions) ? 'unchanged' : 'update';
     const migratedKeys = mergeOptions.migrateDefaults ? settingsDefaultsMigrationKeys(existingContent, entry.renderedContent, mergeOptions) : [];
-    return { ...entry, renderedContent: merged, exists, action, existingContent, ...(migratedKeys.length ? { settingsDefaultsMigrated: migratedKeys } : {}) };
+    return { ...entry, renderedContent: merged, templateRender: entry.renderedContent, exists, action, existingContent, ...(migratedKeys.length ? { settingsDefaultsMigrated: migratedKeys } : {}) };
   } else if (entry.id === 'runtime-config' && typeof existingContent === 'string' && typeof entry.renderedContent === 'string') {
     // U2: .ukit/storage/config.json is user-owned state seeded from the template — merge
     // by ownership instead of overwriting (see runtimeConfigMerge.js).

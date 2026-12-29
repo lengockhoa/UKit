@@ -8,7 +8,7 @@ import { detectProjectContext } from '../context/detectProjectContext.js';
 import { detectProviders } from '../context/detectProviders.js';
 import { buildTemplateVariables } from '../render/buildVariables.js';
 import { buildInstallPlan } from './buildPlan.js';
-import { diffInstallPlan, ompRecordWasWritten, SETTINGS_DEFAULTS_MIGRATION_ID, settingsFormatOf } from './diffPlan.js';
+import { diffInstallPlan, ompRecordWasWritten, SETTINGS_DEFAULTS_MIGRATION_ID, settingsRecordOf } from './diffPlan.js';
 import { tightenOwnCopies } from './copyModes.js';
 import { OWNER_BACKUP_SUFFIX, applyDiffResults, pruneOldBackups } from './applyPlan.js';
 import { summarizeDiff, toDiffRows } from './report.js';
@@ -669,6 +669,7 @@ async function runPipeline({
           .map((e) => path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/')),
       },
     };
+    const settingsEntry = diffResults.find((e) => /(^|[\\/])\.claude[\\/]settings\.json$/.test(String(e.targetPath)));
     await journal.begin({
       version: packageVersion,
       operation,
@@ -676,8 +677,8 @@ async function runPipeline({
       ompOwnership: ledgerOwnership
         ? null
         : diffResults.find((e) => e.ompOwnership && ['create', 'update', 'unchanged'].includes(e.action))?.ompOwnership ?? journaledOwnership,
-      settingsFormat: installMetaData ? null : journaledFormat ?? settingsFormatOf(
-        diffResults.find((e) => /(^|[\\/])\.claude[\\/]settings\.json$/.test(String(e.targetPath)))?.existingContent,
+      settingsFormat: installMetaData ? null : journaledFormat ?? settingsRecordOf(
+        settingsEntry?.existingContent, settingsEntry?.templateRender,
       ),
       managed: installMetaData ? null : Object.fromEntries(diffResults
         .filter((e) => (e.managedHash || e.managedSections) && ['create', 'update', 'unchanged'].includes(e.action))
@@ -751,7 +752,7 @@ async function runPipeline({
       if (!['create', 'update', 'unchanged'].includes(entry.action)) continue;
       if (entry.action !== 'unchanged' && !writes.some((w) => w.targetPath === entry.targetPath)) continue;
       settingsDefaultsMigration = SETTINGS_DEFAULTS_MIGRATION_ID;
-      settingsFormat = journaledFormat ?? settingsFormatOf(entry.existingContent);
+      settingsFormat = journaledFormat ?? settingsRecordOf(entry.existingContent, entry.templateRender);
       if (entry.action === 'create') {
         // Fresh create: record what UKit wrote so later migrations can prove provenance.
         try {
