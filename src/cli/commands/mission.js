@@ -290,9 +290,12 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   const sub = (args.shift() || 'show').toLowerCase();
   const ctx = { projectRoot, missionId, sessionKey, actor };
   const done = (r, what, { needsPlan = true } = {}) => {
-    // Without a plan the fold drops every write but jobs and intents (those are read back from the journal): never report one as recorded.
-    if (r?.ok && needsPlan && !plan.readPlan(projectRoot, missionId)) { fail(`plan ${what} failed (no-plan): nothing is kept before \`ukit mission plan set <file>\`.`); return; }
-    if (r?.ok) { log(`[UKit] mission plan: ${what}.`); return; }
+    if (r?.ok) {
+      // Without a plan the write stays in the mission journal (close-check and evidence readers use it there) but the plan view skips it: say so.
+      const unlisted = needsPlan && !plan.readPlan(projectRoot, missionId);
+      log(`[UKit] mission plan: ${what}.${unlisted ? ' No plan is set, so `ukit mission plan show` will not list this; it is kept in the mission journal only.' : ''}`);
+      return;
+    }
     // V5-09 (Codex has no PreToolUse gate): a standing owner STOP refuses new jobs and side-effect intents here.
     if (r?.reason === 'owner-stop') { fail(`refused: owner STOP is in effect for this task — no new job or side effect (commit/tag/publish) may start until the owner explicitly resumes. Record the outcome of an action already in flight with \`ukit mission plan receipt <id> success|failure|absent\`.`); return; }
     if (r?.reason === 'excluded' || r?.reason === 'effect-not-authorized') { fail(`refused (${r.reason}): this plan ${r.reason === 'excluded' ? `excludes ${r.detail}` : `authorizes only ${r.detail}`}; "${r.effect}" was not started. The owner widens it by updating the plan.`); return; }
@@ -380,7 +383,7 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
     if (r.reason === 'invalid-scope') fail(`plan release-scope <R-n> <${closure.RELEASE_SCOPES.join('|')}> [--prompt P-n]`);
     else if (r.reason === 'prompt-does-not-lift-publish') fail(`release-scope ${reqId} ${scope} refused: ${p || reqId} does not take the publish away; name the owner prompt that cancels it, hands it over or limits it.`);
     else if (r.reason === 'owner-prompt-required') fail(`release-scope ${reqId} ${scope} refused: name the owner prompt that says so with --prompt P-n (an owner prompt no older than ${reqId}).`);
-    else done(r, `release scope of ${reqId}: ${scope} (${r.promptId})`);
+    else done(r, `release scope of ${reqId}: ${scope} (${r.promptId})`, { needsPlan: false });
     return;
   }
   if (sub === 'blocker') {
