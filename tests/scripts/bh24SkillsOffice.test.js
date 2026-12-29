@@ -217,3 +217,19 @@ describe('pdf forms.md', () => {
     expect(named.filter((name) => !fs.existsSync(path.join(SKILLS, 'pdf', name)))).toEqual([]);
   });
 });
+
+describe('skill scripts on the Python macOS ships (3.9)', () => {
+  it('use no newer syntax', () => {
+    const dir = workdir();
+    const out = py(dir, `
+import ast, pathlib, sys
+for file in pathlib.Path(sys.argv[1]).rglob('*.py'):
+    try:
+        ast.parse(file.read_bytes(), feature_version=(3, 9))
+    except SyntaxError as error:
+        print(file.name, error.msg)
+print('checked')
+`, [SKILLS]);
+    expect(out.trim()).toBe('checked');
+  });
+});

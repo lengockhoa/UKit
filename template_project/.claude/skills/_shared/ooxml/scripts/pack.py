@@ -97,13 +97,11 @@ def pack_document(input_dir, output_file, validate=False):
 def validate_document(doc_path):
     """Validate document by converting to HTML with soffice."""
     # Determine the correct filter based on file extension
-    match doc_path.suffix.lower():
-        case ".docx":
-            filter_name = "html:HTML"
-        case ".pptx":
-            filter_name = "html:impress_html_Export"
-        case ".xlsx":
-            filter_name = "html:HTML (StarCalc)"
+    filter_name = {
+        ".docx": "html:HTML",
+        ".pptx": "html:impress_html_Export",
+        ".xlsx": "html:HTML (StarCalc)",
+    }[doc_path.suffix.lower()]
 
     with tempfile.TemporaryDirectory() as temp_dir:
         try:
