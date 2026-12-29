@@ -46,6 +46,16 @@ describe('support view ownership', () => {
     });
   }
 
+  it('keeps a README the user wrote although an earlier manifest lists it', async () => {
+    const { dir, run } = await view();
+    await run();
+    fs.writeFileSync(path.join(dir, 'README.md'), 'MY OWN');
+    await run();
+    expect(fs.readFileSync(path.join(dir, 'README.md'), 'utf8')).toBe('MY OWN');
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+    expect(Object.keys(manifest.files)).not.toContain('README.md');
+  });
+
   it('recovers a view whose manifest was never written', async () => {
     const { dir, run } = await view();
     await run();

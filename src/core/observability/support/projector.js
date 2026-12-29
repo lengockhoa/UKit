@@ -269,6 +269,22 @@ async function looksGenerated(target, name) {
   }
 }
 
+// A manifest entry names a file; only its content says it is still ours. An older view's manifest can list a file
+// the user wrote, so a listed file counts when it is the bytes that manifest recorded or visibly generated (a run
+// that stopped before writing its manifest leaves newer files than the digests).
+async function listedIsOurs(target, name, entry) {
+  try {
+    const st = await fs.promises.lstat(target);
+    if (!st.isFile()) return false;
+    const buf = await fs.promises.readFile(target);
+    if (entry?.sha256 === `sha256:${sha256Hex(buf)}`) return true;
+    if (name.startsWith('digest-')) return buf.toString('utf8').startsWith('# trace digest\n');
+  } catch {
+    return false;
+  }
+  return looksGenerated(target, name);
+}
+
 export function projectDirName(key) {
   return `proj-${sha256Hex(String(key)).slice(0, 12)}`;
 }
@@ -303,8 +319,7 @@ export async function invalidateSupportView(dir) {
   try {
     const prev = JSON.parse(await fs.promises.readFile(path.join(dir, 'manifest.json'), 'utf8'));
     if (isPlainObject(prev) && prev.format === SUPPORT_FORMAT && isPlainObject(prev.files)) {
-      manifestOwned = new Set(Object.keys(prev.files));
-      manifestOwned.add('manifest.json');
+      manifestOwned = new Map(Object.entries(prev.files));
     }
   } catch {
     manifestOwned = null;
@@ -320,7 +335,8 @@ export async function invalidateSupportView(dir) {
   const removed = [];
   for (const name of entries) {
     const owned =
-      (manifestOwned !== null && manifestOwned.has(name)) ||
+      (manifestOwned !== null && (name === 'manifest.json'
+        || (manifestOwned.has(name) && await listedIsOurs(path.join(dir, name), name, manifestOwned.get(name))))) ||
       name.startsWith('digest-') ||
       (isOwnedName(name) && await looksGenerated(path.join(dir, name), name));
     if (!owned) continue;
@@ -540,7 +556,7 @@ export async function projectSupport(snapshot = {}, options = {}) {
   try {
     const prev = JSON.parse(await fs.promises.readFile(path.join(dir, 'manifest.json'), 'utf8'));
     if (isPlainObject(prev) && prev.format === SUPPORT_FORMAT && isPlainObject(prev.files)) {
-      prevFiles = new Set(Object.keys(prev.files));
+      prevFiles = new Map(Object.entries(prev.files));
     }
   } catch {
     prevFiles = null;
@@ -561,7 +577,9 @@ export async function projectSupport(snapshot = {}, options = {}) {
     if (existing.isFile() && !existing.isSymbolicLink()) {
       owned = name === 'manifest.json'
         ? prevFiles !== null // a parseable manifest marks the folder as ours
-        : Boolean(prevFiles?.has(name)) || await looksGenerated(target, name);
+        : prevFiles?.has(name)
+          ? await listedIsOurs(target, name, prevFiles.get(name))
+          : await looksGenerated(target, name);
     }
     if (!owned) skipped.add(name);
   }
@@ -648,13 +666,13 @@ export async function projectSupport(snapshot = {}, options = {}) {
   // Stale owned files: listed in the previous manifest but not re-written.
   // Files written above already replaced their older-redaction content.
   if (prevFiles !== null) {
-    for (const name of prevFiles) {
+    for (const [name, entry] of prevFiles) {
       if (Object.hasOwn(files, name)) continue;
       if (!isOwnedName(name) && !/^digest-/.test(name)) continue;
       const target = path.join(dir, name);
       try {
         const st = await fs.promises.lstat(target);
-        if (!st.isFile() || st.isSymbolicLink()) continue;
+        if (!st.isFile() || st.isSymbolicLink() || !await listedIsOurs(target, name, entry)) continue;
         await fs.promises.rm(target, { force: true });
       } catch {
         // already gone or foreign — leave it
