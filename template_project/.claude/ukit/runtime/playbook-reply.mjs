@@ -82,10 +82,13 @@ const missingOf = (fields, low) => fields.filter((f) => !f.anchors.some((a) => h
 
 // The anchors are English words, so a reply written in Vietnamese, Chinese, ... cannot be judged by them.
 // Quoted messages and code are someone else's words: only the reply's own prose says what language it is in.
-const ownProse = (text) => text.replace(/```[\s\S]*?(?:```|(?![\s\S]))|`[^`\n]*`|"[^"\n]{0,500}"|“[^”\n]{0,500}”|«[^»\n]{0,500}»|^[ \t]*>.*$/gm, ' ');
+// A single quote opens or closes only beside a non-letter, so "don't" and "it's" stay prose. Table rows and bold
+// spans carry messages and file contents as often as the writer's own words.
+const ownProse = (text) => text.replace(/(```|~~~)[\s\S]*?(?:\1|(?![\s\S]))|`[^`\n]*`|"[^"\n]{0,500}"|“[^”\n]{0,500}”|«[^»\n]{0,500}»|(?<![\p{L}\p{N}])['‘][^'’\n]{0,500}['’](?![\p{L}\p{N}])|^[ \t]*(?:>.*|\|.*\|[ \t]*)$|\*\*[^*\n]{0,500}\*\*/gmu, ' ');
 const nonEnglish = (raw) => {
-  const text = ownProse(raw);
-  const letters = text.normalize('NFC').match(/\p{L}/gu) || [];
+  const lettersOf = (s) => s.normalize('NFC').match(/\p{L}/gu) || [];
+  let letters = lettersOf(ownProse(raw));
+  if (!letters.length) letters = lettersOf(raw); // a reply that is only a table or one bold block is still its own words
   return letters.length > 0 && letters.filter((c) => c > '\x7f').length / letters.length > 0.08;
 };
 const verdictOf = (missing, text) => (missing.length && nonEnglish(text) ? { ok: true, missing: [], checked: false, reason: 'language' } : { ok: missing.length === 0, missing, checked: true });

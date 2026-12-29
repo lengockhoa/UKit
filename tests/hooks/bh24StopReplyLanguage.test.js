@@ -22,4 +22,17 @@ describe('playbook Reply check and reply language', () => {
     expect(verdict.checked).toBe(true);
     expect(verdict.ok).toBe(false);
   });
+
+  it.each([
+    ["Done. The log says 'Đã sửa xong lỗi, không còn rủi ro nào nữa nhé'."],
+    ['Done. It\'s here:\n~~~\nLỗi: không tìm thấy tệp đã được yêu cầu\n~~~'],
+    ['Done.\n\n| Thông báo | Nghĩa |\n|---|---|\n| Đã xảy ra lỗi | không tìm thấy |'],
+    ['Done. **Đã xảy ra lỗi, không tìm thấy tệp**'],
+  ])('checks an English reply around Vietnamese: %s', (reply) => {
+    expect(checkReply(contract, reply).checked).toBe(true);
+  });
+
+  it('does not judge a Vietnamese reply that is all one table', () => {
+    expect(checkReply(contract, '| Đã sửa xong lỗi | không còn rủi ro |').checked).toBe(false);
+  });
 });
