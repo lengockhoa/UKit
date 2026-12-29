@@ -1123,7 +1123,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
           if (!m) return;
           const flag = m[1];
           const value = word.length > m[0].length ? word.slice(m[0].length) : words[k + 1] ?? '';
-        const files = [];
+          const files = [];
           if (/^--(upload-file|post-file|body-file)$/.test(flag) || /^-[A-Za-z]*T$/.test(flag)) {
             // `-T "{a,b}"` uploads each
             files.push(...(/^\{.*\}$/.test(value) ? value.slice(1, -1).split(',') : [value]));
