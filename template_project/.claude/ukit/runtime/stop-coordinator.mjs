@@ -1969,8 +1969,14 @@ function indexTaskRows(text) {
     .filter((line) => /^\|?\s*TASK-/i.test(line));
 }
 
-function indexTaskCells(row) {
-  return row.split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim());
+// Same reading as resumable-run's rowCells: an escaped pipe is text, but a cell that merely ends in a backslash
+// (a Windows folder) still ends there, which the column count shows.
+export function indexTaskCells(row, columns = 8) {
+  const cut = (by) => row.split(by).slice(1, -1).map((c) => c.trim());
+  const cells = cut(/(?<!\\)\|/);
+  if (cells.length === columns) return cells;
+  const plain = cut('|');
+  return plain.length === columns ? plain : cells;
 }
 
 // The writer (INDEX.md header + resumable-run indexRows) emits exactly 8 positional columns.
@@ -3394,13 +3400,15 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     // A git/scheduled-job order has no test to run: the completion gate's native proof of it closes it the same way, but
     // only the order of this prompt; earlier items, claimed done or not, still need their own evidence.
     const operated = merged.operationClosable === true && !hasPlan && open.length > 0 && open.every((r) => r.promptId === askedNow);
-    const beyond = open.map((r) => beyondGit(r.text, merged.provenGit)); const rest = beyond.filter(Boolean);
-    // What is left of an order after its proven git steps ("fix it", "rebase") is not proven by git: it needs its test.
-    const gitPlus = rest.length > 0 && beyond.some((t, i) => t !== open[i].text);
+    const rest = open.map((r) => beyondGit(r.text, merged.provenGit)).filter(Boolean);
+    // Git's proof closes an order only when nothing but the proven steps was ordered. A scheduled job has no step to
+    // take out of the text, so there the order itself must be a single one.
+    const nativeOnly = operated && open.length <= 4 && (merged.provenGit?.length ? !rest.length : oneOrder(rest));
     // "commit and run the tests": git's proof and a passing test of this session, asked for before it ran, close it.
     const ranBoth = operated && Boolean(receipt?.tested) && open.every((r) => (r.ts || 0) <= receipt.ts && gitAndTest(r.text, merged.provenGit));
-    if (operated && !gitPlus) receipt = { ts: now, wrote: now, closing: true, ref: `operation:${askedNow}` };
-    const single = ranBoth || (Boolean(receipt?.closing) && !hasPlan && open.length <= 4 && open.every((r) => (r.ts || 0) <= receipt.wrote) && (rest.length ? oneOrder(rest) : operated));
+    if (nativeOnly) receipt = { ts: now, wrote: now, closing: true, ref: `operation:${askedNow}` };
+    // What is left of an order after its proven git steps ("fix it") is not proven by git: it needs its test.
+    const single = ranBoth || nativeOnly || (Boolean(receipt?.closing) && !hasPlan && open.length <= 4 && open.every((r) => (r.ts || 0) <= receipt.wrote) && (!rest.length || oneOrder(rest)));
     if (receipt) {
       let head = null;
       try { head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: projectRoot, encoding: 'utf8', timeout: 700 }).stdout?.trim() || null; } catch { /* no git */ }

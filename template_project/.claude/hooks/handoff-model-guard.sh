@@ -1257,7 +1257,9 @@ async function taskClaimGate() {
   for (const { taskId } of targets) {
     const row = rowFor(taskId);
     if (!row) continue; // not a task of this cycle
-    const status = (row.split(/(?<!\\)\|/)[5] || '').trim().toLowerCase();
+    // Same reading as resumable-run's rowCells (8 columns plus the two outer edges).
+    const escaped = row.split(/(?<!\\)\|/);
+    const status = ((escaped.length !== 10 && row.trim().split('|').length === 10 ? row.split('|') : escaped)[5] || '').trim().toLowerCase();
     if (status === 'done' || status === 'cancelled' || status === 'cancelled_superseded' || status === 'archived') {
       block(`${taskId} is already ${status} in docs/AI_HANDOFF/INDEX.md — it will not be dispatched again. Pick the next open task or reopen it explicitly in INDEX.md first.`);
     }

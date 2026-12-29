@@ -18,7 +18,6 @@ const RULES = [
   [/^\s*(\d+) (?:passing|failing)\b.*$/gm, (m) => Number(m[1])],
   // unittest: "Ran 0 tests in 0.000s"
   [/^Ran (\d+) tests? in [\d.]+s$/gm, (m) => Number(m[1])],
-  [/^(?:OK|FAILED) \([^)\n]*\bskipped=(\d+)[^)\n]*\)$/gm, (m) => -Number(m[1])],
   // go: a package line without a note ran something; "[no tests to run]" / "[no test files]" did not
   [/^(?:ok|\?)\s+\S+\s+(?:[\d.]+s|\(cached\)|\[no test files\]).*$/gm, (m) => (/\[no test/.test(m[0]) ? 0 : 1)],
   // pest / artisan test: "Tests:    3 passed (5 assertions)"
@@ -33,9 +32,13 @@ const RULES = [
   [/^(?:Passed|Failed)!\s+-\s+Failed:\s+(\d+), Passed:\s+(\d+),.*$/gm, (m) => Number(m[1]) + Number(m[2])],
   // maven surefire, ctest, phpunit, swift, karma, playwright
   [/Tests run: (\d+), Failures: \d+, Errors: \d+, Skipped: (\d+)/g, (m) => Math.max(0, m[1] - m[2])],
-  [/^\d+% tests passed, \d+ tests failed out of (\d+)\s*$/gm, (m) => Number(m[1])],
+  // ctest counts its disabled and skipped tests in the total and lists them after it
+  [/^\d+% tests passed, \d+ tests failed out of (\d+)\s*$/gm, (m) => {
+    const idle = m.input.match(/^\s*\d+ - .*\((?:Disabled|Skipped|Not Run)\)\s*$/gm)?.length ?? 0;
+    return idle >= Number(m[1]) && !/^\s*\d+\/\d+ Test\s+#.*\bPassed\b/m.test(m.input) ? 0 : Number(m[1]);
+  }],
   [/^OK \((\d+) tests?, \d+ assertions?\)\s*$/gm, (m) => Number(m[1])],
-  [/^\s*(?:Executed (\d+) tests?, with|.{0,3}Test run with (\d+) tests? )/gm, (m) => Number(m[1] ?? m[2])],
+  [/^\s*(?:Executed (\d+) tests?, with(?: (\d+) tests? skipped)?|.{0,3}Test run with (\d+) tests? )/gm, (m) => Math.max(0, Number(m[1] ?? m[3]) - Number(m[2] ?? 0))],
   [/\bExecuted (\d+) of \d+\b/g, (m) => Number(m[1])],
   [/^\s*(\d+) passed \([\d.]+m?s\)\s*$/gm, (m) => Number(m[1])],
   // runners told to succeed without a match
@@ -47,6 +50,9 @@ export function executedTests(output) {
   const text = String(output ?? '').slice(-TAIL).replace(/\x1b\[[0-9;]*m/g, '').replace(/\r\n?/g, '\n');
   let seen = false; let total = 0;
   for (const [re, count] of RULES) for (const m of text.matchAll(re)) { seen = true; total += count(m); }
+  // unittest's skip line takes away from unittest's own "Ran N" only, never from another runner's count
+  const skipped = num(text, /^(?:OK|FAILED) \([^)\n]*\bskipped=(\d+)[^)\n]*\)$/gm);
+  if (skipped) { seen = true; total -= Math.min(skipped, num(text, /^Ran (\d+) tests? in [\d.]+s$/gm)); }
   return seen ? total : null;
 }
 

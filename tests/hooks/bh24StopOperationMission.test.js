@@ -66,4 +66,17 @@ describe('a natively verified operation closes its mission order', () => {
     await say('commit và push giúp tôi');
     expect((await stop({ ...proven, provenGit: ['commit', 'push'] })).decision).toBeNull();
   });
+
+  it.each([
+    'commit only after the tests pass', 'commit and add a test', 'commit xong thi chay migration',
+    'commit xong thi xoa nhanh cu', 'commit neu test pass', 'commit after you fix the bug',
+  ])('a commit does not close the order that asked for more: %s', async (order) => {
+    await say(order);
+    expect((await stop(provenCommit)).decision).toBe('block');
+  });
+
+  it.each(['Commit the current changes', 'commit thay đổi hiện tại'])('closes the finished plain order "%s"', async (order) => {
+    await say(order);
+    expect((await stop(provenCommit)).decision).toBeNull();
+  });
 });

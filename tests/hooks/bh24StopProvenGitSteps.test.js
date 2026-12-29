@@ -12,4 +12,8 @@ describe('order parts already proven by git', () => {
     expect(beyondProvenGit('commit and email the team', ['commit'])).toBe('commit and email the team');
     expect(beyondProvenGit('commit and push', undefined)).toBe('commit and push');
   });
+
+  it.each(['commit, push', 'commit and push please', 'commit the current changes and push', 'commit rồi đẩy lên origin'])('leaves nothing of "%s"', (order) => {
+    expect(beyondProvenGit(order, ['commit', 'push'])).toBe('');
+  });
 });

@@ -72,4 +72,20 @@ describe('a test run aimed at another project', () => {
   it.each(['cd pkg && npm test', 'npm --prefix pkg test', 'npm test'])('%s is this project', async (command) => {
     expect(await kindOf(command)).toBe('test-verified');
   });
+
+  it.each([
+    'npm test > O/o.log 2>&1', 'npm test > /dev/null', 'npm test < /dev/null', '(cd O && git status) && npm test',
+    'pushd O; git log -1; popd; npm test', 'ROOT=R; cd "$ROOT" && npm test', 'env X=1 /usr/bin/env npm test',
+  ])('%s is still this project', async (command) => {
+    expect(await kindOf(command.replaceAll('O', other).replace('R', root))).toBe('test-verified');
+  });
+
+  it('takes a linked worktree for this project', async () => {
+    const wt = `${root}-wt`;
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init'], { cwd: root });
+    execFileSync('git', ['worktree', 'add', '-q', wt], { cwd: root });
+    try {
+      expect(await kindOf(`npm --prefix ${wt} test`)).toBe('test-verified');
+    } finally { fs.rmSync(wt, { recursive: true, force: true }); }
+  });
 });

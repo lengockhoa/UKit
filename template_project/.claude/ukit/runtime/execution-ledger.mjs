@@ -950,7 +950,8 @@ const TOOL_VERBS = {
 TOOL_VERBS.mvnw = TOOL_VERBS.mvn;
 TOOL_VERBS.gradlew = TOOL_VERBS.gradle;
 // Asking a runner about itself (version, help, what it WOULD run) ends in 0 without checking anything.
-const NO_RUN_FLAGS = /^(?:--help|--version|--collect-only|--co|--listTests|--list-tests|--showConfig|--print-config|--init|--dry-run|--no-run)$/;
+// The "--" is factored out: these names are only recognised here; asking a framework for its tests stays in the engine.
+const NO_RUN_FLAGS = /^--(?:help|version|collect-only|co|listTests|list-tests|showConfig|print-config|init|dry-run|no-run)$/;
 function toolVerbKind(head, rest) {
   const [tests, checks, valued] = TOOL_VERBS[head];
   const words = dropOptions(rest[0]?.startsWith('+') ? rest.slice(1) : rest, new Set(valued));
@@ -1095,11 +1096,20 @@ function simpleCommandVerifierKind(tokens, added = true) {
   return null;
 }
 
+// `mvn -DskipTests package`, `gradle build -x test`: told to leave the tests out, so a count in its output is not its own.
+function skipsTests(tokens) {
+  const words = tokens.map((t) => t.replace(/^.*\//, ''));
+  if (words.some((w) => /^mvnw?(?:\.cmd)?$/i.test(w))) return tokens.some((w) => /^-D(?:skipTests|maven\.test\.skip)(?:=true)?$/.test(w));
+  return words.some((w) => /^gradlew?(?:\.bat)?$/i.test(w))
+    && tokens.some((w, i) => /^(?:-x|--exclude-task)$/.test(w) && /(?:^|:)(?:test|check)$/.test(tokens[i + 1] || ''));
+}
+
 function classifyVerifierCommand(command, depth = 0) {
-  const result = { any: false, test: false, base: false };
+  // `runs`: some verifier in the command was not told to skip its tests.
+  const result = { any: false, test: false, base: false, runs: false };
   const raw = withoutInertHeredocBodies(command).trim();
   if (!raw) return result;
-  const merge = (inner) => { if (inner.any) result.any = true; if (inner.test) result.test = true; if (inner.base) result.base = true; };
+  const merge = (inner) => { if (inner.any) result.any = true; if (inner.test) result.test = true; if (inner.base) result.base = true; if (inner.runs) result.runs = true; };
   if (depth < 2) {
     for (const sub of executableSubstitutions(raw)) {
       merge(classifyVerifierCommand(sub.slice(sub.startsWith('$(') ? 2 : 1, -1), depth + 1));
@@ -1115,7 +1125,7 @@ function classifyVerifierCommand(command, depth = 0) {
     if (!unit.text) continue;
     const tokens = maskQuotedLiterals(unit.text).trim().replace(/[)}\s]+$/, '').split(/\s+/);
     const kind = simpleCommandVerifierKind(tokens);
-    if (kind) { result.any = true; if (kind === 'test') result.test = true; }
+    if (kind) { result.any = true; if (kind === 'test') result.test = true; if (!skipsTests(tokens)) result.runs = true; }
     if (simpleCommandVerifierKind(tokens, false)) result.base = true;
   }
   return result;
@@ -1152,7 +1162,7 @@ function isVerificationCommand(command, depth = 0) {
 // the output names at least one executed test. A failure always counts.
 function countsAsVerification(command, failed, output) {
   const found = classifyVerifierCommand(command);
-  return found.base || (found.any && (failed || executedTests(output) > 0));
+  return found.base || (found.any && (failed || (found.runs && executedTests(output) > 0)));
 }
 
 // Some runners print their summary on stderr (unittest).
@@ -2005,45 +2015,63 @@ function gitRunsElsewhere(command, toolInput, shellCwd, projectRoot) {
   return false;
 }
 
-// Whether every test run in this command was aimed at another project (`npm --prefix ../x test`, `make -C x test`, `cd x`):
-// its pass says nothing about this tree. A directory this cannot read keeps the old reading for the long-known runners only.
+// Whether every test run in this command was aimed at another repository (`npm --prefix ../x test`, `make -C x test`,
+// `cd x`): its pass says nothing about this tree. Only a directory this can read says so: a linked worktree, a submodule,
+// a nested folder and a plain directory count as this project, and so does a variable in front of a long-known runner.
 const DIR_OPTION = /(?:^|\s)(?:--prefix|--cwd|--dir|--manifest-path|--project-dir|--directory|-C)(?:=|\s+)("[^"]*"|'[^']*'|[^\s"']+)/g;
+const REDIRECT = /(?:\d+|&)?(?:>>?\|?|<{1,3})(?:&\d+|&-|\s*(?:"[^"]*"|'[^']*'|[^\s;&|<>()]+))/g;
+const RUNNER_WORD = /(?:^|\/)(?:npm|yarn|pnpm|bun|npx|node|deno|jest|vitest|mocha|ava|pytest|python[\d.]*|tox|go|cargo|make|mvnw?|gradlew?|phpunit|rspec|rake|bundle|swift|dotnet|ctest|mix|flutter|dart)$/;
 function testRunsElsewhere(command, toolInput, shellCwd, root) {
   const real = (dir) => { try { const full = fsSync.realpathSync(dir); return fsSync.statSync(full).isDirectory() ? full : path.dirname(full); } catch { return null; } };
-  const top = (dir) => { const out = gitOutput(['rev-parse', '--show-toplevel'], dir); return out ? real(out) : null; };
+  const ask = (dir, flag) => { const out = gitOutput(['rev-parse', flag], dir); return out ? real(path.resolve(dir, out)) : null; };
   const own = real(root);
   if (!own) return false;
-  const ownTop = top(own);
-  const outside = (word, from, known) => {
+  const ownTop = ask(own, '--show-toplevel');
+  const ownCommon = ownTop ? ask(own, '--git-common-dir') : null;
+  const under = (dir, base) => dir === base || dir.startsWith(base + path.sep);
+  // true: another repository. false: this project. null: cannot be read.
+  const outside = (word, from) => {
     const text = String(word).replace(/^["']|["']$/g, '').replace(/^\$\{?(?:CLAUDE_PROJECT_DIR\}?)/, own).replace(/^\$\{?PWD\}?/, from).replace(/^~(?=\/|$)/, os.homedir());
-    if (/[$`]/.test(text)) return !known;
+    if (/[$`]/.test(text)) return null;
     const dir = real(path.resolve(from, text));
     if (!dir) return false;
-    return ownTop ? top(dir) !== ownTop : dir !== own && !dir.startsWith(own + path.sep);
+    if (!ownTop) return !under(dir, own);
+    const top = ask(dir, '--show-toplevel');
+    return Boolean(top) && !under(top, ownTop) && ask(dir, '--git-common-dir') !== ownCommon;
   };
   let at = typeof shellCwd === 'string' && path.isAbsolute(shellCwd) ? shellCwd : own;
   for (const key of ['workdir', 'cwd']) if (typeof toolInput?.[key] === 'string') at = path.resolve(at, toolInput[key]);
-  let away = outside(at, at, true);
+  let away = outside(at, at);
+  const subshells = []; const pushed = [];
   let runs = 0;
   let elsewhere = 0;
-  for (const part of String(command || '').split(/&&|\|\||[;\n|]/)) {
-    const step = part.trim().replace(/^\(\s*/, '').replace(/\s*\)$/, '');
-    const move = step.match(/^(?:cd|pushd)\s+("[^"]*"|'[^']*'|\S+)/);
-    const found = classifyVerifierCommand(step);
+  for (const part of String(command || '').replace(REDIRECT, ' ').split(/&&|\|\||[;\n|]/)) {
+    const bare = part.replace(/"[^"]*"|'[^']*'|\$\([^()]*\)/g, '');
+    for (let n = bare.split('(').length - 1; n > 0; n -= 1) subshells.push({ at, away });
+    const step = part.trim().replace(/^[({\s]+/, '').replace(/[)}\s]+$/, '');
+    const move = step.match(/^(cd|pushd)\s+("[^"]*"|'[^']*'|\S+)/);
     if (move) {
-      away = outside(move[1], at, false);
-      at = path.resolve(at, move[1].replace(/^["']|["']$/g, ''));
-      continue;
+      if (move[1] === 'pushd') pushed.push({ at, away });
+      away = outside(move[2], at);
+      at = path.resolve(at, move[2].replace(/^["']|["']$/g, ''));
+    } else if (/^popd\b/.test(step)) {
+      ({ at, away } = pushed.pop() ?? { at, away });
+    } else {
+      const found = classifyVerifierCommand(step);
+      if (found.any) {
+        runs += 1;
+        const head = step.split(/\s--(?:\s|$)/)[0];
+        const words = head.split(/\s+/);
+        const named = [...head.matchAll(DIR_OPTION)].map((m) => m[1]);
+        if (/(?:^|\/)gradlew?\s/.test(head)) named.push(...[...head.matchAll(/\s-p\s+(\S+)/g)].map((m) => m[1]));
+        if (/(?:^|\/)mvnw?\s/.test(head)) named.push(...[...head.matchAll(/\s(?:-f|--file)\s+(\S+)/g)].map((m) => m[1]));
+        const first = words.findIndex((w) => RUNNER_WORD.test(w));
+        named.push(...words.filter((w, i) => i > Math.max(0, first) && /^["']?(?:\.\.\/|\/)/.test(w) && !words[i - 1].startsWith('-')));
+        const hits = [away, ...named.map((w) => outside(w, at))];
+        if (hits.includes(true) || (!found.base && hits.includes(null))) elsewhere += 1;
+      }
     }
-    if (!found.any) continue;
-    runs += 1;
-    const own_ = step.split(/\s--(?:\s|$)/)[0];
-    const words = own_.split(/\s+/);
-    const named = [...own_.matchAll(DIR_OPTION)].map((m) => m[1]);
-    if (/(?:^|\/)gradlew?\s/.test(own_)) named.push(...[...own_.matchAll(/\s-p\s+(\S+)/g)].map((m) => m[1]));
-    if (/(?:^|\/)mvnw?\s/.test(own_)) named.push(...[...own_.matchAll(/\s(?:-f|--file)\s+(\S+)/g)].map((m) => m[1]));
-    named.push(...words.filter((w, i) => i > 0 && /^["']?(?:\.\.\/|\/)/.test(w) && !words[i - 1].startsWith('-')));
-    if (away || named.some((w) => outside(w, at, found.base))) elsewhere += 1;
+    for (let n = bare.split(')').length - 1; n > 0 && subshells.length; n -= 1) ({ at, away } = subshells.pop());
   }
   return runs > 0 && runs === elsewhere;
 }
@@ -5788,13 +5816,15 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   const operationalTask = operationStatus !== null;
   // What the mission gate may close without a test. Stricter than this gate's own proof: the git work happened in this
   // project's tree, a commit left nothing behind there, and nothing but git verbs is taken from a turn that also wrote.
-  const gitGoals = operationStatus?.complete ? contractOperationGoals(scopedContract(state, effectiveLedger))
-    .filter((goal) => goal.domain === 'git-integrity') : [];
+  const goals = operationStatus?.complete ? contractOperationGoals(scopedContract(state, effectiveLedger)) : [];
+  const gitGoals = goals.filter((goal) => goal.domain === 'git-integrity');
   const gitVerbs = gitGoals.flatMap((goal) => goal.requiredTargets ?? []);
   const auth = authorityLedger.gitAuthority;
   const ownTree = !gitGoals.length || (!effectiveLedger.gitElsewhere && Boolean(auth) && (!gitVerbs.includes('commit') || auth.clean === true));
   const provenGit = ownTree ? gitVerbs : [];
-  const operationClosable = operationStatus?.complete === true && ownTree && effectiveLedger.writeAttempted !== true;
+  // Scheduled jobs, or git verbs the order can be compared with; a release or service order is not closed this way.
+  const operationClosable = operationStatus?.complete === true && ownTree && effectiveLedger.writeAttempted !== true && goals.length > 0
+    && (goals.every((goal) => goal.domain === 'scheduled-job') || (gitGoals.length === goals.length && gitVerbs.length > 0));
   const missingEvidence = evidence.filter((item) => !evidenceSatisfied(item, effectiveLedger, state, { cwd }));
   if (operationalTask && !operationStatus.complete && !missingEvidence.includes('operation-verification')) missingEvidence.push('operation-verification');
   // A READ_ONLY request's deliverable is the reply: it may be answered from Markdown, logs or
