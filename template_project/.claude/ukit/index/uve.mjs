@@ -283,7 +283,7 @@ function djangoSettings(root, graph, top) {
   return { modules, unknown: used && !modules.size };
 }
 // What a request or a URL lookup loads and Django's startup does not: a test client, reverse(), resolve(), a live server.
-const URL_USE = /\b\w*[Cc]lient\b|(?<![.\w])(?:reverse|reverse_lazy|resolve|resolve_url|redirect)\s*\(|live_server|LiveServer|APITestCase|get_absolute_url|(?<![\w])render\s*\(|render_to_string|get_template\b|TemplateResponse|call_command|get_resolver|\bdjango_app\b|\bselenium\b|\bpage\.goto\b|ROOT_URLCONF|mark\.urls\b/;
+const URL_USE = /\b\w*[Cc]lient\b|(?<![.\w])(?:reverse|reverse_lazy|resolve|resolve_url|redirect)\s*\(|live_server|LiveServer|APITestCase|get_absolute_url|(?<![\w])render\s*\(|render_to_string|get_template\b|TemplateResponse|call_command|get_resolver|\bdjango_app\b|\bselenium\b|\bpage\.goto\b|ROOT_URLCONF|mark\.urls\b|getfixturevalue\s*\((?!\s*['"])|\bself\.app\b|\bget_model\b|get_[wa]sgi_application|WSGIHandler|ASGIHandler|BaseHandler|\brun_checks\b/;
 const PY_TEST_FILE = /(^|\/)(test_[^/]*|[^/]*_test|tests)\.py$/;
 // The statements at the left edge, each with its body; decorators stay with what they decorate.
 function pyBlocks(body) {
@@ -365,6 +365,8 @@ function djangoRequestImports(root, files, imports) {
     if (body === null) return imports;
     // A module-level reverse() runs while Django starts: then the URLs are loaded for every test.
     if (/^\w+\s*=[^\n]*(?<![.\w])reverse\(/m.test(body)) return imports;
+    // A signal receiver that asks for a URL can run under any test.
+    if (/^[ \t]*@(?:[\w.]+\.)?receiver\b/m.test(body) && URL_USE.test(body)) return imports;
     const conftest = path.posix.basename(f) === 'conftest.py';
     if (conftest || (!PY_TEST_FILE.test(f) && /^@(?:[\w.]+\.)?fixture\b|\bfixture\(|^(?:async )?def pytest_/m.test(body))) shared.set(f, pyBlocks(body));
     if (!conftest && URL_USE.test(body)) users.push(f);
@@ -399,6 +401,9 @@ function djangoRequestImports(root, files, imports) {
       }
     }
   }
+  // `usefixtures` in the pytest configuration gives a fixture to every test, without its name in any of them.
+  const everywhere = (f) => /(^|\/)(\.?pytest\.(ini|toml)|tox\.ini|setup\.cfg|pyproject\.toml)$/.test(f) && /^[ \t]*usefixtures\b/m.test(text(f));
+  if (fixtures.size && [...new Set([...known, ...top])].some(everywhere)) return imports;
   if (fixtures.size) {
     const asks = new RegExp(`(?<![\\w])(?:${[...fixtures].join('|')})(?![\\w])`);
     for (const f of py) if (isTestPath(f) && path.posix.basename(f) !== 'conftest.py' && asks.test(text(f))) seen.add(f);

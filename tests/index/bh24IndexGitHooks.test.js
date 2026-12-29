@@ -104,8 +104,21 @@ describe('index refresh git hooks next to the owner\'s own hook', () => {
     const own = ['ROOT=/srv/app', 'export UKIT_MINE=1', 'SCRIPT=deploy.sh', 'UKIT_OTHER=2'];
     await fs.writeFile(hook, ['#!/bin/sh', ...block, ...own, ''].join(eol));
 
+    // Removal alone leaves a hook that holds no complete block; a new install cleans the damaged one first.
+    await install();
     await remove();
     expect((await read()).split(/\r?\n/).filter(Boolean)).toEqual(['#!/bin/sh', ...own]);
+  });
+
+  it('keeps the owner\'s subshell below a block that lost its end marker', async () => {
+    await install();
+    const block = (await read()).slice((await read()).indexOf(BEGIN)).split('\n').slice(0, -2);
+    const own = ['(', '  cd web && make', ')'];
+    await fs.writeFile(hook, ['#!/bin/sh', ...block, ...own, ''].join('\n'));
+
+    await install();
+    await remove();
+    expect((await read()).split('\n').filter(Boolean)).toEqual(['#!/bin/sh', ...own]);
   });
 
   // The hook gets a PATH without node: the refresh runs only if the owner's own PATH line is above the block.

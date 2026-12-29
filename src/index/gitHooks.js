@@ -219,13 +219,14 @@ function removeManagedBlockFragments(content) {
   let inFragment = false;
   return removeManagedBlocks(content)
     .split(/(?<=\n)/)
-    .filter((line) => {
+    .filter((line, i, lines) => {
       const code = line.replace(/\r?\n$/, '');
       if (code === BEGIN || code === END) {
         inFragment = code === BEGIN;
         return false;
       }
-      inFragment = inFragment && OUR_LINES.has(code);
+      // A lone `(` is also how an owner opens a subshell: it is ours only when our next line follows it.
+      inFragment = inFragment && OUR_LINES.has(code) && (code !== '(' || OUR_LINES.has(lines[i + 1]?.replace(/\r?\n$/, '')));
       return !inFragment;
     })
     .join('');
