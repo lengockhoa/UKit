@@ -1123,7 +1123,11 @@ function classifyVerifierCommand(command, depth = 0) {
 // `npm test --if-present` in a package without that script exits 0 having run nothing. Only one bare package-manager call in
 // the directory that holds its own package.json is judged; any other shape keeps the usual reading.
 function skippedAbsentScript(command, cwd) {
-  const words = String(command || '').replace(/\s+2>&1\s*$/, '').trim().split(/\s+/);
+  let line = String(command || '').replace(/\s+2>&1\s*$/, '').trim();
+  // `cd pkg && CI=1 npm test --if-present` is the same single call, made in that directory.
+  for (let cd; (cd = line.match(/^cd\s+([\w@%+=:,./-]+)\s*&&\s*/));) { cwd = path.resolve(cwd, cd[1]); line = line.slice(cd[0].length); }
+  line = line.replace(/^(?:(?:env|cross-env)\s+)?(?:[A-Za-z_]\w*=[\w@%+=:,./-]*\s+)+/, '');
+  const words = line.split(/\s+/);
   const at = words.indexOf('--if-present');
   if (at < 0 || words.slice(0, at).includes('--') || /[;&|<>$`()\n]/.test(words.join(' '))) return false;
   if (words.some((w) => /^(?:--prefix|--workspaces?|-w|--filter|-F|-C|--dir|--cwd|--recursive|-r)(?:=|$)/.test(w))) return false;

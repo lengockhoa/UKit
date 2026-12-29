@@ -44,7 +44,7 @@ describe('task runners, browser runners and environment wrappers', () => {
 });
 
 describe('--if-present with no such script', () => {
-  it.each(['npm test --if-present', 'pnpm run --if-present test'])('%s ran nothing', async (command) => {
+  it.each(['npm test --if-present', 'pnpm run --if-present test', 'CI=1 npm test --if-present', 'cd . && npm test --if-present'])('%s ran nothing', async (command) => {
     fs.writeFileSync(path.join(root, 'package.json'), '{"scripts":{"build":"tsc"}}');
     expect(await kindOf(command)).toBeNull();
   });
