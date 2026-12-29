@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { writeFileAtomic, writeFileExclusive, copyFileSafe, createDirectoryLink, removeLinkOnly } from './fileOps.js';
+import { writeFileAtomic, writeFileExclusive, copyFileSafe, createDirectoryLink, linkedFileInProject, removeLinkOnly } from './fileOps.js';
 
 // CR-13 provenance: a `<file>.ukit-new` sidecar is only UKit's when install.json
 // records its sha256 (metadata.sidecars). The filename alone proves nothing — an
@@ -217,6 +217,19 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot, r
       continue;
     }
 
+    // A symlinked settings file stays a link: the file it leads to is rewritten, and only inside the project.
+    let writePath = entry.targetPath;
+    if (projectRoot && /^\.(claude|codex)\/settings(\.local)?\.json$/.test(path.relative(projectRoot, entry.targetPath).split(path.sep).join('/'))) {
+      const linked = await linkedFileInProject(projectRoot, entry.targetPath);
+      if (linked === null) {
+        console.warn(`[UKit] Warning: ${path.relative(projectRoot, entry.targetPath)} is a symlink that leaves the project or leads nowhere — not written.`);
+        skippedUpdates += 1;
+        skippedByAction[entry.action] += 1;
+        continue;
+      }
+      writePath = linked ?? writePath;
+    }
+
     // Back up the existing file before overwriting
     if (
       entry.action === 'update' &&
@@ -274,7 +287,7 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot, r
       if (exclusiveSkipCreate) {
         await writeFileExclusive(entry.targetPath, nextContent);
       } else {
-        await writeFileAtomic(entry.targetPath, nextContent);
+        await writeFileAtomic(writePath, nextContent);
       }
     } catch (writeError) {
       if (writeError.code === 'EEXIST' && exclusiveSkipCreate) {

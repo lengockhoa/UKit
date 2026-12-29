@@ -442,6 +442,25 @@ function canonicalize(value) {
   return value;
 }
 
+// The text UKit's last run left behind. A proof synthesized for an old ledger (`legacyStub`) is not that text: such an
+// install created the file from the template. Without any record the file on disk is the starting point.
+function ompInstalledBase(ownership, existingText, renderedText) {
+  if (ownership?.legacyStub) return renderedText;
+  return typeof ownership?.installedText === 'string' ? ownership.installedText : existingText;
+}
+
+function ompMergedText(baseText, renderedText, ownership) {
+  try {
+    const projected = mergeOmpProjectConfig(baseText, renderedText, ownership).text;
+    const merged = mergeOmpConfig(projected, renderedText);
+    if (merged.report.parseError) return baseText;
+    const text = keepNewlines(baseText, merged.text);
+    return text.startsWith('\uFEFF') ? text : keepBom(baseText, text);
+  } catch {
+    return baseText;
+  }
+}
+
 // What UKit itself ensured in the file: the merged text, but with compaction values
 // the user overrode shown as UKit's rendered defaults — so uninstall can tell a
 // user-owned override (differs → kept) from a UKit-installed value (same → removed).
@@ -538,8 +557,13 @@ function resolveFileAction(entry, existingContent, ompOwnership = null, settings
     // An EOL-only difference keeps the file as it is on disk.
     if (differsOnlyByCrlf(entry.targetPath, existingContent, merged.text)) merged.text = existingContent;
     action = merged.text === existingContent ? 'unchanged' : 'update';
-    const ownership = projectMerge
-      ? { originalText: projectMerge.ownership.originalText, installedText: ukitInstalledText(merged.text, entry.renderedContent) }
+    // installedText is what UKit alone would have produced: carried forward from the record, never read back from a
+    // file the owner may have edited since, or uninstall would take those edits for UKit's and undo them.
+    const installed = ompInstalledBase(ompOwnership, existingContent, entry.renderedContent) === existingContent
+      ? merged.text
+      : ompMergedText(ompInstalledBase(ompOwnership, existingContent, entry.renderedContent), entry.renderedContent, ompOwnership);
+    const ownership = projectMerge?.ownership
+      ? { originalText: projectMerge.ownership.originalText, installedText: ukitInstalledText(installed, entry.renderedContent) }
       : null;
     return {
       ...entry,

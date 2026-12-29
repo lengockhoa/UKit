@@ -122,7 +122,7 @@ export async function createUpdateSnapshot({ projectRoot, previousGlobalVersion 
     const content = await fs.readFile(abs);
     const dest = path.join(filesDir, rel);
     await fs.mkdir(path.dirname(dest), { recursive: true });
-    await fs.writeFile(dest, content);
+    await fs.writeFile(dest, content, { mode: (stat.mode & 0o777) | 0o400 });
     files.push({ rel, existed: true, sha256: sha256(content), mode: stat.mode & 0o777 });
   }
   // Paths an earlier interrupted run already deleted: they stay deleted-once even if this update is rolled back.

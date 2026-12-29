@@ -6,6 +6,7 @@ import { loadManifest } from '../manifest/loadManifest.js';
 import {
   cleanupEmptyParents,
   copyFileRawExclusive,
+  linkedFileInProject,
   removeFileOrLinkOnly,
   removeLinkOrDir,
   removeLinkOnly,
@@ -597,11 +598,17 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
   // the last install lands in preservedOwnerEdited; it gets the same treatment, or its hooks would call deleted scripts.
   const settingsAbs = path.join(projectRoot, '.claude', 'settings.json');
   let settingsRewrite = null;
+  let settingsTarget = settingsAbs;
   const settingsIdx = regularPaths.findIndex((p) => p.abs === settingsAbs);
   const settingsEdited = preservedOwnerEdited.indexOf(settingsAbs);
   if (settingsIdx !== -1 || settingsEdited !== -1) {
-    const isFile = await fs.lstat(settingsAbs).then((st) => st.isFile(), () => false);
-    const currentText = isFile ? await fs.readFile(settingsAbs, 'utf8').catch(() => null) : null;
+    // A symlinked settings file is the owner's arrangement: the link stays. Install wrote through it only inside the
+    // project, so only there is there anything to take out.
+    const linked = await linkedFileInProject(projectRoot, settingsAbs);
+    if (linked === null && settingsIdx !== -1) regularPaths.splice(settingsIdx, 1);
+    if (linked) settingsTarget = linked;
+    const isFile = linked !== null && await fs.stat(settingsTarget).then((st) => st.isFile(), () => false);
+    const currentText = isFile ? await fs.readFile(settingsTarget, 'utf8').catch(() => null) : null;
     const template = await fs.readFile(path.join(PACKAGE_ROOT, 'template_project', '.claude', 'settings.json'), 'utf8').catch(() => null);
     if (currentText !== null) {
       const text = ownerSettingsRemainder(currentText, template, {
@@ -609,7 +616,11 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
         shippedDefaults: installData.settingsShippedDefaults ?? null,
         format: installData.settingsFormat ?? settingsFormatOf(installData.settingsOriginal),
       });
-      if (text === null && settingsEdited !== -1) {
+      if (linked && text === null) {
+        // Nothing of the owner's is left in the target; the link and the file stay, emptied of UKit's part.
+        if (settingsIdx !== -1) regularPaths.splice(settingsIdx, 1);
+        settingsRewrite = '{}\n';
+      } else if (text === null && settingsEdited !== -1) {
         preservedOwnerEdited.splice(settingsEdited, 1);
         regularPaths.push({ abs: settingsAbs, recursive: false });
       } else if (text !== null) {
@@ -709,6 +720,8 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
   }
   if (settingsRewrite !== null && await hasSymlinkedParent(projectRoot, settingsAbs)) {
     console.warn('[UKit] Refusing to rewrite .claude/settings.json: a parent directory is a symlink.');
+  } else if (settingsRewrite !== null && settingsTarget !== settingsAbs) {
+    await writeFileAtomic(settingsTarget, settingsRewrite);
   } else if (settingsRewrite !== null) {
     await writeFileAtomic(settingsAbs, settingsRewrite);
   }
