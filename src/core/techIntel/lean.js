@@ -162,14 +162,17 @@ function sweepText(ctx, text, cite) {
   }
 }
 
-function exportsSummary(text) {
+function exportsSummary(text, c) {
   const names = new Set();
   for (const m of text.matchAll(/\bexports\.([A-Za-z_$][\w$]*)\s*=/g)) names.add(m[1]);
-  for (const m of text.matchAll(/module\.exports\s*=\s*\{([^}]{0,400})\}/g)) {
+  let objects = 0;
+  for (const m of text.matchAll(/module\.exports\s*=\s*\{([^}]{0,4000})\}/g)) {
+    objects += 1;
     for (const k of m[1].split(',')) { const n = /^\s*([A-Za-z_$][\w$]*)/.exec(k)?.[1]; if (n) names.add(n); }
   }
   for (const m of text.matchAll(/\bexport\s+(?:default\s+)?(?:async\s+)?(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/g)) names.add(m[1]);
-  return [...names].slice(0, 40);
+  if (objects < (text.match(/module\.exports\s*=\s*\{/g)?.length ?? 0)) incomplete(c, 'export');
+  return [...names];
 }
 
 function finishJsSweeps(ctx, mainExports) {
@@ -177,26 +180,31 @@ function finishJsSweeps(ctx, mainExports) {
   const counts = [...state.surface.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} x${v}`);
   if (counts.length) c.obs('observation', 'electron-surface', counts.slice(0, 14).join(', '), 'regex sweep');
   const chans = [...state.channels].sort();
-  c.inventory.channels = chans.slice(0, 500);
+  c.inventory.channels = chans;
+  if (chans.length >= LIM.channels * 4) incomplete(c, 'channel');
   for (const ch of chans.slice(0, LIM.channels)) c.line('channels', ch);
   if (chans.length) c.obs('observation', 'channels', `${chans.length} channel-like literals: ${chans.slice(0, 12).join(', ')}`, 'regex sweep');
   if (state.sourcemaps.length) { c.obs('observation', 'sourcemap', `sourceMappingURL in ${state.sourcemaps.length} file(s): ${state.sourcemaps.slice(0, 3).join('; ')}`, 'sourceMappingURL'); for (const s of state.sourcemaps) c.line('sourcemaps', s); }
-  if (mainExports?.length) { c.inventory.exports = mainExports; c.obs('observation', 'exports', `main exports: ${mainExports.join(', ')}`, 'package main'); }
+  if (mainExports?.length) { c.inventory.exports = mainExports; c.obs('observation', 'exports', `main exports: ${mainExports.slice(0, 40).join(', ')}`, 'package main'); }
 }
 
 // ---------- entry sources (directory / asar share one sweep) ----------
-// A capped listing cannot prove that a file is absent: diffInventory reads this flag.
+// What was not read in full cannot prove that something is absent: diffInventory reads these marks.
+function incomplete(c, ...kinds) {
+  c.inventory.capped = [...new Set([...(c.inventory.capped ?? []), ...kinds])];
+}
+
 function listingCapped(c, max = LIM.maxFiles) {
-  c.inventory.filesCapped = true;
+  incomplete(c, 'file');
   c.unknown(`listing capped at ${max} files; the rest was not read`);
 }
 
 async function walkDir(root, ctx) {
   const entries = [];
   const walk = async (dir, rel, depth) => {
-    if (depth > LIM.maxDepth || entries.length >= LIM.maxFiles) return;
+    if (depth > LIM.maxDepth || entries.length >= LIM.maxFiles) { incomplete(ctx.c, 'file'); return; }
     let items;
-    try { items = await fs.readdir(dir, { withFileTypes: true }); } catch { return; }
+    try { items = await fs.readdir(dir, { withFileTypes: true }); } catch { incomplete(ctx.c, 'file'); return; }
     items.sort((a, b) => (a.name < b.name ? -1 : 1));
     for (const d of items) {
       if (entries.length >= LIM.maxFiles) { listingCapped(ctx.c); return; }
@@ -238,8 +246,9 @@ async function parseAsar(real, fileSize) {
   const unpackedRoot = `${real}.unpacked`;
   const entries = [];
   let rejected = 0;
+  let cut = false;
   const walk = (node, rel, depth) => {
-    if (depth > LIM.maxDepth + 6 || entries.length >= LIM.maxFiles) return;
+    if (depth > LIM.maxDepth + 6 || entries.length >= LIM.maxFiles) { cut = true; return; }
     for (const [name, child] of Object.entries(node.files ?? {})) {
       if (!safeAsarName(name) || !child || typeof child !== 'object') { rejected += 1; continue; }
       const r = rel ? `${rel}/${name}` : name;
@@ -262,7 +271,7 @@ async function parseAsar(real, fileSize) {
     }
   };
   walk(doc, '', 0);
-  return { ok: true, entries, rejected };
+  return { ok: true, entries, rejected, cut };
 }
 
 async function reconEntries(ctx, entries, label) {
@@ -283,10 +292,10 @@ async function reconEntries(ctx, entries, label) {
       const electron = deps.electron ?? null;
       mainPath = typeof pkg.main === 'string' ? pkg.main.replace(/^\.\//, '') : null;
       c.obs('observation', 'package', `${pkg.name ?? '?'}@${pkg.version ?? '?'} main=${pkg.main ?? '-'}${electron ? ` electron=${electron}` : ''}`, 'package.json');
-      c.inventory.deps = Object.entries(pkg.dependencies ?? {}).map(([k, v]) => `${k}@${v}`).slice(0, 200);
+      c.inventory.deps = Object.entries(pkg.dependencies ?? {}).map(([k, v]) => `${k}@${v}`);
       c.line('package', `name=${pkg.name} version=${pkg.version} main=${pkg.main}`);
       for (const d of c.inventory.deps.slice(0, 30)) c.line('package', `dep ${d}`);
-    } catch { c.unknown('package.json unreadable or invalid JSON'); }
+    } catch { incomplete(c, 'dep', 'export'); c.unknown('package.json unreadable or invalid JSON'); }
   }
   // main (if any) first so exports are summarised even when budgets run out
   const ordered = [...js].sort((a, b) => (a.path === mainPath ? -1 : b.path === mainPath ? 1 : 0));
@@ -294,13 +303,13 @@ async function reconEntries(ctx, entries, label) {
   try {
     for (const e of ordered) {
       await ctx.probe();
-      if (c.budget.bytesRead >= LIM.totalBytes) { c.unknown('byte budget reached; remaining JS files not scanned'); break; }
+      if (c.budget.bytesRead >= LIM.totalBytes) { incomplete(c, 'channel', 'export'); c.unknown('byte budget reached; remaining JS files not scanned'); break; }
       const buf = await e.read(LIM.jsFileBytes);
       c.budget.bytesRead += buf.length;
-      if (e.size > LIM.jsFileBytes) c.unknown(`${e.path} truncated to ${LIM.jsFileBytes} bytes`);
+      if (e.size > LIM.jsFileBytes) { incomplete(c, 'channel', 'export'); c.unknown(`${e.path} truncated to ${LIM.jsFileBytes} bytes`); }
       const text = buf.toString('latin1');
       sweepText(ctx, text, e.path);
-      if (e.path === mainPath) mainExports = exportsSummary(text);
+      if (e.path === mainPath) mainExports = exportsSummary(text, c);
     }
   } finally { finishJsSweeps(ctx, mainExports); }
   if (js.length === 0) c.unknown('no JS files found in target');
@@ -431,7 +440,7 @@ async function reconNativeBinary(ctx, real, st, type, head) {
     if (go.path) c.line('go', `path ${go.path}`);
     if (go.mod) c.line('go', `mod ${go.mod}`);
     for (const d of go.deps.slice(0, 40)) c.line('go', `dep ${d}`);
-    c.inventory.deps = go.deps.slice(0, 200);
+    c.inventory.deps = go.deps;
     for (const s of go.settings.slice(0, 20)) c.line('go-build', s);
   } else if (go) c.unknown('Go buildinfo found but not in the inline (Go >= 1.18) format; version unknown');
 
@@ -481,6 +490,7 @@ async function reconWasm(ctx, real, st) {
     while (p < buf.length) {
       const id = buf[p]; const [size, q] = uleb(buf, p + 1);
       sections.push(`${id}:${size}`);
+      if (id === 7 && size >= 4 * 1024 * 1024) incomplete(c, 'export');
       if ((id === 2 || id === 7) && size < 4 * 1024 * 1024) {
         let [count, r] = uleb(buf, q);
         for (let i = 0; i < count && imports.length + exportsList.length < LIM.wasmNames * 2; i += 1) {
@@ -502,11 +512,12 @@ async function reconWasm(ctx, real, st) {
       }
       p = q + size;
     }
-  } catch { c.unknown('wasm sections truncated or malformed; names partial'); }
+  } catch { incomplete(c, 'export'); c.unknown('wasm sections truncated or malformed; names partial'); }
+  if (imports.length + exportsList.length >= LIM.wasmNames * 2 || st.size > buf.length) incomplete(c, 'export');
   c.line('sections', `id:size ${sections.slice(0, 30).join(' ')}`);
   for (const n of imports.slice(0, LIM.wasmNames)) c.line('imports', n);
   for (const n of exportsList.slice(0, LIM.wasmNames)) c.line('exports', n);
-  c.inventory.exports = exportsList.slice(0, 200);
+  c.inventory.exports = exportsList;
   c.obs('observation', 'wasm', `${imports.length} imports, ${exportsList.length} exports, ${sections.length} sections`, 'section parse');
   if (ctx.needleRes.length) sweepText(ctx, buf.toString('latin1'), path.basename(real));
 }
@@ -555,7 +566,8 @@ async function reconText(ctx, real, st) {
   c.obs('observation', 'format', `text/JS file, ${st.size} bytes${st.size > LIM.jsFileBytes ? ` (first ${LIM.jsFileBytes} scanned)` : ''}`, 'stat');
   const text = buf.toString('latin1');
   sweepText(ctx, text, path.basename(real));
-  finishJsSweeps(ctx, exportsSummary(text));
+  if (st.size > LIM.jsFileBytes) incomplete(c, 'channel', 'export');
+  finishJsSweeps(ctx, exportsSummary(text, c));
 }
 
 // ---------- entrypoint ----------
@@ -582,6 +594,7 @@ export async function leanRecon({ real, kind, finds = [], maxBytes = 6144, deadl
         targetType = 'asar';
         c.obs('observation', 'format', `asar archive, ${asar.entries.length} files${asar.rejected ? `, ${asar.rejected} unsafe entries rejected` : ''}`, 'pickle header');
         if (asar.rejected) c.unknown(`${asar.rejected} asar entries rejected (path traversal or invalid offsets)`);
+        if (asar.cut || asar.rejected) incomplete(c, 'file');
         await reconEntries(ctx, asar.entries, 'asar');
       } else targetType = 'binary';
     }
@@ -601,6 +614,7 @@ export async function leanRecon({ real, kind, finds = [], maxBytes = 6144, deadl
   } finally {
     if (ctx.state.tmpDir) await fs.rm(ctx.state.tmpDir, { recursive: true, force: true }).catch(() => {});
   }
+  if (partial) incomplete(c, 'file', 'export', 'channel', 'dep');
   const result = c.result(targetType);
   if (aborted) result.aborted = aborted;
   if (partial) result.partial = true;

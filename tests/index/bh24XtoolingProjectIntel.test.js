@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { extractDependencies, extractRefs, semanticDiff } from '../../template_project/.claude/ukit/index/project-intel.mjs';
+import { deriveComponents, extractDependencies, extractRefs, semanticDiff } from '../../template_project/.claude/ukit/index/project-intel.mjs';
 
 let dirs = [];
 afterEach(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); dirs = []; });
@@ -41,5 +41,18 @@ describe('project-intel facts', () => {
     const before = { dependencies: [dep('a/package.json', '^17'), dep('b/package.json', '^18')] };
     const after = { dependencies: [dep('a/package.json', '^19'), dep('b/package.json', '^18')] };
     expect(semanticDiff(before, after).dependencies.changed).toEqual([{ dep: 'npm:react:dependencies', from: '^17, ^18', to: '^18, ^19' }]);
+  });
+
+  test('does not count go.mod exclude, replace or retract lines as requirements', () => {
+    const root = project({ 'go.mod': 'module m\r\n\r\nrequire (\r\n\tgithub.com/a/kept v1.0.0 // indirect\r\n)\r\nrequire github.com/a/single v1.1.0\r\nexclude (\r\n\tgithub.com/a/excluded v0.1.0\r\n)\r\nreplace (\r\n\tgithub.com/a/old v0.2.0 => ../old\r\n)\r\nexclude github.com/a/one v0.0.1\r\n' });
+    expect(specs(root, ['go.mod'])).toEqual(['github.com/a/kept v1.0.0', 'github.com/a/single v1.1.0']);
+  });
+
+  test('gives every component its own id, whatever the script of its name', () => {
+    const dirs_ = ['tài-liệu', 'tùi-liệu', '数据', '模型', 'a-b', 'a.b'];
+    const found = deriveComponents(dirs_.map((d) => `${d}/main.go`), {});
+    expect(new Set(found.map((c) => c.id)).size).toBe(dirs_.length);
+    expect(found.find((c) => c.path === '数据').id).toBe('数据');
+    expect(deriveComponents(['tài-liệu'.normalize('NFD') + '/main.go'], {})[0].id).toBe('tài-liệu'.normalize('NFC'));
   });
 });

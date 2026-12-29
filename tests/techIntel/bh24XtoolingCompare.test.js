@@ -39,9 +39,23 @@ describe('techIntel compare', () => {
 
   it('draws no file absence from a capped listing', () => {
     const a = { inventory: { files: ['keep', 'last'] } };
-    const b = { inventory: { files: ['keep', 'new'], filesCapped: true } };
+    const b = { inventory: { files: ['keep', 'new'], capped: ['file'] } };
     expect(diffInventory(a, b)).toMatchObject({ added: ['file:new'], removed: [] });
     expect(diffInventory(b, a)).toMatchObject({ added: [], removed: ['file:new'] });
+  });
+
+  it('keeps every dependency and export of a large package in the diff', async () => {
+    const { proj, put } = await world();
+    const pkg = (names) => JSON.stringify({ name: 'x', main: 'index.js', dependencies: Object.fromEntries(names.map((n) => [n, '1'])) });
+    const code = (names) => `module.exports = { ${names.join(', ')} };`;
+    const names = Array.from({ length: 260 }, (_, i) => `n${String(i).padStart(3, '0')}`);
+    for (const [dir, list] of [['one', names], ['two', ['a_new', ...names]]]) {
+      await put(`${dir}/package.json`, pkg(list));
+      await put(`${dir}/index.js`, code(list));
+    }
+    const diff = diffInventory(await recon(path.join(proj, 'one'), 'directory'), await recon(path.join(proj, 'two'), 'directory'));
+    expect(diff.added).toEqual(['dep:a_new@1', 'export:a_new']);
+    expect(diff.removed).toEqual([]);
   });
 
   it('keeps the limitations of the second target', async () => {

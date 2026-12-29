@@ -115,8 +115,8 @@ export function diffInventory(a, b) {
     return set;
   };
   const A = sig(a); const B = sig(b);
-  // absence from a capped listing proves nothing about a file
-  const known = (other, x) => !(other?.inventory?.filesCapped && x.startsWith('file:'));
+  // absence from a side that did not read a whole category proves nothing about it
+  const known = (other, x) => !other?.inventory?.capped?.includes(x.slice(0, x.indexOf(':')));
   const added = [...B].filter((x) => !A.has(x) && known(a, x)).sort();
   const removed = [...A].filter((x) => !B.has(x) && known(b, x)).sort();
   const cap = (arr) => arr.slice(0, 60);

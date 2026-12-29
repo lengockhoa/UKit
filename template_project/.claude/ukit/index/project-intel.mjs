@@ -235,7 +235,14 @@ export function extractDependencies(root, files) {
       for (const [n, v] of Object.entries(tomlSection(t, 'tool.poetry.dependencies'))) add('pypi', f, 'dependencies', n, v);
     } else if (base === 'go.mod') {
       const t = readText(path.join(root, f)) || '';
-      for (const m of t.matchAll(/^\s*(?:require\s+)?([a-z0-9.-]+\.[a-z]+\/[^\s]+)\s+(v[^\s]+)/gm)) add('go', f, 'require', m[1], m[2]);
+      let block = null; // exclude/replace/retract list module paths too, but require nothing
+      for (const line of t.split(/\r?\n/)) {
+        const open = /^\s*(require|exclude|replace|retract)\s*\(/.exec(line);
+        if (open) { block = open[1]; continue; }
+        if (block && /^\s*\)/.test(line)) { block = null; continue; }
+        const m = /^\s*(require\s+)?([a-z0-9.-]+\.[a-z]+\/[^\s]+)\s+(v[^\s]+)/.exec(line);
+        if (m && (block === 'require' || (!block && m[1]))) add('go', f, 'require', m[2], m[3]);
+      }
     }
   }
   return deps;
@@ -255,7 +262,8 @@ function projectIdentity(root, files) {
   return { name: path.basename(path.resolve(root)), version: null, source: 'directory', workspaces: [] };
 }
 
-export function slugId(rel) { return rel.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'root'; }
+// Letters of every script count; NFC so a name read back from macOS (NFD) gives the same id.
+export function slugId(rel) { return rel.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'root'; }
 
 // Candidate components: workspace packages, else first-level dirs under conventional parents,
 // else top-level source dirs. The ids are proposals; the document's ids are authoritative.
@@ -274,10 +282,14 @@ export function deriveComponents(files, identity) {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(f);
   }
-  return [...groups.entries()]
+  const found = [...groups.entries()]
     .filter(([, list]) => list.some((f) => LANG_BY_EXT[path.posix.extname(f)] && !TEST_RE.test(f)))
     .map(([p, list]) => ({ id: slugId(p), path: p, files: list.length, sourceFiles: list.filter((f) => LANG_BY_EXT[path.posix.extname(f)] && !TEST_RE.test(f)).length, tests: list.filter((f) => TEST_RE.test(f)).length }))
     .sort((a, b) => a.path.localeCompare(b.path));
+  // Ids key the snapshot comparisons, so two directories never share one.
+  const uses = new Map();
+  for (const c of found) uses.set(c.id, (uses.get(c.id) || 0) + 1);
+  return found.map((c) => (uses.get(c.id) > 1 ? { ...c, id: `${c.id}-${createHash('sha256').update(c.path.normalize('NFC')).digest('hex').slice(0, 6)}` } : c));
 }
 
 // Components derived from the file inventory carry source evidence: VERIFIED + hash of member file digests.
@@ -291,7 +303,7 @@ function withEvidence(components, files, perFile, prevByPath = null) {
     for (const f of members) h.update(`${f}\0${perFile[f]}\n`);
     const evidenceHash = h.digest('hex');
     const prev = prevByPath?.get(c.path);
-    if (prev && prev.evidenceHash === evidenceHash) return prev;
+    if (prev && prev.evidenceHash === evidenceHash) return { ...prev, id: c.id };
     const rel = (f) => f.slice(c.path.length + 1);
     const ch = createHash('sha256'); const sh = createHash('sha256');
     for (const f of members) { ch.update(`${rel(f)}\0${perFile[f]}\n`); sh.update(`${rel(f)}\n`); }
@@ -592,8 +604,11 @@ export function validate(docPath, opts = {}) {
     if (!docText.includes(c.path.toLowerCase()) && !knownIds.has(c.id)) drift.uncitedComponents.push(c.path);
   }
   // STALE: component evidence hash recorded in the snapshot differs from the current source.
+  // By directory first: a snapshot written by an older release may carry another id for it.
   const curById = new Map(cur.components.map((c) => [c.id, c]));
-  drift.staleComponents = (facts?.components || []).filter((c) => curById.has(c.id) && applyStaleness(c, curById.get(c.id).evidenceHash) === 'STALE').map((c) => c.id);
+  const curByPath = new Map(cur.components.map((c) => [c.path, c]));
+  const curOf = (c) => curByPath.get(c.path) || curById.get(c.id);
+  drift.staleComponents = (facts?.components || []).filter((c) => curOf(c) && applyStaleness(c, curOf(c).evidenceHash) === 'STALE').map((c) => c.id);
   if (drift.staleComponents.length) add('warn', 'stale', `components with changed evidence since snapshot: ${drift.staleComponents.join(', ')}`);
   if (drift.uncitedComponents.length) add('warn', 'coverage', `components not covered: ${drift.uncitedComponents.slice(0, 20).join(', ')}`);
   const errors = findings.filter((f) => f.severity === 'error').length;
