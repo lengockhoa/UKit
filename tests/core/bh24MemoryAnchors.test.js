@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { captureAnchors, loadAnchors, withValidity } from '../../template_project/.claude/ukit/runtime/memory-validity.mjs';
+import { anchorKey, captureAnchors, loadAnchors, withValidity } from '../../template_project/.claude/ukit/runtime/memory-validity.mjs';
 
 const roots = [];
 async function project(files) {
@@ -50,14 +50,16 @@ describe('source anchors', () => {
     const old = Array.from({ length: 2000 }, (_, i) => [`record:old${i}`, { at, commit: null, files: {} }]);
     await fs.writeFile(file, JSON.stringify({ version: 1, anchors: Object.fromEntries(old) }));
     expect(await captureAnchors(root, [doc(1, 'rule about src/f0.js')])).toBe(1);
-    expect(Object.keys((await loadAnchors(root)).anchors)).toContain(doc(1).id);
+    expect(Object.keys((await loadAnchors(root)).anchors)).toContain(anchorKey(doc(1)));
   });
 
   it('says the store was busy rather than that nothing was named', async () => {
     const root = await project(['src/f0.js']);
     const lock = path.join(root, '.ukit/storage/memory/v2/anchors.json.lock');
     await fs.mkdir(lock, { recursive: true });
-    await fs.writeFile(path.join(lock, 'owner'), JSON.stringify({ pid: process.pid, token: 'other', ts: Date.now() }));
+    // Another live process holds it. A lock stamped with our own pid and no holder in this
+    // process counts as abandoned and is taken over.
+    await fs.writeFile(path.join(lock, 'owner'), JSON.stringify({ pid: process.ppid, token: 'other', ts: Date.now() }));
     expect(await captureAnchors(root, [doc(1, 'rule about src/f0.js')])).toBe(null);
   }, 20000);
 });
