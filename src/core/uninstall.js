@@ -16,7 +16,7 @@ import { readInstallMetadata } from './metadata.js';
 import { describeInterruption, readJournal } from './installJournal.js';
 import { OWNER_BACKUP_SUFFIX } from './applyPlan.js';
 import { cleanupOmpProjectConfig } from './ompProjectConfig.js';
-import { ownerSettingsRemainder } from './diffPlan.js';
+import { ownerSettingsRemainder, settingsFormatOf } from './diffPlan.js';
 import { GATEWAY_RESILIENCE_ENV_DEFAULTS } from './gatewayResilienceEnv.js';
 import { removeGitignoreBlock } from './ensureGitignore.js';
 import { getIndexDir } from '../index/paths.js';
@@ -607,7 +607,7 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
       const text = ownerSettingsRemainder(currentText, template, {
         gatewayDefaults: GATEWAY_RESILIENCE_ENV_DEFAULTS,
         shippedDefaults: installData.settingsShippedDefaults ?? null,
-        originalContent: installData.settingsOriginal ?? null,
+        format: installData.settingsFormat ?? settingsFormatOf(installData.settingsOriginal),
       });
       if (text === null && settingsEdited !== -1) {
         preservedOwnerEdited.splice(settingsEdited, 1);

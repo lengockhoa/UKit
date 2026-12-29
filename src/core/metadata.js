@@ -2,6 +2,7 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { ensureDir, writeJson, readJsonIfExists, withFileLock } from './fileOps.js';
+import { settingsFormatOf } from './diffPlan.js';
 
 // FR-015 (W2-C2): install.json is the project's install ledger — a corrupt
 // file must never read as "not installed" (data loss: reinstall would wipe the
@@ -91,7 +92,7 @@ export async function writeInstallMetadata({
   ompConfigOwnership = null,
   settingsDefaultsMigration = null,
   settingsShippedDefaults = null,
-  settingsOriginal = null,
+  settingsFormat = null,
   managedHashes = null,
   managedSections = null,
   operation = null,
@@ -209,9 +210,10 @@ export async function writeInstallMetadata({
     // Provenance of the settings.json defaults UKit wrote on a fresh create. Kept across runs.
     const shippedDefaults = settingsShippedDefaults ?? (previousData?.tool === 'ukit' ? previousData.settingsShippedDefaults : null);
     if (shippedDefaults) metadata.settingsShippedDefaults = shippedDefaults;
-    // settings.json as the FIRST install found it, so uninstall can give the same bytes back. Never re-captured.
-    const original = previousData?.tool === 'ukit' ? previousData.settingsOriginal : settingsOriginal;
-    if (original) metadata.settingsOriginal = original;
+    // Layout of settings.json as the FIRST install found it, so uninstall can write it back that way. Never re-captured.
+    // An older record held the whole file (`settingsOriginal`): only its layout is carried over.
+    const format = previousData?.tool === 'ukit' ? previousData.settingsFormat ?? settingsFormatOf(previousData.settingsOriginal) : settingsFormat;
+    if (format) metadata.settingsFormat = format;
 
     // Per-section template hashes (section-merge baseline for managed templates). Kept across
     // runs; entries for files rewritten this run are replaced.

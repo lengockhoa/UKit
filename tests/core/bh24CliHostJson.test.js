@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ownerSettingsRemainder } from '../../src/core/diffPlan.js';
+import { ownerSettingsRemainder, settingsFormatOf } from '../../src/core/diffPlan.js';
 import { applyGatewayResilienceEnv, detectCustomGateway } from '../../src/core/gatewayResilienceEnv.js';
 import { inspectProjectImportantWiring } from '../../src/core/projectImportant.js';
 import { repairBrokenHooks } from '../../src/core/repairBrokenHooks.js';
@@ -34,6 +34,11 @@ async function project(files = {}) {
 const SETTINGS = '.claude/settings.json';
 const LOCAL = '.claude/settings.local.json';
 const read = (root, name) => fs.readFile(path.join(root, name), 'utf8');
+
+function install(root, home) {
+  const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), XDG_CONFIG_HOME: path.join(home, '.config') };
+  return spawnSync(process.execPath, [path.join(REPO, 'bin', 'ukit'), 'install'], { cwd: root, env, encoding: 'utf8', timeout: 120000 }).status;
+}
 
 afterEach(async () => {
   while (created.length) await fs.rm(created.pop(), { recursive: true, force: true });
@@ -113,26 +118,54 @@ describe('auto-allow-bash and settings.local.json', () => {
 describe('uninstall gives settings.json back', () => {
   const template = JSON.stringify({ env: { SHIPPED: '1' }, hooks: {} });
 
-  it('returns the first-install bytes when the owner part is unchanged', () => {
-    const original = crlf({ custom: 1 });
-    const installed = JSON.stringify({ custom: 1, env: { SHIPPED: '1' } });
-    expect(ownerSettingsRemainder(installed, template, { originalContent: original })).toBe(original);
+  it('writes the owner part in the recorded layout, BOM included', () => {
+    const installed = JSON.stringify({ custom: 2, env: { SHIPPED: '1' } });
+    const out = ownerSettingsRemainder(installed, template, { format: settingsFormatOf(crlf({ custom: 1 })) });
+    expect(out).toBe(crlf({ custom: 2 }));
   });
 
-  it('keeps a later owner edit instead of the old bytes', () => {
-    const installed = JSON.stringify({ custom: 2, env: { SHIPPED: '1' } });
-    const out = ownerSettingsRemainder(installed, template, { originalContent: crlf({ custom: 1 }) });
-    expect(JSON.parse(out)).toEqual({ custom: 2 });
+  it('keeps tab indent and a missing final newline', () => {
+    const original = JSON.stringify({ custom: 1 }, null, '\t');
+    const out = ownerSettingsRemainder('{"custom":1}\n', template, { format: settingsFormatOf(original) });
+    expect(out).toBe(original);
+  });
+
+  it('keeps a settings.json that was empty before the first install', () => {
+    const installed = JSON.stringify({ env: { SHIPPED: '1' } });
+    expect(ownerSettingsRemainder(installed, template, { format: settingsFormatOf('{}\n') })).toBe('{}\n');
+  });
+
+  it('install keeps no settings value in UKit files, also when an older record held the file', async () => {
+    const marker = 'owner-env-value-bh24-7431';
+    const original = crlf({ env: { MY_SETTING: marker } });
+    const root = await project({ [SETTINGS]: original, 'package.json': '{"name":"x"}\n' });
+    const home = await project();
+    expect(install(root, home)).toBe(0);
+    const ledger = path.join(root, '.claude', 'ukit', '.ukit', 'install.json');
+    const data = JSON.parse(await fs.readFile(ledger, 'utf8'));
+    delete data.settingsFormat;
+    await fs.writeFile(ledger, JSON.stringify({ ...data, settingsOriginal: original }));
+    expect(install(root, home)).toBe(0);
+    const copies = [];
+    for (const name of await fs.readdir(root, { recursive: true })) {
+      const rel = name.split(path.sep).join('/');
+      // The settings files themselves and the backups taken before a rewrite are the owner's own copies.
+      if (/(^|\/)settings(\.local)?\.json(\.ukit-[\w-]*backup)?$|\/backups\//.test(rel)) continue;
+      const text = await fs.readFile(path.join(root, name), 'utf8').catch(() => '');
+      if (text.includes(marker)) copies.push(rel);
+    }
+    expect(copies).toEqual([]);
+    expect(JSON.parse(await fs.readFile(ledger, 'utf8')).settingsFormat).toEqual(settingsFormatOf(original));
+    await uninstallUkit({ projectRoot: root });
+    expect(await read(root, SETTINGS)).toBe(original);
   });
 
   it('after install, reinstall and uninstall', async () => {
     const original = crlf({ custom: 'mine', env: { ANTHROPIC_BASE_URL: 'https://gw.example.test' } });
     const root = await project({ [SETTINGS]: original, 'package.json': '{"name":"x"}\n' });
     const home = await project();
-    const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), XDG_CONFIG_HOME: path.join(home, '.config') };
-    const ukit = () => spawnSync(process.execPath, [path.join(REPO, 'bin', 'ukit'), 'install'], { cwd: root, env, encoding: 'utf8', timeout: 120000 }).status;
-    expect(ukit()).toBe(0);
-    expect(ukit()).toBe(0);
+    expect(install(root, home)).toBe(0);
+    expect(install(root, home)).toBe(0);
     await uninstallUkit({ projectRoot: root });
     expect(await read(root, SETTINGS)).toBe(original);
   });

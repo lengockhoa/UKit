@@ -336,26 +336,49 @@ export function mergeSettingsJson(existingContent, renderedContent, options = {}
   return keepNewlines(existingContent, `${JSON.stringify(mergeSettingsObjects(existing, rendered, options), null, 2)}\n`);
 }
 
+// Key names in the order the owner wrote them (objects only, no values): the merge puts UKit's keys first.
+function keyOrderOf(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  return Object.entries(value).map(([key, child]) => [key, keyOrderOf(child)]);
+}
+
+function inKeyOrder(value, order) {
+  if (!order || !value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const known = new Map(order);
+  const keys = [...known.keys(), ...Object.keys(value).filter((key) => !known.has(key))];
+  return Object.fromEntries(keys.filter((key) => Object.hasOwn(value, key)).map((key) => [key, inKeyOrder(value[key], known.get(key))]));
+}
+
+// What install records about the owner's settings.json: its layout and key names only, never a value.
+export function settingsFormatOf(text) {
+  if (typeof text !== 'string') return null;
+  const body = text.replace(/^\uFEFF/, '');
+  return {
+    bom: text.startsWith('\uFEFF'),
+    eol: body.includes('\r\n') ? '\r\n' : '\n',
+    finalNewline: body.endsWith('\n'),
+    indent: /\n([ \t]+)/.exec(body)?.[1] ?? '',
+    keyOrder: keyOrderOf(parseSettingsJson(text)),
+  };
+}
+
+function writeInFormat(value, { bom, eol, finalNewline, indent, keyOrder }) {
+  const newline = eol === '\r\n' ? '\r\n' : '\n';
+  const text = JSON.stringify(inKeyOrder(value, keyOrder), null, indent).replace(/\n/g, newline);
+  return `${bom ? '\uFEFF' : ''}${text}${finalNewline ? newline : ''}`;
+}
+
 // Uninstall view of the shared file: what is left once UKit's own entries are taken out (the reverse of the ownership
 // model above). `null` = nothing of the owner's is in there, so the file can go. An unreadable file is kept as it is.
-// `originalContent` is the file as the first install found it: those exact bytes come back when the owner's part is unchanged.
-export function ownerSettingsRemainder(currentContent, templateContent, { gatewayDefaults = {}, shippedDefaults = null, originalContent = null } = {}) {
+// `format` (see settingsFormatOf) lays the result out like the file the first install found.
+export function ownerSettingsRemainder(currentContent, templateContent, { gatewayDefaults = {}, shippedDefaults = null, format = null } = {}) {
   const current = parseSettingsJson(currentContent);
   const template = parseSettingsJson(templateContent);
   if (!current || !template) return currentContent;
   const left = ownerEntries(current, template, { gatewayDefaults, shippedDefaults });
-  const original = typeof originalContent === 'string' ? parseSettingsJson(originalContent) : null;
-  if (original && !hasUkitHook(original, template)
-    && JSON.stringify(canonicalize(ownerEntries(original, template, { gatewayDefaults, shippedDefaults }))) === JSON.stringify(canonicalize(left))) {
-    return originalContent;
-  }
-  return Object.keys(left).length > 0 ? keepNewlines(currentContent, `${JSON.stringify(left, null, 2)}\n`) : null;
-}
-
-function hasUkitHook(settings, template) {
-  const names = renderedHookBasenames(template.hooks);
-  return Object.values(isPlainObject(settings.hooks) ? settings.hooks : {})
-    .some((groups) => Array.isArray(groups) && groups.some((g) => Array.isArray(g?.hooks) && g.hooks.some((h) => isUkitManagedHook(h, names))));
+  // An owner file that was `{}` to begin with stays.
+  if (Object.keys(left).length === 0) return format?.keyOrder?.length === 0 ? writeInFormat(left, format) : null;
+  return format ? writeInFormat(left, format) : keepNewlines(currentContent, `${JSON.stringify(left, null, 2)}\n`);
 }
 
 function ownerEntries(current, template, { gatewayDefaults, shippedDefaults }) {
