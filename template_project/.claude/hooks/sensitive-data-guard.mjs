@@ -803,11 +803,11 @@ async function evaluate({ rawInput, projectRoot, env }) {
   const gitPrintedWords = (sub, rest) => {
     const end = rest.indexOf('--');
     const flags = end === -1 ? rest : rest.slice(0, end);
-    const has = (re) => flags.some((t) => re.test(t));
+    const has = (re) => flags.some((t, i) => re.test(t) && !/^-[SG]$/.test(flags[i - 1] ?? '')); // `-S -s` searches for "-s"
     const operands = (from, valueFlag) => from.filter((t, i) => !t.startsWith('-') && !valueFlag.test(from[i - 1] ?? ''));
-    const patch = has(/^(-\d*[pu]|-p\d+|-U\d*|--unified(=.*)?|--patch(-with-(stat|raw))?)$/);
+    const patch = has(/^(-\d*[pu]|-p\d+|-U\d*|--unified(=.*)?|--patch(-with-(stat|raw))?|--binary|-c|--cc)$/);
     const silent = has(/^(--(no-patch|quiet|name-only|name-status))$/)
-      || (!patch && has(/^--(stat|numstat|shortstat|summary)(=|$)/));
+      || (!patch && has(/^(-s$|--(stat|numstat|shortstat|summary)(=|$))/));
     const LOG_VALUE = /^(-[SGn]|--(grep|author|committer|since|until|after|before|max-count|skip|date))$/;
     if (sub === 'diff') return silent ? [] : operands(rest, /^-[SG]$/);
     if (sub === 'log' || sub === 'whatchanged') {

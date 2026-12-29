@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RETIRED_UKIT_HOOK_SCRIPTS } from '../../src/core/diffPlan.js';
+import { tightenOwnCopies } from '../../src/core/copyModes.js';
+import { buildPathConfig } from '../../src/core/paths.js';
 import { retireLegacyStopHooks } from '../../src/core/retireLegacyStopHooks.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -127,6 +129,28 @@ describe('copies of owner files are no more readable than their source', () => {
     expect(await mode(copy)).toBe(0o600);
     expect(await mode(ledger)).toBe(0o600);
   }, 300000);
+});
+
+describe.skipIf(!posix)('narrowing older copies', () => {
+  it('leaves a file alone that a copy or a folder above it only links to', async () => {
+    const root = await tempDir();
+    const outside = await tempDir();
+    await write(root, SETTINGS, '{}\n', 0o600);
+    await write(root, OMP, 'theme: dark\n', 0o600);
+    const tool = await write(outside, 'tool.sh', '#!/bin/sh\n', 0o755);
+    const below = await write(outside, '.claude/settings.json.1.bak', '{}\n', 0o755);
+    await fs.symlink(tool, path.join(root, `${SETTINGS}.ukit-backup`));
+    await fs.mkdir(path.dirname(path.join(root, LEDGER)), { recursive: true });
+    await fs.symlink(tool, path.join(root, LEDGER));
+    const paths = buildPathConfig({ packageRoot: REPO, projectRoot: root });
+    await fs.symlink(outside, paths.backupRoot);
+    await tightenOwnCopies(paths);
+    expect([await mode(tool), await mode(below)]).toEqual([0o755, 0o755]);
+    await fs.unlink(paths.backupRoot);
+    const own = await write(paths.backupRoot, '.claude/settings.json.1.bak', '{}\n', 0o644);
+    await tightenOwnCopies(paths);
+    expect(await mode(own)).toBe(0o600);
+  });
 });
 
 describe('a symlinked .claude/settings.json', () => {
