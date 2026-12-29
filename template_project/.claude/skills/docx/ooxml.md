@@ -453,8 +453,13 @@ doc = Document('unpacked')
 # Copy image and calculate full-width dimensions with aspect ratio
 media_dir = os.path.join(doc.unpacked_path, 'word/media')
 os.makedirs(media_dir, exist_ok=True)
-shutil.copy('image.png', os.path.join(media_dir, 'image1.png'))
-img = Image.open(os.path.join(media_dir, 'image1.png'))
+taken = {f.lower() for f in os.listdir(media_dir)}  # part names ignore letter case
+n = 1
+while f'image{n}.png' in taken:  # keep the pictures already there
+    n += 1
+name = f'image{n}.png'
+shutil.copy('image.png', os.path.join(media_dir, name))
+img = Image.open(os.path.join(media_dir, name))
 width_emus = int(6.5 * 914400)  # 6.5" usable width, 914400 EMUs/inch
 height_emus = int(width_emus * img.size[1] / img.size[0])
 
@@ -462,22 +467,26 @@ height_emus = int(width_emus * img.size[1] / img.size[0])
 rels_editor = doc['word/_rels/document.xml.rels']
 next_rid = rels_editor.get_next_rid()
 rels_editor.append_to(rels_editor.dom.documentElement,
-    f'<Relationship Id="{next_rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>')
-doc['[Content_Types].xml'].append_to(doc['[Content_Types].xml'].dom.documentElement,
-    '<Default Extension="png" ContentType="image/png"/>')
+    f'<Relationship Id="{next_rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/{name}"/>')
+types = doc['[Content_Types].xml']
+if not any(d.getAttribute('Extension').lower() == 'png' for d in types.dom.getElementsByTagName('Default')):
+    types.append_to(types.dom.documentElement,  # Word rejects a file that lists png twice
+        '<Default Extension="png" ContentType="image/png"/>')
 
 # Insert image
+ids = [int(e.getAttribute('id')) for e in doc["word/document.xml"].dom.getElementsByTagName('wp:docPr')]
+pic_id = max(ids, default=0) + 1  # picture ids are unique in a document
 node = doc["word/document.xml"].get_node(tag="w:p", line_number=100)
 doc["word/document.xml"].insert_after(node, f'''<w:p>
   <w:r>
     <w:drawing>
       <wp:inline distT="0" distB="0" distL="0" distR="0">
         <wp:extent cx="{width_emus}" cy="{height_emus}"/>
-        <wp:docPr id="1" name="Picture 1"/>
+        <wp:docPr id="{pic_id}" name="Picture {pic_id}"/>
         <a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
           <a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
             <pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
-              <pic:nvPicPr><pic:cNvPr id="1" name="image1.png"/><pic:cNvPicPr/></pic:nvPicPr>
+              <pic:nvPicPr><pic:cNvPr id="{pic_id}" name="{name}"/><pic:cNvPicPr/></pic:nvPicPr>
               <pic:blipFill><a:blip r:embed="{next_rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
               <pic:spPr><a:xfrm><a:ext cx="{width_emus}" cy="{height_emus}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>
             </pic:pic>

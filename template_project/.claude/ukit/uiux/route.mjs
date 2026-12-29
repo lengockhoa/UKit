@@ -1,5 +1,7 @@
 // route.mjs — picks one primary design approach + bounded supporting modules, with an explicit precedence ladder.
 // Module ids map to .claude/skills/uiux/references/<id>.md.
+import fs from 'node:fs';
+
 export const PRECEDENCE = [
   '1. owner requirements + safety/authorization',
   '2. product requirements/workflows',
@@ -146,7 +148,8 @@ export function routeDesign(detection = {}, context = {}) {
 
   const hints = [];
   const fw = c.framework;
-  if (fw === 'vue' || fw === 'nuxt') hints.push('.claude/skills/frontend-vue/SKILL.md');
+  // only the frontend pack installs frontend-vue; a Vue app in a workspace member may not have it
+  if ((fw === 'vue' || fw === 'nuxt') && fs.existsSync(new URL('../../skills/frontend-vue/SKILL.md', import.meta.url))) hints.push('.claude/skills/frontend-vue/SKILL.md');
   if (c.hasComponentsJson || has(libs, 'shadcn')) hints.push('shadcn present — follow its registry conventions, never run npx shadcn@latest automatically');
   if (libs.length) hints.push(`use existing component library: ${libs.join(', ')}`);
 

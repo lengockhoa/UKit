@@ -67,6 +67,16 @@ function unpackedDocx(dir, body, parts = {}) {
 const run = (text) => `<w:r><w:t xml:space="preserve">${text}</w:t></w:r>`;
 
 describe('docx document.py', () => {
+  it('marks a new paragraph copied from one with Word 2023 run properties', () => {
+    const dir = workdir();
+    const out = py(dir, `
+from scripts.document import DocxXMLEditor
+print(DocxXMLEditor.suggest_paragraph('<w:p><w:pPr><w:rPr><w14:ligatures w14:val="standardContextual"/></w:rPr></w:pPr><w:r><w:t>New item, m²:120</w:t></w:r></w:p>'))
+`);
+    expect(out).toContain('<w14:ligatures w14:val="standardContextual"/></w:rPr></w:pPr><w:ins><w:r>');
+    expect(out).not.toContain('xmlns');
+  });
+
   it('deletes a paragraph with a hyperlink without putting the link inside w:del', () => {
     const dir = workdir();
     unpackedDocx(dir, `<w:p>${run('See ')}<w:hyperlink w:anchor="top">${run('the appendix')}</w:hyperlink><w:fldSimple w:instr="PAGE">${run('7')}</w:fldSimple>${run(' here.')}</w:p>`);
@@ -258,5 +268,16 @@ print(ascii(dom.getElementsByTagName('w:pict')[0].getAttribute('descr')))
 print(ascii(dom.getElementsByTagName('w:t')[0].firstChild.data))
 `, [path.join(SKILLS, '_shared/ooxml/scripts')]);
     expect(out.trim().split('\n').slice(-2)).toEqual(["'one\\ntwo\\tthree\\rfour'", "'first\\rsecond'"]);
+  });
+});
+
+describe('docx ooxml.md picture example', () => {
+  it('neither overwrites a picture nor lists png twice', () => {
+    const md = fs.readFileSync(path.join(SKILLS, 'docx/ooxml.md'), 'utf8');
+    const example = md.slice(md.indexOf('### Inserting Images'), md.indexOf('### Getting Nodes'));
+    expect(example).toContain('taken = {f.lower() for f in os.listdir(media_dir)}');
+    expect(example).toContain("while f'image{n}.png' in taken");
+    expect(example).toContain("d.getAttribute('Extension').lower() == 'png'");
+    expect(example).not.toMatch(/media\/image1\.png|docPr id="1"/);
   });
 });

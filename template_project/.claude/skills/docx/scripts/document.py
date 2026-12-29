@@ -28,6 +28,7 @@ Usage:
 
 import html
 import random
+import re
 import shutil
 import tempfile
 from datetime import datetime, timezone
@@ -458,7 +459,13 @@ class DocxXMLEditor(XMLEditor):
         Returns:
             str: Transformed XML with tracked change wrapping
         """
-        wrapper = f'<root xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">{xml_content}</root>'
+        # A copied w:pPr can use more prefixes than w (Word writes w14:ligatures);
+        # declare them all so it parses. The declarations are not part of the result.
+        prefixes = set(re.findall(r"[<\s]([A-Za-z_][\w.-]*):[\w.-]+", xml_content, re.ASCII))
+        others = "".join(
+            f' xmlns:{p}="urn:{p}"' for p in prefixes - {"w"} if not p.startswith("xml")
+        )
+        wrapper = f'<root xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"{others}>{xml_content}</root>'
         doc = minidom.parseString(wrapper)
         para = doc.getElementsByTagName("w:p")[0]
 

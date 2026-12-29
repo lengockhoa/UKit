@@ -1,6 +1,6 @@
 // Regression for webapp-testing/scripts/with_server.py (5.2.x bug hunt 24).
 import { describe, it, expect, afterAll } from 'vitest';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -115,6 +115,34 @@ describe('webapp-testing with_server.py', () => {
     expect(Date.now() - signalled).toBeLessThan(8500);
     for (const port of ports) expect(await until(async () => !(await listening(port)))).toBe(true);
   }, 60_000);
+
+  it('ends the whole server tree on Windows', () => {
+    const code = `
+import importlib.util, subprocess, sys, types
+spec = importlib.util.spec_from_file_location('with_server', sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+calls = []
+def run(args, **kwargs):
+    calls.append(args)
+    if len(calls) > 2:
+        raise FileNotFoundError('taskkill')
+mod.os = types.SimpleNamespace(name='nt')
+mod.subprocess = types.SimpleNamespace(run=run, DEVNULL=subprocess.DEVNULL, SubprocessError=subprocess.SubprocessError)
+server = types.SimpleNamespace(pid=4321, terminate=lambda: calls.append('terminate'), kill=lambda: calls.append('kill'))
+mod._terminate_group(server)
+mod._kill_group(server)
+mod._terminate_group(server)
+for call in calls:
+    print(call if isinstance(call, str) else ' '.join(call))
+`;
+    const res = spawnSync(cachedTestPythonSite().python,
+      ['-I', '-B', '-c', code, path.join(SKILLS, 'webapp-testing/scripts/with_server.py')],
+      { encoding: 'utf8', timeout: 30_000 });
+    expect(res.status, res.stderr).toBe(0);
+    const tree = 'taskkill /PID 4321 /T /F';
+    expect(res.stdout.trim().split(/\r?\n/)).toEqual([tree, tree, tree, 'kill']);
+  });
 
   it('refuses a port that an older server still holds', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bh24-server-'));

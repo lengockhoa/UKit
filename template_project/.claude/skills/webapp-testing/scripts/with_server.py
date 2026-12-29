@@ -43,26 +43,35 @@ def port_in_use(port):
         return False
 
 
+def _taskkill_tree(process):
+    """Windows: terminate() stops only cmd.exe and leaves the server it started."""
+    try:
+        subprocess.run(['taskkill', '/PID', str(process.pid), '/T', '/F'], check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        process.kill()  # already gone, or no taskkill
+
+
 def _terminate_group(process):
-    """SIGTERM the whole process group on POSIX; fall back to terminate()."""
+    """SIGTERM the whole process group on POSIX; end the whole tree on Windows."""
     if os.name == 'posix':
         try:
             os.killpg(process.pid, signal.SIGTERM)
             return
         except (ProcessLookupError, PermissionError):
             return  # group already gone
-    process.terminate()
+    _taskkill_tree(process)
 
 
 def _kill_group(process):
-    """SIGKILL the whole process group on POSIX; fall back to kill()."""
+    """SIGKILL the whole process group on POSIX; end the whole tree on Windows."""
     if os.name == 'posix':
         try:
             os.killpg(process.pid, signal.SIGKILL)
             return
         except (ProcessLookupError, PermissionError):
             return
-    process.kill()
+    _taskkill_tree(process)
 
 
 def _say(message):
