@@ -25,6 +25,7 @@ describe('Python imports from a root other than the importer\'s own folders', ()
     ['a Django folder', 'from shop.models import V\n', ['web/manage.py', 'web/shop/__init__.py', 'web/shop/models.py'], 'web/shop/models.py'],
     ['a literal mock.patch target', 'mock.patch("svc.V", 2)\n', ['src2/svc.py'], 'src2/svc.py'],
     ['a literal import_module', 'importlib.import_module("svc")\n', ['src2/svc.py'], 'src2/svc.py'],
+    ['a pytest_plugins declaration', 'pytest_plugins = ["plug.fixtures"]\n', ['lib/plug/__init__.py', 'lib/plug/fixtures.py'], 'lib/plug/fixtures.py'],
   ])('links the file reached through %s', (_name, code, files, target) => {
     expect(resolve(code, files).links).toContain(target);
   });

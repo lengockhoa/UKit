@@ -33,8 +33,13 @@ function extractPython(filePath, content) {
   const push = (raw, optional = false) => out.push({ from: filePath, to: raw, kind: 'py-import', raw, ...(optional ? { optional: true } : {}), ...(syspath ? { syspath: true } : {}) });
   // `patch("pkg.mod.name")` and `import_module("pkg.mod")` load a module too. Which prefix is the module is not
   // written, so each one is a candidate.
-  for (const m of text.matchAll(/\b(?:patch|import_module|__import__)\s*\(\s*(['"])([A-Za-z_]\w*(?:\.\w+)*)\1/g)) {
-    const names = m[2].split('.');
+  const loaded = [...text.matchAll(/\b(?:patch|import_module|__import__)\s*\(\s*(['"])([A-Za-z_]\w*(?:\.\w+)*)\1/g)].map((m) => m[2]);
+  // pytest imports the modules a `pytest_plugins` declaration names.
+  for (const m of text.matchAll(/^pytest_plugins[ \t]*=[ \t]*(\[[^\]]*\]|\([^)]*\)|['"][^'"\n]*['"])/gm)) {
+    loaded.push(...[...m[1].matchAll(/['"]([A-Za-z_]\w*(?:\.\w+)*)['"]/g)].map((s) => s[1]));
+  }
+  for (const name of loaded) {
+    const names = name.split('.');
     for (let i = 1; i <= names.length; i += 1) push(names.slice(0, i).join('.'), true);
   }
   for (const m of text.matchAll(/^[ \t]*import[ \t]+([^\n#;]+)/gm)) {
