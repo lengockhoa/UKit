@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { analyzeTextFile, publicTextProfile } from '../runtime/text-profile.mjs';
 import { classifySafePatchRisk, parseJsonInput, pathExists, readRuntimeSafePatchConfig, readBoundWorktree, resolveEditTarget } from '../runtime/safe-patch-core.mjs';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +16,11 @@ const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || ''
 if (isCli && Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
   setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 }
+
+// Large copies are stored gzipped, about a quarter of the size. Small ones stay plain, and
+// so do huge ones: compressing those could run past the hook deadline.
+const GZIP_FROM_BYTES = 64 * 1024;
+const GZIP_UP_TO_BYTES = 8 * 1024 * 1024;
 
 function getToolName(payload = {}) {
   return String(payload.tool_name || payload.tool || payload.name || '').trim() || 'Edit/Write';
@@ -50,9 +56,17 @@ export async function backupIfNeeded({ projectRoot, payload }) {
   const backupRoot = path.join(projectRoot, '.ukit', 'storage', 'backups', session);
   const filesDir = path.join(backupRoot, 'files');
   await fs.mkdir(filesDir, { recursive: true });
-  const backupName = `${profile.sha256}-before`;
+  const packed = profile.size >= GZIP_FROM_BYTES && profile.size <= GZIP_UP_TO_BYTES;
+  const backupName = `${profile.sha256}-before${packed ? '.gz' : ''}`;
   const rollbackPath = path.join(filesDir, backupName);
-  await fs.copyFile(resolved.absolute, rollbackPath);
+  if (packed) {
+    // Same permissions as the source, as a plain copy keeps them.
+    const { mode } = await fs.stat(resolved.absolute);
+    const bytes = gzipSync(await fs.readFile(resolved.absolute), { level: 1 });
+    await fs.writeFile(rollbackPath, bytes, { mode: mode | 0o200 });
+  } else {
+    await fs.copyFile(resolved.absolute, rollbackPath);
+  }
   const manifestPath = path.join(backupRoot, 'manifest.jsonl');
   const entry = {
     // C92-D-03: explicit row typing — post-edit-verify consumes a baseline by
@@ -91,7 +105,7 @@ export async function runBackupHook({ projectRoot, payloadText }) {
 async function backupOne(projectRoot, payload) {
   try {
     const result = await backupIfNeeded({ projectRoot, payload });
-    const stdout = result.status === 'backed-up' ? `[ukit-safe-patch] backup=${result.rollbackPath} file=${result.file}\n` : '';
+    const stdout = result.status === 'backed-up' ? `[ukit-safe-patch] backup=${result.rollbackPath} file=${result.file}${result.rollbackPath.endsWith('.gz') ? ' (the copy is gzip-compressed)' : ''}\n` : '';
     return { code: 0, stdout, stderr: '' };
   } catch (error) {
     if (error?.osTemp) return { code: 0, stdout: '', stderr: '' }; // OS temp scratch target: silent skip

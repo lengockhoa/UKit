@@ -847,6 +847,7 @@ async function runMemoryStoreOps(subcommand, { projectRoot, homeDir, isUser, res
       projectRoot: isUser ? null : projectRoot,
       homeDir,
       dryRun,
+      includeUser: isUser, // false still restores a folder that holds only a user backup
     });
     for (const entry of result.plan) {
       const detail = entry.reason ?? (entry.records != null ? `records=${entry.records}` : `added=${entry.added ?? 0}`);
@@ -1373,7 +1374,7 @@ export function printMemoryHelp() {
   console.log('  archive-episodes [--dry-run|--restore]  Move content-free legacy episodes to episodes-archive.json (backup first; --restore re-adds them)');
   console.log('  hygiene [--project <id>]  Run decision-conflict resolution + session archiving now');
   console.log('  backup [--out <dir>] [--user]  Snapshot v2 store(s) + sha256 manifest into a backup dir');
-  console.log('  restore <dir> [--dry-run] [--user]  Restore store(s) from a backup dir (plan only with --dry-run)');
+  console.log('  restore <dir> [--dry-run] [--user]  Restore store(s) from a backup dir (plan only with --dry-run); if it holds project and user, --user picks the user store');
   console.log('  doctor [--user]        Diagnose v2 store state + counts + quarantine (read-only)');
   console.log('  v2 <list|show|confirm|promote|stale|migrate>  Operate on the project v2 record store (migrate supports --dry-run plan output)');
   console.log('  --user [v2] <list|add|get|update|forget|purge|stats>  Operate on the user-level store at ~/.ukit/storage/memory/v2/records.json (purge requires --confirm)');

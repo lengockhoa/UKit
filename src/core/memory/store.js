@@ -6,6 +6,7 @@ import { readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { runHygiene } from './hygiene.js';
 import { redactWritePayload } from './writeGuard.js';
+import { readRecordStore } from './recordStore.js';
 
 // ---- Memory v2 facade (SPEC §3/§11) ----
 // Every exported signature and CLI output shape is preserved. When the v2
@@ -323,13 +324,22 @@ export async function exportMemory(projectRoot, { homeDir, requireReadable = fal
   // every caller (CLI, future lanes) gets defense-in-depth, not just the CLI.
   const config = await loadRuntimeConfig(projectRoot, { homeDir });
   const redact = (data) => redactWritePayload({ meta: data }, { config }).payload.meta;
-  if (await v2Active(projectRoot, { homeDir })) {
+  const active = await v2Active(projectRoot, { homeDir });
+  if (requireReadable) {
+    const { unreadLegacyFiles } = await import('./migrate.js');
+    const damaged = await unreadLegacyFiles(projectRoot, { legacyInUse: !active });
+    if (damaged.length > 0) {
+      throw new Error(`cannot read ${damaged.join(', ')} - damaged, so the export would leave that memory out. Nothing was exported; repair or move the file, then run it again.`);
+    }
+  }
+  if (active) {
     const v2 = await storeV2();
     const { state, records } = await v2.loadRecordsDetailed(projectRoot, { homeDir });
     if (requireReadable && ['corrupt', 'unsupported-schema', 'migrating'].includes(state)) {
-      const why = state === 'migrating'
-        ? 'its migration has not finished'
-        : 'damaged or from a newer UKit';
+      // A migration also fails on a store it cannot read, which is then the thing to report.
+      const unreadable = state !== 'migrating' || ['corrupt', 'unsupported-schema']
+        .includes((await readRecordStore(runtimePaths.memoryV2RecordsPath)).state);
+      const why = unreadable ? 'damaged or from a newer UKit' : 'its migration has not finished';
       throw new Error(`cannot read ${runtimePaths.memoryV2RecordsPath} - ${why}. Nothing was exported; run \`ukit memory doctor\`.`);
     }
     const items = recordsToMemoryItems(records, runtimePaths);

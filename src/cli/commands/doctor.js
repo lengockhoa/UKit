@@ -36,6 +36,9 @@ import { pruneRegistry } from '../../core/memory/registryPrune.js';
 import { loadPlaybooks } from '../../core/userPlaybooks.js';
 import { userMemoryStats } from '../../core/memory/userMemory.js';
 import { readRecordStore } from '../../core/memory/recordStore.js';
+import { unreadLegacyFiles } from '../../core/memory/migrate.js';
+import { resolveMemoryStage } from '../../core/memory/memoryFlags.js';
+import { resolveProjectIdentity } from '../../core/memory/projectIdentity.js';
 import {
   inspectVerificationMap,
   doctorRecipeCheck,
@@ -321,6 +324,15 @@ async function inspectCodexSurface({ projectRoot, packageRoot }) {
     ukit: await inspectCodexDirEntry(projectRoot, 'ukit'),
     subagents: subagentsCell,
   };
+}
+
+// A repaired legacy file is migrated by a later memory command, but only while v2,
+// auto-migration and the writer are all on. Doctor requires user.json, hence the install.
+export function damagedLegacyRemedy({ config, projectId, userFileDamaged } = {}) {
+  const migrates = config?.memoryV2?.enabled !== false && config?.memoryV2?.autoMigrate !== false
+    && resolveMemoryStage(config, 'writer', { projectId }) !== 'off';
+  return `repair or move the file${migrates ? '; a repaired file is picked up by the next `ukit memory list`' : ''}`
+    + (userFileDamaged ? '; if you move user.json, run `ukit install` to recreate it' : '');
 }
 
 // Lines for `ukit doctor`: cli.json missing / invalid / older than the installed runtime,
@@ -738,6 +750,22 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
       severity: 'warning',
       remediationClass: 'advisory',
       remedy: 'run `ukit memory doctor`',
+    });
+  }
+
+  const legacyInUse = runtimeConfigInspection.config?.memoryV2?.enabled === false || !(await pathExists(memoryRecordsPath));
+  const damagedLegacy = await unreadLegacyFiles(projectRoot, { legacyInUse });
+  if (damagedLegacy.length > 0) {
+    projectChecks.push({
+      label: `cannot read ${damagedLegacy.join(', ')} - damaged, its memory is not in use`,
+      passed: false,
+      severity: 'warning',
+      remediationClass: 'advisory',
+      remedy: damagedLegacyRemedy({
+        config: runtimeConfigInspection.config,
+        projectId: (await resolveProjectIdentity(projectRoot, { homeDir, mint: false }).catch(() => null))?.projectId,
+        userFileDamaged: damagedLegacy.includes(runtimePaths.userMemoryPath),
+      }),
     });
   }
 
