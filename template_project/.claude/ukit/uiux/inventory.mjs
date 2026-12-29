@@ -17,11 +17,14 @@ const uniq = (a) => [...new Set(a)];
 const norm = (n) => n.replace(/[-_]/g, '').toLowerCase();
 const pascal = (n) => n.replace(/(^|[-_ ]+)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
 // Drop comments (strings are kept) so a documented entry still starts with its key.
-const stripComments = (s) => s.replace(/('(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (_, str) => str ?? ' ');
+const LITERALS = /('(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+const stripComments = (s) => s.replace(LITERALS, (_, str) => str ?? ' ');
+// Strings are emptied too where brackets are counted: a `')'` literal type is not one.
+const blankLiterals = (s) => s.replace(LITERALS, (_, str) => (str ? "''" : ' '));
 const keysOfObj = (body) => { const out = []; let depth = 0; let cur = ''; for (const ch of stripComments(body)) { if ('{[('.includes(ch)) depth++; else if ('}])'.includes(ch)) depth--; if (depth === 0 && ch === ',') { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out.map((x) => /^\s*['"]?([A-Za-z_$][\w$]*)['"]?\s*[?:=,}]?/.exec(x)?.[1]).filter(Boolean); };
 const balanced = (src, i, open = '{', close = '}') => { let d = 0; for (let j = i; j < src.length; j++) { if (src[j] === open) d++; else if (src[j] === close && --d === 0) return src.slice(i + 1, j); } return ''; };
 // Only the body's own members: whatever sits inside a nested type or a parameter list is emptied first.
-const ownLevel = (s) => { let d = 0; let out = ''; for (const ch of stripComments(s)) { if ('}])'.includes(ch)) d--; if (d === 0) out += ch; if ('{[('.includes(ch)) d++; } return out; };
+const ownLevel = (s) => { let d = 0; let out = ''; for (const ch of blankLiterals(s)) { if ('}])'.includes(ch)) d--; if (d === 0) out += ch; if ('{[('.includes(ch)) d++; } return out; };
 const membersOf = (body) => uniq([...ownLevel(body).matchAll(/(?:^|[;,\n{])\s*(?:readonly\s+)?([A-Za-z_$][\w$]*)\??\s*[:(]/g)].map((m) => m[1]));
 const unionValues = (src, prop) => { const m = new RegExp(`\\b${prop}\\??\\s*:\\s*((?:\\|?\\s*['"][\\w-]+['"]\\s*)+)`).exec(src); return m ? [...m[1].matchAll(/['"]([\w-]+)['"]/g)].map((x) => x[1]) : []; };
 

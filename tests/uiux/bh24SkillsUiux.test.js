@@ -16,6 +16,11 @@ describe('uiux helpers', () => {
     expect(analyzeFile(src, 'react', 'UserCard').props).toEqual(['user', 'onSelect', 'compact']);
   });
 
+  it('keeps later props after a bracket inside a string literal type', () => {
+    const src = "type Props = { sep?: ')' ; open: `(` ; label: string /* ( */; size: 'sm' | 'lg' };";
+    expect(analyzeFile(src, 'react', 'Sep').props).toEqual(['sep', 'open', 'label', 'size']);
+  });
+
   it('reads a slot declared as a method in defineSlots', () => {
     const src = '<script setup lang="ts">\ndefineSlots<{ default(props: { item: string }): any }>()\n</script>';
     expect(analyzeFile(src, 'vue', 'List').slots).toEqual(['default']);
