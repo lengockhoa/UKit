@@ -37,6 +37,9 @@ const RISKY_SKILL_IDS = new Set(['discover-security', 'repo-maintenance']);
 // SPEC-typed-verdicts §2.5: commands matching a test runner can mint a
 // `test-verified` verdict; everything else a plan routes is `check-only`.
 const TEST_RUNNER_COMMAND = /(?:^|\s)(?:vitest|jest|mocha|ava|pytest|py\.test)(?:\s|$)|(?:^|\s)cargo\s+(?:\+[\w.\-]+\s+)?(?:test|nextest)(?:\s|$)|(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+test(?::[^\s]+)?(?:\s|$)/i;
+// A test script that is only a JavaScript runner cannot run a related test of another language (mixed repos).
+const JS_RUNNER_SCRIPT = /^\s*(?:npx\s+)?(?:vitest|jest|mocha|ava|node\s+--test)\b[^&;|]*$/;
+const OTHER_LANGUAGE_TEST = /\.(?:py|go|rs|rb|java|kt|php|swift|cs|dart|exs?)$/i;
 const TRACKED_VERIFICATION_FILES = [
   'package.json',
   'package-lock.json',
@@ -119,6 +122,8 @@ export async function deriveVerificationPlan({
         ...(context.relatedTests ?? []),
         ...(targetFile && isTestLikeFile(targetFile) ? [targetFile] : []),
       ]);
+    const jsOnly = JS_RUNNER_SCRIPT.test(String(scripts.test ?? ''));
+    const runsUnderScript = (testFile) => !(jsOnly && OTHER_LANGUAGE_TEST.test(testFile));
     const commands = [];
     const fallbackCommands = [];
     const reasons = [];
@@ -151,9 +156,11 @@ export async function deriveVerificationPlan({
         mode = 'targeted-tests-first';
         reasons.push('relatedTests');
         if (scripts.test) {
-          for (const testFile of relatedTests.slice(0, 2)) {
+          for (const testFile of relatedTests.filter(runsUnderScript).slice(0, 2)) {
             commands.push(buildScriptCommand(packageManager, 'test', [testFile]));
           }
+          const others = relatedTests.filter((testFile) => !runsUnderScript(testFile));
+          if (others.length > 0) notes.push(`Run related tests with their own runner: ${others.slice(0, 2).join(', ')}`);
         } else {
           notes.push(`Run related tests first: ${relatedTests.slice(0, 2).join(', ')}`);
         }
@@ -162,7 +169,7 @@ export async function deriveVerificationPlan({
       if (impactTests.length > 0 && scripts.test) {
         mode = relatedTests.length > 0 ? mode : 'impact-tests-first';
         reasons.push('impactTests');
-        for (const testFile of impactTests.slice(0, 2)) {
+        for (const testFile of impactTests.filter(runsUnderScript).slice(0, 2)) {
           commands.push(buildScriptCommand(packageManager, 'test', [testFile]));
         }
       }
