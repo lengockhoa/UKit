@@ -1,0 +1,16 @@
+import { describe, expect, it } from 'vitest';
+
+import { runCursorPaused } from '../../template_project/.claude/ukit/runtime/handoff-intent.mjs';
+
+// RUN.md is edited by hand; the Stop gate's own `Paused:` checks already ignore letter case.
+describe('a hand-written pause line is honoured whatever its letter case', () => {
+  it('reads paused: yes, PAUSED: YES and phase: paused as paused', () => {
+    for (const line of ['paused: yes', 'PAUSED: YES', 'phase: paused']) {
+      expect(runCursorPaused(`Next: TASK-001\r\n${line}\r\n`)).toBe(true);
+    }
+  });
+
+  it('still reads paused: no as running', () => {
+    expect(runCursorPaused('Phase: implement\npaused: no\nnext: go on\n')).toBe(false);
+  });
+});
