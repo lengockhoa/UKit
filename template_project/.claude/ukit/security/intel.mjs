@@ -83,14 +83,17 @@ export function compareDpkg(a, b) {
 }
 
 export function compareRpm(a, b) {
-  a = String(a).replace(/^\d+:/, ''); b = String(b).replace(/^\d+:/, '');
+  // epochs decide only when both sides state one: installed versions often omit theirs
+  const E = /^(\d+):/; const ea = E.exec(String(a)); const eb = E.exec(String(b));
+  if (ea && eb) { const c = cmpNumStr(ea[1], eb[1]); if (c) return c; }
+  a = String(a).replace(E, ''); b = String(b).replace(E, '');
   const seg = (s) => s.match(/~|\^|\d+|[A-Za-z]+/g) ?? [];
   const x = seg(a); const y = seg(b);
   for (let i = 0; i < Math.max(x.length, y.length); i++) {
     const p = x[i]; const q = y[i];
     if (p === '~' || q === '~') { if (p !== q) return p === '~' ? -1 : 1; continue; }
     if (p === undefined) return -1; if (q === undefined) return 1;
-    if (p === '^' || q === '^') { if (p !== q) return p === '^' ? 1 : -1; continue; }
+    if (p === '^' || q === '^') { if (p !== q) return p === '^' ? -1 : 1; continue; }
     const pn = /^\d/.test(p); const qn = /^\d/.test(q);
     if (pn !== qn) return pn ? 1 : -1;
     const c = pn ? cmpNumStr(p, q) : cmpN(p, q); if (c) return c;
@@ -114,6 +117,17 @@ export function compareApk(a, b) {
   return cmpN(+(x[4] ?? 0), +(y[4] ?? 0));
 }
 
+// composer: dev < alpha < beta < RC < release < patch (-p1), so a suffix is not always a pre-release
+function compareComposer(a, b) {
+  const R = /^v?(\d+(?:\.\d+)*)(?:[._-]?(stable|beta|b|rc|alpha|a|patch|pl|p)((?:[.-]?\d+)*))?([.-]?dev)?(?:\+.*)?$/i;
+  const rank = { a: -3, alpha: -3, b: -2, beta: -2, rc: -1, stable: 0, patch: 1, pl: 1, p: 1 };
+  const K = (s) => { const m = R.exec(String(s).trim()); return m && { n: m[1].split('.'), r: m[2] ? rank[m[2].toLowerCase()] : m[4] ? -4 : 0, m: m[3]?.match(/\d+/g) ?? [], d: m[4] ? 0 : 1 }; };
+  const x = K(a); const y = K(b);
+  if (!x || !y) return compareSemver(a, b);
+  const list = (p, q) => { for (let i = 0; i < Math.max(p.length, q.length); i++) { const c = cmpNumStr(p[i] ?? '0', q[i] ?? '0'); if (c) return c; } return 0; };
+  return list(x.n, y.n) || cmpN(x.r, y.r) || list(x.m, y.m) || cmpN(x.d, y.d);
+}
+
 const distroBase = (e) => String(e ?? '').split(':')[0];
 export function compareVersions(ecosystem, a, b) {
   try {
@@ -122,6 +136,7 @@ export function compareVersions(ecosystem, a, b) {
       case 'Alpine': return compareApk(a, b);
       case 'Maven': return compareMaven(a, b);
       case 'PyPI': return comparePep440(a, b);
+      case 'Packagist': return compareComposer(a, b);
       case 'Red Hat': case 'Rocky Linux': case 'AlmaLinux': case 'SUSE': case 'openSUSE': case 'RPM': return compareRpm(a, b);
       default: return compareSemver(a, b);
     }
