@@ -138,6 +138,64 @@ export function namedKeys(text) {
   return fine;
 }
 
+// For a file YAML cannot read: its `key: value` lines, nested by indent.
+function linesData(text) {
+  const root = {};
+  const stack = [[-1, root]];
+  for (const line of unBom(text).split(/\r?\n/)) {
+    const found = /^([ \t]*)([^\s#:-][^:#]*?):(?:[ \t]+(.*?))?[ \t]*$/.exec(line);
+    if (!found) continue;
+    const [, pad, key, rest = ''] = found;
+    while (stack.at(-1)[0] >= pad.length) stack.pop();
+    let value = {};
+    if (rest && !rest.startsWith('#')) {
+      try {
+        value = YAML.parse(rest);
+      } catch {
+        value = rest;
+      }
+    }
+    stack.at(-1)[1][key] = value;
+    if (isObject(value)) stack.push([pad.length, value]);
+  }
+  return root;
+}
+
+/** Names of the settings an install added that `text` still holds at UKit's own value, so never the owner's. */
+export function ukitSettingsLeft(text, ownership) {
+  try {
+    const installed = YAML.parse(ownership.installedText);
+    const original = typeof ownership.originalText === 'string' ? YAML.parse(ownership.originalText) : {};
+    let left;
+    let readable = true;
+    try {
+      left = YAML.parse(text);
+    } catch {
+      left = linesData(text);
+      readable = false;
+    }
+    const names = [];
+    const walk = (shipped, mine, before, now, prefix) => {
+      for (const [key, value] of Object.entries(shipped)) {
+        const [set, had, kept] = [mine?.[key], before?.[key], now?.[key]];
+        const name = `${prefix}${key}`;
+        if (isObject(value)) walk(value, set, had, kept, `${name}.`);
+        else if (Array.isArray(value)) {
+          const stays = (item) => (readable ? Array.isArray(kept) && has(kept, item) : text.includes(item.match));
+          if (Array.isArray(set) && value.some((item) => has(set, item) && !has(Array.isArray(had) ? had : [], item) && stays(item))) names.push(name);
+        } else if (set !== undefined && same(kept, set) && !same(had, set) && (value === 'x' || same(value, set))) {
+          // 'x' stands for a value the install fills in.
+          names.push(name === 'tools.approvalMode' ? `${name}: ${set}` : name);
+        }
+      }
+    };
+    walk(shippedConfig(), installed, original, left, '');
+    return names;
+  } catch {
+    return [];
+  }
+}
+
 /**
  * The owner's original with the owner's later changes (`installed` -> `current`) applied, so nothing UKit added stays.
  * Only entries the shipped template has count as UKit's: anything else in the record is the owner's and is kept.

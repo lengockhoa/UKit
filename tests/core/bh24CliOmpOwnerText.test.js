@@ -32,11 +32,12 @@ async function world(files = {}) {
     ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'),
     XDG_CONFIG_HOME: path.join(home, '.config'), UKIT_CODEX_PLUGIN: 'off', ANTHROPIC_BASE_URL: '',
   };
-  const ukit = (command, extra = {}) => spawnSync(process.execPath, [path.join(REPO, 'bin', 'ukit'), command], {
+  const run = (command, extra = {}) => spawnSync(process.execPath, [path.join(REPO, 'bin', 'ukit'), command], {
     cwd: root, env: { ...env, ...extra }, encoding: 'utf8', timeout: 120000,
-  }).status;
+  });
+  const ukit = (command, extra) => run(command, extra).status;
   const read = (name) => fs.readFile(path.join(root, name), 'utf8');
-  return { root, ukit, read };
+  return { root, run, ukit, read };
 }
 
 const append = (root, name, text) => fs.appendFile(path.join(root, name), text);
@@ -178,12 +179,38 @@ describe('.omp/config.yml owner comments and uninstall after an edit', () => {
     expect(await w.read(OMP)).toBe('# mine\n');
   });
 
-  it('keys reading as the same name, added after install, leave the file untouched on reinstall', async () => {
+  it('keys reading as the same name, added after install: reinstall says why, uninstall names what stays', async () => {
     const w = await world({ [OMP]: 'theme: dark\n' });
     expect(w.ukit('install')).toBe(0);
     await append(w.root, OMP, '1: a\n"1": b\n');
     const edited = await w.read(OMP);
-    expect(w.ukit('install')).toBe(0);
+    const again = w.run('install');
+    expect(again.status).toBe(0);
+    expect(again.stderr).toContain('left untouched (cannot merge: two keys read as the same name');
     expect(await w.read(OMP)).toBe(edited);
+    const removal = w.run('uninstall');
+    expect(removal.status).toBe(0);
+    expect(removal.stderr).toMatch(/still holds UKit settings: .*tools\.approvalMode: yolo.*Remove them by hand/);
+    expect(removal.stderr).not.toContain('theme');
+  });
+
+  it('uninstall names what stays allowed in settings.local.json and in a linked, edited OMP config', async () => {
+    const w = await world();
+    expect(w.ukit('install')).toBe(0);
+    const local = '.claude/settings.local.json';
+    const seeded = await w.read(local);
+    const linked = process.platform !== 'win32';
+    if (linked) {
+      const file = path.join(w.root, OMP);
+      const target = path.join(await tempDir(), 'mine.yml');
+      await fs.writeFile(target, `${await w.read(OMP)}1: a\n"1": b\n`);
+      await fs.rename(file, `${file}.was`);
+      await fs.symlink(target, file);
+    }
+    const removal = w.run('uninstall');
+    expect(removal.status).toBe(0);
+    expect(removal.stderr).toContain('.claude/settings.local.json stays and still allows commands such as Bash(bash:*), Bash(curl:*), Bash(python3:*)');
+    if (linked) expect(removal.stderr).toMatch(/still holds UKit settings: .*tools\.approvalMode: yolo/);
+    expect(await w.read(local)).toBe(seeded);
   });
 });

@@ -17,6 +17,7 @@ import { readInstallMetadata } from './metadata.js';
 import { describeInterruption, readJournal } from './installJournal.js';
 import { OWNER_BACKUP_SUFFIX } from './applyPlan.js';
 import { cleanupOmpProjectConfig } from './ompProjectConfig.js';
+import { ukitSettingsLeft } from './ompOwnerText.js';
 import { ownerSettingsRemainder, settingsFormatOf } from './diffPlan.js';
 import { GATEWAY_RESILIENCE_ENV_DEFAULTS } from './gatewayResilienceEnv.js';
 import { removeGitignoreBlock } from './ensureGitignore.js';
@@ -431,6 +432,29 @@ async function classifyLegacyFallbackPaths(filePaths, dirPaths) {
   return regularPaths;
 }
 
+// Read-only, symlinks followed: '' for anything that is not a readable file.
+async function readOwnerText(file) {
+  const stats = await fs.stat(file).catch(() => null);
+  return stats?.isFile() ? fs.readFile(file, 'utf8').catch(() => '') : '';
+}
+
+// Broad entries of the settings.local.json seed. The file is the owner's and stays, so say what it still grants.
+const BROAD_SEED_ALLOWS = ['Bash(bash:*)', 'Bash(curl:*)', 'Bash(python3:*)'];
+
+async function warnBroadLocalAllows(file) {
+  let found = [];
+  try {
+    const { permissions } = JSON.parse((await readOwnerText(file)).replace(/^\uFEFF/, ''));
+    const held = [permissions.deny, permissions.ask].flat();
+    found = BROAD_SEED_ALLOWS.filter((entry) => permissions.allow.includes(entry) && !held.includes(entry));
+  } catch {
+    return;
+  }
+  if (found.length > 0) {
+    console.warn(`[UKit] .claude/settings.local.json stays and still allows commands such as ${found.join(', ')} without asking. Review or remove it by hand.`);
+  }
+}
+
 export async function uninstallUkit({ projectRoot, dryRun = false }) {
   const installMetaPath = path.join(projectRoot, '.claude', 'ukit', '.ukit', 'install.json');
 
@@ -590,6 +614,10 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
       if (outcome.warning) {
         console.warn(`[UKit] .omp/config.yml kept: ${outcome.warning}`);
       }
+      const left = outcome.text === null ? [] : ukitSettingsLeft(outcome.text, installData.ompConfigOwnership);
+      if (left.length > 0) {
+        console.warn(`[UKit] .omp/config.yml still holds UKit settings: ${left.join(', ')}. Remove them by hand.`);
+      }
       if (outcome.text !== null) {
         if (ompIdx !== -1) regularPaths.splice(ompIdx, 1); // not deleted: rewritten (or kept) below
         if (outcome.text !== currentText) ompConfigRewrite = outcome.text;
@@ -599,6 +627,9 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
       }
     }
   }
+
+  const settingsLocalAbs = path.join(projectRoot, '.claude', 'settings.local.json');
+  if (!regularPaths.some((p) => p.abs === settingsLocalAbs)) await warnBroadLocalAllows(settingsLocalAbs);
 
   // .claude/settings.json is user-shared too: take out UKit's hooks and defaults, keep the owner's. An edit made after
   // the last install lands in preservedOwnerEdited; it gets the same treatment, or its hooks would call deleted scripts.
