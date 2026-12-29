@@ -42,7 +42,9 @@
   "tests/hooks/bh24StopOperationMission.test.js",
   "tests/hooks/bh24StopProvenGitSteps.test.js",
   "tests/index/bh24HostsRouteState.test.js",
-  "tests/index/bh24XtoolingRouterVerify.test.js"
+  "tests/index/bh24XtoolingRouterVerify.test.js",
+  "tests/hooks/bh24X3FlowSolStatus.test.js",
+  "tests/runtime/bh24X3FlowConfigBom.test.js"
  ],
  "platform": "darwin-arm64",
  "node": "v22.22.1",
