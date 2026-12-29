@@ -37,6 +37,20 @@ describe('PreToolUse refusal', () => {
     });
   });
 
+  it('keeps the reason and message a step gave only in its JSON, after an earlier step printed text', () => {
+    const note = path.join(path.dirname(gate), 'note.sh');
+    fs.writeFileSync(note, "#!/bin/bash\necho 'checked the path'\n", { mode: 0o755 });
+    fs.writeFileSync(gate, `#!/bin/bash\necho '{"systemMessage":"for the user","hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"the key file is protected"}}'\nexit 2\n`);
+    const run = spawnSync(process.execPath, [RUNNER, '--emit-verdict', '-', `${note}:8`, `${gate}:8`], {
+      input: input('PreToolUse'), encoding: 'utf8', timeout: 30_000, env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+    });
+    expect(run.status, run.stderr).toBe(2);
+    expect(JSON.parse(run.stdout)).toEqual({
+      systemMessage: 'for the user',
+      hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'the key file is protected' },
+    });
+  });
+
   it('leaves other events as they were', () => {
     const run = direct('UserPromptSubmit');
     expect(run.status).toBe(2);
