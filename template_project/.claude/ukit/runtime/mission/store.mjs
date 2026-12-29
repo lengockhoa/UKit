@@ -556,7 +556,8 @@ export function readEventsTail(projectRoot, mid, sinceSeq = 0) {
 // Lines of a segment containing any needle: only matching lines are decoded, so memory tracks the matches (not the
 // segment). One indexOf pass per needle made a kind-filtered read cost (needles x journal bytes), so several needles
 // share one regex pass over a latin1 view (one char per byte: same offsets). An oversized legacy segment stays on the
-// raw buffer and never hits the V8 string-length limit.
+// raw buffer and never hits the V8 string-length limit. This shortens the scan, it does not bound it: with a 240 MB journal
+// a restore still misses its 3 s hook deadline.
 const LATIN1_VIEW_MAX_BYTES = 64 * 1024 * 1024;
 function matchingLines(file, needles) {
   let buf;
