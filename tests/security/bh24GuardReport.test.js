@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { main } from '../../template_project/.claude/ukit/security/security.mjs';
+import { PROVIDERS, runProvider } from '../../template_project/.claude/ukit/security/providers.mjs';
 
 const dirs = [];
 afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
@@ -28,4 +29,15 @@ describe('security scan report states', () => {
     const after = await scan();
     expect(after.map((f) => f.status)).toEqual(before.map(() => 'fixed'));
   }, 60000);
+
+  it.skipIf(process.platform === 'win32')('does not count a semgrep run that could not load its rules as completed', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bh24-semgrep-'));
+    dirs.push(tmp);
+    const bin = path.join(tmp, 'semgrep');
+    const reply = JSON.stringify({ errors: [{ code: 7, level: 'error', message: 'invalid configuration file found' }], results: [] });
+    fs.writeFileSync(bin, `#!/bin/sh\ncase "$1" in --version) echo 1.90.0; exit 0;; esac\necho '${reply}'\nexit 7\n`, { mode: 0o755 });
+    const semgrep = Object.values(PROVIDERS).find((p) => p.id === 'semgrep');
+    const r = await runProvider(semgrep, { root: tmp, bins: { semgrep: bin }, semgrepConfig: '.semgrep.yml' });
+    expect(r.status).toBe('failed');
+  });
 });
