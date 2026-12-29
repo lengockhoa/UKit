@@ -10,7 +10,7 @@ import { loadUserTargets } from '../../template_project/.claude/ukit/security/sc
 const made = [];
 afterEach(() => { for (const d of made.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
 
-it.each([['without', ''], ['with', '\uFEFF']])('settings saved %s a byte order mark are honoured', (_, bom) => {
+function expectHonoured(bom) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit bom-'));
   made.push(dir);
   const toolsDir = path.join(dir, 'my tools');
@@ -21,4 +21,7 @@ it.each([['without', ''], ['with', '\uFEFF']])('settings saved %s a byte order m
   expect(readSolReviewConfig(dir).enabled).toBe(false);
   expect(defaultToolsDir(dir)).toBe(toolsDir);
   expect(loadUserTargets(dir)).toEqual([{ origin: 'https://staging.example.com', active: true }]);
-});
+}
+
+it('settings saved without a byte order mark are honoured', () => expectHonoured(''));
+it('settings saved with a byte order mark are honoured', () => expectHonoured('\uFEFF'));

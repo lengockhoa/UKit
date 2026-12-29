@@ -2,9 +2,12 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 import { readCrashReports } from '../../../src/core/observability/emit/crash.js';
 
+const bin = fileURLToPath(new URL('../../../bin/ukit', import.meta.url));
 const tmpRoots = [];
 
 function tmp() {
@@ -65,4 +68,22 @@ describe('readCrashReports ordering', () => {
     // Same mtime → numeric seq desc: 10, 9, 2 (lexical order would give 10, 2, 9).
     expect(res.crashes.map((r) => r.seq)).toEqual([10, 9, 2]);
   });
+});
+
+describe('crash reports in the real command', () => {
+  it('ukit telemetry status counts the crash files an earlier version left behind', () => {
+    const project = tmp();
+    const home = tmp();
+    const dir = path.join(project, '.ukit', 'storage', 'observability', 'crashes');
+    fs.mkdirSync(dir, { recursive: true });
+    for (const seq of [1, 2]) {
+      fs.writeFileSync(path.join(dir, `crash-b-${seq}.json`), JSON.stringify({ semantic_name: 'telemetry.crashed', seq }) + '\n');
+    }
+    fs.writeFileSync(path.join(dir, 'crash-b-3.json'), '{not json');
+    const run = spawnSync(process.execPath, [bin, 'telemetry', 'status', '--json'], {
+      cwd: project, encoding: 'utf8', env: { ...process.env, HOME: home, USERPROFILE: home }, timeout: 30_000,
+    });
+    expect(run.status, run.stderr).toBe(0);
+    expect(JSON.parse(run.stdout).crashes).toEqual({ count: 2, parsed: 2, corrupt: 1, expired: 0 });
+  }, 40_000);
 });
