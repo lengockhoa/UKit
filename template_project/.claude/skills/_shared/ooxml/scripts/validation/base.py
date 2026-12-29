@@ -201,7 +201,7 @@ class BaseSchemaValidator:
                     elem.getparent().remove(elem)
 
                 # Now check IDs in the cleaned tree
-                for elem in root.iter():
+                for elem in root.iter("*"):
                     # Get the element name without namespace
                     tag = (
                         elem.tag.split("}")[-1].lower()
