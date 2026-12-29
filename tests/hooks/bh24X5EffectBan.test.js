@@ -33,11 +33,11 @@ describe('the commands that interpreter code runs are read too', () => {
     ], 'publish')).toEqual([]);
     expect(wrong([
       `node -e "const q=/'/; require('child_process').execSync('git push')"`,
-      `node -e "eval(\"require('child_process').execSync('git push')\")"`,
+      `node -e "eval(\\"require('child_process').execSync('git push')\\")"`,
       `node -pe "require('child_process').execFileSync('git', ['push'])"`,
       `node <<'JS'\nrequire('child_process').execSync('git push')\nJS`,
       `python3 -c "import os; q=fr'x'; os.system('git push')"`,
-      `python3 -c "exec('import os; os.system(\'git push\')')"`,
+      `python3 -c "exec('import os; os.system(\\'git push\\')')"`,
       `python3 - <<'PY'\nimport os\nos.system(f"git push {remote}")\nPY`,
     ], 'push')).toEqual([]);
   });
