@@ -3064,7 +3064,9 @@ async function appendJournalRecord(target, record, { signal, deadlineMs } = {}) 
           ? []
           : existing.split('\n').filter((line) => line.trim());
         if (lines.length >= MAX_JOURNAL_RECORDS) return { ok: false, reason: 'journal-full' };
-        await fs.appendFile(journalPath, `${JSON.stringify(record)}\n`, 'utf8');
+        // A producer killed mid-append leaves an unterminated tail; this record must not be glued to it.
+        const lead = existing && !existing.endsWith('\n') ? '\n' : '';
+        await fs.appendFile(journalPath, `${lead}${JSON.stringify(record)}\n`, 'utf8');
         return { ok: true };
       },
     );
