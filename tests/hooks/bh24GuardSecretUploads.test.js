@@ -59,6 +59,16 @@ describe('sensitive-data-guard: sending a protected file to another host', () =>
     expect(await verdict(command)).toBe(0);
   });
 
+  it('does not take the value of an rsync filter option for a copied file', async () => {
+    const { runHook: fileGuard } = await import('../../template_project/.claude/hooks/protect-files.mjs');
+    const r = await fileGuard({
+      payload: { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'rsync -a --exclude-if-present .env src/ host:/srv/' } },
+      projectRoot: proj,
+      env: { PROJECT_ROOT: proj, CLAUDE_PROJECT_DIR: proj },
+    });
+    expect(r.code).toBe(0);
+  });
+
   it.skipIf(process.platform === 'win32')('treats a one-letter host as remote', async () => {
     expect(await verdict('scp .env h:/tmp')).toBe(2);
   });

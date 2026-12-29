@@ -173,7 +173,7 @@ export function protectedMatch(filePath) {
 // ─── Bash: literal mutation targets ──────────────────────────────────────────
 
 // rsync options whose value is the next word.
-const RSYNC_VALUE_RE = /^(?:-[A-Za-z]*[efTBM]|--(?:exclude|include|exclude-from|include-from|files-from|rsh|rsync-path|filter|chmod|chown|usermap|groupmap|log-file|log-file-format|out-format|bwlimit|max-size|min-size|max-delete|backup-dir|partial-dir|suffix|compare-dest|copy-dest|link-dest|timeout|contimeout|port|temp-dir|password-file|block-size|info|debug))$/;
+const RSYNC_VALUE_RE = /^(?:-[A-Za-z]*[efTBM]|--(?:exclude|include|exclude-from|include-from|files-from|rsh|rsync-path|filter|chmod|chown|usermap|groupmap|log-file|log-file-format|out-format|bwlimit|max-size|min-size|max-delete|backup-dir|partial-dir|suffix|compare-dest|copy-dest|link-dest|timeout|contimeout|port|temp-dir|password-file|block-size|info|debug|exclude-if-present))$/;
 const DELETE_CMDS = new Set(['rm', 'unlink', 'shred', 'rmdir']);
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash']);
 const isFlag = (w) => /^-/.test(w);
