@@ -42,7 +42,8 @@ function emitSystemMessage(text) {
 // is sent to the model; its value must match the Bash tool_response shape
 // ({stdout, stderr, interrupted, isImage}). omp keeps plain text (its bridge already
 // swaps Bash content for hook stdout); Codex has no PostToolUse replacement, so plain
-// text there too. Replacement is only allowed when the full output stays recoverable:
+// text there too. Replacement is only allowed when the output stays recoverable (secret values are
+// masked in the stored log, which its header and the `Tee log:` line then say):
 // a failing command whose tee persist failed (no rawPath) falls back to add-context.
 function resolveHookHarness(payload) {
   const fromPayload = typeof payload?.ukit_harness === 'string' ? payload.ukit_harness.trim() : '';
@@ -441,6 +442,9 @@ function buildRecoveryFileName({
   return `${slug}-${fingerprint}.log`;
 }
 
+const MASKED_NOTE = '(secret values masked)';
+const MASKED_LOG_LINE = 'Note: secret values are masked in this log; run the command again for the exact output.';
+
 function buildRawOutputText({ command = '', stdout = '', stderr = '', exitCode = null } = {}) {
   const sections = [
     `Command: ${String(command ?? '').trim() || 'unknown command'}`,
@@ -467,12 +471,12 @@ function buildRawOutputText({ command = '', stdout = '', stderr = '', exitCode =
   return `${sections.join('\n').trimEnd()}\n`;
 }
 
-function buildRecoveryHintSummary(summary, rawPath, { tokensBefore = 0 } = {}) {
+function buildRecoveryHintSummary(summary, rawPath, { tokensBefore = 0, masked = false } = {}) {
   // TASK-003 fix round 1: a failed tee persist returns rawPath='' — never emit a
   // dangling `- Tee log: ` hint that points at nothing. Label avoids "Full output:"
   // because agents misread a path-shaped hint as an artifact:// pointer (omp).
   if (!rawPath) return null;
-  const recoveryLine = `- Tee log: ${rawPath}`;
+  const recoveryLine = `- Tee log: ${rawPath}${masked ? ` ${MASKED_NOTE}` : ''}`;
   const summaryLines = String(summary ?? '')
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -1878,9 +1882,13 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
 
   // Nothing written under .ukit keeps a secret value. The summary the model gets now is left as
   // it was: the model ran the command, and a masked value could hide what the run was about.
-  const redaction = { gateEnabled: isSensitiveDataGateEnabled(config), allowlistHashes: loadSensitiveAllowlist(config) };
+  const redaction = { storedCopy: true, gateEnabled: isSensitiveDataGateEnabled(config), allowlistHashes: loadSensitiveAllowlist(config) };
   const scrub = (value) => redactText(String(value ?? ''), redaction).text;
-  const logText = scrub(buildRawOutputText({ command, stdout, stderr, exitCode }));
+  const rawLogText = buildRawOutputText({ command, stdout, stderr, exitCode });
+  let logText = scrub(rawLogText);
+  const masked = logText !== rawLogText;
+  // Whoever reads the log must know it is not the exact output.
+  if (masked) logText = logText.replace('\n', `\n${MASKED_LOG_LINE}\n`);
 
   const requestKey = buildCompactMachineKey('tool-output-v1', {
     command,
@@ -1948,7 +1956,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
 
   const storedCommand = scrub(result.command);
   const historyMatch = await findOutputHistoryEntry(projectRoot, storedCommand, result.summary, result.tokensBefore);
-  let reusable = Boolean(historyMatch?.summary);
+  let reusable = Boolean(historyMatch?.summary) && historyMatch.summary.includes(MASKED_NOTE) === masked;
   let loggedBytes = historyMatch?.rawBytes;
   let refusedPath = '';
   if (reusable && !teeLogHolds(projectRoot, historyMatch.rawPath, logText)) {
@@ -2008,6 +2016,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
     };
     const summaryWithRecoveryHint = buildRecoveryHintSummary(result.summary, rawOutputMetadata.rawPath, {
       tokensBefore: result.tokensBefore,
+      masked,
     });
     if (summaryWithRecoveryHint) {
       result.summary = summaryWithRecoveryHint;

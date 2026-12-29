@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { compressHookPayload } from '../../template_project/.claude/ukit/runtime/output-compression.mjs';
+import { redactText, scanText } from '../../template_project/.claude/ukit/runtime/sensitive-value-scanner.mjs';
 
 const dirs = [];
 afterEach(async () => {
@@ -54,5 +55,35 @@ describe('secret values in stored tool output', () => {
     const dir = await project({ security: { sensitiveDataGate: false } });
     await compressHookPayload(payload, { projectRoot: dir });
     expect(await storedText(path.join(dir, '.ukit'))).toContain(KEY);
+  });
+});
+
+describe('shapes masked only in stored copies', () => {
+  const body = 'a1B2c3D4'.repeat(5); // every sample is assembled here
+  const masked = (line) => redactText(line, { storedCopy: true }).text;
+  const samples = [
+    ['npm', `npm_${body.slice(0, 36)}`], ['hugging face', `hf_${body}`], ['sendgrid', `SG.${body}.${body}`],
+    ['google oauth', `ya29.${body}`], ['slack webhook', `https://hooks.slack.com/services/${body}`],
+    ['bearer', `Authorization: Bearer ${body}`], ['url password', `postgres://admin:${body}@db.test/app`],
+    ['option', `deploy --password ${body}`], ['variable', `AWS_SESSION_TOKEN=${body}`],
+  ];
+
+  it.each(samples)('%s', (_name, line) => {
+    expect(masked(line)).toContain('[REDACTED:');
+    expect(masked(line)).not.toContain(body);
+  });
+
+  it('keeps the key name and a plain path, and leaves the guards as they were', () => {
+    expect(masked(`+ password: "${body}"`)).toContain('password: "[REDACTED:generic-credential]');
+    expect(masked('password=/var/run/files/db-password')).toBe('password=/var/run/files/db-password');
+    expect(masked('npm token --password <value>')).toBe('npm token --password <value>');
+    expect(scanText(`AWS_SESSION_TOKEN=${body}`).hasSecret).toBe(false);
+  });
+
+  it('says so in the Tee log line and in the log', async () => {
+    const dir = await project();
+    const reply = await compressHookPayload(payload, { projectRoot: dir });
+    expect(reply).toContain('(secret values masked)');
+    expect(await storedText(path.join(dir, '.ukit'))).toContain('Note: secret values are masked in this log');
   });
 });
