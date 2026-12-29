@@ -87,6 +87,17 @@ describe('incident assessment of new folders', () => {
     expect(r.evidence.map((e) => e.file)).toContain('evil.sh');
     expect(r.limitations.join(' ')).toMatch(/too many new files/);
   });
+
+  it('does not report an un-ignored virtualenv as a compromise, and says what it skipped', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bh24-incident-'));
+    dirs.push(root);
+    spawnSync('git', ['init', '-q'], { cwd: root });
+    fs.mkdirSync(path.join(root, 'venv/lib'), { recursive: true });
+    for (let i = 0; i < 5; i += 1) fs.writeFileSync(path.join(root, `venv/lib/m${i}.so`), 'x');
+    const r = await assessIncident(root, { write: false, discovery: { files: [] } });
+    expect(r.evidence).toEqual([]);
+    expect(r.limitations.join(' ')).toContain('venv/');
+  });
 });
 
 describe('mobile discovery', () => {
