@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { analyze, formatReport, readSession } from '../../template_project/.claude/ukit/runtime/compact-report.mjs';
+import { analyze, formatReport, readSession, sessionReport } from '../../template_project/.claude/ukit/runtime/compact-report.mjs';
 import { MIN, boundary, prompt, reply, session, writeSession } from '../helpers/compactSession.js';
 
 const END = Date.parse('2026-01-02T12:00:00Z');
@@ -56,11 +56,11 @@ describe('rounds between compactions', () => {
     for (let k = 1; k <= 12; k += 1) lines.push(reply(END - 30 * MIN + k, 60_000 + Math.ceil(k / 4) * 10_000));
     expect((await report(lines)).delegatedShare).toBe(0);
   });
-  it('a slash command starts a round; an interruption and a notification do not', async () => {
+  it('a slash command and a message that starts with "<" start a round; an interruption, a notification and a host note do not', async () => {
     const say = (m, content) => [prompt(END - m * MIN, content), reply(END - m * MIN + 1_000, 60_000 + (60 - m) * 100)];
     const r = await report([reply(END - 60 * MIN, 60_000), ...say(50, '<command-message>go</command-message>'), ...say(40, '[Request interrupted by user]'),
-      ...say(35, '<task-notification>x'), ...say(30, 'next'), ...say(20, 'last'), boundary(END - 10 * MIN), reply(END - 9 * MIN, 60_000)]);
-    expect(r.firstRounds).toBe(2);
+      ...say(35, '<task-notification>x'), ...say(30, 'next'), ...say(20, '<div> is broken'), ...say(15, '<system-reminder>\nx'), ...say(12, 'last'), boundary(END - 10 * MIN), reply(END - 9 * MIN, 60_000)]);
+    expect(r.firstRounds).toBe(3);
   });
   it('a tail that starts later knows nothing about the first compaction', async () => {
     const r = await report(session({ end: END, rounds: 1, chars: 20_000, cycles: 8 }), { maxBytes: 100_000 });
@@ -79,6 +79,14 @@ describe('rounds between compactions', () => {
     const far = await report(session({ end: END, rounds: 1, mark: { pre: 70_000 } }).map((l) => (l.message?.usage?.cache_read_input_tokens > 100_000 ? { ...l, message: { ...l.message, usage: { ...l.message.usage, cache_read_input_tokens: 460_000 } } } : l)));
     expect(far.proposed).toBe(1_000_000);
     expect(text(far)).toContain('no window up to 1,000,000 tokens reaches 5 rounds');
+  });
+  it('a window over 1,000,000 in config.json counts as 1,000,000, as the install does it', async () => {
+    fs.mkdirSync(path.join(dir, '.ukit', 'storage'), { recursive: true });
+    const lines = async (tokens) => {
+      fs.writeFileSync(path.join(dir, '.ukit', 'storage', 'config.json'), JSON.stringify({ compact: { contextWindowTokens: tokens } }));
+      return sessionReport({ projectRoot: dir, session: writeSession(path.join(dir, 's.jsonl'), session({ end: END, rounds: 1 })), lang: 'en' });
+    };
+    expect(await lines(5e9)).toEqual(await lines(1_000_000));
   });
   it('names a setting that defeats the window, only where a window is offered', async () => {
     const overrides = [{ key: 'CLAUDE_CODE_AUTO_COMPACT_WINDOW', where: '.claude/settings.local.json' }];

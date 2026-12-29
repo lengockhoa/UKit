@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { HOST_WINDOW_SLOPE, MAX_WINDOW, SHIPPED_WINDOW, withoutShippedPins } from './context-capacity.mjs';
+import { stripAnsi } from './failure-lines.mjs';
 import { cwdInProject, listRollouts } from './mission/codex-rollout.mjs';
 import { resolveLanguagePolicy } from './mission/language.mjs';
 
@@ -49,13 +50,15 @@ const len = (v) => (typeof v === 'string' ? v.length : 0);
 const jsonLen = (v) => { if (typeof v === 'string') return v.length; try { return JSON.stringify(v ?? '').length; } catch { return 0; } };
 /** Characters of the text parts; pictures are not counted. */
 const textLen = (c) => (Array.isArray(c) ? c.reduce((n, p) => n + (typeof p === 'string' ? p.length : len(p?.text)), 0) : len(c));
+// Tags the hosts and UKit put around their own notes (Claude Code and omp, then Codex). Any other "<" is the owner's text.
+const HOST_NOTE = /^\s*(?:# AGENTS\.md|<(?:system-reminder|local-command-[a-z]+|command-(?:name|args|contents)|bash-(?:input|stdout|stderr)|user-prompt-submit-hook|ukit[_-][\w-]+|environment_context|user_instructions|INSTRUCTIONS|permissions instructions|collaboration_mode|turn_aborted|subagent_notification|user_shell_command|skill)[\s>])/;
 /** Whose text a user-side message is: the hosts also deliver notifications and tagged notes as user messages. */
 const sender = (c) => {
   const text = (typeof c === 'string' ? c : (Array.isArray(c) ? c.find((p) => typeof p?.text === 'string')?.text : '')) || '';
   if (/^\s*<task-notification/.test(text)) return 'agents';
   if (/^\s*<command-message>/.test(text)) return 'owner'; // a slash command that starts work
   if (text.startsWith('[Request interrupted')) return 'other';
-  return /^\s*(<|# AGENTS\.md)/.test(text) ? 'other' : 'owner';
+  return HOST_NOTE.test(text) ? 'other' : 'owner';
 };
 const median = (list) => {
   const s = list.filter((v) => v != null).sort((a, b) => a - b);
@@ -450,6 +453,9 @@ const pct = (v) => Math.max(v > 0 ? 1 : 0, Math.round(v * 100));
 
 const needsReport = (r) => r.often || r.highBaseline || r.fewRounds;
 
+/** A tool name out of the session file, safe to print in a terminal. */
+const shownName = (name) => stripAnsi(String(name)).replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, ' ').trim().slice(0, 60) || '?';
+
 /** The report as plain lines. `full` adds the tool names (on-demand report). */
 export function formatReport(r, { lang = 'vi', full = false } = {}) {
   const t = TEXT[lang] || TEXT.en;
@@ -469,7 +475,7 @@ export function formatReport(r, { lang = 'vi', full = false } = {}) {
     ...(r.count ? [r.compactingMs == null ? t.noTime : t.time(minutes(r.compactingMs), pct(r.compactingShare ?? 0))] : []),
     r.trigger == null ? t.noSize : t.size(tokens(r.trigger), r.baseline == null ? t.noBase : t.base(tokens(r.baseline), r.baselineShare == null ? null : pct(r.baselineShare))),
     r.inflow.length ? t.flow(r.inflow.slice(0, full ? 7 : 3).map((x) => `${t.kinds[x.name]} ${pct(x.share)}%`).join(', ')) : t.noFlow,
-    ...(full && r.tools.length ? [t.tools(r.tools.slice(0, 6).map((x) => `${x.name || '?'} ${pct(x.share)}%`).join(', '))] : []),
+    ...(full && r.tools.length ? [t.tools(r.tools.slice(0, 6).map((x) => `${shownName(x.name)} ${pct(x.share)}%`).join(', '))] : []),
   ];
   if (!needsReport(r)) return [...lines, t.calm];
   return [
@@ -524,7 +530,7 @@ export const reportLanguage = (projectRoot) => (resolveLanguagePolicy(readConfig
 /** The project's window, and what would defeat one above the shipped size. */
 function windowState(projectRoot) {
   const { contextWindowTokens } = withoutShippedPins(readConfig(projectRoot)?.compact);
-  return { windowTokens: num(contextWindowTokens) ?? SHIPPED_WINDOW.contextWindowTokens, overrides: windowOverrides({ projectRoot }) };
+  return { windowTokens: Math.min(MAX_WINDOW, num(contextWindowTokens) ?? SHIPPED_WINDOW.contextWindowTokens), overrides: windowOverrides({ projectRoot }) };
 }
 
 /** True once an hour per session, sooner only when clearly worse. Not recorded = not due, so it can never repeat each time. */

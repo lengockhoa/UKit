@@ -87,6 +87,12 @@ describe('what is measured', () => {
   ])('%s results are counted as %s', async (tool, name) => {
     expect((await report(session({ end: END, tool }))).inflow[0].name).toBe(name);
   });
+  it('a tool name is printed without control characters', async () => {
+    const r = await report(session({ end: END, tool: `B\u001b[31m\n\u202eX${'y'.repeat(300)}` }));
+    const line = formatReport(r, { lang: 'en', full: true }).find((l) => l.startsWith('- Tools that returned'));
+    expect(line).toMatch(/: B Xy+ 100%\.$/);
+    expect(line.length).toBeLessThan(120);
+  });
   it('notifications of helper agents are not the owner\'s words', async () => {
     const user = (at, content) => ({ type: 'user', timestamp: iso(at), message: { content } });
     const r = await report([reply(END - 5 * MIN, 50_000), user(END - 4 * MIN, `<task-notification>${'x'.repeat(500)}`), user(END - 3 * MIN, 'y'.repeat(100))]);
