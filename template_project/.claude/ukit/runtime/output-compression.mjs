@@ -1679,7 +1679,7 @@ function gitPrintsPatch(sub, args) {
     else if (word === '--name-only' || word === '--name-status') return false;
     else if (word === '-s' || word === '--no-patch') { quiet = true; asked = false; }
     // Short flags cluster: `-pU1`, `-up`.
-    else if (/^(?:-[pu]|-U\d|--unified(?:$|=)|--patch(?:$|-with)|--binary$)/.test(word)) { asked = true; quiet = false; }
+    else if (word === '--patch' || /^(?:-[pu]|-U\d|--unified(?:$|=)|--patch-with|--binary$)/.test(word)) { asked = true; quiet = false; }
     else if (/^(?:-c$|--cc$|--remerge-diff$|-L)/.test(word)) {
       implied = true;
       if (word === '-L') i += 1;
