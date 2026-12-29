@@ -16,6 +16,9 @@ const put = (id) => recordExecutionReceipt({
 
 describe('a journal left with half a line by a killed producer', () => {
   it('keeps the next receipt', async () => {
+    const routes = path.join(root, '.ukit/storage/cache/route-state');
+    fs.mkdirSync(routes, { recursive: true });
+    fs.writeFileSync(path.join(routes, 's1.json'), JSON.stringify({ sessionId: 's1', ts: Date.now(), taskInstanceId: 'task-a' }));
     await put('t0');
     const target = path.join(root, '.ukit/storage/cache/exec-ledger/s1.json');
     await withAsyncLock(target, { deadlineMs: 2000 }, async () => {
