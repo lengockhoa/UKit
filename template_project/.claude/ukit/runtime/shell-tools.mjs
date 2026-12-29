@@ -240,7 +240,9 @@ function describeStage(stage, ctx) {
   // A value, not a command: `$x.Name -like '*.env'`, `'text' > file`, `'.env' | Get-Content`
   if (!called && (head.group || head.quoted || /^(?:\$|\[|\d)/.test(head.value))) {
     ctx.input.push(...list.filter((w) => w.quoted).flatMap(paths));
-    return redirects.length ? done(['echo', ...list.filter((w) => w.quoted).map(native)]) : '';
+    // kept even when nothing is written: the content guards read the command text for secrets
+    const texts = list.filter((w) => w.quoted && !w.group).map(native);
+    return redirects.length || texts.length ? done(['echo', ...texts]) : '';
   }
   if (head.group) return redirects.length ? done([':']) : '';
   if (head.vars && !/[\\/]/.test(head.value)) {
@@ -277,6 +279,8 @@ function describeStage(stage, ctx) {
     return found.length ? found : ctx.input.length ? [...ctx.input] : [];
   };
   if (flags.has('whatif') && kind) return done([]);
+  // text given as a parameter travels through `echo`, so the content guards still see it
+  const fed = (value, command) => (value && !value.group ? `echo ${value.items.map((v) => quote(v, value.vars)).join(' ')} | ${command}` : command);
 
   switch (kind) {
     case 'read': return done(['cat', ...targets()]);
@@ -287,9 +291,10 @@ function describeStage(stage, ctx) {
     }
     case 'write': {
       // the second positional of Set-Content/Add-Content is the text, not a file
-      const file = main ?? (name === 'tee-object' || name === 'tee' ? positional[0] : positional[0]);
+      const file = main ?? positional[0];
       const append = flags.has('append') || name === 'add-content' || name === 'ac';
-      return done(['tee', append ? '-a' : '', ...(file ? paths(file) : [])]);
+      const value = get('value', 'inputobject') ?? (/^(?:set-content|sc|add-content|ac)$/.test(name) ? positional[main ? 0 : 1] : undefined);
+      return fed(value, done(['tee', append ? '-a' : '', ...(file ? paths(file) : [])]));
     }
     case 'empty': return done(['truncate -s 0', ...targets()]);
     case 'create': {
@@ -298,7 +303,7 @@ function describeStage(stage, ctx) {
       const at = base ? slashed(base.value).replace(/\/$/, '') : '';
       const file = leaf ? [quote(at ? `${at}/${slashed(leaf.value)}` : slashed(leaf.value), leaf.vars || Boolean(base?.vars))] : base ? paths(base) : [];
       if (/^dir/i.test(get('itemtype')?.value ?? '')) return done(['mkdir -p', ...file]);
-      return done([flags.has('force') || get('value') ? 'tee' : 'touch', ...file]);
+      return fed(get('value'), done([flags.has('force') || get('value') ? 'tee' : 'touch', ...file]));
     }
     case 'delete': {
       const found = [...targets(), ...[get('include')].filter(Boolean).flatMap(paths)];

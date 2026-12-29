@@ -1332,6 +1332,9 @@ export async function runHook(ctx) {
           }
         })();
 
+  // an encoded, computed or disk-level PowerShell command (shell-tools.mjs)
+  if (ctx?.payload?.ukit_shell_defer) return emitDangerous(REASON_DANGEROUS, env);
+
   let extracted = extractCommand({ rawInput, env });
   if (extracted.unparseable) {
     // The .sh only salvages on a staging-degraded flag; in-proc there is no flag
