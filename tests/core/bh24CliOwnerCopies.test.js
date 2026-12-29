@@ -87,6 +87,15 @@ describe('.omp/config.yml keeps the owner text through later installs', () => {
     expect(w.ukit('uninstall')).toBe(0);
     expect(await w.read(OMP)).toBe(original);
   }, 300000);
+
+  it('an edit made after an install that wrote nothing is kept with the rest of the owner file', async () => {
+    const w = await world({ [OMP]: '# owner note\ntheme: dark\n' });
+    expect(w.ukit('install', { UKIT_TEST_FAULT_AT: 'apply' })).not.toBe(0);
+    await append(w.root, OMP, 'ownerKey: 1\n');
+    expect(w.ukit('install')).toBe(0);
+    expect(w.ukit('uninstall')).toBe(0);
+    expect(await w.read(OMP)).toBe('# owner note\ntheme: dark\nownerKey: 1\n');
+  }, 300000);
 });
 
 describe('AGENTS.md after an install that stopped at prune', () => {

@@ -444,6 +444,23 @@ function canonicalize(value) {
 
 // The text UKit's last run left behind. A proof synthesized for an old ledger (`legacyStub`) is not that text: such an
 // install created the file from the template. Without any record the file on disk is the starting point.
+/**
+ * Whether the run that journaled `record` for an owner's .omp/config.yml got as far as writing it. An owner edit made
+ * after a run that wrote nothing also differs from the original, so look for a key only UKit would have brought.
+ */
+export function ompRecordWasWritten(record, currentText) {
+  if (currentText === record.originalText) return false;
+  try {
+    const keys = (text) => Object.keys(YAML.parse(text) ?? {});
+    const before = keys(record.originalText);
+    const added = keys(record.installedText).filter((key) => !before.includes(key));
+    const current = keys(currentText);
+    return added.length === 0 || added.some((key) => current.includes(key));
+  } catch {
+    return false;
+  }
+}
+
 function ompInstalledBase(ownership, existingText, renderedText) {
   if (ownership?.legacyStub) return renderedText;
   return typeof ownership?.installedText === 'string' ? ownership.installedText : existingText;

@@ -8,7 +8,7 @@ import { detectProjectContext } from '../context/detectProjectContext.js';
 import { detectProviders } from '../context/detectProviders.js';
 import { buildTemplateVariables } from '../render/buildVariables.js';
 import { buildInstallPlan } from './buildPlan.js';
-import { diffInstallPlan, SETTINGS_DEFAULTS_MIGRATION_ID, settingsFormatOf } from './diffPlan.js';
+import { diffInstallPlan, ompRecordWasWritten, SETTINGS_DEFAULTS_MIGRATION_ID, settingsFormatOf } from './diffPlan.js';
 import { tightenOwnCopies } from './copyModes.js';
 import { OWNER_BACKUP_SUFFIX, applyDiffResults, pruneOldBackups } from './applyPlan.js';
 import { summarizeDiff, toDiffRows } from './report.js';
@@ -597,7 +597,9 @@ async function runPipeline({
     journaledFormat = describeInterruption(unfinished) && !installMetaData ? unfinished.settingsFormat ?? null : null;
     if (typeof record?.installedText === 'string') {
       const current = await fs.readFile(path.join(pathConfig.projectRoot, '.omp', 'config.yml'), 'utf8').catch(() => null);
-      const written = typeof record.originalText === 'string' ? current !== record.originalText : current === record.installedText;
+      const written = typeof record.originalText === 'string'
+        ? unfinished.phase !== 'intent' && current !== null && ompRecordWasWritten(record, current)
+        : current === record.installedText;
       if (current !== null && written) journaledOwnership = record;
     }
   }
