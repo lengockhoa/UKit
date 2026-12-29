@@ -38,7 +38,7 @@ const RISKY_SKILL_IDS = new Set(['discover-security', 'repo-maintenance']);
 // `test-verified` verdict; everything else a plan routes is `check-only`.
 const TEST_RUNNER_COMMAND = /(?:^|\s)(?:vitest|jest|mocha|ava|pytest|py\.test)(?:\s|$)|(?:^|\s)cargo\s+(?:\+[\w.\-]+\s+)?(?:test|nextest)(?:\s|$)|(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+test(?::[^\s]+)?(?:\s|$)/i;
 // A test script that is only a JavaScript runner cannot run a related test of another language (mixed repos).
-const JS_RUNNER_SCRIPT = /^\s*(?:npx\s+)?(?:vitest|jest|mocha|ava|node\s+--test)\b[^&;|]*$/;
+const JS_RUNNER_SCRIPT = /^\s*(?:cross-env\s+)?(?:[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|[^\s&;|]*)\s+)*(?:(?:npx|yarn|pnpm|bunx)\s+(?:(?:exec|dlx)\s+)?)?(?:vitest|jest|mocha|ava|react-scripts\s+test|bun\s+test|node\s+(?:--[\w-]+(?:=\S+)?\s+)*?--test)\b[^&;|\n]*$/;
 const OTHER_LANGUAGE_TEST = /\.(?:py|go|rs|rb|java|kt|php|swift|cs|dart|exs?)$/i;
 const TRACKED_VERIFICATION_FILES = [
   'package.json',
@@ -159,8 +159,6 @@ export async function deriveVerificationPlan({
           for (const testFile of relatedTests.filter(runsUnderScript).slice(0, 2)) {
             commands.push(buildScriptCommand(packageManager, 'test', [testFile]));
           }
-          const others = relatedTests.filter((testFile) => !runsUnderScript(testFile));
-          if (others.length > 0) notes.push(`Run related tests with their own runner: ${others.slice(0, 2).join(', ')}`);
         } else {
           notes.push(`Run related tests first: ${relatedTests.slice(0, 2).join(', ')}`);
         }
@@ -173,6 +171,9 @@ export async function deriveVerificationPlan({
           commands.push(buildScriptCommand(packageManager, 'test', [testFile]));
         }
       }
+
+      const others = unique([...relatedTests, ...impactTests]).filter((testFile) => !runsUnderScript(testFile));
+      if (others.length > 0) notes.push(`Run related tests with their own runner: ${others.slice(0, 2).join(', ')}`);
 
       if (risky) {
         reasons.push('riskySkillOrTask');

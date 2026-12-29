@@ -27,3 +27,16 @@ describe('a JavaScript test script is not handed tests of another language', () 
     expect(plan.notes.join('\n')).toContain(file);
   });
 });
+
+describe('a wrapped or env-prefixed JavaScript runner is still JavaScript only', () => {
+  it.each(['cross-env CI=1 vitest run', 'NODE_ENV=test jest', 'yarn vitest', 'react-scripts test', 'bun test'])('%s', async (script) => {
+    await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ scripts: { test: script } }));
+    const plan = await deriveVerificationPlan({
+      rootDir: root,
+      uvePlan: null,
+      contextResult: { primaryTargets: [], relatedTests: ['backend/tests/test_app.py'] },
+    });
+    expect(plan.commands.join('\n')).not.toContain('backend/tests/test_app.py');
+    expect(plan.notes.join('\n')).toContain('backend/tests/test_app.py');
+  });
+});
