@@ -99,9 +99,9 @@ function rpmvercmp(a, b) {
 }
 
 export function compareRpm(a, b) {
-  // epochs decide only when both sides state one: installed versions often omit theirs
-  const E = /^(\d+):/; const ea = E.exec(String(a)); const eb = E.exec(String(b));
-  if (ea && eb) { const c = cmpNumStr(ea[1], eb[1]); if (c) return c; }
+  // as rpm does: a version that states no epoch has epoch 0
+  const E = /^(\d+):/; const epoch = (v) => E.exec(String(v))?.[1] ?? '0';
+  const c = cmpNumStr(epoch(a), epoch(b)); if (c) return c;
   // version and release compare separately, so a `^` in the version never meets the release
   const vr = (v) => { const s = String(v).replace(E, ''); const h = s.lastIndexOf('-'); return h < 0 ? [s, ''] : [s.slice(0, h), s.slice(h + 1)]; };
   const [va, ra] = vr(a); const [vb, rb] = vr(b);

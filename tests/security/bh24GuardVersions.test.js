@@ -21,9 +21,11 @@ describe('advisory version comparison', () => {
     expect(I.evalAffected('2.4.6-p3', aff).affected).toBe(false);
   });
 
-  it('rpm epochs decide when both versions state one, and caret sorts below the next release', () => {
+  it('rpm counts a missing epoch as 0, and caret sorts below the next release', () => {
     expect(cmp('Red Hat', '1:9.0', '2:8.0')).toBe(-1);
-    expect(cmp('Red Hat', '1.1.1k-7.el8', '1:1.1.1k-7.el8')).toBe(0);
+    expect(cmp('Red Hat', '1.1.1k-7.el8', '1:1.1.1k-7.el8')).toBe(-1);
+    expect(cmp('Red Hat', '1:1.0-1', '2.0-1')).toBe(1);
+    expect(cmp('Red Hat', '0:1.0-1', '1.0-1')).toBe(0);
     expect(cmp('Red Hat', '1.0^git1', '1.0.1')).toBe(-1);
     expect(cmp('Red Hat', '1.0^git1', '1.0')).toBe(1);
     // version and release are compared apart
