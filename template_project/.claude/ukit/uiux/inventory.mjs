@@ -18,8 +18,8 @@ const fp = (f) => { try { const s = fs.statSync(f); return `${Math.round(s.mtime
 const uniq = (a) => [...new Set(a)];
 const norm = (n) => n.replace(/[-_]/g, '').toLowerCase();
 const pascal = (n) => n.replace(/(^|[-_ ]+)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
-// Drop comments (strings are kept) so a documented entry still starts with its key.
-const LITERALS = /(\\.|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+// Drop comments (strings and regex literals are kept) so a documented entry still starts with its key.
+const LITERALS = /(\\.|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|\/(?![*/])(?<=(?:[=(,:[!&|?]|=>|\breturn)\s*\/)(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/[a-z]*)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
 const stripComments = (s) => s.replace(LITERALS, (_, str) => str ?? ' ');
 // Strings are emptied too where brackets are counted: a `')'` literal type is not one.
 const blankLiterals = (s) => s.replace(LITERALS, (_, str) => (!str ? ' ' : str[0] === '\\' ? str : "''"));

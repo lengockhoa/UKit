@@ -28,6 +28,8 @@ describe('uiux helpers', () => {
     ['react', "function Card({ close = '}', title }) { return null }", ['close', 'title']],
     ['svelte', "let { close = '}', title } = $props();", ['close', 'title']],
     ['vue', "defineProps({ url: { validator: (v) => /^https?:\\/\\//.test(v) },\n  label: String })", ['url', 'label']],
+    ['react', "function Card({ sep = /`/, title }) { return null }", ['sep', 'title']],
+    ['vue', "defineProps({ code: { validator: (v) => /[}]/.test(v) },\n  label: String })", ['code', 'label']],
   ])('reads every %s prop when a bracket or slash sits in a literal: %s', (framework, src, props) => {
     expect(analyzeFile(src, framework, 'Card').props).toEqual(props);
   });
