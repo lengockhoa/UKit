@@ -1,5 +1,5 @@
-// A name imported from a Python module is not a missing file. In a project that writes a way of loading a module no import shows
-// (`python -m`, runpy, pickle, dotted settings strings), the doubt stays and the importer runs.
+// A `from module import name` the index cannot match to a file stays a doubt: the project may load what no import shows, so
+// the importer runs.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -29,16 +29,10 @@ function unresolvedIn(adminSource) {
 }
 
 describe('a name imported from a Python module', () => {
-  it('is no doubt in a project that only imports', () => {
-    expect(unresolvedIn('from .models import M\n')).toEqual([]);
-  });
-
   it.each([
-    'import pickle\n',
-    'import subprocess\n',
-    'from importlib import import_module\n',
-    'HOOK = import_string("app.models.M")\n',
-  ])('stays a doubt when the project writes %j', (line) => {
+    '',
+    'import asyncio, sys\nasyncio.create_subprocess_exec(sys.executable, "-m", "app.cli")\n',
+  ])('keeps the importer in every selection (%j)', (line) => {
     expect(unresolvedIn(`from .models import M\n${line}`)).toEqual(['app/admin.py']);
   });
 });
