@@ -91,15 +91,15 @@ export async function loadAnchors(root) {
 }
 
 // Oldest entries go first, until both the entry cap and the byte limit hold. The ones just
-// captured stay, whatever date a stored entry claims.
+// captured go last, whatever date a stored entry claims: they are dropped only when one
+// capture is over the limits by itself.
 function trimAnchors(anchors, keep) {
   const sizeOf = (k) => Buffer.byteLength(JSON.stringify({ [k]: anchors[k] }));
   const keys = Object.keys(anchors).sort((a, b) => (anchors[a]?.at ?? 0) - (anchors[b]?.at ?? 0));
   let bytes = keys.reduce((sum, k) => sum + sizeOf(k), 64);
   let count = keys.length;
-  for (const k of keys) {
+  for (const k of [...keys.filter((key) => !keep.has(key)), ...keys.filter((key) => keep.has(key))]) {
     if (count <= MAX_ENTRIES && bytes <= MAX_STORE_BYTES) break;
-    if (keep.has(k)) continue;
     bytes -= sizeOf(k);
     count -= 1;
     delete anchors[k];
