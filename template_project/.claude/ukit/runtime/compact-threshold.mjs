@@ -453,9 +453,6 @@ function computeEstimatedTotalTokens({
 // real serving model. This record is how negotiated capacity reaches the shared
 // threshold/gate path; without it a verified 200k route would still compact at 240k.
 export const CAPACITY_RECORD_SEGMENTS = ['.ukit', 'storage', 'cache', 'context-capacity.json'];
-// Shipped tuning as a ratio of the absolute cap (fallback when no explicit tokenThreshold is set), so a
-// smaller verified window moves the advisory phases down with the cap they precede.
-export const SOFT_TO_CAP_RATIO = 0.3;
 
 // BUG-C22-01: async on purpose — every consumer of this module runs inside an
 // unref'd hook deadline (context-hardcap-gate.sh, skill-router's prompt CLI). A

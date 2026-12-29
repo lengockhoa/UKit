@@ -60,8 +60,6 @@ export const MAX_LOCATOR = 512;
 
 // Record ids: `mem_<12 hex>` (random, createRecord default) or
 // `v1-<40 hex sha1>` (deterministic migration ids — SPEC §5 FR-001).
-const MEM_ID_RE = /^mem_[0-9a-f]{12}$/;
-const V1_ID_RE = /^v1-[0-9a-f]{40}$/;
 const RECORD_ID_RE = /^(mem_[0-9a-f]{12}|v1-[0-9a-f]{40})$/;
 
 function newId() {
