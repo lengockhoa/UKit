@@ -21,6 +21,10 @@
 //   - Verified capacities are clamped to [MIN_CAPACITY_TOKENS, MAX_CAPACITY_TOKENS] so a
 //     typo cannot produce a zero-token session or an unbounded one.
 
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
 export const CAPACITY_ENV_VAR = 'UKIT_CONTEXT_WINDOW_TOKENS';
 // Unverified fallback CAP: what the guard assumes when nothing is known about the route.
 // Deliberately BELOW every verified window (smallest is gpt-4o, 128k), so an unknown route
@@ -233,6 +237,32 @@ export function scaleCompactToWindow(compact) {
     }
   }
   return own;
+}
+
+/**
+ * Settings outside UKit's own that keep Claude Code from using the project's window: [{key, where}], names only.
+ * The project's settings.json wins over the user's; settings.local.json wins over it. CLAUDE_CODE_DISABLE_1M_CONTEXT
+ * counts wherever it is, but only for a window over 200,000 and only for models Claude Code knows by name: names of
+ * the owner's gateway got 1,000,000 with it set (2.1.332), so the report leaves it out.
+ */
+export function windowOverrides({ projectRoot, homeDir = os.homedir(), env = process.env, windowTokens = SHIPPED_WINDOW.contextWindowTokens } = {}) {
+  const read = (file) => {
+    try { return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))?.env ?? {}; } catch { return {}; }
+  };
+  const user = path.join(env.CLAUDE_CONFIG_DIR || path.join(homeDir, '.claude'), 'settings.json');
+  const local = read(path.join(projectRoot, '.claude', 'settings.local.json'));
+  const project = read(path.join(projectRoot, '.claude', 'settings.json'));
+  const found = [];
+  if (windowTokens > SHIPPED_WINDOW.contextWindowTokens) {
+    const key = 'CLAUDE_CODE_DISABLE_1M_CONTEXT';
+    const place = [['.claude/settings.local.json', local], ['.claude/settings.json', project], ['~/.claude/settings.json', read(user)], ['the shell environment', env]]
+      .find(([, values]) => values[key] !== undefined);
+    if (place && !/^(|0|false|no|off)$/i.test(String(place[1][key]))) found.push({ key, where: place[0] });
+  }
+  for (const key of ['CLAUDE_CODE_AUTO_COMPACT_WINDOW', 'CLAUDE_CODE_MAX_CONTEXT_TOKENS']) {
+    if (local[key] !== undefined && String(local[key]) !== String(project[key])) found.push({ key, where: '.claude/settings.local.json' });
+  }
+  return found;
 }
 
 export function resolveContextTiers(config = {}) {

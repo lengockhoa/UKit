@@ -25,7 +25,7 @@ import { findOpencodeArtifacts, opencodeSteerMessage } from './opencodeSteer.js'
 import { loadRuntimeConfig, readUserWindow } from './runtimeConfig.js';
 import { applyCodexWindow } from './codexWindowConfig.js';
 import { deriveHostBudget, describeIgnoredWindow } from './compact/contextBudget.js';
-import { windowOverrides } from '../../template_project/.claude/ukit/runtime/compact-report.mjs';
+import { windowOverrides } from '../../template_project/.claude/ukit/runtime/context-capacity.mjs';
 import { installCodexPlugin } from './codexPlugin.js';
 import { buildUserPaths } from './userPaths.js';
 import { installCodexAdvisor } from './codexAdvisor.js';

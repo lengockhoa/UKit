@@ -11,7 +11,7 @@ import { buildRuntimePaths } from '../../core/runtimePaths.js';
 import { inspectRuntimeConfig, readUserWindow } from '../../core/runtimeConfig.js';
 import { deriveHostBudget, describeIgnoredWindow } from '../../core/compact/contextBudget.js';
 import { describeWindowOverride } from '../../core/codexWindowConfig.js';
-import { windowOverrides } from '../../../template_project/.claude/ukit/runtime/compact-report.mjs';
+import { windowOverrides } from '../../../template_project/.claude/ukit/runtime/context-capacity.mjs';
 import { loadManifest } from '../../manifest/loadManifest.js';
 import { detectStack } from '../../stack/detectStack.js';
 import { detectProviders } from '../../context/detectProviders.js';

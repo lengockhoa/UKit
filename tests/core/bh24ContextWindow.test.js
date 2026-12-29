@@ -6,8 +6,7 @@ import path from 'node:path';
 import { deriveHostBudget, describeIgnoredWindow, loadShippedCompactBudget } from '../../src/core/compact/contextBudget.js';
 import { applyCodexWindow, formatContextWindowReport, mergeCodexWindow, removeCodexWindow } from '../../src/core/codexWindowConfig.js';
 import { loadRuntimeConfig, readUserWindow } from '../../src/core/runtimeConfig.js';
-import { SHIPPED_WINDOW, resolveContextTiers } from '../../template_project/.claude/ukit/runtime/context-capacity.mjs';
-import { windowOverrides } from '../../template_project/.claude/ukit/runtime/compact-report.mjs';
+import { SHIPPED_WINDOW, resolveContextTiers, windowOverrides } from '../../template_project/.claude/ukit/runtime/context-capacity.mjs';
 
 const shipped = JSON.parse(fs.readFileSync(new URL('../../template_project/ukit/storage/config.json', import.meta.url), 'utf8')).compact;
 const withWindow = (tokens, over = {}) => ({ ...shipped, contextWindowTokens: tokens, ...over });
