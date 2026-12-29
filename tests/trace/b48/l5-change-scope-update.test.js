@@ -50,9 +50,9 @@ const CLAUSES = {
 };
 const CUTS = [
   ['hook owner', DIFF, '.filter((h) => !isUkitManagedHook(h, names)) }))', ' }))'], ['empty hooks', DIFF, 'if (kept.length > 0) hooks[event] = kept;', 'hooks[event] = kept;'],
-  ['shipped env', DIFF, '.filter(([k, v]) => !(k in (template.env ?? {})) && !(k in gatewayDefaults && String(gatewayDefaults[k]) === String(v))));', ');'],
+  ['shipped env', DIFF, '.filter(([k, v]) => (k in (template.env ?? {})\n        ? unchanged.has(k)\n        : owned.has(k) || !(k in gatewayDefaults && String(gatewayDefaults[k]) === String(v)))));', ');'],
   ['permission items', DIFF, 'const own = pValue.filter((item) => !(Array.isArray(shipped) ? shipped : []).some((t) => same(t, item)));', 'const own = pValue;'],
-  ['other keys', DIFF, '    } else if (!(key in template) || !(same(value, template[key]) || same(value, shippedDefaults?.[key] ?? null))) {', '    } else if (true) {'],
+  ['other keys', DIFF, '    } else if (had.has(key) || !(key in template) || !(same(value, template[key]) || same(value, shippedDefaults?.[key] ?? null))) {', '    } else if (true) {'],
   ['unreadable', DIFF, "  const template = parseSettingsJson(templateContent);\n  if (!current || !template) return currentContent;\n  const same", "  const template = parseSettingsJson(templateContent);\n  if (!current || !template) return null;\n  const same"],
   ['nothing left', DIFF, 'return Object.keys(left).length > 0 ? `${JSON.stringify(left, null, 2)}\\n` : null;', 'return `${JSON.stringify(left, null, 2)}\\n`;'],
   ['edited file', UN, 'const settingsEdited = preservedOwnerEdited.indexOf(settingsAbs);', 'const settingsEdited = -1;'],
