@@ -24,7 +24,9 @@
   "tests/mission/bugHunt5297RelatedLimit.test.js",
   "tests/trace/b50/c7.test.js",
   "tests/trace/b50/defects.test.js",
-  "tests/trace/b50/stop-gate.test.js"
+  "tests/trace/b50/stop-gate.test.js",
+  "tests/hooks/bh24UveAdvisorRelative.test.js",
+  "tests/hooks/bh24UveSolDiffSecrets.test.js"
  ],
  "platform": "darwin-arm64",
  "node": "v22.22.1",
