@@ -24,6 +24,15 @@ describe('rpm versions without an epoch', () => {
     expect(match('1:3.0.7-28.el9')).toHaveLength(0);
   });
 
+  it('keeps the advisory severity when the numbers alone put the version in range', () => {
+    for (const end of [{ fixed: '1:3.0.7-27.el9' }, { last_affected: '1:3.0.7-26.el9' }]) {
+      const critical = normalizeVuln({ id: 'RLSA-2', database_specific: { severity: 'CRITICAL' }, affected: [{ package: pkg, ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '1:3.0.0-1.el9' }, end] }] }] });
+      const findings = matchInventory({ components: [comp('3.0.7-20.el9')] }, [critical]);
+      expect(findings[0]).toMatchObject({ severity: 'critical', confidence: 'low' });
+      expect(evaluateGate({ findings: normalize(findings), profile: 'standard' }).openFindings).toHaveLength(1);
+    }
+  });
+
   it('takes the epoch from the purl qualifier or the SBOM version field', () => {
     expect(parsePurl('pkg:rpm/redhat/openssl@3.0.7-28.el9?arch=x86_64&epoch=1').version).toBe('1:3.0.7-28.el9');
     const sbom = JSON.stringify({ bomFormat: 'CycloneDX', components: [{ name: 'openssl', version: '1:3.0.7-28.el9', purl: 'pkg:rpm/redhat/openssl@3.0.7-28.el9' }] });

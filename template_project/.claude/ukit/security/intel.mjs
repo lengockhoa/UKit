@@ -223,7 +223,14 @@ export function evalAffected(version, aff, ecosystem) {
   const bounds = [...arr(aff?.versions), ...arr(aff?.ranges).flatMap((r) => arr(r?.events).flatMap((e) => Object.values(e ?? {})))];
   const epochs = uniq(bounds.map((x) => /^([1-9]\d*):/.exec(String(x))?.[1]).filter(Boolean));
   if (epochs.every((e) => evalStated(`${e}:${version}`, aff, eco)?.affected === stated.affected)) return stated;
-  return { affected: null, check: 'epoch', fixed: fixedOf(aff) };
+  // `likely`: the numbers alone, epochs set aside, still put the version in range
+  const bare = (x) => (typeof x === 'string' ? x.replace(/^\d+:/, '') : x);
+  const numbersOnly = {
+    ...aff,
+    versions: arr(aff?.versions).map(bare),
+    ranges: arr(aff?.ranges).map((r) => ({ ...r, events: arr(r?.events).map((e) => Object.fromEntries(Object.entries(e ?? {}).map(([k, x]) => [k, bare(x)]))) })),
+  };
+  return { affected: null, check: 'epoch', likely: evalStated(version, numbersOnly, eco)?.affected !== false, fixed: fixedOf(aff) };
 }
 
 function evalStated(version, aff, eco) {
@@ -279,11 +286,11 @@ export function matchInventory(inventory, advisories, opts = {}) {
       if (!c?.version || c.range || !c.purl) continue;
       const comp = { ...c, distro: c.distro ?? parsePurl(c.purl)?.distro };
       for (const a of merged) {
-        let hit = null; let unsure = null; const fixed = []; const maybeFixed = [];
+        let hit = null; let unsure = null; let likely = false; const fixed = []; const maybeFixed = [];
         for (const aff of arr(a.affected)) {
           if (!affectedMatchesComponent(comp, aff)) continue;
           const ev = evalAffected(comp.version, aff, c.ecosystem === 'runtime' ? 'runtime' : aff.package?.ecosystem ?? c.ecosystem);
-          if (ev?.affected) { hit = aff; fixed.push(...ev.fixed); } else if (ev?.check) { unsure = aff; maybeFixed.push(...ev.fixed); }
+          if (ev?.affected) { hit = aff; fixed.push(...ev.fixed); } else if (ev?.check) { unsure = aff; likely ||= ev.likely; maybeFixed.push(...ev.fixed); }
         }
         if (!hit && !unsure) continue;
         const fixedIn = uniq(hit ? fixed : maybeFixed); const eco = (hit ?? unsure).package?.ecosystem ?? c.ecosystem;
@@ -293,7 +300,7 @@ export function matchInventory(inventory, advisories, opts = {}) {
         let sev = a.severity ?? 'medium'; if (kevKnown && (sev === 'low' || sev === 'medium')) sev = 'high';
         out.push({
           providerId: 'intel', ruleId: a.id, category: a.kind === 'eol' ? 'SUP-EOL' : kevKnown ? 'SUP-KEV' : 'SUP-VULN-DEPS',
-          title: `${hit ? '' : 'Check the rpm epoch: '}${a.summary || `${a.id} affects ${c.name}`}`.slice(0, 200), severity: a.withdrawn ? 'info' : hit ? sev : 'low', confidence: !hit ? 'low' : c.versionKind === 'declared' ? 'medium' : 'high',
+          title: `${hit ? '' : 'Check the rpm epoch: '}${a.summary || `${a.id} affects ${c.name}`}`.slice(0, 200), severity: a.withdrawn ? 'info' : hit || likely ? sev : 'low', confidence: !hit ? 'low' : c.versionKind === 'declared' ? 'medium' : 'high',
           file: c.source, cwe: [], cve: a.cve, ghsa: a.ghsa, aliases: a.aliases, kev: kevKnown, kevDateAdded: kevInfo ?? null, epss,
           package: { ecosystem: c.ecosystem, name: c.name, version: c.version, fixedIn }, component: c.component, purl: c.purl, versionKind: c.versionKind, ...(c.priorVersion ? { fingerprintVersion: c.priorVersion } : {}),
           withdrawn: a.withdrawn, disputed: a.disputed, advisoryModified: a.modified, advisoryKind: a.kind, advisoryEcosystem: eco,
