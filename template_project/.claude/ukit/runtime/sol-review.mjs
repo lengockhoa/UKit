@@ -10,7 +10,7 @@ import { spawn as nodeSpawn, execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { scanText } from './sensitive-value-scanner.mjs';
 import { URL_CRED_RE, redactBearer } from './mission/redact.mjs';
-import { sessionScope, userGoalSection, projectRules, runAdvise, renderAdvice, cancelAdvisor, semanticTokens, jaccard, STAGES, readAdvisorState, advisorSummary, appendStderr, failureText, sensitivePath } from './sol-advisor.mjs';
+import { sessionScope, userGoalSection, projectRules, runAdvise, renderAdvice, cancelAdvisor, semanticTokens, jaccard, STAGES, readAdvisorState, advisorSummary, appendStderr, failureText, sensitivePath, diffHasSecret, patchHeadersAllowed, PLAIN_PATCH } from './sol-advisor.mjs';
 
 const SCHEMA = 'ukit-sol-review/1';
 const HINT = 'Trong lúc đó task vẫn chạy tiếp theo default của UKit.';
@@ -787,10 +787,7 @@ function untracked(cwd) {
 // Second check on the patch itself: every `diff --git a/X b/Y` header must name a path
 // the sensitive filter allows, so a file the listing never saw can't slip through.
 export function patchPathsAllowed(patch, sens) {
-  for (const m of String(patch ?? '').matchAll(/^diff --git a\/(.+?) b\/(.+)$/gm)) {
-    if (sens(m[1]) || sens(m[2])) return false;
-  }
-  return true;
+  return patchHeadersAllowed(patch, sens);
 }
 export function diffIfListingStable(diff, before, after, skipped) {
   if (before === after) return diff;
@@ -831,7 +828,7 @@ function buildBundle({ projectRoot, phase, planText, approvedPlan, goalText = ''
       if (ps.some((f) => f && sens(f))) for (const f of ps) if (f && !trackedSensitive.includes(f)) trackedSensitive.push(f);
     }
     skipped.push(...trackedSensitive);
-    const diffArgs = ['-c', 'diff.relative=false', 'diff', base, '--no-ext-diff', '--no-renames', '--', '.', ':(exclude).ukit', ':(exclude).claude/ukit', ...trackedSensitive.map((f) => `:(top,exclude,literal)${f}`)];
+    const diffArgs = ['-c', 'diff.relative=false', 'diff', base, ...PLAIN_PATCH, '--no-ext-diff', '--no-renames', '--', '.', ':(exclude).ukit', ':(exclude).claude/ukit', ...trackedSensitive.map((f) => `:(top,exclude,literal)${f}`)];
     if (!names.ok) diff = '[diff omitted: could not list changed files]';
     else {
       const patch = gitOk(projectRoot, diffArgs);
@@ -844,7 +841,7 @@ function buildBundle({ projectRoot, phase, planText, approvedPlan, goalText = ''
         diff = diffIfListingStable(diff, names.out, again.ok ? again.out : null, skipped);
       }
     }
-    if (names.ok && scanText(diff).hasSecret) { diff = '[diff omitted: sensitive content detected]'; skipped.push('(git diff)'); }
+    if (names.ok && diffHasSecret(diff)) { diff = '[diff omitted: sensitive content detected]'; skipped.push('(git diff)'); }
   }
   parts.push(`# DIFF vs HEAD\n${diff || '(none)'}\n`);
   if (phase === 'final') {

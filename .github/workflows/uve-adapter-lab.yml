@@ -1,0 +1,108 @@
+# Records the cargo and junit entries of docs/release/evidence/v5-b48-l1-adapter-lab.json on a macOS arm64 runner (the
+# adapter hashes in that file must come from a real run), and notes what real cargo does with a test target whose
+# required-features are off (gated-test.txt). The toolchain versions are the ones docs/release/uve-isolation.md names.
+# Repo-only, not shipped. MANUAL ONLY, like every workflow here: workflow_dispatch is the sole trigger. Read-only token,
+# no secrets, no commit. Download the artifact and commit the JSON by hand:  gh run download <run id> -n uve-adapter-lab
+name: uve-adapter-lab
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uve-adapter-lab-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  record:
+    name: cargo and junit adapter records (macos arm64)
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      OUT: docs/release/evidence/v5-b48-l1-adapter-lab.json
+      RUST: '1.100.1'
+      MAVEN: '3.9.9'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Toolchains
+        run: |
+          rustup toolchain install "$RUST" --profile minimal
+          rustup default "$RUST"
+          cargo --version
+          url="https://archive.apache.org/dist/maven/maven-3/$MAVEN/binaries/apache-maven-$MAVEN-bin.tar.gz"
+          curl -fsSL "$url" -o "$RUNNER_TEMP/maven.tar.gz"
+          echo "$(curl -fsSL "$url.sha512" | awk '{print $1}')  $RUNNER_TEMP/maven.tar.gz" | shasum -a 512 -c -
+          tar -xzf "$RUNNER_TEMP/maven.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/apache-maven-$MAVEN/bin" >> "$GITHUB_PATH"
+      - name: cargo adapter contract
+        run: node scripts/bench/uve-adapter-lab.mjs contract --framework cargo --out "$OUT"
+      - name: cargo real project (dtolnay/semver)
+        if: success() || failure()
+        run: |
+          git clone -q https://github.com/dtolnay/semver "$RUNNER_TEMP/semver"
+          git -C "$RUNNER_TEMP/semver" checkout -q 9e60e4c214ce1d6df47e0db031eb5bf9453789d4
+          node scripts/bench/uve-adapter-lab.mjs project --framework cargo --root "$RUNNER_TEMP/semver" --native "cargo test --tests" --name semver --out "$OUT"
+      - name: cargo test target behind required-features
+        if: success() || failure()
+        run: |
+          g="$RUNNER_TEMP/gated"; log="$RUNNER_TEMP/adapter-lab/gated-test.txt"; mkdir -p "$g/src" "$g/tests" "$(dirname "$log")"
+          printf '[package]\nname = "g"\nversion = "0.1.0"\nedition = "2021"\n[features]\nui = []\n[[test]]\nname = "it"\nrequired-features = ["ui"]\n' > "$g/Cargo.toml"
+          printf '#[test]\nfn a() {}\n' > "$g/src/lib.rs"
+          printf '#[test]\nfn g() {}\n' > "$g/tests/it.rs"
+          git -C "$g" init -q
+          note() { echo "\$ $*" >> "$log"; "$@" >> "$log" 2>&1 && echo "exit 0" >> "$log" || echo "exit $?" >> "$log"; }
+          cd "$g"
+          note cargo --version
+          note cargo test --tests
+          note cargo test --test it
+          note node "$GITHUB_WORKSPACE/template_project/.claude/ukit/index/test-batches.mjs" run --framework cargo --json --root "$g"
+          cat "$log"
+      - name: junit adapter contract
+        if: success() || failure()
+        run: |
+          node .github/ci/full-suite/maven-kit.mjs "$RUNNER_TEMP/m2"
+          node scripts/bench/uve-adapter-lab.mjs contract --framework junit --maven "$RUNNER_TEMP/m2" --out "$OUT"
+      - name: junit real project (zafarkhaja/jsemver)
+        if: success() || failure()
+        run: |
+          git clone -q https://github.com/zafarkhaja/jsemver.git "$RUNNER_TEMP/jsemver"
+          git -C "$RUNNER_TEMP/jsemver" checkout -q 75b5abe97ca55c4569ea84e09330db22a0df2db7
+          node scripts/bench/uve-adapter-lab.mjs project --framework junit --root "$RUNNER_TEMP/jsemver" --native "mvn -B test" --name jsemver --out "$OUT"
+      - name: Records match the adapter code and the contract
+        if: success() || failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/adapter-lab"; cp "$OUT" "$RUNNER_TEMP/adapter-lab/"
+          node --input-type=module -e '
+          import fs from "node:fs";
+          import { isDeepStrictEqual } from "node:util";
+          import { EXPECTED, adapterHash } from "./tests/trace/b48/l1-adapter-contract.js";
+          const lab = JSON.parse(fs.readFileSync(process.env.OUT, "utf8"));
+          const bad = [];
+          for (const [name, project] of [["cargo", "semver"], ["junit", "jsemver"]]) {
+            const c = lab.contract[name]; const p = lab.project[project];
+            if (c.adapterHash !== adapterHash(name) || !isDeepStrictEqual(c.facts, EXPECTED(name))) bad.push(`contract ${name}`);
+            if (p.adapterHash !== adapterHash(name) || p.own.exit !== 0 || p.ukit.verdict !== "PASS" || p.ukit.counts[0] !== p.own.counts[0]) bad.push(`project ${project}`);
+          }
+          if (bad.length) { console.error(`not a usable record: ${bad.join(", ")}`); process.exit(1); }
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: uve-adapter-lab
+          path: ${{ runner.temp }}/adapter-lab/
+          if-no-files-found: error
+          retention-days: 14

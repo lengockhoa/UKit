@@ -30,7 +30,9 @@
   "tests/mission/bh24MissionCore.test.js",
   "tests/mission/bh24MissionMetaLag.test.js",
   "tests/mission/bh24MissionPlanCli.test.js",
-  "tests/mission/bh24MissionTornTail.test.js"
+  "tests/mission/bh24MissionTornTail.test.js",
+  "tests/hooks/bh24UveAdvisorRelative.test.js",
+  "tests/hooks/bh24UveSolDiffSecrets.test.js"
  ],
  "platform": "darwin-arm64",
  "node": "v22.22.1",

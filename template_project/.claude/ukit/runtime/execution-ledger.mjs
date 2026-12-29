@@ -2029,6 +2029,9 @@ function isRecoverableDiffPath(filePath) {
 
 // `git diff` names changed files in `diff --git a/<old> b/<new>` headers — parse them
 // instead of spending a third git call on --name-only.
+// A patch this file parses: the user's colour, prefix and external-diff settings must not reshape it.
+function plainDiff(range, cwd) { return gitOutput(['diff', '--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/', range], cwd); }
+
 function diffChangedPaths(diffText) {
   const paths = new Set();
   for (const line of String(diffText || '').split('\n')) {
@@ -2098,7 +2101,7 @@ export function verdictCurrent(verdict, { cwd = process.cwd() } = {}) {
   if (!verdict.baseSha || !verdict.patchId) {
     return { status: 'stale', current: false, headSha: currentHead, reason: 'head-moved' };
   }
-  const diff = gitOutput(['diff', `${verdict.baseSha}..${currentHead}`], cwd);
+  const diff = plainDiff(`${verdict.baseSha}..${currentHead}`, cwd);
   const patchId = gitPatchId(diff);
   if (patchId && patchId === verdict.patchId) {
     // Rebase/reorder only — same patch, still current.
@@ -2106,7 +2109,7 @@ export function verdictCurrent(verdict, { cwd = process.cwd() } = {}) {
   }
   // Recoverability is judged on the delta SINCE the verdict (headSha..HEAD): when
   // only tests/docs/lint-config moved, one rebuild at current head restores currency.
-  const delta = gitOutput(['diff', `${verdict.headSha}..${currentHead}`], cwd);
+  const delta = plainDiff(`${verdict.headSha}..${currentHead}`, cwd);
   const changed = diffChangedPaths(delta);
   if (changed.length > 0 && changed.every(isRecoverableDiffPath)) {
     return { status: 'stale-recoverable', current: false, headSha: currentHead };
@@ -2136,7 +2139,7 @@ function mintVerificationVerdict(receipt, payload, projectRoot, sessionRoot = pr
     : (headSha ? gitOutput(['merge-base', 'HEAD', '@{upstream}'], cwd) : null);
   let patchId = supplied.patchId || null;
   if (!patchId && headSha && baseSha) {
-    patchId = gitPatchId(gitOutput(['diff', `${baseSha}..${headSha}`], cwd));
+    patchId = gitPatchId(plainDiff(`${baseSha}..${headSha}`, cwd));
   }
   let kind = supplied.kind;
   if (!VERDICT_KINDS.has(kind)) {
@@ -5330,16 +5333,18 @@ function publishedReleaseDrifted(pkg, tagCommit, head, cwd) {
   if (!gitSucceeds(['merge-base', '--is-ancestor', tagCommit, head], cwd)) return true;
   let taggedVersion = null;
   try {
-    taggedVersion = JSON.parse(gitOutput(['show', `${tagCommit}:package.json`], cwd) || 'null')?.version ?? null;
+    taggedVersion = JSON.parse(gitOutput(['show', `${tagCommit}:./package.json`], cwd) || 'null')?.version ?? null;
   } catch { return true; }
   if (taggedVersion !== pkg.version) return true;
   let changed = null;
   try {
-    changed = execFileSync('git', ['diff', '--name-only', '-z', tagCommit, head], { cwd, encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] });
+    changed = execFileSync('git', ['diff', '--relative', '--name-only', '-z', tagCommit, head], { cwd, encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] });
   } catch { return true; }
   if (String(changed).split('\0').filter(Boolean).some((file) => shippedByPackage(pkg, file))) return true;
   return workingTreeShippedChange(pkg, tagCommit, cwd);
 }
+
+export const _releaseDriftForTest = { publishedReleaseDrifted, workingTreeShippedChange };
 
 function repoTagsReleases(cwd) {
   const tags = gitOutput(['tag', '--list', 'v[0-9]*'], cwd);
@@ -5347,9 +5352,10 @@ function repoTagsReleases(cwd) {
 }
 
 // Uncommitted edits (tracked or untracked) to shipped files are not the published artifact either.
+// A package below the repository root ships only its own folder, named from there (--relative, ./package.json).
 function workingTreeShippedChange(pkg, tagCommit, cwd) {
   try {
-    const tracked = execFileSync('git', ['diff', '--name-only', '-z', tagCommit], { cwd, encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] });
+    const tracked = execFileSync('git', ['diff', '--relative', '--name-only', '-z', tagCommit], { cwd, encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] });
     const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '-z'], { cwd, encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] });
     return `${tracked}${untracked}`.split('\0').filter(Boolean).some((file) => shippedByPackage(pkg, file));
   } catch { return true; }

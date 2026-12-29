@@ -13,6 +13,16 @@ import { adaptiveHeavyCap, buildEdges, carriedPhases, defaultConcurrency, heavyC
 
 const rootDir = process.cwd();
 
+// Every program started here runs in a process group of its own (the deadline kills the whole tree), so a Ctrl-C or a closed
+// terminal does not reach it: end those groups before this process ends, or a phase keeps running without a lock or a freeze.
+const liveChildren = new Set();
+function killTree(child) {
+  try { process.kill(-child.pid, 'SIGKILL'); } catch {
+    try { child.kill('SIGKILL'); } catch { /* already gone */ }
+  }
+}
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { liveChildren.forEach(killTree); process.exit(130); });
+
 const STEP_TIMEOUT_MS = Number(process.env.UKIT_VERIFY_STEP_TIMEOUT_MS) || 10 * 60 * 1000; // 10 min
 const REGISTRY_TIMEOUT_MS = Number(process.env.UKIT_VERIFY_REGISTRY_TIMEOUT_MS) || 60 * 1000; // 1 min
 const PACK_TIMEOUT_MS = Number(process.env.UKIT_VERIFY_PACK_TIMEOUT_MS) || 3 * 60 * 1000;
@@ -113,7 +123,6 @@ function acquireVerifyLock() {
   process.env.UKIT_RELEASE_VERIFY_ACTIVE = '1';
   const release = () => { try { if (readFileSync(lockPath, 'utf8').trim() === String(process.pid)) unlinkSync(lockPath); } catch { /* gone */ } };
   process.on('exit', release);
-  for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { release(); process.exit(130); });
 }
 
 acquireVerifyLock();
@@ -301,16 +310,13 @@ function spawnBounded(command, args, opts, timeoutMs) {
     } catch (error) {
       writeFileSync(path.join(runDirectory, 'deadline-processes.txt'), `unavailable: ${error.code || error.message}\n`);
     }
-    try {
-      process.kill(-child.pid, 'SIGKILL'); // kill the whole tree
-    } catch {
-      try { child.kill('SIGKILL'); } catch { /* already gone */ }
-    }
+    killTree(child);
   }, timeoutMs);
   watchdog.unref();
   // 'close' (not 'exit'): a reader settles on 'close', so the deadline must stay armed until the pipes drain too
-  child.on('close', () => clearTimeout(watchdog));
-  child.on('error', () => clearTimeout(watchdog));
+  liveChildren.add(child);
+  child.on('close', () => { clearTimeout(watchdog); liveChildren.delete(child); });
+  child.on('error', () => { clearTimeout(watchdog); liveChildren.delete(child); });
   return child;
 }
 

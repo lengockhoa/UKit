@@ -326,7 +326,8 @@ const pytest = {
 // ------------------------------------------------------------------ cargo (Rust)
 
 const CARGO_SKIP_DIRS = new Set(['target', '.git', 'node_modules', '.cache', '.ukit', '.claude']);
-const RUST_TEST_ATTR = /#\[\s*(?:[\w:]+::)?test\b/;
+// Also the test macros of rstest, test-case, quickcheck, proptest and wasm-bindgen: a target not listed here is never run.
+const RUST_TEST_ATTR = /#\[\s*(?:[\w:]+::)?(?:test|rstest|test_case|test_matrix|quickcheck|\w+_test)\b|\bproptest!\s*\{/;
 
 // `name = "x"` under [package]; null for a virtual workspace manifest.
 export function parseCargoPackageName(toml) {
@@ -407,8 +408,26 @@ export function discoverCargoTargets(root, crate) {
     const lib = path.join(crate.dir, 'src', 'lib.rs');
     const kind = fs.existsSync(lib) ? 'lib' : 'bin';
     targets.push({ file: rel(root, kind === 'lib' ? lib : path.join(crate.dir, 'src', 'main.rs')), crate: crate.name, kind, name: crate.name });
+    // Beside a library, `--lib` runs none of the tests of the binaries: each binary that holds some is a target of its own.
+    if (kind === 'lib') for (const bin of binsWithTests(crate.dir)) targets.push({ file: rel(root, bin), crate: crate.name, kind: 'bin', name: crate.name });
   }
   return targets;
+}
+
+function binsWithTests(crateDir) {
+  const src = path.join(crateDir, 'src'); const binDir = path.join(src, 'bin');
+  const tested = (files) => files.some((f) => RUST_TEST_ATTR.test(readText(f) ?? ''));
+  const mods = (file) => [...(readText(file) ?? '').matchAll(/^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;/gm)].map((m) => m[1]);
+  let entries = []; try { entries = fs.readdirSync(binDir, { withFileTypes: true }); } catch { /* no src/bin */ }
+  const bins = entries.map((e) => (e.isDirectory() ? [path.join(binDir, e.name, 'main.rs'), rustFilesUnder(path.join(binDir, e.name))]
+    : e.name.endsWith('.rs') ? [path.join(binDir, e.name), [path.join(binDir, e.name)]] : null)).filter((b) => b && fs.existsSync(b[0]));
+  // src/main.rs: its own file and the modules it declares that the library does not.
+  const main = path.join(src, 'main.rs');
+  if (fs.existsSync(main)) {
+    const shared = new Set(mods(path.join(src, 'lib.rs')));
+    bins.push([main, [main, ...mods(main).filter((m) => !shared.has(m)).flatMap((m) => [path.join(src, `${m}.rs`), ...rustFilesUnder(path.join(src, m))])]]);
+  }
+  return bins.filter(([, files]) => tested(files)).map(([file]) => file);
 }
 
 const cargoTargets = (ctx, files) => {
@@ -416,16 +435,31 @@ const cargoTargets = (ctx, files) => {
   return walkCrates(ctx.root).flatMap((c) => discoverCargoTargets(ctx.root, c)).filter((t) => wanted.has(t.file));
 };
 
+// What the manifest says of [lib], each [[bin]] and [[test]]: its name, its file and whether it is only built with certain features.
+function cargoProduct(crate, sub, kind) {
+  const parts = (readText(path.join(crate.dir, 'Cargo.toml')) ?? '').split(/^\s*(?=\[)/m).filter((p) => p.startsWith(kind === 'lib' ? '[lib]' : `[[${kind}]]`));
+  const value = (part, key) => new RegExp(`^\\s*${key}\\s*=\\s*["']([^"']*)["']`, 'm').exec(part)?.[1];
+  const own = parts.find((part) => {
+    if (kind === 'lib') return true;
+    const at = value(part, 'path'); const name = value(part, 'name');
+    if (at) return path.posix.normalize(toPosix(at)) === sub;
+    if (kind === 'test') return sub === `tests/${name}.rs` || sub === `tests/${name}/main.rs`;
+    return sub === `src/bin/${name}.rs` || sub === `src/bin/${name}/main.rs` || (sub === 'src/main.rs' && name === crate.name);
+  });
+  const inBin = /^src\/bin\/([^/]+?)(?:\.rs|\/main\.rs)$/.exec(sub)?.[1];
+  return { binary: (own && value(own, 'name')) || inBin || crate.name, gated: Boolean(own) && /^\s*required-features\s*=/m.test(own) };
+}
+
 // Cargo names a target by its path inside the package. Map it back to the path from the project root, so two crates'
 // `src/lib.rs` stay apart. A binary is named after its package; same-named integration tests run in package order.
 function cargoFileOf(ctx, files) {
   const picked = new Set(cargoTargets(ctx, files).map((t) => t.crate));
   const all = walkCrates(ctx.root).filter((c) => picked.has(c.name)).sort((a, b) => (a.name < b.name ? -1 : 1))
-    .flatMap((c) => discoverCargoTargets(ctx.root, c).map((t) => ({ ...t, sub: toPosix(path.relative(c.dir, path.resolve(ctx.root, t.file))) })));
+    .flatMap((c) => discoverCargoTargets(ctx.root, c).map((t) => { const sub = toPosix(path.relative(c.dir, path.resolve(ctx.root, t.file))); return { ...t, sub, binary: t.kind === 'test' ? null : cargoProduct(c, sub, t.kind).binary }; }));
   const seen = new Map();
   return (header, binary) => {
     let same = all.filter((t) => t.sub === header);
-    const named = same.filter((t) => t.kind !== 'test' && t.crate.replace(/-/g, '_') === binary);
+    const named = same.filter((t) => t.binary?.replace(/-/g, '_') === binary.replace(/-/g, '_'));
     if (named.length) same = named;
     if (!same.length) return header;
     const at = seen.get(header) ?? 0;
@@ -501,7 +535,21 @@ const cargo = {
     if (!parsed.results.length && !parsed.summaries.length && parsed.fileErrors.length) {
       return { ok: false, results: [], fileErrors: parsed.fileErrors, error: `cargo test did not run any test: ${parsed.fileErrors[0].message}` };
     }
-    return { ok: true, results: parsed.results, fileErrors: parsed.fileErrors };
+    // cargo can leave such a binary or integration test out without a word when its features are off.
+    const ran = new Set(parsed.summaries.map((s) => s.file));
+    const crates = walkCrates(ctx.root);
+    const listed = new Map(); // file -> its package and target kind
+    for (const t of cargoTargets(ctx, files).filter((x) => x.kind !== 'lib')) {
+      const crate = crates.find((c) => c.name === t.crate);
+      // Without a library the one listed target stands for every binary, so a gated one under src/bin is looked up here.
+      const all = t.kind === 'test' || fs.existsSync(path.join(crate.dir, 'src', 'lib.rs')) ? [t.file] : [t.file, ...binsWithTests(crate.dir).map((f) => rel(ctx.root, f))];
+      for (const file of all) listed.set(file, { crate, kind: t.kind });
+    }
+    const notes = [...listed].filter(([file, { crate, kind }]) => {
+      const sub = toPosix(path.relative(crate.dir, path.resolve(ctx.root, file)));
+      return !ran.has(file) && !ran.has(sub) && cargoProduct(crate, sub, kind).gated;
+    }).map(([file, { kind }]) => `${file}: its tests did not run, the ${kind === 'bin' ? 'binary' : 'integration test'} needs features (required-features) that were not enabled`);
+    return { ok: true, results: parsed.results, fileErrors: parsed.fileErrors, ...(notes.length ? { notes } : {}) };
   },
 };
 

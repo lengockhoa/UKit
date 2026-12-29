@@ -219,18 +219,22 @@ export function parseTimingText(text) {
 
 export function loadTiming(sources, relFiles) {
   const files = []; for (const s of sources) collectTimingFiles(s, files);
-  const raw = [];
-  for (const f of files) { let txt; try { txt = fs.readFileSync(f, 'utf8'); } catch { continue; } raw.push(...parseTimingText(txt)); }
   const map = new Map(); let unmatched = 0;
-  for (const r of raw) {
-    const name = r.name.replace(/\\/g, '/');
-    // dotted classname (junit without file attr): tests/test_a.py <- tests.test_a.TestX; try shrinking prefixes
-    const cands = [name];
-    if (r.dotted) { const seg = name.split('/'); for (let k = seg.length; k > 0; k--) cands.push(`${seg.slice(0, k).join('/')}.py`); }
-    const rel = relFiles.filter((x) => cands.some((c) => c === x || c.endsWith(`/${x}`))).sort((a, b) => b.length - a.length)[0];
-    if (!rel) { unmatched++; continue; }
-    const prev = map.get(rel);
-    if (!prev || r.ms > prev.ms) map.set(rel, { ms: r.ms, tests: r.tests, slowest: r.slowest });
+  for (const f of files) {
+    let txt; try { txt = fs.readFileSync(f, 'utf8'); } catch { continue; }
+    // One report may name a file in several entries (junit groups by class): those add up. Two reports of a file do not.
+    const own = new Map();
+    for (const r of parseTimingText(txt)) {
+      const name = r.name.replace(/\\/g, '/');
+      // dotted classname (junit without file attr): tests/test_a.py <- tests.test_a.TestX; try shrinking prefixes
+      const cands = [name];
+      if (r.dotted) { const seg = name.split('/'); for (let k = seg.length; k > 0; k--) cands.push(`${seg.slice(0, k).join('/')}.py`); }
+      const rel = relFiles.filter((x) => cands.some((c) => c === x || c.endsWith(`/${x}`))).sort((a, b) => b.length - a.length)[0];
+      if (!rel) { unmatched++; continue; }
+      const cur = own.get(rel) || { ms: 0, tests: 0, slowest: 0 };
+      own.set(rel, { ms: cur.ms + r.ms, tests: cur.tests + r.tests, slowest: Math.max(cur.slowest, r.slowest) });
+    }
+    for (const [rel, r] of own) if (!map.has(rel) || r.ms > map.get(rel).ms) map.set(rel, r);
   }
   map.unmatched = unmatched;
   return map;

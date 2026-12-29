@@ -175,7 +175,8 @@ Reply ONLY with JSON matching the schema.`;
 
 // ---------- context ----------
 function git(cwd, args, max = 32 * 1024 * 1024) {
-  try { return String(execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: max, timeout: 15000 })); } catch { return ''; }
+  // diff.relative=true would name files from cwd while the secret filter excludes them from the repo top
+  try { return String(execFileSync('git', ['-c', 'diff.relative=false', ...args], { cwd, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: max, timeout: 15000 })); } catch { return ''; }
 }
 // V5-13: the one secret-path filter shared by the Sol advisor packet and the Sol review bundle (sol-review imports it).
 // It is a superset of the repo predicate src/index/sensitivePath.js (installed runtime cannot import src/; the
@@ -186,12 +187,23 @@ export function sensitivePath(rel) {
   const p = String(rel).replace(/\\/g, '/').split(path.sep).join('/');
   const segs = p.split('/');
   const b = segs[segs.length - 1] || '';
-  if (/^\.env/i.test(b)) return true;
+  if (/^\.env/i.test(b) || /\.env$/i.test(b) || /^env\.(local|dev|development|prod|production|staging)$/i.test(b)) return true;
   if (/\.(pem|key|p12|pfx|jks|keystore)$/i.test(b) || /^id_(rsa|dsa|ed25519|ecdsa)/i.test(b) || /^credentials?/i.test(b) || /\.npmrc$/i.test(b) || /^\.(netrc|pypirc|pgpass|git-credentials)(\.[^/]*)?$/i.test(b)) return true;
   if (segs.some((s) => s === '.ssh' || s === '.aws' || s === '.gnupg')) return true;
   return p.startsWith('.ukit/storage/') || p.startsWith('.claude/ukit/');
 }
 const scrub = (text) => (scanText(text).hasSecret ? null : text);
+// A diff puts `+` or `-` against the first character of each line, which hides a key that starts there from the scanner.
+export const diffHasSecret = (diff) => scanText(diff).hasSecret || scanText(String(diff).replace(/^[+-]/gm, ' ')).hasSecret;
+// Every `diff --git` header must name paths the sensitive filter allows, whatever listing built the patch.
+export function patchHeadersAllowed(patch, sens) {
+  for (const m of String(patch ?? '').matchAll(/^diff --git "?a\/(.+?)"? "?b\/(.+?)"?$/gm)) {
+    if (sens(m[1]) || sens(m[2])) return false;
+  }
+  return true;
+}
+// The header check above reads these prefixes and no colour: the user's git settings must not change them.
+export const PLAIN_PATCH = ['--no-color', '--src-prefix=a/', '--dst-prefix=b/'];
 const safe = (text, label) => (text && !scrub(text) ? `[${label} withheld: sensitive content detected]` : text);
 
 // Sessions whose open Sol task this session took over (sol-review adoptOpenTask), nearest first; [] for any other session.
@@ -361,9 +373,15 @@ function liveTaskId(projectRoot, sessionId) {
 
 const UNTRACKED_HASH_MAX = 8 * 1024 * 1024;
 function diffContext(projectRoot, { prevDiffHash, repoAccess = false }) {
-  const names = git(projectRoot, ['diff', 'HEAD', '--name-only', '-z', '--no-renames']).split('\0').filter(Boolean);
-  const withheld = names.filter(sensitivePath);
-  const args = ['diff', 'HEAD', '--no-ext-diff', '--no-renames', '--', '.', ':(exclude).ukit', ':(exclude).claude/ukit', ...withheld.map((f) => `:(top,exclude,literal)${f}`)];
+  // With renames: the new name of a sensitive file is withheld with the old one.
+  const rec = git(projectRoot, ['diff', 'HEAD', '--name-status', '-z', '-M', '--no-ext-diff']).split('\0');
+  const withheld = [];
+  for (let i = 0; i < rec.length;) {
+    const st = rec[i++]; if (!st) continue;
+    const ps = rec.slice(i, i += /^[RC]/.test(st) ? 2 : 1);
+    if (ps.some((f) => f && sensitivePath(f))) withheld.push(...ps.filter((f) => f && !withheld.includes(f)));
+  }
+  const args = ['diff', 'HEAD', ...PLAIN_PATCH, '--no-ext-diff', '--no-renames', '--', '.', ':(exclude).ukit', ':(exclude).claude/ukit', ...withheld.map((f) => `:(top,exclude,literal)${f}`)];
   let diff = git(projectRoot, args);
   const untracked = git(projectRoot, ['ls-files', '-o', '--exclude-standard', '-z']).split('\0').filter((f) => f && !sensitivePath(f) && !f.startsWith('.ukit/'));
   // Content-based: touching an untracked file without changing it must not create a new revision (no mtime).
@@ -377,7 +395,8 @@ function diffContext(projectRoot, { prevDiffHash, repoAccess = false }) {
   });
   const fullHash = crypto.createHash('sha256').update(`${diff}\0${stamp.join('\0')}`).digest('hex');
   const hash = fullHash.slice(0, 16);
-  if (!scrub(diff)) { diff = '[diff withheld: sensitive content detected]'; withheld.push('(git diff)'); }
+  if (diffHasSecret(diff)) { diff = '[diff withheld: sensitive content detected]'; withheld.push('(git diff)'); }
+  else if (!patchHeadersAllowed(diff, sensitivePath)) { diff = '[diff withheld: patch names a withheld path]'; withheld.push('(git diff)'); }
   const stat = git(projectRoot, ['diff', 'HEAD', '--stat', '--no-renames']).trim();
   let body;
   if (prevDiffHash && prevDiffHash === hash) body = `(unchanged since your previous advice in this task — stat only)\n${stat || '(clean)'}`;

@@ -218,6 +218,34 @@
       "adds": "e.origin?.kind !== 'human'",
       "contract": "what the owner typed counts even when it opens with a notice tag; host notices still do not",
       "test": "tests/hooks/bh24MissionCodexRescue.test.js"
+    },
+    {
+      "commit": "343f3fbdc3dccf6eb8277a3659dadb22f96e03e8",
+      "file": "template_project/.claude/ukit/runtime/sol-advisor.mjs",
+      "adds": "diff.relative=false",
+      "contract": "the advisor diff names files from the repository top, so the secret filter still applies when git shows relative paths",
+      "test": "tests/hooks/bh24UveAdvisorRelative.test.js"
+    },
+    {
+      "commit": "3af9f5b78d8d2e23d1eb1496bbe4f663c54659db",
+      "file": "template_project/.claude/ukit/runtime/sol-advisor.mjs",
+      "adds": "With renames: the new name",
+      "contract": "a renamed environment file and names like dev.env stay out of the advisor packet; the verdict still opens and closes nothing",
+      "test": "tests/hooks/bh24UveSolDiffSecrets.test.js"
+    },
+    {
+      "commit": "556eec3833ee280d9c2f5e23c5386da08204d277",
+      "file": "template_project/.claude/ukit/runtime/sol-advisor.mjs",
+      "adds": "patchHeadersAllowed",
+      "contract": "a patch naming a sensitive path or carrying a key behind the +/- column is withheld; the verdict still opens and closes nothing",
+      "test": "tests/hooks/bh24UveSolDiffSecrets.test.js"
+    },
+    {
+      "commit": "556eec3833ee280d9c2f5e23c5386da08204d277",
+      "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+      "adds": "patchHeadersAllowed(patch, sens)",
+      "contract": "the review packet uses the same patch checks as the advisor; the review protocol is untouched",
+      "test": "tests/hooks/bh24UveSolDiffSecrets.test.js"
     }
   ],
   "scope": {

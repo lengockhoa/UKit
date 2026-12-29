@@ -48,7 +48,7 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { reconcileTaskRecord } from '../runtime/task-record-reconciliation.mjs';
-import { isInsideOrEqual, realPath, resolveReal } from './lib/kit.mjs';
+import { forceAddPresent, isInsideOrEqual, realPath, resolveReal } from './lib/kit.mjs';
 
 const GIT_TIMEOUT_MS = (() => {
   const raw = Number(process.env.UKIT_LAND_GIT_TIMEOUT_MS);
@@ -122,6 +122,7 @@ function emit(status, taskId, reason, changedPaths, receiptPath) {
     reason,
     changedPaths: changedPaths ?? [],
     receiptPath: receiptPath ?? null,
+    ...(status === 'landed' && leftOut.length ? { leftOut } : {}),
   })}\n`);
 }
 
@@ -145,6 +146,8 @@ const argv = process.argv.slice(2);
 let scopePath = null;
 let receiptPath = null;
 let adoptApplied = false;
+let leftOut = [];
+let scopeTargets = [];
 let reconciliationPath = null;
 let reconciliationPreflight = false;
 for (let i = 0; i < argv.length; i += 1) {
@@ -354,10 +357,14 @@ async function main() {
       const r = gitText(sourceRoot, args, env);
       if (r.status !== 0) runtimeError(taskId, 'snapshot-failed', r.stderr.split('\n')[0]);
       if (args[0] === 'write-tree') snapshotTree = r.stdout.trim();
+      if (args[0] === 'add') forceAdd(sourceRoot, env, stagedAdditions(sourceRoot), taskId, 'snapshot-failed');
     }
   } finally {
     try { fs.rmSync(tmpIndex, { force: true }); } catch { /* absent */ }
   }
+
+  scopeTargets = targetPaths;
+  leftOut = leftOutPaths(sourceRoot, snapshotTree, targetPaths);
 
   // Source concurrency detection: the source HEAD/index must still match the
   // fingerprint taken before the snapshot.
@@ -398,7 +405,7 @@ async function main() {
 
   // Build the exact binary patch and preflight the WHOLE thing before mutation.
   // The user's git settings (diff.noprefix, diff.context, an external or textconv diff) must not reshape the patch.
-  const patch = gitBytes(sourceRoot, ['diff', '--binary', '--full-index', '--no-renames', '--no-ext-diff', '--no-textconv',
+  const patch = gitBytes(sourceRoot, ['diff', '--binary', '--full-index', '--no-renames', '--no-ext-diff', '--no-textconv', '--no-color',
     '--unified=3', '--src-prefix=a/', '--dst-prefix=b/', base, snapshotTree]);
   if (patch.status !== 0) runtimeError(taskId, 'diff-failed', String(patch.stderr).split('\n')[0]);
   const patchBuf = patch.stdout;
@@ -565,7 +572,7 @@ async function main() {
   // Verify the landed result path-scoped: every delta path's blob in the
   // destination must equal the source snapshot's, and no unexpected delta path
   // may appear beyond the approved delta (tolerated untracked files excluded).
-  const dstTree = computeWorktreeTree(destinationRoot);
+  const dstTree = computeWorktreeTree(destinationRoot, deltaPaths);
   const verified = gitText(destinationRoot, ['diff', '--name-status', '-z', '--no-renames', dstHead, dstTree]);
   const verifiedPaths = parseNameStatusZ(verified.stdout);
   const deltaSet = new Set(deltaPaths);
@@ -607,7 +614,43 @@ function branchOf(root) {
   return r.status === 0 ? r.stdout.trim() : null;
 }
 
-function computeWorktreeTree(root) {
+// `git add -A` on a fresh index leaves out an ignored file that was force-added and is still only staged.
+function stagedAdditions(root) {
+  const r = gitText(root, ['diff', '--cached', '--ita-visible-in-index', '--name-only', '-z', '--no-renames', '--diff-filter=A', 'HEAD']);
+  return r.status === 0 ? r.stdout.split('\0').filter(Boolean) : [];
+}
+
+// Staged additions, targets on disk and ignored files under a target folder that the snapshot does not hold: landing leaves them in the source only, so they are named.
+function leftOutPaths(root, tree, targets) {
+  const staged = stagedAdditions(root);
+  // Only folder targets are listed: for a file target git would name its ignored parent folder, with everything else in it.
+  const folders = targets.filter((p) => fs.lstatSync(path.join(root, p), { throwIfNoEntry: false })?.isDirectory());
+  const ignored = [];
+  for (let i = 0; i < folders.length; i += 100) {
+    const r = gitText(root, ['--literal-pathspecs', 'ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory', '--', ...folders.slice(i, i + 100)]);
+    if (r.status === 0) ignored.push(...r.stdout.split('\0').filter(Boolean).map((p) => p.replace(/\/$/, '')));
+  }
+  const named = [...new Set([...staged, ...targets, ...ignored])].filter((p) => staged.includes(p) || fs.lstatSync(path.join(root, p), { throwIfNoEntry: false }));
+  // The whole tree, folders included: asking git about a folder together with a file in it names only the file.
+  const listed = gitText(root, ['ls-tree', '-r', '-t', '-z', '--name-only', tree]);
+  if (listed.status !== 0) return named;
+  const all = listed.stdout.split('\0').filter(Boolean);
+  const held = new Set(all);
+  const missing = named.filter((p) => !held.has(p));
+  if (!missing.length) return missing;
+  // A case-only rename on a case-insensitive disk: the old name still resolves, to the very file the snapshot holds under the new one.
+  const fold = (p) => p.normalize('NFC').toLowerCase();
+  const inode = (p) => { const st = fs.lstatSync(path.join(root, p), { throwIfNoEntry: false }); return st ? `${st.dev}:${st.ino}` : null; };
+  return missing.filter((p) => !all.some((h) => h !== p && fold(h) === fold(p) && inode(h) !== null && inode(h) === inode(p)));
+}
+
+function forceAdd(root, env, paths, taskId, reason) {
+  const failed = forceAddPresent(root, paths, (args) => gitText(root, args, env));
+  if (failed) runtimeError(taskId, reason, failed.stderr.split('\n')[0]);
+}
+
+// `extra` names landed paths: the destination's ignore rules must not hide them from verification.
+function computeWorktreeTree(root, extra = []) {
   const idx = path.join(os.tmpdir(), `ukit-land-${process.pid}-${crypto.randomBytes(6).toString('hex')}.index`);
   try {
     const env = { GIT_INDEX_FILE: idx };
@@ -616,6 +659,7 @@ function computeWorktreeTree(root) {
     for (const args of [['read-tree', 'HEAD'], ['add', '-A', '--', '.'], ['rm', '-r', '-q', '--cached', '--ignore-unmatch', '--', '.ukit/storage/runs/claims.json.lock']]) {
       const r = gitText(root, args, env);
       if (r.status !== 0) runtimeError(null, 'verify-failed', r.stderr.split('\n')[0]);
+      if (args[0] === 'add') forceAdd(root, env, [...stagedAdditions(root), ...extra], null, 'verify-failed');
     }
     const t = gitText(root, ['write-tree'], env);
     if (t.status !== 0) runtimeError(null, 'verify-failed', t.stderr.split('\n')[0]);
@@ -660,11 +704,14 @@ function writeReceipt(absPath, taskId, base, sourceRoot, destinationRoot, srcHea
     changedPaths: changedPaths.slice(),
     createdAt: new Date().toISOString(),
     status: 'landed',
+    leftOut,
+    targetPaths: scopeTargets,
     ...(adoptApplied ? { adoption: 'already-applied' } : {}),
   };
   try {
     fs.mkdirSync(path.dirname(absPath), { recursive: true });
     fs.writeFileSync(absPath, `${JSON.stringify(receipt, null, 2)}\n`, { flag: 'wx' });
+    if (leftOut.length) process.stderr.write(`land-worktree: not-landed: ${leftOut.map((p) => JSON.stringify(p)).join(', ')}\n`);
   } catch (e) {
     // Apply succeeded but the receipt could not be written: report error, keep
     // the source, identify landed-but-unreceipted recovery. No cleanup.

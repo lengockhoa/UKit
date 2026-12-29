@@ -220,8 +220,14 @@ export async function checkStaleSpec({ projectRoot = process.cwd(), payload = {}
   }
 
   // Agents read a CRLF file with LF endings and send old_string that way; the Edit tool matches it.
-  const needle = profile.newline === 'CRLF' ? normalizeNewlinesForProfile(oldString, profile) : oldString;
-  const occurrence = countOccurrences(profile.text, needle);
+  let needle = profile.newline === 'CRLF' ? normalizeNewlinesForProfile(oldString, profile) : oldString;
+  let text = profile.text;
+  // A file that mixes line endings reads as LF too: compare both sides that way before calling the spec stale.
+  if (profile.newline === 'mixed' && countOccurrences(text, needle).count === 0) {
+    text = text.replace(/\r\n/g, '\n');
+    needle = oldString.replace(/\r\n/g, '\n');
+  }
+  const occurrence = countOccurrences(text, needle);
   if (occurrence.count === 1 || (occurrence.count > 1 && getReplaceAll(payload))) {
     // W3-04: replace_all:true is an explicit whole-file replace of every match —
     // a multi-match old_string is the contract, not ambiguity.
@@ -232,7 +238,7 @@ export async function checkStaleSpec({ projectRoot = process.cwd(), payload = {}
       file: resolved.relative,
       risk,
       profile: publicTextProfile(profile),
-      line: lineNumberForIndex(profile.text, occurrence.indexes[0]),
+      line: lineNumberForIndex(text, occurrence.indexes[0]),
       ...(replaceAll ? { matchCount: occurrence.count } : {}),
     };
   }
@@ -252,8 +258,8 @@ export async function checkStaleSpec({ projectRoot = process.cwd(), payload = {}
       risk,
       profile: publicTextProfile(profile),
       matches: occurrence.indexes.slice(0, 5).map((index) => ({
-        line: lineNumberForIndex(profile.text, index),
-        snippet: summarizeSnippet(profile.text.slice(index, index + Math.min(needle.length, 180))),
+        line: lineNumberForIndex(text, index),
+        snippet: summarizeSnippet(text.slice(index, index + Math.min(needle.length, 180))),
       })),
     };
   }

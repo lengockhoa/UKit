@@ -65,6 +65,34 @@ export async function applySafePatch(options = {}) {
   return outcome.value;
 }
 
+// A file that mixes line endings is read with LF ones: the text as the file spells it, when exactly one place matches.
+function onDisk(needle, profile) {
+  if (profile.newline !== 'mixed' || !needle || countOccurrences(profile.text, needle).count !== 0) return needle;
+  const lines = String(needle).replace(/\r\n/g, '\n').split('\n').map((line) => line.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  // A lookahead, so that places which overlap are each counted and refused as ambiguous.
+  const hits = [...profile.text.matchAll(new RegExp(`(?=(${lines.join('\r?\n')}))`, 'g'))];
+  return hits.length === 1 ? hits[0][1] : needle;
+}
+
+// The new lines of a block matched in another spelling: a line kept at the start or the end of the block keeps its
+// ending, a changed one takes that of the matched line at its place, an added one the last.
+// Null when a kept line in between would change its ending: which old line it was cannot be told by place alone.
+function endedAs(matched, text) {
+  const old = matched.split(/\r?\n/); const ends = matched.match(/\r?\n/g) ?? []; const next = String(text).split(/\r?\n/);
+  const most = Math.min(old.length, next.length);
+  let head = 0; while (head < most && old[head] === next[head]) head += 1;
+  let tail = 0; while (tail < most - head && old[old.length - 1 - tail] === next[next.length - 1 - tail]) tail += 1;
+  let sure = true;
+  const out = next.map((line, i) => {
+    if (i === next.length - 1) return line;
+    const at = i >= head && i >= next.length - tail ? i + old.length - next.length : i;
+    const end = ends[Math.min(at, ends.length - 1)] ?? '\n';
+    if (i >= head && i < next.length - tail && old.some((was, j) => j >= head && j < old.length - tail && j < ends.length && was === line && ends[j] !== end)) sure = false;
+    return line + end;
+  }).join('');
+  return sure ? out : null;
+}
+
 async function applySafePatchLocked({ projectRoot = process.cwd(), filePath, anchor, oldString, newString, contextLines = 8, expectSha, beforeCommit } = {}) {
   const resolved = resolveProjectFile(projectRoot, filePath);
   if (!resolved) throw new Error('Missing --file.');
@@ -93,6 +121,7 @@ async function applySafePatchLocked({ projectRoot = process.cwd(), filePath, anc
   if (expectSha && beforeProfile.sha256 !== String(expectSha).toLowerCase()) {
     throw new Error('Stale snapshot: file changed since expectSha was taken; re-read before patching.');
   }
+  anchor = onDisk(anchor, beforeProfile);
   if (beforeProfile.binaryLike || !beforeProfile.utf8Valid) {
     // V5-18:328: a genuinely inapplicable case, classified explicitly with its scope condition (surfaced by --json).
     throw Object.assign(new Error('Target is not strict UTF-8 text; refusing safe patch.'), {
@@ -105,8 +134,14 @@ async function applySafePatchLocked({ projectRoot = process.cwd(), filePath, anc
     throw new Error(`Anchor is ${anchorStatus}; expected unique anchor before patching.`);
   }
 
-  const oldForProfile = normalizeNewlinesForProfile(oldString, beforeProfile);
-  const newForProfile = normalizeNewlinesForProfile(newString ?? '', beforeProfile);
+  let oldForProfile = normalizeNewlinesForProfile(oldString, beforeProfile);
+  let newForProfile = normalizeNewlinesForProfile(newString ?? '', beforeProfile);
+  const spelled = onDisk(oldForProfile, beforeProfile);
+  const ended = spelled === oldForProfile ? null : endedAs(spelled, newForProfile);
+  if (ended !== null) { // the new lines end as the replaced ones do; unsure ones leave the old text unmatched
+    oldForProfile = spelled;
+    newForProfile = ended;
+  }
   const occurrence = countOccurrences(beforeProfile.text, oldForProfile);
   if (occurrence.count !== 1) {
     throw new Error(`Patch old text occurrence is ${occurrence.count}; expected exactly 1.`);

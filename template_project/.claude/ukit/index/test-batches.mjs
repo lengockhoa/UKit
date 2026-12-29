@@ -672,6 +672,7 @@ export function aggregate({ inventory, batches, batchResults, guard = null, heav
       if (r.outcome === 'failed' || r.outcome === 'error') failedIds.push(r.id);
     }
     for (const fe of br.fileErrors ?? []) fileErrors.push({ batch: br.index, ...fe });
+    for (const n of br.notes ?? []) warnings.push({ batch: br.index, kind: 'target-not-run', detail: n });
     const mb = toMb(br.peakRss);
     if (mb != null && mb >= heavyMb) {
       // Attribution is honest: a single-file batch measures that file; a multi-file batch only the batch.
@@ -1058,6 +1059,7 @@ function finishBatch(ctx, adapter, batch, { dir, report, logFile, tmp, wrap, cov
     results: parsed.results ?? [], fileErrors: parsed.fileErrors ?? [], fileMs: parsed.fileMs ?? null,
     liveThreads: parsed.session?.liveThreads ?? [], liveChildren: [...(parsed.session?.liveChildren ?? []), ...detached.map((d) => `${d.command} (pid ${d.pid}, detached)`)],
     logTail: crashed ? redactSaved(log).slice(-2000) : undefined,
+    ...(parsed.notes ? { notes: parsed.notes } : {}),
     ...(covEnv.dir ? { covDir: covEnv.dir } : {}),
     ...splitOf((proc.events ?? []).map(named), t0),
   };
@@ -1958,6 +1960,7 @@ const VI_VERDICT = { PASS: 'ĐẠT', FAIL: 'KHÔNG ĐẠT', INCOMPLETE: 'CHƯA �
 export function renderVietnamese(s) {
   const c = s.counts; const n = s.plan?.counts; const L = [`[kiểm thử] ${VI_VERDICT[s.verdict]}${c ? `: ${c.passed} đạt, ${c.failed + c.error} lỗi, ${c.skipped + c.xfailed} bỏ qua` : ''}${s.timing ? `, ${(s.timing.wallMs / 1000).toFixed(1)} giây` : ''}`];
   if (n) L.push(`  đã chạy ${n.executed} tệp, dùng lại kết quả cũ ${n.cached} tệp, không bị ảnh hưởng ${n.unaffected} tệp`);
+  if (n?.unaffected) L.push('  giới hạn: gói đã cài chỉ được so theo phiên bản; nếu sửa tay trong node_modules hoặc virtualenv thì hãy chạy lại toàn bộ');
   for (const id of (s.failedIds ?? []).slice(0, 10)) L.push(`  lỗi: ${id}`);
   if (s.failedIds?.length > 10) L.push(`  và ${s.failedIds.length - 10} lỗi khác`);
   for (const p of (s.problems ?? []).filter((x) => x.effect === 'incomplete').slice(0, 5)) L.push(`  chưa có kết luận vì ${p.code}: ${p.detail}`);
