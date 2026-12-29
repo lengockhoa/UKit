@@ -216,7 +216,9 @@ async function scan(ctx, { depth, files = null, mode = 'scan', settle = null } =
   const st = stateOf(root);
   const scanScope = changed ? 'changed' : 'full';
   ctx.covered = coveredIds(results, intel);
-  let scanner = F.mergeState(st.findings, cur, { scanScope, scannedFiles: scopeFiles, now, completedProviders: ctx.covered });
+  // a deleted file is never in the scan list; its findings are gone with it (a URL or other non-path is not a deleted file)
+  const removed = arr(st.findings).map((f) => f.location?.file).filter((f) => f && !f.includes('://') && !fs.existsSync(path.resolve(root, f)));
+  let scanner = F.mergeState(st.findings, cur, { scanScope, scannedFiles: [...scopeFiles, ...removed], now, completedProviders: ctx.covered });
   let extra = extraOf(root);
   if (settle) { // verify: findings get their verdict before the gate and the report read them, so both show one status
     const known = new Set(scanner.map((f) => f.id)); const list = settle([...scanner, ...arr(extra.findings)]);

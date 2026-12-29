@@ -1,0 +1,31 @@
+import { describe, it, expect, afterEach } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { main } from '../../template_project/.claude/ukit/security/security.mjs';
+
+const dirs = [];
+afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
+
+describe('security scan report states', () => {
+  it('closes the findings of a file that was deleted since the last scan', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bh24-report-'));
+    dirs.push(tmp);
+    const root = path.join(tmp, 'proj');
+    const home = path.join(tmp, 'home');
+    fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+    fs.mkdirSync(home);
+    fs.writeFileSync(path.join(root, 'package.json'), '{"name":"x","version":"1.0.0"}\n');
+    fs.writeFileSync(path.join(root, 'src/old.js'), `const key = "${'AKIA' + 'Q3EGRIT7MZ5HV2XK'}";\n`);
+    const scan = async () => {
+      let out = '';
+      await main(['scan', '--offline', '--json'], { cwd: root, env: { HOME: home, PATH: process.env.PATH }, homeDir: home, stdout: (s) => { out += s; } });
+      return JSON.parse(out).findings.filter((f) => f.location?.file === 'src/old.js');
+    };
+    const before = await scan();
+    expect(before.length).toBeGreaterThan(0);
+    fs.rmSync(path.join(root, 'src/old.js'));
+    const after = await scan();
+    expect(after.map((f) => f.status)).toEqual(before.map(() => 'fixed'));
+  }, 60000);
+});
