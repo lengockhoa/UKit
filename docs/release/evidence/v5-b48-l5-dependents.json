@@ -46,7 +46,8 @@
   "tests/hooks/bh24X3FlowSolStatus.test.js",
   "tests/runtime/bh24X3FlowConfigBom.test.js",
   "tests/hooks/bh24X3OutputReinjectDegrade.test.js",
-  "tests/mission/bh24X3OutputRestore.test.js"
+  "tests/mission/bh24X3OutputRestore.test.js",
+  "tests/mission/bh24X4ObsManyRequirements.test.js"
  ],
  "platform": "darwin-arm64",
  "node": "v22.22.1",
