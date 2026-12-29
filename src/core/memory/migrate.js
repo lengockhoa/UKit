@@ -213,6 +213,7 @@ export async function runMigration(projectRoot, { dryRun = false, homeDir } = {}
     now: Date.now(),
     episodeTtlMs: await episodeTtlMsFor(projectRoot, { homeDir }),
     tombstones: prior.tombstones,
+    existing: prior.records,
     resolveProjectId: (legacyId) => resolvedIds.get(legacyId) ?? null,
   });
 
