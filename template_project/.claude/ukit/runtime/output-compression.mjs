@@ -625,6 +625,8 @@ export async function maybeSweepTeeCache(dir, {
 // The number of logs is bounded by the tee sweep.
 const TEE_EARLIER_RUN_MARK = '\n===== earlier run with the same summary =====\n';
 const TEE_MAX_RUNS_PER_LOG = 5;
+// Short: the history lock still has to be waited for inside the same hook deadline.
+const TEE_LOCK_MAX_WAIT_MS = 2000;
 
 // Parallel hooks write the same log: the merge is locked and replaces the file in one step, so
 // no run is dropped and no reader sees half a log. Returns the stored size, 0 when not stored.
@@ -645,7 +647,7 @@ async function addRunToTeeLog(absolutePath, rawText) {
       await fs.writeFile(tempPath, stored, 'utf8');
       await fs.rename(tempPath, absolutePath);
       return Buffer.byteLength(stored, 'utf8');
-    }) ?? 0;
+    }, { maxWaitMs: TEE_LOCK_MAX_WAIT_MS }) ?? 0;
   } catch {
     await fs.rm(tempPath, { force: true }).catch(() => {});
     return 0;

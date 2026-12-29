@@ -57,4 +57,18 @@ describe('a tee log shared by runs with the same summary', () => {
     }
     expect(new Set(cited).size).toBe(2);
   });
+
+  it('keeps inside the hook deadline with both the log and the history locked', async () => {
+    root = await fs.mkdtemp(path.join(os.tmpdir(), 'bh24-tee-'));
+    const log = citedLog(await compressHookPayload(payload('seed'), { projectRoot: root }));
+    const history = path.join(root, '.ukit', 'storage', 'cache', 'output-history.json');
+    for (const target of [path.join(root, log), history]) {
+      await fs.mkdir(`${target}.lock`);
+      await fs.writeFile(path.join(`${target}.lock`, 'owner'), JSON.stringify({ pid: process.pid, token: 'other', ts: Date.now() }));
+    }
+    const started = Date.now();
+    const [, hookOutput] = await runHook('two');
+    expect(Date.now() - started).toBeLessThan(7900);
+    expect(hookOutput).toContain('updatedToolOutput');
+  });
 });
