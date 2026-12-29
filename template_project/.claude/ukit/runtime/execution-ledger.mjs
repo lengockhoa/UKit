@@ -1161,6 +1161,16 @@ function lightCheckTouches(command, files = []) {
     return stem.length >= 3 && new RegExp(`(?:^|[^\\w-])${stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`).test(text);
   });
 }
+// A test run whose exit status is unproven is trusted only by what it printed: printed passes below the printed total are a
+// failure ('short'); output cut by grep/head/awk/sed that shows no totals proves nothing ('filtered').
+function unprovenOutputShortfall(command, text) {
+  const num = (m) => (m ? Number(m[1]) : null);
+  const pass = num(/\bpass(?:ed)?\s*[:=]?\s*(\d+)/i.exec(text)) ?? num(/(\d+)\s+passed/i.exec(text));
+  const total = num(/\btests?\s*[:=]?\s*(\d+)/i.exec(text)) ?? num(/(\d+)\s+total\b/i.exec(text));
+  if (pass !== null && total !== null && pass < total) return 'short';
+  if (/\|\s*(?:grep|egrep|head|awk|sed)\b/.test(String(command || '')) && (pass === null || total === null)) return 'filtered';
+  return null;
+}
 function lightOutputFailed(response) {
   const lines = bashAllText(response).split(/\r?\n/);
   const failed = failureLineTest(lines);
@@ -4897,8 +4907,9 @@ export async function recordExecutionReceipt({
         // An unproven exit status (piped through tail, masked) says nothing by itself, but what the run PRINTED does: a
         // failure line is still a failure; with no failure line and at least one executed test it counts for the end of the
         // turn only (its strict verdict stays unproven for release and close-check).
-        if (lightOutputFailed(toolResponse)) receipt.lightFailed = true;
-        else if (receipt.kind === 'verification' && executedTests(bashAllText(toolResponse)) > 0 && !isReadOnlyBashCommand(toolInput.command)) receipt.lightCheck = shape;
+        const shortfall = unprovenOutputShortfall(toolInput.command, bashAllText(toolResponse));
+        if (lightOutputFailed(toolResponse) || shortfall === 'short') receipt.lightFailed = true;
+        else if (receipt.kind === 'verification' && !shortfall && executedTests(bashAllText(toolResponse)) > 0 && !isReadOnlyBashCommand(toolInput.command)) receipt.lightCheck = shape;
       } else if (!success || lightOutputFailed(toolResponse)) receipt.lightFailed = true;
       else if (!isReadOnlyBashCommand(toolInput.command)) receipt.lightCheck = shape;
       if (!receipt.command) receipt.command = String(toolInput.command || '').trim().slice(0, 600);
@@ -6907,15 +6918,17 @@ async function runEvaluateStop() {
   if (result.complete) {
     // A satisfied route stays a silent success — unless the routed playbook has
     // steps missing, where the trace advisory IS the one-line release message.
+    // A strict pass (no special release) tells the mission gate the end itself is verified (`completeVerified`).
+    const strictPass = !result.gateRelease && result.complete === true ? { completeVerified: true } : {};
     if (result.playbookAdvisory) {
-      emit({ systemMessage: advisory ? `${result.playbookAdvisory} ${advisory}` : result.playbookAdvisory });
+      emit({ systemMessage: advisory ? `${result.playbookAdvisory} ${advisory}` : result.playbookAdvisory, ...strictPass });
     } else if (result.gateRelease === 'light-verified') {
       emit({ gateRelease: 'light-verified' }); // read by the stop coordinator only; the end passes unverified, no user message
     } else if (result.gateRelease === 'native-operation-verified') {
       emit({ gateRelease: result.gateRelease, ...(result.provenGit ? { provenGit: result.provenGit } : {}), ...(result.operationClosable ? { operationClosable: true } : {}) }); // read by the stop coordinator only; no user message
     } else if (result.provenGit) {
-      emit({ provenGit: result.provenGit });
-    } else if (advisory) emit({});
+      emit({ provenGit: result.provenGit, ...strictPass });
+    } else if (advisory || strictPass.completeVerified) emit({ ...strictPass });
     return; // silent success: route present, all evidence satisfied
   }
   if (result.gateRelease === 'no-routable-contract') { if (advisory) emit({}); return; } // Advisory release, never VERIFIED.

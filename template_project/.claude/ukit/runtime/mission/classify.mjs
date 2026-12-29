@@ -704,3 +704,12 @@ export function otherSessionReqs({ prompts, reqs, sid }) {
   const others = new Set(prompts.filter((p) => p.sessionKey && p.sessionKey !== 'default' && !own.has(p.promptId) && !asked.has(String(p.text || '').trim()) && (!takesOver || stoppedAfter(p))).map((p) => p.promptId));
   return { foreign: new Set(Object.values(reqs).filter((r) => { const by = askedBy(r); return by.length > 0 && by.every((id) => others.has(id)); }).map((r) => r.id)), ownPrompts };
 }
+
+/** Whether some text of a mission joins several orders (numbered, "also", several changes): one passing check cannot close those. */
+export function joinsSeveralOrders(texts) {
+  return (texts ?? []).map((t) => foldText(String(t ?? '')).trim().replace(/^[-*]\s+|[.!\s]+$/g, ''))
+    .filter((t) => t && !NOT_AN_ORDER.some((re) => re.test(t)))
+    // "... and verify / and run the tests" asks for the check of the same order, not for a second one.
+    .map((t) => t.replace(/(?:,|\s)\s*(?:and|then|and then)\s+(?:verify|check|confirm|test|run (?:the )?tests?)(?: (?:it|that|this|the fix))?$/, ''))
+    .some((t) => severalChanges(t) || /^\(?\d+[).]\s|;\s|\b(?:also|as well as|additionally|dong thoi|ngoai ra|them nua)\b/.test(t));
+}
