@@ -63,6 +63,7 @@
  "command": "npx vitest run --maxWorkers=2, 60 files at a time; node <file> for the scripts under tests/handoff",
  "changedFiles": [
   "src/cli/commands/mission.js",
+  "template_project/.claude/commands/ukit/sol-review.md",
   "template_project/.claude/hooks/skill-router.sh",
   "template_project/.claude/hooks/sol-review-gate.mjs",
   "template_project/.claude/ukit/runtime/mission/checkpoint.mjs",

@@ -54,7 +54,7 @@ describe('baseline runs, first correction and normal callers', () => {
   it('V5-02:037 the first correction is one shipped file and it is proven at the installed Stop hook of two sessions', () => {
     const f = R.firstCorrection; const c = J.changes[0]; expect(c.commit).toBe(f.commit); expect(c.files).toHaveLength(1); expect(c.files[0].file).toBe('template_project/.claude/ukit/runtime/stop-coordinator.mjs'); expect(c.files[0].added + c.files[0].removed).toBeLessThan(50);
     expect(J.changes[1].files.length).toBeGreaterThan(c.files.length); expect(J.judgement.find((x) => x.id === 'isolation').met).toBe(true);
-    expect(X.stopB).toContain('src/b.js'); expect(X.stopB).not.toContain('src/a.js'); expect(X.stopA).toContain('src/a.js'); expect(X.stopA).not.toContain('src/b.js');
+    expect(X.stopB).toContain('src/b.js'); expect(X.stopB).not.toContain('src/a.js'); expect(X.stopA).not.toContain('src/b.js'); expect(X.stopA).not.toContain('"decision": "block"'); // A's single order was edited and then proved by npm test: its end is released at once, no repeated refusal
   });
   it('V5-05:034 a normal Claude Code worker launch was observed before the Director resolvers became one, and it binds the same Director afterwards', () => {
     // b4339883 made one Director resolver of two; up4 ran on its ancestor 1712c558, base on the published 5.2.63 before the update migrated the project

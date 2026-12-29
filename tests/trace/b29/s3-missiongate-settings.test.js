@@ -47,6 +47,8 @@ describe('b29 lane S: the saved mission.enabled setting stays effective along th
     expect(JSON.parse(fs.readFileSync(configPath(c.projectRoot), 'utf8')).mission.enabled).toBe(false);
     expect((await gate(c.projectRoot)).decision).toBe('complete');
     setConfig(c.projectRoot, { mission: { enabled: true } });
+    // the same owner prompt was already asked once (one refusal per owner prompt), so the re-enabled gate asks again for the next prompt
+    await feed(c, 'Also add a CSV export to the reports page.');
     expect((await gate(c.projectRoot)).decision).toBe('block');
   });
 

@@ -87,9 +87,9 @@ describe('b48 lane 3: ready, waiting, blocked and terminal states, live and driv
     const a = await task(); await bg(a, 'j1'); expect((await cli(a, 'job', 'end', 'j1', 'killed')).exit).toBe(0); expect((await gate(a)).decision).toBe('block');
     fs.writeFileSync(path.join(a.projectRoot, '.ukit/storage/mission', a.missionId, 'gate.json'), '{broken'); const seen = []; for (let i = 0; i < 8; i += 1) seen.push((await gate(a)).decision); expect(seen.at(-1)).toBe('complete');
   });
-  it('V5-02:180 another gate that already blocked stays the answer, and a repeated stop without progress is released, not approved', async () => {
+  it('V5-02:180 another gate that already blocked stays the answer, and a repeated stop of the same owner prompt is released after one refusal, not approved', async () => {
     const merged = { decision: 'block', reason: 'other gate' }; const a = await task(); await bg(a, 'j1'); expect(await gate(a, merged)).toMatchObject(merged);
-    const b = await task(); const out = []; for (let i = 0; i < 5; i += 1) out.push(await gate(b)); expect(out.map((x) => x.decision).slice(0, 3)).toEqual(['block', 'block', 'complete']); expect(out.at(-1).decision).toBe('complete'); expect(out.at(-1).systemMessage).toMatch(/no mission progress.*Not approval; 1 requirement\(s\) remain unverified/); expect(await line(b, 'complete')).toMatch(/^no/);
+    const b = await task(); const out = []; for (let i = 0; i < 5; i += 1) out.push(await gate(b)); expect(out.map((x) => x.decision).slice(0, 3)).toEqual(['block', 'complete', 'complete']); expect(out.at(-1).decision).toBe('complete'); expect(out.at(-1).systemMessage).toMatch(/already asked once to continue; 1 requirement\(s\) stay open and unverified \(not approval\)/); expect(await line(b, 'complete')).toMatch(/^no/);
   });
   it('V5-02:368 the lines for waiting, new evidence and closing were committed before the run, and each is judged', () => {
     const s = Object.fromEntries(expectations.steps.map((x) => [x.id, x.expect])); expect(s.wait).toMatch(/no tool call and starts no second copy/); expect(s['new-evidence']).toMatch(/without an owner prompt/); expect(s.close).toMatch(/only once evidence is recorded after the last edit/); expect(expectations.writtenBefore).toMatch(/committed before the run/);

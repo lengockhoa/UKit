@@ -66,10 +66,10 @@ describe('the end verified by the completion gate is not asked for again', () =>
 });
 
 describe('what the gate asks for when nothing verified the end', () => {
-  it('only the current prompt\'s requirements are named; the earlier one stays out of the message', async () => {
+  it('only the current prompt\'s requirements are asked for; the earlier one is named as still open, not asked for', async () => {
     const c = await setup('s1'); await feed(c, 'Add a CSV export to the reports page.'); await feed(c, 'Also add pagination to the audit table.');
     const r = await gate(c);
-    expect(r.decision).toBe('block'); expect(r.reason).toContain('pagination'); expect(r.reason).not.toContain('CSV export');
+    expect(r.decision).toBe('block'); expect(r.reason).toMatch(/Next: T-2 Also add pagination/); expect(r.reason).toMatch(/Earlier prompts still open and unverified: R-1 Add a CSV export/); expect(r.reason).toMatch(/\(R-2\) lack/);
   });
   it('at most one refusal per owner prompt; a new owner prompt gets its own', async () => {
     const c = await setup('s1'); await feed(c, 'Add a CSV export to the reports page.');

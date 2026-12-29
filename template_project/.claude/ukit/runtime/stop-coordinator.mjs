@@ -3371,7 +3371,8 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
       const lastUser = (scope.ownPrompts.length ? scope.ownPrompts : prompts).slice(-1)[0];
       // A bare "continue" resumes the prompt before it: its requirements are the ones in scope, while the one-refusal count
       // (askedStamp) belongs to the go-on prompt itself.
-      const resumed = [...(scope.ownPrompts.length ? scope.ownPrompts : prompts)].reverse().find((p) => !cm.isBareContinuation(p.text)) || lastUser;
+      // With nothing before it to resume (a new session told "continue"), the go-on prompt adopts all earlier work: no current-prompt limit.
+      const resumed = [...(scope.ownPrompts.length ? scope.ownPrompts : prompts)].reverse().find((p) => !cm.isBareContinuation(p.text)) || null;
       askedNow = resumed?.promptId ?? null; askedStamp = lastUser?.promptId ?? null;
       const asked = resumed?.text || lastUser?.text;
       if (asked) {
@@ -3488,10 +3489,13 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     try { store.writeJsonAtomicFile(gateFile, { blocks: (st.blocks || 0) + 1, sig, same, ts: now, ...(askedStamp ? { promptId: askedStamp } : {}) }); } catch { /* counter is best-effort */ }
     await missionGateEmit(projectRoot, 'MISSION_CONTINUED', { missionId: mid, ready: ready.length, unverified: unverified.length, drift: drift.length });
     const named = items.slice(0, 3).join('; ');
+    // Earlier prompts' open items are not what is asked for again, but they are named so they are never silently dropped.
+    const earlier = missingAll.filter((id) => olderReq(id)).slice(0, 3).map((id) => `${id} ${String(g.state.reqs[id]?.text || '').slice(0, 70)}`);
+    const earlierNote = earlier.length ? ` Earlier prompts still open and unverified: ${earlier.join('; ')}.` : '';
     return {
       ...merged,
       decision: 'block',
-      reason: `UKit mission continuity: ${missing.length} requirement(s) (${missing.slice(0, 3).join(', ')}) lack verified acceptance evidence. Next: ${named}${items.length > 3 ? ` (+${items.length - 3} more)` : ''}. Continue the mission, or state BLOCKED with the reason; todo-completed or planned work is not verification.${await closingMessage()}${lang}`,
+      reason: `UKit mission continuity: ${missing.length} requirement(s) (${missing.slice(0, 3).join(', ')}) lack verified acceptance evidence. Next: ${named}${items.length > 3 ? ` (+${items.length - 3} more)` : ''}.${earlierNote} Continue the mission, or state BLOCKED with the reason; todo-completed or planned work is not verification.${await closingMessage()}${lang}`,
       policyOwner: 'mission-gate',
       policies: [...(merged.policies || []), 'mission-gate'],
     };
