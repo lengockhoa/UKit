@@ -452,7 +452,7 @@ function leavesOpen(text) {
   const inner = '[^()[\\]{}\'"\x60\\\\#\\n]*';
   const pair = new RegExp(String.raw`(?<!\\)(?:\$?\((?![^()]*\bcase\b)${inner}\)|\$?\{#?${inner}\}|\$?\[${inner}\]|\x60${inner}\x60)`, 'g');
   let prev;
-  let s = text;
+  let s = text.replace(/\\\n/g, ''); // the shell joins a line that ends in a backslash with the next one
   for (let n = 0; n < 8 && s !== prev; n += 1) {
     prev = s;
     s = s.replace(pair, 'x');

@@ -42,6 +42,9 @@ it.each([
   'a[\n # ]=1 & echo "\nnode a.js" > f; echo "done"',
   'a[b[0] + 1 # ]=1 & echo "\nnode a.js" > f; echo "done"',
   'x[a[0]\t#]=1 & echo "\nnode a.js" > f; echo "done"',
+  'a\\\n[ # ]=1 & echo "\nnode a.js" > f; echo "done"',
+  'x=$\\\n[ 1 # ] | cat; echo "\nnode a.js" > f; echo "done"',
+  '$\\\n{ # } & echo "\nnode a.js" > f; echo "done"',
   'a[${b[0]} # ]+=1 & echo "\nnode a.js" > f; echo "done"',
   // both kinds in one command
   '# it\'s\nv=${l%% #*}; echo "\nnode a.js" > f; echo "done"',
