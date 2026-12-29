@@ -1452,8 +1452,10 @@ export async function getFileOutline({ rootDir = process.cwd(), filePath, limit 
     return Object.freeze([]);
   }
 
+  // The index stores root-relative paths; callers also pass ./x and absolute ones.
+  const wanted = normalizeRelative(absoluteRoot, path.resolve(absoluteRoot, filePath));
   const rows = safeItems(safeSymbolsArtifact)
-    .filter((item) => item?.filePath === filePath && item?.line !== null && item?.line !== undefined)
+    .filter((item) => item?.filePath === wanted && item?.line !== null && item?.line !== undefined)
     .filter((item) => item?.type !== 'callable' || isFunctionLikeSignature(item?.signature))
     .sort((a, b) => a.line - b.line);
 
