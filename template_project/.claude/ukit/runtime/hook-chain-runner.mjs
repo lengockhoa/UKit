@@ -251,13 +251,31 @@ function readPromptInjectionCap(projectRoot) {
   } catch { return DEFAULT_MAX_PROMPT_INJECTION_CHARS; }
 }
 
-function capPromptOutput(out, payloadText, firstScriptArg) {
+function promptProjectRoot(payload, firstScriptArg) {
+  const first = firstScriptArg ? parseScriptArg(firstScriptArg).scriptPath : '';
+  return first ? path.resolve(path.dirname(first), '../..') : (payload.cwd || process.cwd());
+}
+
+// Text given once per context epoch (epoch-once.mjs) is marked by the steps as they write it; when the cap below then
+// cuts the prompt context, that text did not reach the model whole, so the marks of this run are taken back.
+async function snapshotPromptMarks(payloadText, firstScriptArg) {
+  try {
+    if (!payloadText?.includes('UserPromptSubmit')) return null;
+    const payload = JSON.parse(payloadText);
+    if (payload?.hook_event_name !== 'UserPromptSubmit') return null;
+    const epoch = await import(new URL('./epoch-once.mjs', import.meta.url).href);
+    const snapshot = epoch.snapshotGiven(promptProjectRoot(payload, firstScriptArg), payload.session_id ?? payload.sessionId);
+    return snapshot ? { epoch, snapshot } : null;
+  } catch { return null; }
+}
+
+function capPromptOutput(out, payloadText, firstScriptArg, marks = null) {
   try {
     const payload = JSON.parse(payloadText || '{}');
     if (payload?.hook_event_name !== 'UserPromptSubmit') return out;
-    const first = firstScriptArg ? parseScriptArg(firstScriptArg).scriptPath : '';
-    const projectRoot = first ? path.resolve(path.dirname(first), '../..') : (payload.cwd || process.cwd());
-    return capPromptInjection(out, readPromptInjectionCap(projectRoot));
+    const capped = capPromptInjection(out, readPromptInjectionCap(promptProjectRoot(payload, firstScriptArg)));
+    if (capped !== out && marks) marks.epoch.restoreGiven(marks.snapshot);
+    return capped;
   } catch { return out; }
 }
 
@@ -957,6 +975,7 @@ try {
   }
   // PowerShell is judged and recorded as what it does: see shell-tools.mjs.
   if (payloadText.includes('"PowerShell"')) ({ payloadText, scriptPaths } = await asShellPayload(payloadText, scriptPaths));
+  const promptMarks = await snapshotPromptMarks(payloadText, scriptPaths[0]);
   const chain = await run(payloadText, scriptPaths, {
     chainMarker: !emitVerdict,
     // B1: only the --emit-verdict contract short-circuits on a decision; the
@@ -1180,7 +1199,7 @@ try {
           ];
           print(notices.length ? withSystemMessage(chain.results, notices.join('\n')) : out);
         } else {
-          print(capPromptOutput(out, payloadText, scriptPaths[0]));
+          print(capPromptOutput(out, payloadText, scriptPaths[0], promptMarks));
         }
         // A spawn-unavailable `last` carries only the warning already written above.
         if (last.stderr && last.failureKind !== 'spawn-unavailable') tell(last.stderr);
