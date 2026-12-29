@@ -407,6 +407,9 @@ function djangoRequestImports(root, files, imports) {
       }
     }
   }
+  // `usefixtures` in the pytest configuration gives a fixture to every test, without its name in any of them.
+  const everywhere = (f) => /(^|\/)(\.?pytest\.(ini|toml)|tox\.ini|setup\.cfg|pyproject\.toml)$/.test(f) && /^[ \t]*usefixtures\b/m.test(text(f));
+  if (fixtures.size && [...new Set([...known, ...top])].some(everywhere)) return imports;
   if (fixtures.size) {
     const asks = new RegExp(`(?<![\\w])(?:${[...fixtures].join('|')})(?![\\w])`);
     for (const f of py) if (isTestPath(f) && path.posix.basename(f) !== 'conftest.py' && asks.test(text(f))) seen.add(f);

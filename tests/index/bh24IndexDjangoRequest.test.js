@@ -53,6 +53,11 @@ describe('what Django loads only for a request', () => {
     expect(load({ 'shop/signals.py': signals })).toEqual(IMPORTS);
   });
 
+  it('keeps them for every test when the pytest configuration hands a requesting fixture to all of them', () => {
+    const extra = { 'pytest.ini': `${PROJECT['pytest.ini']}usefixtures = api\n`, 'tests/conftest.py': conftest('@pytest.fixture') };
+    expect(load(extra)).toEqual(IMPORTS);
+  });
+
   it('still moves them when the app list is a sum of written lists', () => {
     const settings = PROJECT['proj/settings.py'].replace('INSTALLED_APPS = ["shop"]', 'LOCAL_APPS = [\n  "shop",  # ours\n]\nINSTALLED_APPS = LOCAL_APPS');
     expect(load({ 'proj/settings.py': settings }).filter((e) => e.from === 'proj/settings.py')).toEqual([]);
