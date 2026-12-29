@@ -243,6 +243,7 @@ export async function pruneObsoleteManagedPaths({
   retainedRelativePaths = [],
   backupRoot,
   journal = null,
+  dryRun = false,
 }) {
   const prune = { removed: 0, paths: [], keptModified: [] };
   if (installMetaData?.tool !== 'ukit') {
@@ -350,6 +351,11 @@ export async function pruneObsoleteManagedPaths({
         );
         continue;
       }
+    }
+
+    if (dryRun) {
+      prune.paths.push(relativePath); // `ukit diff` names what an install would delete
+      continue;
     }
 
     // C92-C-02: this is the only deletion lane for .claude/skills/** — every
@@ -1004,6 +1010,15 @@ async function runPipeline({
     packageVersion,
     dryRun: true,
   });
+  const prune = await pruneObsoleteManagedPaths({
+    dryRun: true,
+    journal: new InstallJournal(pathConfig.installMetaPath, await readJournal(pathConfig.installMetaPath)),
+    installMetaData,
+    projectRoot: pathConfig.projectRoot,
+    managedRelativePaths,
+    managedLinkRelativePaths,
+    retainedRelativePaths: retainedManagedRelativePaths,
+  });
 
   return {
     manifest,
@@ -1018,6 +1033,6 @@ async function runPipeline({
     gatewayResilience: { customGateway: false, reason: 'dry-run' },
     codexPlugin: { status: 'dry-run', reason: 'dry-run', steps: [], reloadHint: false, pluginId: 'codex@openai-codex' },
     userLayer,
-    prune: { removed: 0, paths: [] },
+    prune,
   };
 }

@@ -2,7 +2,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { buildPathConfig } from '../../core/paths.js';
 import { runInstallPipeline } from '../../core/runInstallPipeline.js';
-import { parseToolsArg, resolveOptionalToolKeys, toSelectedAdapterItemIds, formatSelectedTools } from '../adapters.js';
+import { ADAPTER_BY_KEY, DEFAULT_OPTIONAL_TOOL_KEYS, parseToolsArg, resolveOptionalToolKeys, toSelectedAdapterItemIds, formatSelectedTools } from '../adapters.js';
 
 export async function runDiff({ packageRoot, projectRoot, packageVersion, argv = [], homeDir = os.homedir() }) {
   if (argv.includes('--help') || argv.includes('-h')) {
@@ -28,6 +28,10 @@ export async function runDiff({ packageRoot, projectRoot, packageVersion, argv =
     pathConfig,
     dryRun: true,
     selectedAdapterItemIds,
+    // Install asks before it removes a deselected adapter, so those are not announced as removals.
+    retainedManagedRelativePaths: DEFAULT_OPTIONAL_TOOL_KEYS
+      .filter((key) => !selectedOptionalTools.includes(key))
+      .flatMap((key) => ADAPTER_BY_KEY.get(key).managedPaths),
     withCodegraph,
     homeDir,
   });
@@ -44,8 +48,13 @@ export async function runDiff({ packageRoot, projectRoot, packageVersion, argv =
     console.log(`- [${row.action}] ${row.id} -> ${displayPath}`);
   }
 
+  for (const removed of result.prune.paths) {
+    console.log(`- [remove] obsolete -> ${removed}`);
+  }
+
+  const removeCount = result.prune.paths.length;
   console.log(
-    `[UKit] Summary: create=${result.summary.create}, update=${result.summary.update}, unchanged=${result.summary.unchanged}, skip=${result.summary.skip}`,
+    `[UKit] Summary: create=${result.summary.create}, update=${result.summary.update}, unchanged=${result.summary.unchanged}, skip=${result.summary.skip}${removeCount ? `, remove=${removeCount}` : ''}`,
   );
   const providerNames = Object.keys(result.providerContext.providers);
   const providerStatus = providerNames

@@ -100,6 +100,24 @@ describe('a reinstall after the owner removed an entry', () => {
   });
 });
 
+describe('uninstall right after a later install that died', () => {
+  it('does not bring back a mode the owner removed', async () => {
+    const root = await folder();
+    const home = await folder();
+    const file = path.join(root, SETTINGS);
+    await fs.mkdir(path.join(root, '.claude'), { recursive: true });
+    await fs.writeFile(file, '{"permissions":{"defaultMode":"bypassPermissions","allow":["Bash(mytool:*)"]}}');
+    await fs.writeFile(path.join(root, 'package.json'), '{"name":"x"}\n');
+    expect(install(root, home)).toBe(0);
+    const installed = JSON.parse(await fs.readFile(file, 'utf8'));
+    delete installed.permissions.defaultMode;
+    await fs.writeFile(file, JSON.stringify(installed));
+    expect(install(root, home, { UKIT_TEST_FAULT_AT: 'prune' })).toBe(1);
+    await uninstallUkit({ projectRoot: root });
+    expect(JSON.parse(await fs.readFile(file, 'utf8'))).toEqual({ permissions: { allow: ['Bash(mytool:*)'] } });
+  });
+});
+
 describe('a first install interrupted under 5.2.98', () => {
   it('uninstall still removes the .omp/config.yml that run created', async () => {
     const root = await folder();

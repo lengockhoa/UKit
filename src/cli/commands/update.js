@@ -1,6 +1,7 @@
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { preflightUpdate, createUpdateSnapshot, restoreUpdateSnapshot } from '../../core/updateSafety.js';
+import { preflightUpdate, createUpdateSnapshot, pruneUpdateSnapshots, restoreUpdateSnapshot } from '../../core/updateSafety.js';
 import { updateUkit, runInstallAfterUpdate, runAdvisorRefreshAfterUpdate, readInstalledGlobalVersion, verifyInstalledPackage, isGlobalUkitLinked, isPublishedVersion, rollbackGlobalPackage, UKIT_PACKAGE_NAME } from '../../core/update.js';
 import { hasUkitInstalled } from '../../core/installedMarkers.js';
 import { recordGlobalRollback } from '../../core/installJournal.js';
@@ -9,7 +10,7 @@ const KNOWN_UPDATE_FLAGS = new Set(['--help', '-h', '--no-install']);
 
 const INSTALL_FAILURE = /^install-(failed|exited)/;
 
-export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd(), safety = { preflightUpdate, createUpdateSnapshot, restoreUpdateSnapshot, refreshAdvisor: runAdvisorRefreshAfterUpdate, verifyInstalledPackage, isGlobalUkitLinked, isPublishedVersion, rollbackGlobalPackage, recordGlobalRollback } }) {
+export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd(), safety = { preflightUpdate, createUpdateSnapshot, pruneUpdateSnapshots, restoreUpdateSnapshot, refreshAdvisor: runAdvisorRefreshAfterUpdate, verifyInstalledPackage, isGlobalUkitLinked, isPublishedVersion, rollbackGlobalPackage, recordGlobalRollback } }) {
   if (argv.includes('--help') || argv.includes('-h')) {
     console.log('Usage: ukit update [--no-install]');
     console.log('');
@@ -49,7 +50,7 @@ export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd()
       return;
     }
     try {
-      snapshot = await safety.createUpdateSnapshot({ projectRoot: cwd, previousGlobalVersion: packageVersion });
+      snapshot = await safety.createUpdateSnapshot({ projectRoot: cwd, previousGlobalVersion: packageVersion, prune: false });
       console.log(`[UKit] Project snapshot saved: ${path.relative(cwd, snapshot.dir) || snapshot.dir}`);
     } catch (error) {
       console.log(`[UKit] Update NOT started — could not snapshot the project (${error.message}). Nothing was changed.`);
@@ -58,11 +59,18 @@ export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd()
     }
   }
 
+  // Nothing in the project changed yet, so the snapshot recovers nothing: kept, a few retries would push out
+  // the one a failed restore still needs.
+  const dropSnapshot = async () => {
+    if (snapshot) await fs.rm(snapshot.dir, { recursive: true, force: true }).catch(() => {});
+  };
+
   console.log(`[UKit] Running: npm install -g ${UKIT_PACKAGE_NAME}`);
 
   try {
     updateUkit();
   } catch (error) {
+    await dropSnapshot();
     console.log(`[UKit] npm update failed: ${error.message}`);
     console.log('[UKit] The project was not touched. The global package may be partially installed — run `ukit --version` to check, then retry `ukit update`.');
     process.exitCode = 1;
@@ -83,12 +91,15 @@ export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd()
   // A mismatch stops here; an unreachable registry only warns so offline updates keep working.
   const verification = safety.verifyInstalledPackage?.();
   if (verification?.status === 'mismatch') {
+    await dropSnapshot();
     console.log('[UKit] Update ABORTED — the installed package does not match the registry metadata:');
     for (const problem of verification.problems) console.log(`  - ${problem}`);
     console.log('[UKit] The project refresh was NOT run with the new code. Check your registry/proxy, then reinstall: npm install -g ' + UKIT_PACKAGE_NAME + (installedVersion ? ` (installed: ${installedVersion})` : ''));
     process.exitCode = 1;
     return;
   }
+  // Only now does the new snapshot push out an old one: an update that stopped above took nothing with it.
+  if (snapshot) await safety.pruneUpdateSnapshots?.(cwd, snapshot.dir);
   if (verification?.status === 'unverifiable') {
     for (const note of verification.notes) console.log(`[UKit] Warning: ${note}`);
   }
@@ -176,6 +187,10 @@ export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd()
     }
     if (await rollbackGlobal()) return;
     // Never imply a full rollback: only project files were restored.
+    if (installedVersion === packageVersion) {
+      console.log(`[UKit] The CLI version did not change (${packageVersion}). To retry the project refresh: ukit install`);
+      return;
+    }
     console.log(`[UKit] The GLOBAL package was NOT rolled back — it is still ${installedVersion ?? 'the new version'}, while this project is on the previous files.`);
     console.log(`[UKit] To return to the old CLI as well: npm install -g ${UKIT_PACKAGE_NAME}@${packageVersion}`);
     console.log('[UKit] To retry the migration with the new CLI: ukit install');
