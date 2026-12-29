@@ -28,7 +28,7 @@ const CMDLETS = table({
   kill: 'stop-process spps kill',
 });
 // Cmdlets that destroy a machine or a disk: no path to look at.
-const MACHINE = new Set(words('format-volume clear-disk remove-partition initialize-disk stop-computer restart-computer'));
+const MACHINE = new Set(words('format-volume clear-disk remove-partition initialize-disk stop-computer restart-computer diskpart'));
 const SWITCHES = words('recurse force append noclobber nonewline passthru confirm whatif raw wait quiet casesensitive simplematch notmatch allmatches usebasicparsing asbytestream hidden readonly system verbose debug nonewwindow');
 const VALUES = words('path literalpath destination filepath value inputobject encoding filter include exclude pattern newname name itemtype argumentlist outfile command uri erroraction erroractionpreference errorvariable warningaction totalcount tail head first last delimiter stream workingdirectory method body headers source credential readcount context outvariable');
 const KEYWORDS = new Set(words('if elseif else foreach for while do until try catch finally switch return function filter exit throw param begin process end break continue trap'));
@@ -41,6 +41,12 @@ const straighten = (text) => String(text).replace(/[‘’‚‛]/g, "'").replac
   .replace(/(^|[\s;|({])[–—―]/g, '$1-').replace(/\r\n?/g, '\n');
 const OPEN = { '(': ')', '{': '}' };
 const newWord = () => ({ value: '', items: [''], quoted: false, bare: false, vars: false, group: null });
+
+/** True when the statement so far is an expression that can be assigned to, not a command with arguments. */
+function assigning(stage, word) {
+  const first = stage.words[0] ?? word;
+  return Boolean(first?.bare && /^[$[]/.test(first.value)) && !stage.called && !stage.words.some((w) => !w.quoted && /^-[A-Za-z]/.test(w.value));
+}
 
 /** One pass over `src` from `i` up to `closer`: a list of statements, nested `()` `{}` `$()` read the same way. */
 function lex(src, state, i = 0, closer = '') {
@@ -107,23 +113,23 @@ function lex(src, state, i = 0, closer = '') {
       const end = src.indexOf('#>', i + 2); endWord(); i = end < 0 ? src.length : end + 2;
     } else if (c === '#' && !word) {
       const end = src.indexOf('\n', i); i = end < 0 ? src.length : end;
-    } else if ((c === '$' || c === '@') && OPEN[src[i + 1]]) {
+    } else if ((c === '$' && src[i + 1] === '(') || (c === '@' && OPEN[src[i + 1]])) {
       const inner = nested(i + 2, OPEN[src[i + 1]]);
-      add(''); word.group = inner.statements; word.vars = true; i = inner.end;
+      add(''); word.group = inner.statements; word.open = c === '$' ? '(' : '@'; word.vars = true; i = inner.end;
     } else if (OPEN[c]) {
       const inner = nested(i + 1, OPEN[c]);
       // `[IO.File]::Delete('x')`: the arguments belong to the method named right before them
       if (word && /::\w+$/.test(word.value)) word.group = inner.statements;
-      else { endWord(); add(''); word.group = inner.statements; endWord(); }
+      else { endWord(); add(''); word.group = inner.statements; word.open = c; endWord(); }
       i = inner.end;
     } else if (c === ')' || c === '}') {
       state.unsure = true; i += 1;
     } else if (c === '$' && variable(i)) {
       const v = variable(i);
-      // `$x = …` at the start of a statement: what runs is the right-hand side
-      const assign = !word && !stage.words.length && /^\s*[+\-*/]?=(?!=)/.exec(src.slice(i + v.length, i + v.length + 40));
-      if (assign) { i += v.length + assign[0].length; continue; }
       add(`$${v.name}`); word.vars = true; i += v.length;
+    } else if (c === '=' && src[i + 1] !== '=' && assigning(stage, word)) {
+      // `$x = …`, `[int]$n = …`, `$a,$b = …`, `$h['r'] += …`: what runs is the right-hand side
+      stage = { words: [], redirects: [] }; word = null; i += 1;
     } else if (c === ' ' || c === '\t') {
       endWord(); i += 1;
     } else if (c === '\n' || c === ';') {
@@ -159,6 +165,7 @@ function lex(src, state, i = 0, closer = '') {
 
 const PLAIN = /^[A-Za-z0-9_@%+=:,./-]+$/;
 const slashed = (text) => text.replace(/\\/g, '/');
+const envGlob = (path) => path.replace(/(^|\/)\.e(?:nv?)?[*?]+$/i, '$1.env'); // `.e*` reads .env
 const looksPath = (text) => /^(?:[A-Za-z]:|\.{1,2}|~|\$\w+)?\\|^[\w.$-]+(?:\\[\w.*$ -]+)+\\?$/.test(text);
 const quote = (text, vars = false) => {
   if (vars) return `"${text.replace(/["`\\]/g, '\\$&')}"`;
@@ -173,7 +180,7 @@ const literals = (statements) => statements.flatMap((s) => s.words.flatMap((w, i
 }));
 const paths = (w) => {
   if (w.group) { const found = literals(w.group).filter(Boolean); return found.length ? found.map((v) => quote(slashed(v), v.includes('$'))) : ['"$SUB"']; }
-  return w.items.filter(Boolean).map((v) => quote(slashed(v), w.vars && v.includes('$')));
+  return w.items.filter(Boolean).map((v) => quote(envGlob(slashed(v)), w.vars && v.includes('$')));
 };
 
 function parameters(args) {
@@ -189,7 +196,7 @@ function parameters(args) {
     const alias = { ea: 'erroraction', lp: 'literalpath', fo: 'force', r: 'recurse' }[p];
     const flag = alias && SWITCHES.includes(alias) ? alias : SWITCHES.includes(p) ? p : SWITCHES.find((s) => s.startsWith(p));
     const value = alias && VALUES.includes(alias) ? alias : VALUES.includes(p) ? p : VALUES.find((s) => s.startsWith(p));
-    if (flag && !VALUES.includes(p)) { if (m[2] !== '$false') flags.add(flag); continue; }
+    if (flag && !VALUES.includes(p)) { if (flag === 'whatif' ? m[2] === undefined || /^\$true$/i.test(m[2]) : m[2] !== '$false') flags.add(flag); continue; }
     if (!value) continue;
     const next = m[2] ? { ...newWord(), value: m[2], items: m[2].split(',') } : args[i += 1];
     if (next) named.set(value, next);
@@ -237,11 +244,19 @@ function describeStage(stage, ctx) {
     if (!verb) return done([]);
     return done([verb, ...(verb === 'cat' || verb === 'tee' ? targets.slice(0, 1) : targets.length ? targets : ['"$SUB"'])]);
   }
+  // a script built from text, or a method that deletes an object nobody can name: a human decides
+  if (list.some((w, i) => !w.quoted && (/\[(?:[\w.]+\.)?scriptblock\]::/i.test(w.value) || (/\.delete$/i.test(w.value) && list[i + 1]?.open === '(')))) ctx.state.opaque = true;
+  if (called && head.group && head.open === '(') {
+    // `& ('Remo' + 've-Item') x`: the name is computed
+    ctx.state.dynamic = true;
+    return done(list.slice(1).map((w) => (w.group ? '"$SUB"' : native(w))));
+  }
   // A value, not a command: `$x.Name -like '*.env'`, `'text' > file`, `'.env' | Get-Content`
   if (!called && (head.group || head.quoted || /^(?:\$|\[|\d)/.test(head.value))) {
     ctx.input.push(...list.filter((w) => w.quoted).flatMap(paths));
     // kept even when nothing is written: the content guards read the command text for secrets
     const texts = list.filter((w) => w.quoted && !w.group).map(native);
+    if (list.slice(1).some((w) => !w.quoted && !w.group && CMDLETS.has(commandName(w.value)))) ctx.state.unsure = true; // words, and no view of them
     return redirects.length || texts.length ? done(['echo', ...texts]) : '';
   }
   if (head.group) return redirects.length ? done([':']) : '';
@@ -253,7 +268,13 @@ function describeStage(stage, ctx) {
   let name = commandName(head.value);
   const args = list.slice(1);
   const kind = NATIVE_EXT.test(head.value) ? undefined : CMDLETS.get(name);
-  if (MACHINE.has(name)) { ctx.state.danger = true; return done(list.map(native)); }
+  if (MACHINE.has(name) || (name === 'format' && args.some((a) => /^[A-Za-z]:\\?$/.test(a.value)))) { ctx.state.danger = true; return done(list.map(native)); }
+  // an alias gives a later command another name
+  if (/^(?:set-alias|new-alias|sal|nal)$/.test(name)) { ctx.state.opaque = true; return done(list.map(native)); }
+  if (name === 'findstr') {
+    const rest = args.filter((a) => !/^\/[A-Za-z]+(?::.*)?$/.test(a.value));
+    return done(['grep', ...(args.some((a) => /^\/c:/i.test(a.value)) ? ['x'] : []), ...rest.map(native)]);
+  }
 
   if (name === 'cmd') {
     const at = args.findIndex((a) => /^\/[ck]$/i.test(a.value));
@@ -265,6 +286,7 @@ function describeStage(stage, ctx) {
       if (p === '-ec' || (p.length > 1 && '-encodedcommand'.startsWith(p))) { ctx.state.opaque = true; return done(list.map(native)); }
       if (p.length > 1 && '-command'.startsWith(p)) {
         const rest = args.slice(i + 1);
+        if (ctx.depth >= 3) { ctx.state.opaque = true; return done(list.map(native)); }
         return done([rest[0]?.group ? '' : describe(rest.map((a) => a.value).join(' '), ctx.state, ctx.depth + 1)]);
       }
     }
@@ -334,7 +356,7 @@ function describeStage(stage, ctx) {
       ctx.state.download = true;
       const out = get('outfile', 'destination');
       if (out) return done(['curl', ...positional.map(native), ...paths(out).map((p) => `> ${p}`)]);
-      return done(['curl', ...args.map(native)]);
+      return done(['curl', ...args.map((w) => (/^-infile$/i.test(w.value) ? '-T' : native(w)))]);
     }
     case 'eval': {
       const text = get('command') ?? positional[0];
