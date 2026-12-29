@@ -246,6 +246,13 @@
       "adds": "patchHeadersAllowed(patch, sens)",
       "contract": "the review packet uses the same patch checks as the advisor; the review protocol is untouched",
       "test": "tests/hooks/bh24UveSolDiffSecrets.test.js"
+    },
+    {
+      "commit": "9057ef6810b633c08b821d3c586a3d29fbf7daa4",
+      "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+      "adds": "PLAIN_PATCH, sensitivePath }",
+      "contract": "the order of one import line only; nothing the review does changes",
+      "test": "tests/trace/b48/l5-consolidation.test.js"
     }
   ],
   "scope": {
