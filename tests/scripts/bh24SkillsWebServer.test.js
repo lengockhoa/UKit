@@ -82,11 +82,38 @@ describe('webapp-testing with_server.py', () => {
     child.stdout.destroy();
     child.stderr.destroy();
     child.kill('SIGTERM');
-    await sleep(1000);
+    await sleep(500);
+    const secondSignal = Date.now();
     child.kill('SIGINT');
 
     await exited;
+    // the second signal ends the 5 s grace period instead of being ignored
+    expect(Date.now() - secondSignal).toBeLessThan(3000);
     expect(await until(async () => !(await listening(port)))).toBe(true);
+  }, 60_000);
+
+  it.skipIf(process.platform === 'win32')('gives all servers one grace period, not one each', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bh24-server-'));
+    dirs.push(dir);
+    const python = cachedTestPythonSite().python;
+    const ports = [await freePort(), await freePort()];
+    const servers = ports.flatMap((port, i) => ['--server',
+      `echo $$ > server${i}.pid; trap '' TERM; exec "${python}" -I -m http.server ${port} >/dev/null 2>&1`, '--port', String(port)]);
+    const child = spawn(python, ['-I', '-B', path.join(SKILLS, 'webapp-testing/scripts/with_server.py'),
+      ...servers, '--', 'sh', '-c', 'echo up > command.started; exec sleep 20'],
+    { cwd: dir, stdio: 'ignore', env: { ...process.env, HOME: dir, USERPROFILE: dir } });
+    leftovers.push(child.pid);
+    const exited = new Promise((resolve) => child.on('exit', resolve));
+
+    expect(await until(() => fs.existsSync(path.join(dir, 'command.started')))).toBe(true);
+    for (let i = 0; i < ports.length; i += 1) leftovers.push(Number(fs.readFileSync(path.join(dir, `server${i}.pid`), 'utf8')));
+    const signalled = Date.now();
+    child.kill('SIGTERM');
+
+    await exited;
+    // one after another this takes 10 s or more
+    expect(Date.now() - signalled).toBeLessThan(8500);
+    for (const port of ports) expect(await until(async () => !(await listening(port)))).toBe(true);
   }, 60_000);
 
   it('refuses a port that an older server still holds', async () => {

@@ -158,17 +158,24 @@ def main():
         sys.exit(result.returncode)
 
     finally:
-        # Nothing may cut the cleanup short; each wait in it is bounded.
+        # A further signal does not cut the cleanup short, it ends the waiting.
+        def _kill_rest(_signum, _frame):
+            for process in server_processes:
+                if process.returncode is None:
+                    _kill_group(process)
+
         for name in ('SIGINT', 'SIGTERM', 'SIGHUP'):
             if hasattr(signal, name):
-                signal.signal(getattr(signal, name), signal.SIG_IGN)
+                signal.signal(getattr(signal, name), _kill_rest)
 
         # Clean up all servers
         _say(f"\nStopping {len(server_processes)} server(s)...")
+        for process in server_processes:
+            _terminate_group(process)
+        deadline = time.monotonic() + 5  # one grace period for all of them
         for i, process in enumerate(server_processes):
             try:
-                _terminate_group(process)
-                process.wait(timeout=5)
+                process.wait(timeout=max(0, deadline - time.monotonic()))
             except subprocess.TimeoutExpired:
                 _kill_group(process)
                 process.wait()
