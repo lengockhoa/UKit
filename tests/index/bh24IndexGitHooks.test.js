@@ -144,7 +144,8 @@ describe('index refresh git hooks next to the owner\'s own hook', () => {
     delete env.UKIT_HOOK_DEADLINE_MS;
     spawnSync(hook, [], { cwd: root, env });
     await vi.waitFor(() => fs.access(path.join(root, 'ran')), { timeout: 15_000, interval: 50 });
-    await new Promise((resolve) => setTimeout(resolve, 300)); // a second start would have come right behind it
+    // Every refresh this hook started has ended, a second one included.
+    await vi.waitFor(() => expect(spawnSync('pgrep', ['-f', `${path.basename(root)}/.*refresh-index`]).status).toBe(1), { timeout: 15_000, interval: 50 });
 
     expect(await fs.readFile(path.join(root, 'ran'), 'utf8')).toBe('x');
   });
