@@ -104,3 +104,33 @@ describe('kill only a shell proven inside a never-ending loop', () => {
     expect(kills(command, 'darwin')).toEqual([false]);
   });
 });
+
+describe('anything but the loop and the agent wrapper means report', () => {
+  const loop = 'while pgrep -f "vitest" >/dev/null; do sleep 5; done';
+  const snap = 'source /h/.claude/shell-snapshots/snapshot-zsh-1-ab.sh 2>/dev/null || true';
+
+  it('kills through the wrapper the agent really uses', () => {
+    const real = `/bin/zsh -c ${snap} && export A_ID='1'\\012export B_DIR='/x y'\\012: && \\builtin setopt NO_EXTENDED_GLOB NO_EQUALS 2>/dev/null || true`
+      + ` && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && eval '${loop}' < /dev/null && pwd -P >| /tmp/claude-1-cwd`;
+    expect(kills(real, 'linux')).toEqual([true]);
+    expect(kills(`bash -c ${loop}; echo ok`, 'linux')).toEqual([true]);
+  });
+
+  it.each([
+    `bash -c ${loop}\\012sleep 5\\012npm run build`,
+    `bash -c echo a\\012sleep 5; ${loop}`,
+    `bash -c . h.sh; pause; npm run build; ${loop}`,
+    `bash -c ${loop}; . h.sh; pause`,
+    `bash -c ${loop} & npm run build; kill $!`,
+    `zsh -c ${snap} && pause && eval '${loop}'`,
+    `zsh -c ${snap} && eval '${loop}' && npm run build`,
+  ])('%s', (command) => {
+    expect(kills(command, 'linux')).toEqual([false]);
+    expect(kills(command, 'darwin')).toEqual([false]);
+  });
+
+  it('sees a timeout above the direct parent', () => {
+    const rows = [row(50, 'timeout 2h npm run wait'), row(51, 'npm run wait', 50), row(52, `sh -c ${loop}`, 51)];
+    expect(classify(rows).map((s) => s.deterministic)).toEqual([false]);
+  });
+});

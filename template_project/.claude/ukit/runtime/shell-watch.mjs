@@ -96,16 +96,23 @@ const LOOP_RE = /\b(?:while|until)\b|\btail\s+-[A-Za-z]*f|\bsleep\s+\d/;
 const SELF_MATCH_RE = /\bpgrep\b[^;&|\n]*?\s(?:-\w*f\w*|--full)\b/;
 const RUNNER_RE = /\b(?:vitest|jest|mocha)\b/;
 
-// The one shape that provably has no other way out: a single pgrep with plain options (nothing that narrows the
-// search) as the whole condition of a while/until whose body is one sleep. A counter, `&&`, `break` or `-P` means doubt.
+// The one shape that provably has no other way out: the whole script is a single pgrep with plain options (nothing
+// that narrows the search) as the condition of a while/until whose body is one sleep. Only the agent's own wrapper may
+// run before it and only an `echo` after it: anything else (another command, a sourced helper, a newline that ps prints
+// as `\012`) could put the shell past the loop or hide a second sleep, so it is reported instead.
 const PGREP_CALL_RE = /\bpgrep[ \t]+((?:(?:-[afilq]+|--full|--)[ \t]+)*)("[^"]*"|'[^']*'|[^\s;|&()<>"']+)(?:[ \t]*(?:(?:[12]|&)?>[ \t]*\/dev\/null|[12]?>&[12]))*/;
-const WAIT_LOOP_RE = /\b(?:while[ \t]+@|until[ \t]+![ \t]*@|while[ \t]+\[\[?[ \t]+-n[ \t]+"?\$\(@\)"?[ \t]+\]\]?|until[ \t]+\[\[?[ \t]+-z[ \t]+"?\$\(@\)"?[ \t]+\]\]?)[ \t]*[;\n]\s*do\s+sleep[ \t]+([\d.]+[smhd]?)[ \t]*[;\n]\s*done\b/;
-/** { re, sleep, seesAncestors } when `cmd` holds such a loop and its pgrep matches `cmd` itself, else null. */
+const LOOP_SRC = String.raw`(?:while[ \t]+@|until[ \t]+![ \t]*@|while[ \t]+\[\[?[ \t]+-n[ \t]+"?\$\(@\)"?[ \t]+\]\]?|until[ \t]+\[\[?[ \t]+-z[ \t]+"?\$\(@\)"?[ \t]+\]\]?)[ \t]*;[ \t]*do[ \t]+sleep[ \t]+([\d.]+[smhd]?)[ \t]*;[ \t]*done(?:[ \t]*;[ \t]*echo(?:[ \t]+[\w.-]+)*)?[ \t]*;?`;
+// Claude Code's wrapper: source the snapshot, set up variables and options, then `eval '<script>'`
+const SETUP_SRC = String.raw`(?:2>\/dev\/null|true|:|export [A-Za-z_]\w*=(?:'[^']*'|[^\s;&|'"$()\\]*)|(?:\\builtin )?(?:setopt|shopt -u)(?: \w+)+|\{ (?:\\builtin (?:unalias|unset -f) -- '\w+'; )+\} >\/dev\/null 2>&1)`;
+const SEP_SRC = String.raw`(?:[ \t]|&&|\|\||;|\\012)+`;
+const WRAPPER_SRC = String.raw`source [^\s;&|]*\.claude\/shell-snapshots\/snapshot-[\w-]+\.sh(?:${SEP_SRC}${SETUP_SRC})*${SEP_SRC}eval '`;
+const WRAPPER_END_SRC = String.raw`'(?: \\?< \/dev\/null)?(?: && pwd -P >\| \S+)?`;
+const SHELL_SRC = String.raw`^(?:\S*\/)?(?:ba|z|da)?sh[ \t]+(?:-l[ \t]+)?-l?c(?:[ \t]+-l)?[ \t]+`;
+const WAIT_SCRIPT_RE = new RegExp(`${SHELL_SRC}(?:${LOOP_SRC}|${WRAPPER_SRC}${LOOP_SRC}${WRAPPER_END_SRC})$`);
+/** { re, sleep, seesAncestors } when `cmd` runs nothing but such a loop and its pgrep matches `cmd` itself, else null. */
 function waitLoop(cmd) {
-  // a second sleep or pgrep in the script would make a running child no proof of where the shell is
-  if (cmd.match(/\bsleep\b/g)?.length !== 1 || cmd.match(/\bpgrep\b/g)?.length !== 1) return null;
   const call = PGREP_CALL_RE.exec(cmd);
-  const loop = call && WAIT_LOOP_RE.exec(`${cmd.slice(0, call.index)}@${cmd.slice(call.index + call[0].length)}`);
+  const loop = call && WAIT_SCRIPT_RE.exec(`${cmd.slice(0, call.index)}@${cmd.slice(call.index + call[0].length)}`);
   if (!loop) return null;
   const [, flags, raw] = call;
   const pattern = raw.replace(/^(["'])(.*)\1$/, '$2');
@@ -113,7 +120,7 @@ function waitLoop(cmd) {
   if (!/-\w*f|--full/.test(flags) || !pattern || /[$`]|\\[A-Za-z0-9<>']|\[[:.=][a-z]/.test(pattern)) return null;
   try {
     const re = new RegExp(pattern, /-\w*i/.test(flags) ? 'i' : '');
-    return re.test(cmd) ? { re, sleep: loop[1], seesAncestors: /-\w*a/.test(flags) } : null;
+    return re.test(cmd) ? { re, sleep: loop[1] ?? loop[2], seesAncestors: /-\w*a/.test(flags) } : null;
   } catch { return null; }
 }
 
@@ -185,9 +192,14 @@ export function classifyShells(rows, { staleMinutes, uid = null, selfPid = proce
   const killable = (row) => !excluded(row, selfSet, uid) && !ownedByOtherLiveHost(row, byPid, selfSet); // another live session's shell: skip, never kill
   const children = new Map();
   for (const r of rows) children.set(r.ppid, [...(children.get(r.ppid) ?? []), r.command]);
+  const timeLimited = (row) => { // `timeout` anywhere above the shell is another way out
+    for (let p = byPid.get(row.ppid), n = 0; p && n < 64; p = byPid.get(p.ppid), n += 1) {
+      if (/^(?:\S*\/)?g?timeout\s/.test(p.command)) return true;
+    }
+    return false;
+  };
   // another user's or session's loop is never killed, but it can be the other half of a deadlock
-  const loops = rows.filter((r) => !selfSet.has(r.pid) && isShellCommand(r.command)
-      && !/^(?:\S*\/)?g?timeout\s/.test(byPid.get(r.ppid)?.command ?? '')) // a time limit is another way out
+  const loops = rows.filter((r) => !selfSet.has(r.pid) && isShellCommand(r.command) && !timeLimited(r))
     .map((row) => ({ row, ...waitLoop(row.command) }))
     .filter((l) => l.re && inLoopNow(children.get(l.row.pid) ?? [], l.sleep));
   const waits = new Set(loops.map((l) => l.row.pid));
