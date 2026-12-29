@@ -159,12 +159,13 @@ function lastOwnerPromptIsCodexCommand(transcriptPath) {
     for (let i = lines.length - 1; i >= 0; i--) {
       if (!lines[i].trim()) continue;
       let e; try { e = JSON.parse(lines[i]); } catch { continue; }
-      if (e?.type !== 'user' || e.isSidechain) continue;
+      // Not the owner: the expanded body of the typed command itself (isMeta), a compaction summary, a job notice.
+      if (e?.type !== 'user' || e.isSidechain || e.isMeta || e.isCompactSummary) continue;
       const c = e.message?.content;
       let text = null;
       if (typeof c === 'string') text = c;
       else if (Array.isArray(c)) { const b = c.find((x) => x?.type === 'text' && typeof x.text === 'string'); text = b ? b.text : null; }
-      if (text === null) continue; // tool_result entries
+      if (text === null || /^<(task-notification|local-command-(stdout|stderr|caveat)|system-reminder)/.test(text.trim())) continue; // tool_result entries, host notices
       return text.includes('<command-name>/codex:') || /^\s*\/codex:/.test(text);
     }
   } catch { /* none */ }
