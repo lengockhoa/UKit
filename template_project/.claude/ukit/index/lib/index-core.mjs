@@ -4632,6 +4632,10 @@ async function readArtifactIfExists(rootDir, artifactName) {
   }
 }
 
+function tokenize(query) {
+  return tokenizeFoldedText(foldTextForSearch(addCamelBoundaries(query)));
+}
+
 // ── Ranking constants (kept identical in src/index/queryIndex.js) ──
 const PATH_EXACT_SCORE = 60;
 const PATH_SUFFIX_SCORE = 48;
