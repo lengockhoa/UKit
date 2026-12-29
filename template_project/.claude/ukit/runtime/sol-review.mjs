@@ -1293,6 +1293,8 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
     const tmo = setTimeout(() => { if (!exited) { timedOut = true; kill(); } }, cfg.timeoutMs);
     await done;
     clearInterval(poll); clearTimeout(tmo);
+    // `cancel` signals the reviewer itself, so its exit can arrive before the poll sees the cancelled task.
+    if (readSolState(projectRoot, sessionId)?.tasks?.[taskId]?.cancelled) cancelled = true;
 
     if (cancelled) { setJob({ status: 'cancelled', reason: 'cancelled' }); return { status: 'cancelled' }; }
     if (timedOut) return failRound({ status: 'failed', reason: 'timeout' });
@@ -1407,13 +1409,15 @@ function parseArgs(argv) {
 // harness is named its id is used; when it is not and the exported ids disagree, no id is trusted.
 // Limit: an id inherited from a parent engine's env (omp started inside a Claude Code shell, no UKIT_HARNESS and no
 // own id exported) cannot be told apart from the env alone — name the harness (UKIT_HARNESS) in nested launches.
+// A Codex thread is visible: unnamed, it is never attributed to the inherited Claude/omp id (mission hostSessionOf).
+const codexThread = (env) => Boolean(env.CODEX_THREAD_ID || env.CODEX_SANDBOX);
 export function hostIdentity(env) {
   const claude = env.CLAUDE_CODE_SESSION_ID || env.CLAUDE_SESSION_ID || null;
   const byHarness = { claude, omp: env.OMP_SESSION_ID || env.PI_SESSION_ID || null, codex: env.CODEX_SESSION_ID || null };
   let h = String(env.UKIT_HARNESS || '').toLowerCase();
   if (h === 'claude-code') h = 'claude';
   if (h in byHarness) return byHarness[h] ? { id: byHarness[h], engine: h } : null;
-  const found = Object.entries(byHarness).filter(([, v]) => v);
+  const found = Object.entries(byHarness).filter(([k, v]) => v && (k === 'codex' || !codexThread(env)));
   return found.length === 1 ? { id: found[0][1], engine: found[0][0] } : null;
 }
 function hostSessionId(env) { return hostIdentity(env)?.id || null; }
@@ -1505,7 +1509,7 @@ export function adapterCapabilities(env = process.env) {
   // Two or more host session ids with no UKIT_HARNESS is ambiguous: never fall back to an inherited CLAUDECODE.
   const ids = [env.CLAUDE_CODE_SESSION_ID || env.CLAUDE_SESSION_ID, env.OMP_SESSION_ID || env.PI_SESSION_ID, env.CODEX_SESSION_ID].filter(Boolean).length;
   const ambiguous = !engine && !env.UKIT_HARNESS && ids > 1;
-  if (!engine && !ambiguous) { const h = String(env.UKIT_HARNESS || '').toLowerCase(); engine = h === 'claude-code' ? 'claude' : ['omp', 'codex'].includes(h) ? h : env.CLAUDECODE === '1' ? 'claude' : null; }
+  if (!engine && !ambiguous) { const h = String(env.UKIT_HARNESS || '').toLowerCase(); engine = h === 'claude-code' ? 'claude' : ['omp', 'codex'].includes(h) ? h : codexThread(env) ? 'codex' : env.CLAUDECODE === '1' ? 'claude' : null; }
   const claude = engine === 'claude';
   // An unidentified host is never assumed to be Claude Code: plan/final review is reported as undetermined, not supported.
   const no = engine ? 'needs the Claude Code hook gate (UserPromptExpansion/router task binding) which this host does not provide'
