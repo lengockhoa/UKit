@@ -53,7 +53,9 @@
   "tests/hooks/bh24X6ReinjectRoom.test.js",
   "tests/hooks/bh24X6RestorePending.test.js",
   "tests/hooks/bh24X6SessionStartSize.test.js",
-  "tests/mission/bh24X6FinalOnce.test.js"
+  "tests/mission/bh24X6FinalOnce.test.js",
+  "tests/core/solReviewBareAlias.test.js",
+  "tests/mission/w94SolIntakeJourney.test.js"
  ],
  "platform": "darwin-arm64",
  "node": "v22.22.1",
