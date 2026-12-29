@@ -1248,7 +1248,7 @@ async function taskClaimGate() {
   // on a reused id is then reconciled (takeover) instead of denying this cycle's dispatch,
   // while a live same-cycle worker stays protected. No/blank Cycle → legacy cycle-blind deny.
   const runCycle = mod.normalizeClaimCycle
-    ? mod.normalizeClaimCycle(((await readTextSafe(path.join(projectRoot, 'docs/AI_HANDOFF/RUN.md')) || '').match(/^Cycle:\s*(.+)$/m) || [])[1] || '')
+    ? mod.normalizeClaimCycle(((await readTextSafe(path.join(projectRoot, 'docs/AI_HANDOFF/RUN.md')) || '').match(/^Cycle:[^\S\r\n]*(.*)$/m) || [])[1] || '')
     : null;
   const rowFor = (id) => indexText.split('\n').find((line) => new RegExp(`^\\|\\s*${id}\\s*\\|`, 'i').test(line));
   const targets = mod.delegatedClaimTargets(input, { isKnownTask: (id) => Boolean(rowFor(id)) });

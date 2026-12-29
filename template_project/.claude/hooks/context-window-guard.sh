@@ -449,11 +449,11 @@ if (tier === 'yellow') {
 async function readRunCursor() {
   try {
     const text = await fs.promises.readFile(path.join(projectRoot, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
-    const runPhase = (text.match(/^Phase:\s*(.+)$/m)?.[1] || '').trim();
+    const runPhase = (text.match(/^Phase:[^\S\r\n]*(.*)$/m)?.[1] || '').trim();
     if (!runPhase || /^(done|blocked)\b/i.test(runPhase)) return null;
     return {
       phase: runPhase,
-      cursor: (text.match(/^Cursor:\s*(.+)$/m)?.[1] || '').trim(),
+      cursor: (text.match(/^Cursor:[^\S\r\n]*(.*)$/m)?.[1] || '').trim(),
     };
   } catch {
     return null;
