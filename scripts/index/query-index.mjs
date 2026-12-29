@@ -14,6 +14,7 @@ import {
   INDEX_IO_CONCURRENCY,
   DEFAULT_INDEX_CACHE_MAX_AGE_MS,
 } from '../../src/index/buildIndex.js';
+import { splitPathList } from '../../template_project/.claude/ukit/index/lib/kit.mjs';
 import { parseIndexArgs, QUERY_FLAG_DEFINITIONS } from '../../src/cli/commands/indexArgs.js';
 
 // A reader that stops early (`| head`) closes the pipe: that ends the run, it is not a crash.
@@ -26,10 +27,8 @@ async function main() {
   const args = process.argv.slice(2);
   const { value: rootArg, args: afterRootArgs } = extractFlagValue(args, '--root');
   const { value: changedArg, args: remainingArgs } = extractFlagValue(afterRootArgs, '--changed');
-  const changedFiles = changedArg
-    ? changedArg.split(',').map((item) => item.trim()).filter(Boolean)
-    : [];
   const rootDir = rootArg ? path.resolve(rootArg) : process.cwd();
+  const changedFiles = splitPathList(changedArg, rootDir);
 
   const { tokens, flags } = parseIndexArgs(remainingArgs, QUERY_FLAG_DEFINITIONS);
   const query = tokens.join(' ').trim();

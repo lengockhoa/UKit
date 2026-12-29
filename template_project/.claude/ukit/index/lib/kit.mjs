@@ -102,6 +102,28 @@ export function readFlagValue(argv, flag) {
   const withEquals = argv.find((item) => item.startsWith(`${flag}=`));
   return withEquals ? withEquals.slice(flag.length + 1) : null;
 }
+/** `a.js,b.js` as a list. A comma may belong to a name: pieces join again when only the joined path is a file, on disk or (deleted) in the index. */
+export function splitPathList(value, rootDir = process.cwd()) {
+  const parts = String(value ?? '').split(',');
+  let indexed = null;
+  const known = (file) => {
+    if (!file) return false;
+    try { if (fs.statSync(path.resolve(rootDir, file)).isFile()) return true; } catch { /* deleted, or only a piece of a name */ }
+    if (parts.length < 2) return false;
+    indexed ??= new Set((readJson(path.join(rootDir, '.cache/index/files.json'))?.items ?? []).map((item) => item?.filePath));
+    return indexed.has(toPosix(file).replace(/^\.\//, '').normalize('NFC'));
+  };
+  const files = [];
+  for (let i = 0; i < parts.length; i += 1) {
+    let end = i + 1;
+    if (!known(parts[i].trim())) {
+      for (let j = i + 2; j <= Math.min(parts.length, i + 8); j += 1) if (known(parts.slice(i, j).join(',').trim())) { end = j; break; }
+    }
+    files.push(parts.slice(i, end).join(',').trim());
+    i = end - 1;
+  }
+  return files.filter(Boolean);
+}
 export function getRootDir(argv, read = readFlagValue) {
   const value = read(argv, '--root');
   return value ? path.resolve(value) : process.cwd();

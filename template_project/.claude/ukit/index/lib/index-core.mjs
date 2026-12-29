@@ -199,6 +199,8 @@ const DEFAULT_ALIAS_RULES = [
   { pattern: '@/*', targets: ['src/*', '*'] },
   { pattern: '~/*', targets: ['*', 'src/*'] },
 ];
+const ALIAS_IMPORTER_RE = /\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/i;
+const PACKAGE_MARKERS = ['tsconfig.json', 'jsconfig.json', 'package.json'];
 const ALIAS_CONTEXT_CACHE = new Map();
 const ROOT_ALIAS_CONFIG_FILES = ['tsconfig.json', 'jsconfig.json'];
 const GENERIC_STOPWORDS = new Set([
@@ -1712,7 +1714,7 @@ function fusionFnv1a(str) {
 function hashVectorize(text) {
   const dims = 256;
   const vec = new Array(dims).fill(0);
-  for (const token of String(text ?? '').split(/[^A-Za-z0-9_$]+/).map((t) => t.toLowerCase()).filter(Boolean)) {
+  for (const token of String(text ?? '').normalize('NFC').split(/[^\p{L}\p{M}\p{N}_$]+/u).map((t) => t.toLowerCase()).filter(Boolean)) {
     vec[fusionFnv1a(`w:${token}`) % dims] += 1;
     const padded = `#${token}#`;
     for (let i = 0; i + 3 <= padded.length; i += 1) vec[fusionFnv1a(`t:${padded.slice(i, i + 3)}`) % dims] += 0.1;
@@ -1727,6 +1729,9 @@ function cosineSimilarity(a, b) {
   for (let i = 0; i < a.length; i += 1) dot += a[i] * b[i];
   return dot;
 }
+
+// For the test that keeps both copies the same.
+export { hashVectorize as fusionHashVectorize };
 
 async function isFusionEnabled(absoluteRoot) {
   if (process.env.UKIT_INDEX_FUSION === '1') return true;
@@ -2493,6 +2498,13 @@ async function rustTestCommandFor(rootDir, file) {
   try { return await fn(rootDir, file); } catch { return null; }
 }
 
+async function testsImporting(rootDir, filePath) {
+  try {
+    const { explanations } = await resolveImpactContext({ rootDir, changedFiles: [filePath] });
+    return await filterExistingImpactPaths(path.resolve(rootDir), [...new Set(explanations.importers)].filter(isRunnableTestFile).slice(0, 5));
+  } catch { return []; }
+}
+
 export async function triageBug({ rootDir = process.cwd(), signature } = {}) {
   if (!signature || !signature.trim()) {
     throw new Error('Bug signature is required. Usage: node .claude/ukit/index/triage.mjs "<error signature>"');
@@ -2509,7 +2521,10 @@ export async function triageBug({ rootDir = process.cwd(), signature } = {}) {
   const lane = deepKeywords.some((k) => new RegExp(`\\b${k}`, 'i').test(signature))
     ? 'deep'
     : (top && top.score >= 8 ? 'fast' : 'deep');
-  const directRecommendedTestFile = prioritized.flatMap((item) => item.tests ?? []).find(isRunnableTestFile);
+  const ownTests = (item) => (item?.tests ?? []).filter(isRunnableTestFile);
+  // No test is named after the top suspect: one that imports it still says more than the test of the next suspect.
+  const importingTests = !top || ownTests(top).length > 0 ? [] : await testsImporting(rootDir, top.filePath);
+  const directRecommendedTestFile = ownTests(top)[0] ?? importingTests[0] ?? prioritized.flatMap(ownTests)[0];
   const shouldLoadRelatedArtifacts = Boolean(top) || !directRecommendedTestFile;
   const relatedArtifacts = shouldLoadRelatedArtifacts
     ? await loadRelatedTestArtifacts({ rootDir })
@@ -3487,6 +3502,8 @@ function extractIndentLanguageSymbols(filePath, content) {
   return rows;
 }
 
+const GO_TEXT_RE = /`[^`\n]*`|\/\/[^\n]*/y;
+const GO_DECLARATION_RE = /(?:func|type|var|const)\b/y;
 function extractGoSymbols(content) {
   const text = maskCLike(content, 0);
   const rows = [];
@@ -3494,18 +3511,30 @@ function extractGoSymbols(content) {
     rows.push({ name: m[1], type: 'type', index: m.index });
   }
   // `type ( A struct {…}; B interface {…} )`: the names one bracket inside the group, not the fields deeper down.
+  const specName = unicodeIdents(/([A-Za-z_]\w*)[ \t]*[^ \t\r\n;)]/y);
   for (const group of text.matchAll(/^type[ \t]*\(/gm)) {
     let depth = 1;
-    for (let at = group.index + group[0].length; at < text.length && depth > 0;) {
-      const nextLine = text.indexOf('\n', at) + 1 || text.length;
-      const line = text.slice(at, nextLine);
-      const m = depth === 1 ? unicodeIdents(/^[ \t]*([A-Za-z_]\w*)[ \t]*[^ \t\r\n]/).exec(line) : null;
-      if (m) rows.push({ name: m[1], type: 'type', index: at + line.search(/\S/) });
-      for (const c of line) {
-        if (c === '(' || c === '{' || c === '[') depth += 1;
-        else if ((c === ')' || c === '}' || c === ']') && (depth -= 1) === 0) break;
+    let start = true; // of a type spec: after `(`, a line break or `;`
+    for (let at = group.index + group[0].length; at < text.length && depth > 0; at += 1) {
+      let c = text[at];
+      if (c === '`' || c === '/') {
+        // Brackets in a struct tag or a comment are text.
+        GO_TEXT_RE.lastIndex = at;
+        if (GO_TEXT_RE.test(text)) { at = GO_TEXT_RE.lastIndex; c = text[at]; }
       }
-      at = nextLine;
+      if (c === '\n') {
+        // A declaration in the first column ends a group that was left open.
+        GO_DECLARATION_RE.lastIndex = at + 1;
+        if (GO_DECLARATION_RE.test(text)) break;
+        start = true;
+      } else if (c === ';') start = true;
+      else if (c === '(' || c === '{' || c === '[') depth += 1;
+      else if (c === ')' || c === '}' || c === ']') { depth -= 1; start = false; } else if (start && depth === 1 && !/\s/.test(c)) {
+        specName.lastIndex = at;
+        const name = specName.exec(text)?.[1];
+        if (name) { rows.push({ name, type: 'type', index: at }); at += name.length - 1; }
+        start = false;
+      }
     }
   }
   for (const m of text.matchAll(unicodeIdents(/^func[ \t]+([A-Za-z_]\w*)[ \t]*[[(]/gm))) {
@@ -3890,7 +3919,7 @@ export function extractSymbols(filePath, rawContent) {
     if (hasExport && hasClass) addMatches(/export\s+(?:(?:abstract|declare)\s+)*class\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'class');
     for (const decl of [...callables.paren, ...callables.plain]) addSymbol(decl.name, 'callable', decl.index);
     if (hasDefault && hasFunction) addMatches(/export\s+default\s+(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-function');
-    if (hasDefault && hasClass) addMatches(/export\s+default\s+class\s+(?!extends\s+[A-Za-z_$][\w$.]*[^{]*\{)([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-class');
+    if (hasDefault && hasClass) addMatches(/export\s+default\s+class\s+(?!extends\s)([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-class');
     if (hasDefault) addMatches(/export\s+default\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:;|\n|$)/g, 'default-reference');
     // A component's `name` is a property of the options object itself: a `name:` further down is data.
     if (hasDefault || hasDefine) {
@@ -6199,10 +6228,9 @@ async function loadFreshImportAliasContext(rootDir) {
       rootDir,
       pathRules: [
         ...configuredRules,
-        ...DEFAULT_ALIAS_RULES.map((rule) => buildAliasRule({
-          pattern: rule.pattern,
-          targets: rule.targets,
-          baseDir: rootDir,
+        ...DEFAULT_ALIAS_RULES.map((rule) => ({
+          ...buildAliasRule({ pattern: rule.pattern, targets: rule.targets, baseDir: rootDir }),
+          isDefault: true,
         })),
       ],
       baseUrlDirs: [...new Set(configuredBaseUrls)],
@@ -6227,6 +6255,13 @@ export async function importTargetResolver({ rootDir, imports = [], fileSet }) {
     indexedFileSet: fileSet,
     aliasContext,
   }));
+}
+
+function nearestPackageDir(filePath, indexedFileSet) {
+  for (let dir = path.posix.dirname(filePath); dir !== '.' && dir !== '/'; dir = path.posix.dirname(dir)) {
+    if (PACKAGE_MARKERS.some((name) => indexedFileSet.has(`${dir}/${name}`))) return dir;
+  }
+  return null;
 }
 
 function resolveImportSpecifier({
@@ -6254,16 +6289,22 @@ function resolveImportSpecifier({
     return resolveCandidateBase(specifier.slice(1), indexedFileSet);
   }
 
+  // tsconfig aliases and baseUrl mean nothing to `import json` in Python or "config" in Go.
+  if (!ALIAS_IMPORTER_RE.test(String(fromFilePath ?? ''))) return null;
+
   for (const rule of aliasContext?.pathRules ?? []) {
     const wildcardValue = matchAliasPattern(specifier, rule.pattern);
     if (wildcardValue === null) continue;
 
-    for (const targetPattern of rule.targets) {
-      const replacedTarget = targetPattern.replaceAll('*', wildcardValue);
-      const absoluteBase = path.resolve(rule.baseDir, replacedTarget);
-      const relativeBase = normalizeRelative(rootDir, absoluteBase);
-      const resolved = resolveCandidateBase(relativeBase, indexedFileSet);
-      if (resolved) return resolved;
+    // Without a rule in tsconfig, `@/x` in a monorepo is the nearest package's file before the root's.
+    const packageDir = rule.isDefault ? nearestPackageDir(fromFilePath, indexedFileSet) : null;
+    for (const baseDir of packageDir ? [path.resolve(rootDir, packageDir), rule.baseDir] : [rule.baseDir]) {
+      for (const targetPattern of rule.targets) {
+        const replacedTarget = targetPattern.replaceAll('*', wildcardValue);
+        const relativeBase = normalizeRelative(rootDir, path.resolve(baseDir, replacedTarget));
+        const resolved = resolveCandidateBase(relativeBase, indexedFileSet);
+        if (resolved) return resolved;
+      }
     }
   }
 

@@ -9,6 +9,7 @@ import {
   INDEX_IO_CONCURRENCY,
   DEFAULT_INDEX_CACHE_MAX_AGE_MS,
 } from '../../src/index/buildIndex.js';
+import { splitPathList } from '../../template_project/.claude/ukit/index/lib/kit.mjs';
 
 async function main() {
   const args = process.argv.slice(2);
@@ -21,9 +22,7 @@ async function main() {
   }
 
   const rootDir = rootArg ? path.resolve(rootArg) : process.cwd();
-  const hintedFiles = changedArg
-    ? changedArg.split(',').map((item) => item.trim()).filter(Boolean)
-    : [];
+  const hintedFiles = splitPathList(changedArg, rootDir);
 
   // Hints that exist but cannot be read would be silently dropped by the parse
   // worker; surface them and keep them out of the merge set. ENOENT hints are
