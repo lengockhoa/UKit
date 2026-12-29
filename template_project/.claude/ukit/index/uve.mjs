@@ -210,12 +210,17 @@ export function buildGraph(root, index) {
     memo.set(key, hit);
     return hit;
   };
+  // Python modules (not packages) an import statement resolved: a name under one is a symbol of it, never a missing file.
+  const modules = new Set(index.imports.filter((e) => e.kind === 'py-import' && !e.optional && e.to.startsWith('.') && !e.to.endsWith('/__init__.py') && e.to.endsWith('.py')).map((e) => `${e.from}\0${e.raw}`));
   for (const e of index.imports) {
     nodes.add(e.from);
     if (typeof e.to === 'string' && !e.to.startsWith('.')) add(packages, e.from, e.to);
     if (typeof e.to !== 'string' || !e.to.startsWith('.')) continue; // builtins / packages: covered by lockfile + node-version inputs
     const to = resolve(e.from, e.to);
-    if (!to) { add(unresolved, e.from, e.to); continue; }
+    if (!to) {
+      if (!(e.optional && e.kind === 'py-import' && modules.has(`${e.from}\0${e.raw.replace(/\.[^.]*$/, '')}`))) add(unresolved, e.from, e.to);
+      continue;
+    }
     nodes.add(to);
     add(fwd, e.from, to);
     add(rev, to, e.from);
