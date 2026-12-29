@@ -5,6 +5,7 @@ import path from 'node:path';
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 const posix = (p) => String(p ?? '').replace(/\\/g, '/');
 
+const UI_NAME = /(^|\/)(tailwind\.config\.[a-z]+|postcss\.config\.[a-z]+|uno\.config\.[a-z]+|[^/]*\.stories\.[a-z]+|[^/]*\.blade\.php|(design-)?tokens?\.(json|css|ts|js)|[^/]*\.tokens\.json|theme\.(ts|js|css|scss)|DESIGN\.md)$/i;
 const BACKEND_EXT = new Set(['.sql', '.prisma', '.proto', '.tf', '.sh', '.go', '.rs', '.java', '.rb', '.php', '.py']);
 const BACKEND_DIR = /(^|\/)(server|api|backend|workers?|jobs?|services?|migrations?|db|database|cron|queues?|cli|scripts|infra|handlers?)\//;
 const BACKEND_NAME = /(^|\/)(Dockerfile[^/]*|docker-compose[^/]*|worker\.[a-z]+|server\.[a-z]+|schema\.[a-z]+)$/i;
