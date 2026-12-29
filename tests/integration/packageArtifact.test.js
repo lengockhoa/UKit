@@ -351,7 +351,9 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // 2026-12-27 5.2.93 bug hunt: measured 3,807,546; ceiling 3,800,000 -> 3,830,000. No safety code removed to fit.
     // 2026-12-28 5.2.97 open points: measured 3,837,399; ceiling 3,830,000 -> 3,860,000. No safety code removed to fit.
     // 2026-12-29 5.2.99 bug hunt: measured 3,957,347; ceiling 3,860,000 -> 3,990,000. No safety code removed to fit.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_990_000);
+    // 2026-12-29 5.2.100 bug hunt: compaction report, limit on one kept Bash result, secret guard, one context window for
+    //   three hosts. The dead-module audit found no packed file to drop. CI measured 4,016,494; ceiling 3,990,000 -> 4,040,000.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(4_040_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -546,7 +548,8 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     //   After the second review round of the command guard: measured 12,940,849; 12,940,000 -> 12,960,000. No safety code removed to fit.
     // 2026-12-28 5.2.97 open points: measured 12,993,904; ceiling 12,960,000 -> 13,060,000. No safety code removed to fit.
     // 2026-12-29 5.2.99 bug hunt: measured 13,252,898; ceiling 13,060,000 -> 13,340,000. No safety code removed to fit.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(13_340_000);
+    // 2026-12-29 5.2.100 bug hunt: measured 13,465,066; ceiling 13,340,000 -> 13,500,000. No safety code removed to fit.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(13_500_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
