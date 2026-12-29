@@ -57,6 +57,12 @@ def _kill_group(process):
     process.kill()
 
 
+def _exit_on_signal(signum, _frame):
+    """Leave through `finally`, so the servers are stopped with this script."""
+    signal.signal(signum, signal.SIG_IGN)  # a repeat must not cut cleanup short
+    sys.exit(128 + signum)
+
+
 def main():
     parser = argparse.ArgumentParser(description='Run command with one or more servers')
     parser.add_argument('--server', action='append', dest='servers', required=True, help='Server command (can be repeated)')
@@ -84,6 +90,13 @@ def main():
         servers.append({'cmd': cmd, 'port': port})
 
     server_processes = []
+
+    # The servers run in their own sessions: a kill of this script (tool timeout,
+    # closed terminal) does not reach them.
+    for name in ('SIGTERM', 'SIGHUP'):
+        signum = getattr(signal, name, None)
+        if signum is not None and signal.getsignal(signum) != signal.SIG_IGN:
+            signal.signal(signum, _exit_on_signal)
 
     try:
         # Start all servers

@@ -1,0 +1,66 @@
+// Regression for webapp-testing/scripts/with_server.py (5.2.x bug hunt 24).
+import { describe, it, expect, afterAll } from 'vitest';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { cachedTestPythonSite } from '../helpers/testPythonSite.mjs';
+
+const SKILLS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../template_project/.claude/skills');
+const dirs = [];
+const leftovers = [];
+
+afterAll(() => {
+  for (const pid of leftovers) {
+    try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ }
+  }
+  for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
+});
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Polls until the check holds; false after ~20 seconds.
+async function until(check) {
+  for (let i = 0; i < 200; i += 1) {
+    if (await check()) return true;
+    await sleep(100);
+  }
+  return false;
+}
+
+const freePort = () => new Promise((resolve) => {
+  const probe = net.createServer().listen(0, () => {
+    const { port } = probe.address();
+    probe.close(() => resolve(port));
+  });
+});
+
+const listening = (port) => new Promise((resolve) => {
+  const socket = net.connect(port, 'localhost', () => { socket.destroy(); resolve(true); });
+  socket.on('error', () => resolve(false));
+});
+
+describe('webapp-testing with_server.py', () => {
+  it.skipIf(process.platform === 'win32')('stops its server when it is terminated', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bh24-server-'));
+    dirs.push(dir);
+    const python = cachedTestPythonSite().python;
+    const port = await freePort();
+    const child = spawn(python, ['-I', '-B', path.join(SKILLS, 'webapp-testing/scripts/with_server.py'),
+      '--server', `echo $$ > server.pid; exec "${python}" -I -m http.server ${port} >/dev/null 2>&1`,
+      '--port', String(port), '--', 'sh', '-c', 'echo up > command.started; exec sleep 20'],
+    { cwd: dir, stdio: 'ignore', env: { ...process.env, HOME: dir, USERPROFILE: dir } });
+    leftovers.push(child.pid);
+    const exited = new Promise((resolve) => child.on('exit', (code) => resolve(code)));
+
+    expect(await until(() => fs.existsSync(path.join(dir, 'command.started')))).toBe(true);
+    leftovers.push(Number(fs.readFileSync(path.join(dir, 'server.pid'), 'utf8')));
+    child.kill('SIGTERM');
+
+    expect(await exited).toBe(143);
+    expect(await until(async () => !(await listening(port)))).toBe(true);
+  }, 60_000);
+});
