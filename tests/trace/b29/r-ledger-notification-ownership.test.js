@@ -83,11 +83,18 @@ describe('b29 R: stored launch receipts depend on the CURRENT notification-owner
       // the WAIT was released once, so the gate now falls to the verification diagnostic — the scan still finds no notification
       expect(pendingDiagnostic.reason).toContain('no ingested completion (pending or unsupported host evidence)');
       expect(pendingDiagnostic.reason).toContain('do not launch a duplicate');
-      p.hostNotification('bgA', 0);
-      const notified = p.stop().out.find((o) => o.decision === 'block') || {};
+    } finally { p.close(); }
+    // The gate refuses once per owner prompt (that refusal was the diagnostic above), so the notified half runs on its own
+    // project: the WAIT release spends no refusal, and the first refusal after the notification names the host exit code.
+    const q = mkProject(['verification-evidence']);
+    try {
+      q.launch('bgA');
+      expect(q.stop().out.some((o) => (o.systemMessage || '').includes('background job bgA is pending'))).toBe(true);
+      q.hostNotification('bgA', 0);
+      const notified = q.stop().out.find((o) => o.decision === 'block') || {};
       // the same receipt now diagnoses the notification's OWN exit code, captured by the ownership pass
       expect(notified.reason).toContain('has host completion exit 0');
       expect(notified.reason).not.toContain('pending or unsupported host evidence');
-    } finally { p.close(); }
+    } finally { q.close(); }
   });
 });
