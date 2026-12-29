@@ -289,6 +289,16 @@ function treeEntry(root, treeish, p) {
   return `${mode}:${object}`;
 }
 
+// Whether anything still sits at `abs`: a file or link, or a folder holding one. What cannot be read counts as present.
+function holdsFile(abs) {
+  try {
+    if (!fs.lstatSync(abs).isDirectory()) return true;
+    return fs.readdirSync(abs).some((name) => holdsFile(path.join(abs, name)));
+  } catch (e) {
+    return e.code !== 'ENOENT' && e.code !== 'ENOTDIR';
+  }
+}
+
 // --- main --------------------------------------------------------------------
 
 function main() {
@@ -369,6 +379,17 @@ function main() {
     const expected = treeEntry(destinationRoot, receipt.resultTree, p);
     const actual = treeEntry(destinationRoot, 'HEAD', p);
     if (expected !== actual) retain(taskId, 'destination-path-changed');
+  }
+
+  // Files landing did not carry over exist only here: removing the worktree would destroy them.
+  if (!Array.isArray(receipt.leftOut) || receipt.leftOut.some((p) => typeof p !== 'string' || p.length === 0)) {
+    process.stderr.write('cleanup-task-worktree: left-out-unknown: the receipt has no readable leftOut list\n');
+    retain(taskId, 'left-out-unknown');
+  }
+  const stillHere = receipt.leftOut.filter((p) => holdsFile(path.join(sourceRoot, p)));
+  if (stillHere.length) {
+    process.stderr.write(`cleanup-task-worktree: left-out-present: not landed and only in the worktree: ${stillHere.map((p) => JSON.stringify(p)).join(', ')}\n`);
+    retain(taskId, 'left-out-present');
   }
 
   if (!apply) {

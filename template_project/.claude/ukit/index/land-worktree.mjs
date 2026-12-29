@@ -122,6 +122,7 @@ function emit(status, taskId, reason, changedPaths, receiptPath) {
     reason,
     changedPaths: changedPaths ?? [],
     receiptPath: receiptPath ?? null,
+    ...(status === 'landed' && leftOut.length ? { leftOut } : {}),
   })}\n`);
 }
 
@@ -617,17 +618,28 @@ function stagedAdditions(root) {
   return r.status === 0 ? r.stdout.split('\0').filter(Boolean) : [];
 }
 
-// Staged additions and targets on disk that the snapshot does not hold: landing leaves them in the source only, so they are named.
+// Staged additions, targets on disk and ignored files under a target folder that the snapshot does not hold: landing leaves them in the source only, so they are named.
 function leftOutPaths(root, tree, targets) {
   const staged = stagedAdditions(root);
-  const named = [...new Set([...staged, ...targets])].filter((p) => staged.includes(p) || fs.lstatSync(path.join(root, p), { throwIfNoEntry: false }));
-  const held = new Set();
-  for (let i = 0; i < named.length; i += 100) {
-    const r = gitText(root, ['--literal-pathspecs', 'ls-tree', '-z', '--name-only', tree, '--', ...named.slice(i, i + 100)]);
-    if (r.status !== 0) return [];
-    for (const p of r.stdout.split('\0')) held.add(p);
+  // Only folder targets are listed: for a file target git would name its ignored parent folder, with everything else in it.
+  const folders = targets.filter((p) => fs.lstatSync(path.join(root, p), { throwIfNoEntry: false })?.isDirectory());
+  const ignored = [];
+  for (let i = 0; i < folders.length; i += 100) {
+    const r = gitText(root, ['--literal-pathspecs', 'ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory', '--', ...folders.slice(i, i + 100)]);
+    if (r.status === 0) ignored.push(...r.stdout.split('\0').filter(Boolean).map((p) => p.replace(/\/$/, '')));
   }
-  return named.filter((p) => !held.has(p));
+  const named = [...new Set([...staged, ...targets, ...ignored])].filter((p) => staged.includes(p) || fs.lstatSync(path.join(root, p), { throwIfNoEntry: false }));
+  // The whole tree, folders included: asking git about a folder together with a file in it names only the file.
+  const listed = gitText(root, ['ls-tree', '-r', '-t', '-z', '--name-only', tree]);
+  if (listed.status !== 0) return named;
+  const all = listed.stdout.split('\0').filter(Boolean);
+  const held = new Set(all);
+  const missing = named.filter((p) => !held.has(p));
+  if (!missing.length) return missing;
+  // A case-only rename on a case-insensitive disk: the old name still resolves, to the very file the snapshot holds under the new one.
+  const fold = (p) => p.normalize('NFC').toLowerCase();
+  const inode = (p) => { const st = fs.lstatSync(path.join(root, p), { throwIfNoEntry: false }); return st ? `${st.dev}:${st.ino}` : null; };
+  return missing.filter((p) => !all.some((h) => h !== p && fold(h) === fold(p) && inode(h) !== null && inode(h) === inode(p)));
 }
 
 function forceAdd(root, env, paths, taskId, reason) {
@@ -690,7 +702,7 @@ function writeReceipt(absPath, taskId, base, sourceRoot, destinationRoot, srcHea
     changedPaths: changedPaths.slice(),
     createdAt: new Date().toISOString(),
     status: 'landed',
-    ...(leftOut.length ? { leftOut } : {}),
+    leftOut,
     ...(adoptApplied ? { adoption: 'already-applied' } : {}),
   };
   try {
