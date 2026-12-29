@@ -202,17 +202,21 @@ function mainFiles(pkg, has, c) {
   if (pkg.exports !== undefined && pkg.exports !== null) {
     const x = pkg.exports;
     const subpaths = typeof x === 'object' && !Array.isArray(x) && Object.keys(x).some((k) => k.startsWith('.'));
-    const files = [];
-    for (const target of exportTargets(subpaths ? x['.'] : x)) {
-      const file = clean(target);
-      if (has(file) && JS_EXT.test(file)) files.push(file); else missing(target);
+    const targets = exportTargets(subpaths ? x['.'] : x);
+    if (targets.length) {
+      // A source, style or unshipped build beside a readable one is not a gap; reading none of them is.
+      const files = targets.map(clean).filter((file) => JS_EXT.test(file) && has(file));
+      if (!files.length) missing(targets[0]);
+      return files;
     }
-    return files;
   }
   const declared = typeof pkg.main === 'string' && pkg.main ? pkg.main : null;
   const file = (declared && found(clean(declared))) || (has('index.js') ? 'index.js' : null);
   if (declared && (!found(clean(declared)) || !JS_EXT.test(file))) missing(declared);
-  return file && JS_EXT.test(file) ? [file] : [];
+  if (file && JS_EXT.test(file)) return [file];
+  // `exports` without "." and no main file to fall back to: say the names are unread.
+  if (!declared && pkg.exports !== undefined && pkg.exports !== null) incomplete(c, 'exports has no "." entry and there is no main file', 'export');
+  return [];
 }
 
 function finishJsSweeps(ctx, mainExports) {

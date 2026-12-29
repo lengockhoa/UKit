@@ -46,4 +46,31 @@ describe('main file of a package', () => {
     expect(result.inventory.capped).toContain('export');
     expect(result.unknowns.join(' ')).toContain(note);
   });
+
+  it.each([
+    ['a TypeScript source beside it', { '.': { source: './src/index.ts', default: './index.js' } }],
+    ['a versioned types condition', { '.': { 'types@>=4.2': './i.d.ts', default: './index.js' } }],
+    ['a style condition', { '.': { style: './i.css', default: './index.js' } }],
+    ['an unshipped development build', { '.': { development: './dev.js', default: './index.js' } }],
+    ['a fallback array', { '.': ['./other.js', './index.js'] }],
+    ['only subpaths', { './sub': './index.js' }],
+    ['only a pattern', { './*': './*' }],
+    ['nothing', {}],
+    ['false', false],
+  ])('reports a removed export when exports has %s', async (_label, exports) => {
+    const json = JSON.stringify({ name: 'p', main: './index.js', exports });
+    const files = (names) => ({ 'package.json': json, 'index.js': cjs(names), 'src/index.ts': 'export const z = 1;', 'i.d.ts': '', 'i.css': '' });
+    const before = await recon(files('keep, gone'));
+    const after = await recon(files('keep'));
+    expect(diffInventory(before, after).removed).toContain('export:gone');
+  });
+
+  it.each([
+    ['exports without "." and no main', { 'package.json': '{"exports":{"./sub":"./a.js"}}', 'a.js': '' }, 'no "." entry'],
+    ['exports that reach no JavaScript', { 'package.json': '{"exports":{".":"./i.css"}}', 'i.css': '' }, 'main file not found'],
+  ])('is never silent about %s', async (_label, files, note) => {
+    const result = await recon(files);
+    expect(result.inventory.capped).toContain('export');
+    expect(result.unknowns.join(' ')).toContain(note);
+  });
 });
