@@ -321,13 +321,24 @@ const NPM_VALUED = /^(?:-C|-w|--workspace|--prefix|--dir|--cwd|--registry|--tag|
 const GH_VALUED = /^(?:-R|--repo)$/;
 // Other tools with a `publish` of their own, looked for only where a command starts (after sudo, env, npx, ...): their names
 // are everyday words too, and `docker exec bun git push` is still read as git.
-const PUBLISHER = /(?:^|[\\/])(?:bun|cargo|lerna|poetry|uv)(?:\.(?:exe|cmd|bat))?$/i;
+const PUBLISHER = /(?:^|[\\/])(?:bun|cargo|gem|lerna|poetry|twine|uv)(?:\.(?:exe|cmd|bat))?$/i;
 const PUBLISHER_VALUED = /^(?:--cwd|--filter|-F|--config|-c|--manifest-path|--color|-Z|-C|-P|--project|--directory)$/;
 const LEADS = /^(?:\w+=.*|-.*|[\d.]+[smh]?|sudo|env|time|timeout|nohup|nice|command|exec|xargs|npx|bunx|if|then|else|elif|while|until|do|!|\{)$/;
+/** `python -m twine …`, `bundle exec gem …`, `uv run twine …`: the words of the tool that really runs, else null. */
+function ranBy(words) {
+  const said = words.slice(0, 2).join(' ');
+  if (/^(?:\S*[\\/])?(?:python[\d.]*|py)(?:\.exe)? -m$/i.test(said) || /^(?:bundle exec|(?:uv|poetry|pipx) run|bun x)$/.test(said)) return words.slice(2);
+  return words[0] === 'uvx' ? words.slice(1) : null;
+}
 function publisherEffects(words) {
   const at = words.findIndex((w) => !LEADS.test(w));
+  const inner = at < 0 ? null : ranBy(words.slice(at));
+  if (inner) return publisherEffects(inner);
   if (at < 0 || !PUBLISHER.test(words[at])) return [];
   const [sub, ...rest] = afterOptions(words.slice(at + 1).filter((w, i) => i > 0 || !w.startsWith('+')), PUBLISHER_VALUED); // cargo +stable
+  const name = words[at].replace(/^.*[\\/]/, '').replace(/\.\w+$/, '').toLowerCase();
+  if (name === 'gem' || name === 'twine') return sub === (name === 'gem' ? 'push' : 'upload') && rest[0] !== '-h' ? ['publish'] : [];
+  if (name === 'lerna' && sub === 'version') return rest[0] === '-h' || rest.includes('--no-git-tag-version') ? [] : ['commit', 'tag', ...(rest.includes('--no-push') ? [] : ['push'])];
   // `-h` right after the verb is the help page; cargo also takes it, `-n` and `--list` (only names the files) further on.
   const cargo = /(?:^|[\\/])cargo(?:\.\w+)?$/i.test(words[at]);
   if (sub === 'publish') return rest[0] === '-h' || (cargo && rest.some((w) => /^(?:-n|-h|--list)$/.test(w))) ? [] : ['publish'];
@@ -348,6 +359,21 @@ function writesTag(words) {
   if (own.some((w) => TAG_LISTS.test(w))) return false;
   return !own.every((w, i) => /^(?:-i|--ignore-case|--format(?:=.*)?|--(?:no-)?column(?:=.*)?|--color(?:=.*)?|--omit-empty)$/.test(w) || /^\d*>>?./.test(w) || /^\d*>>?$/.test(w) || /^\d*>>?$/.test(own[i - 1] ?? ''));
 }
+
+/** `git merge`, `cherry-pick`, `revert` and `am` commit by themselves unless told to stop before that; the last of two opposite options holds. */
+const MERGE_VALUED = /^(?:-[msXFS]|--(?:message|file|strategy|strategy-option|into-name|mainline|cleanup))$/;
+function commitsByItself(sub, words) {
+  if (!/^(?:merge|cherry-pick|revert|am)$/.test(sub)) return false;
+  const own = words.filter((w, i) => !MERGE_VALUED.test(words[i - 1] ?? ''));
+  if (own.some((w) => /^--(?:abort|quit|skip|show-current-patch.*)$/.test(w))) return false;
+  if (sub === 'am') return true;
+  const last = (re) => own.filter((w) => re.test(w)).pop() ?? '';
+  if (sub !== 'merge') return !/^-|^--no-c/.test(last(/^(?:-[a-zA-Z]*n[a-zA-Z]*|--no-commit|--commit)$/).replace(/^--commit$/, ''));
+  return last(/^--(?:no-)?commit$/) !== '--no-commit' && last(/^--(?:no-)?squash$/) !== '--squash' && last(/^--(?:ff|no-ff|ff-only)$/) !== '--ff-only';
+}
+const EDIT_VALUED = /^(?:-[nFtR]|--(?:notes|notes-file|title|tag|target|repo|discussion-category))$/;
+/** `gh release edit v1 --draft=false` makes a draft public. */
+const undrafts = (words) => words.some((w, i) => /^--draft=(?:false|f|0)$/i.test(w) && !EDIT_VALUED.test(words[i - 1] ?? ''));
 
 // A listing or a dry run changes nothing; `sh -c "…"` and `eval` run their argument.
 export function commandEffects(command, depth = 0) {
@@ -374,10 +400,14 @@ export function commandEffects(command, depth = 0) {
       const [sub, ...rest] = afterOptions(words.slice(at + 1), GIT_VALUED);
       if (rest[0] === '-h') continue; // the help page
       if (sub === 'commit' || (sub === 'push' && !rest.includes('-n'))) out.add(sub);
+      if (sub === 'send-pack') out.add('push');
+      if (commitsByItself(sub, rest)) out.add('commit');
       if (sub === 'tag' && writesTag(rest)) out.add('tag');
     } else if (tool === 'gh') {
       const rest = afterOptions(words.slice(at + 1), GH_VALUED);
-      if (rest[0] === 'release' && afterOptions(rest.slice(1), GH_VALUED)[0] === 'create') { out.add('tag'); out.add('publish'); }
+      const [verb, ...own] = rest[0] === 'release' ? afterOptions(rest.slice(1), GH_VALUED) : [];
+      if (verb === 'create') { out.add('tag'); out.add('publish'); }
+      if ((verb === 'upload' && own[0] !== '-h') || (verb === 'edit' && undrafts(own))) out.add('publish');
     } else {
       let rest = afterOptions(words.slice(at + 1), NPM_VALUED);
       if (rest[0] === 'workspace') rest = afterOptions(rest.slice(2), NPM_VALUED);
@@ -386,6 +416,9 @@ export function commandEffects(command, depth = 0) {
         if (rest.slice(2, rest.length - run.length).some((w) => /^-[A-Za-z]*n/.test(w))) continue; // -n: only says what it would run
         rest = run;
       }
+      // `yarn lerna publish`, `pnpm exec lerna publish`: the package's own lerna
+      const bin = /^(?:exec|dlx|x|run)$/.test(rest[0] ?? '') ? afterOptions(rest.slice(1), NPM_VALUED) : rest;
+      if (/^lerna(?:@.*)?$/.test(bin[0] ?? '')) { for (const e of publisherEffects(['lerna', ...bin.slice(1)])) out.add(e); continue; }
       if (rest[0] === 'npm') rest = afterOptions(rest.slice(1), NPM_VALUED);
       if (rest[0] === 'publish' && rest[1] !== '-h' && !(/^p?npm$/.test(tool) && rehearses(rest))) out.add('publish');
       const bump = rest.slice(1).some((w) => !w.startsWith('-') || (tool === 'yarn' && /^--(?:major|minor|patch|premajor|preminor|prepatch|prerelease|new-version)/.test(w)));
