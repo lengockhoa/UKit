@@ -128,14 +128,18 @@ function withoutNamedTasks(g, foreign, ownPrompts, prompts) {
   const busy = Boolean(activeTaskOf(g, foreign));
   for (const p of ownPrompts) {
     for (const clause of String(p.text || '').split(/(?<=[.!?;])\s+|\n+/)) {
-      const ids = clause.match(/\bT-\d+\b/g);
-      if (!ids) continue;
-      const words = foldIntent(clause).replace(/[^a-z0-9]+/g, ' ').trim();
-      const order = ORDERS_TASK.test(words) && !clause.includes('?');
-      if (LEAVES_ALONE.test(words) || (busy && !order)) continue;
-      for (const id of ids) {
+      const ids = [...clause.matchAll(/\bT-\d+\b/g)];
+      if (!ids.length) continue;
+      const fold = (text) => foldIntent(text).replace(/[^a-z0-9]+/g, ' ').trim();
+      const order = ORDERS_TASK.test(fold(clause)) && !clause.includes('?');
+      for (const { 0: id, index } of ids) {
         const t = g.state.tasks[id];
-        if (t && (order || !stopOfTask(g, t, prompts))) for (const r of t.reqIds || []) left.delete(r);
+        if (!t) continue;
+        const reqs = (t.reqIds || []).filter((r) => foreign.has(r));
+        // Only a "not" in front of the id is about the task: "Do T-1 but do not push" is still an order for it. Later words win.
+        if (LEAVES_ALONE.test(fold(clause.slice(0, index)))) { for (const r of reqs) left.add(r); continue; }
+        // An order is for the first task it names and those listed with it: "Do T-1 and T-2", not "Do T-2 before T-1".
+        if (order ? /T-\d+(?:(?:\s|,|&|and|then|và|rồi)+T-\d+)*$/.exec(clause.slice(0, index) + id)?.index === ids[0].index : !busy && !stopOfTask(g, t, prompts)) for (const r of reqs) left.delete(r);
       }
     }
   }

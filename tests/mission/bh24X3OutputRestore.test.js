@@ -142,7 +142,7 @@ describe('sessions that share one mission', () => {
     }
   });
 
-  it.each([[['Do T-1 now']], [['Làm T-1 đi em']], [['Rewrite the PARSER in src/parse.js', 'Do T-1 now']]])('a task the owner orders by its id is this session\'s own: %j', async (prompts) => {
+  it.each([[['Do T-1 now']], [['Làm T-1 đi em']], [['Do T-1 but do not push']], [['Do T-1 before T-2']], [['Rewrite the PARSER in src/parse.js', 'Do T-1 now']]])('a task the owner orders by its id is this session\'s own: %j', async (prompts) => {
     for (const p of prompts) await say('s2', p);
     const { full, short } = await both('s2');
     expect(full).toMatch(/^ACTIVE TASK T-1 /m);
@@ -150,7 +150,7 @@ describe('sessions that share one mission', () => {
     expect(full + short).not.toContain('earlier or other session');
   });
 
-  it.each([['Why did T-1 stop?', 'none'], ['Do not touch T-1.', 'none'], ['Rewrite the PARSER in src/parse.js. Do not touch T-1.', 'T-2'], ['Rewrite the whole PARSER in src/parse.js the way T-1 did.', 'T-2']])('"%s" does not hand over the named task', async (prompt, own) => {
+  it.each([['Why did T-1 stop?', 'none'], ['Do not touch T-1.', 'none'], ['Do T-1 now. No, do not do T-1.', 'none'], ['Rewrite the PARSER in src/parse.js. Do not touch T-1.', 'T-2'], ['Rewrite the whole PARSER in src/parse.js the way T-1 did.', 'T-2']])('"%s" does not hand over the named task', async (prompt, own) => {
     await say('s2', prompt);
     for (const text of Object.values(await both('s2'))) {
       if (own === 'none') expect(text).toContain('No open task of this session.');
