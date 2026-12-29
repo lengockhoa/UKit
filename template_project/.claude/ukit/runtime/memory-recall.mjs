@@ -284,6 +284,19 @@ function accentedHits(tf, plainWanted) {
   return hits;
 }
 
+function lookupOnce(terms) {
+  const seen = new Map();
+  const get = (term) => {
+    let count = seen.get(term);
+    if (count === undefined) {
+      count = terms.get(term) ?? 0;
+      seen.set(term, count);
+    }
+    return count || undefined;
+  };
+  return { get, has: (term) => get(term) !== undefined, accented: terms.accented, keys: terms.keys };
+}
+
 // Source-validity marker shown next to an item whose anchored file changed or
 // vanished (set on docs as `validity` by memory-validity.mjs).
 export const STALE_MARKER = '[source changed since noted — verify]';
@@ -390,7 +403,11 @@ export function rankDocs(docs, query, { limit = 10, twins = 'detail', statsOf = 
     if (doc == null) continue;
     // `statsOf(doc) -> {tf: Map, length}` is an optional precomputed (persisted)
     // forward index; it must equal docTermStats(doc) - results never change.
-    const { tf, length } = (typeof statsOf === 'function' && statsOf(doc)) || docTermStats(doc);
+    const found = (typeof statsOf === 'function' && statsOf(doc)) || docTermStats(doc);
+    const { length } = found;
+    // A persisted index answers each lookup by searching the document's terms, and a term is
+    // asked for several times below.
+    const tf = found.tf instanceof Map ? found.tf : lookupOnce(found.tf);
     const hits = plainWanted.size > 0 ? accentedHits(tf, plainWanted) : null;
     for (const token of wanted) {
       if (tf.has(token)) docFreq.set(token, (docFreq.get(token) ?? 0) + 1);
