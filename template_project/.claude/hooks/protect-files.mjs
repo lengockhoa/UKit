@@ -201,6 +201,16 @@ const IN_PLACE_FLAG = {
   ruby: /^-(?:K.|[^-ieEFIrCKXx:=])*i/,
 };
 
+// The editor behind a program name: `gsed`, `perl5.34`, `ruby3.2`
+const editorName = (name) => (name === 'gsed' ? 'sed' : /^(perl|ruby)[\d.]*$/.exec(name)?.[1] ?? name);
+/** `xargs [flags] cmd …` runs cmd on the operands written after it too. */
+function underXargs(words) {
+  if (path.basename(words[0] ?? '') !== 'xargs') return words;
+  let k = 1;
+  while (words[k]?.startsWith('-')) k += /^-[ILnPsdEaRS]$/.test(words[k]) ? 2 : 1;
+  return /^(sed|perl|ruby)$/.test(editorName(path.basename(words[k] ?? ''))) ? words.slice(k) : words;
+}
+
 /** Literal mutation targets of a shell command: [{ action, target }]. Unknown commands yield nothing. */
 export function shellMutationTargets(command, depth = 0) {
   const raw = String(command ?? '');
@@ -218,9 +228,9 @@ function targetsOfText(text, depth) {
   const { segments, redirects } = tokenize(text);
   for (const target of redirects) out.push({ action: 'write (redirect)', target });
   for (const rawWords of segments) {
-    const words = commandWords(rawWords);
+    const words = underXargs(commandWords(rawWords));
     if (!words.length) continue;
-    const cmd = path.basename(words[0]);
+    const cmd = editorName(path.basename(words[0]));
     const args = words.slice(1);
     const plain = args.filter((a) => a !== '--' && !isFlag(a));
     if (cmd === 'tee') {
