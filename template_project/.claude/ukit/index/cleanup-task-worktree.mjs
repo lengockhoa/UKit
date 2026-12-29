@@ -40,7 +40,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { isInsideOrEqual, realPath, resolveReal } from './lib/kit.mjs';
+import { forceAddPresent, isInsideOrEqual, realPath, resolveReal } from './lib/kit.mjs';
 
 const GIT_TIMEOUT_MS = (() => {
   const raw = Number(process.env.UKIT_CLEANUP_GIT_TIMEOUT_MS);
@@ -255,19 +255,6 @@ function hasActiveRun(root) {
   return false;
 }
 
-// Only a file, a link or a repository of its own at that very path: git refuses one below a link, and adding a directory takes in
-// everything ignored inside it.
-function addable(root, p) {
-  const parts = p.split('/'); let cur = root;
-  try {
-    for (const part of parts.slice(0, -1)) { cur = path.join(cur, part); if (fs.lstatSync(cur).isSymbolicLink()) return false; }
-    const full = path.join(root, p);
-    if (!fs.lstatSync(full).isDirectory()) return true;
-    // git refuses a repository that has no commit yet.
-    return fs.existsSync(path.join(full, '.git')) && git(root, [`--git-dir=${path.join(full, '.git')}`, 'rev-parse', '--verify', '-q', 'HEAD']).status === 0;
-  } catch { return false; }
-}
-
 // Snapshot a worktree's FINAL content via an isolated temp index (never the
 // repository's real index) — the same definition the landing helper used.
 function worktreeTree(root) {
@@ -280,14 +267,9 @@ function worktreeTree(root) {
     }
     // A force-added file that is still only staged is part of the landed snapshot too.
     const staged = git(root, ['diff', '--cached', '--ita-visible-in-index', '--name-only', '-z', '--no-renames', '--diff-filter=A', 'HEAD']);
-    const present = (staged.status === 0 ? staged.stdout.split('\0') : []).filter((p) => p && addable(root, p));
-    for (let i = 0; i < present.length; i += 100) {
-      const add = (...flags) => spawnSync('git', ['-C', root, '--literal-pathspecs', 'add', '-f', ...flags, '--', ...present.slice(i, i + 100)], { encoding: 'utf8', timeout: GIT_TIMEOUT_MS, killSignal: 'SIGKILL', env, maxBuffer: MAX_BUFFER });
-      let r = add();
-      // Same as the landing helper: a path outside a sparse checkout's cone needs --sparse.
-      if (r.status !== 0) r = add('--sparse');
-      if (r.status !== 0) runtimeError(null, 'git-failure', r.stderr?.split('\n')[0] ?? 'snapshot failed');
-    }
+    const added = staged.status === 0 ? staged.stdout.split('\0').filter(Boolean) : [];
+    const failed = forceAddPresent(root, added, (args) => spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', timeout: GIT_TIMEOUT_MS, killSignal: 'SIGKILL', env, maxBuffer: MAX_BUFFER }));
+    if (failed) runtimeError(null, 'git-failure', failed.stderr?.split('\n')[0] ?? 'snapshot failed');
     const t = spawnSync('git', ['-C', root, 'write-tree'], { encoding: 'utf8', timeout: GIT_TIMEOUT_MS, killSignal: 'SIGKILL', env, maxBuffer: MAX_BUFFER });
     if (t.status !== 0) runtimeError(null, 'git-failure', t.stderr?.split('\n')[0] ?? 'write-tree failed');
     return t.stdout.trim();

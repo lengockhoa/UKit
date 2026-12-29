@@ -48,7 +48,7 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { reconcileTaskRecord } from '../runtime/task-record-reconciliation.mjs';
-import { isInsideOrEqual, realPath, resolveReal } from './lib/kit.mjs';
+import { forceAddPresent, isInsideOrEqual, realPath, resolveReal } from './lib/kit.mjs';
 
 const GIT_TIMEOUT_MS = (() => {
   const raw = Number(process.env.UKIT_LAND_GIT_TIMEOUT_MS);
@@ -630,28 +630,9 @@ function leftOutPaths(root, tree, targets) {
   return named.filter((p) => !held.has(p));
 }
 
-// Only a file, a link or a repository of its own at that very path: git refuses one below a link, and adding a directory takes in
-// everything ignored inside it.
-function addable(root, p) {
-  const parts = p.split('/'); let cur = root;
-  try {
-    for (const part of parts.slice(0, -1)) { cur = path.join(cur, part); if (fs.lstatSync(cur).isSymbolicLink()) return false; }
-    const full = path.join(root, p);
-    if (!fs.lstatSync(full).isDirectory()) return true;
-    // git refuses a repository that has no commit yet.
-    return fs.existsSync(path.join(full, '.git')) && gitText(root, [`--git-dir=${path.join(full, '.git')}`, 'rev-parse', '--verify', '-q', 'HEAD']).status === 0;
-  } catch { return false; }
-}
-
 function forceAdd(root, env, paths, taskId, reason) {
-  const present = paths.filter((p) => addable(root, p));
-  for (let i = 0; i < present.length; i += 100) {
-    const add = (...flags) => gitText(root, ['--literal-pathspecs', 'add', '-f', ...flags, '--', ...present.slice(i, i + 100)], env);
-    let r = add();
-    // A sparse checkout refuses a path outside its cone unless told; git older than 2.34 has no such flag and no such refusal.
-    if (r.status !== 0) r = add('--sparse');
-    if (r.status !== 0) runtimeError(taskId, reason, r.stderr.split('\n')[0]);
-  }
+  const failed = forceAddPresent(root, paths, (args) => gitText(root, args, env));
+  if (failed) runtimeError(taskId, reason, failed.stderr.split('\n')[0]);
 }
 
 // `extra` names landed paths: the destination's ignore rules must not hide them from verification.

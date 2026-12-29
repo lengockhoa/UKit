@@ -143,3 +143,28 @@ export const extraTargets = (payload = {}) => unique(Array.isArray(payload.tool_
 export function emitSystemMessage(text) {
   try { fs.writeSync(1, `${JSON.stringify({ systemMessage: text })}\n`); } catch { /* stdout already gone */ }
 }
+
+// Only a file, a link or a repository of its own at that very path: git refuses one below a link, and adding a directory takes in
+// everything ignored inside it.
+function addable(root, p, git) {
+  const parts = p.split('/'); let cur = root;
+  try {
+    for (const part of parts.slice(0, -1)) { cur = path.join(cur, part); if (fs.lstatSync(cur).isSymbolicLink()) return false; }
+    const full = path.join(root, p);
+    if (!fs.lstatSync(full).isDirectory()) return true;
+    // git refuses a repository that has no commit yet.
+    return fs.existsSync(path.join(full, '.git')) && git([`--git-dir=${path.join(full, '.git')}`, 'rev-parse', '--verify', '-q', 'HEAD']).status === 0;
+  } catch { return false; }
+}
+/** `git add -f` of the paths git can take; `git(args)` runs git in root. Gives the first failed result, or null. */
+export function forceAddPresent(root, paths, git) {
+  const present = paths.filter((p) => addable(root, p, git));
+  for (let i = 0; i < present.length; i += 100) {
+    const add = (...flags) => git(['--literal-pathspecs', 'add', '-f', ...flags, '--', ...present.slice(i, i + 100)]);
+    let r = add();
+    // A sparse checkout refuses a path outside its cone unless told; git older than 2.34 has no such flag and no such refusal.
+    if (r.status !== 0) r = add('--sparse');
+    if (r.status !== 0) return r;
+  }
+  return null;
+}
