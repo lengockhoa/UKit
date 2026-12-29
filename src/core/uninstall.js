@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { loadManifest } from '../manifest/loadManifest.js';
 import {
   cleanupEmptyParents,
+  contentHashes,
   copyFileRawExclusive,
   linkedFileInProject,
   removeFileOrLinkOnly,
@@ -316,13 +317,13 @@ async function isOwnerEditedManagedFile(absolutePath, relativePath, managedMap, 
   }
   const current = await fs.readFile(absolutePath);
   if (typeof recordedHash === 'string') {
-    return sha256Hex(current) !== recordedHash;
+    return !contentHashes(current).includes(recordedHash);
   }
   // Legacy managed entry with no recorded hash: compare against the shipped template bytes.
   // If the template cannot be read, keep the file rather than risk deleting owner content.
   const templateAbs = managedMap.get(relativePath);
   const shipped = await fs.readFile(templateAbs).catch(() => null);
-  return shipped === null || !current.equals(shipped);
+  return shipped === null || !contentHashes(current).includes(sha256Hex(shipped));
 }
 
 // Splits a directory into what may be removed and the owner backups that stay. A subtree holding none is one entry.

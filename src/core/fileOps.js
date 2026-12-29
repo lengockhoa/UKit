@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 
 // The shipped runtime carries the single lock implementation; src and the
 // installed package always ship template_project/ together (package.json files list),
@@ -497,4 +498,14 @@ export async function removeLinkOrDir(linkPath) {
   } catch {
     return false;
   }
+}
+
+// The sha256 of a file as it is, and as its LF and CRLF twins. Git on Windows (autocrlf) rewrites line endings on
+// checkout, so a recorded hash that matches a twin still proves nobody edited the text. Binary files have no twins.
+export function contentHashes(bytes) {
+  const hash = (value) => createHash('sha256').update(value).digest('hex');
+  const buf = Buffer.isBuffer(bytes) ? bytes : Buffer.from(String(bytes), 'utf8');
+  if (buf.includes(0)) return [hash(buf)];
+  const lf = buf.toString('latin1').replace(/\r\n/g, '\n');
+  return [hash(buf), hash(Buffer.from(lf, 'latin1')), hash(Buffer.from(lf.replace(/\n/g, '\r\n'), 'latin1'))];
 }

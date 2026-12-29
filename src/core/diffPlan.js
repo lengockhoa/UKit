@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import YAML from 'yaml';
-import { isSymlinkTo } from './fileOps.js';
+import { contentHashes, isSymlinkTo } from './fileOps.js';
 import { GATEWAY_RESILIENCE_ENV_DEFAULTS } from './gatewayResilienceEnv.js';
 import { mergeManagedTemplate, recordFor, renamesFor } from './managedTemplateMerge.js';
 import { isOmpConfigTarget, mergeOmpConfig } from './ompConfigMerge.js';
@@ -66,7 +66,7 @@ async function resolveManagedTemplateAction(entry, recordedHashes, recordedSecti
   if (differsOnlyByCrlf(entry.targetPath, installed, template)) {
     return { ...entry, exists: true, action: 'unchanged', existingContent: installed, managedHash: installedHash, managedSections };
   }
-  if (recordedHashes?.get(entry.targetPath) === installedHash) {
+  if (contentHashes(installed).includes(recordedHashes?.get(entry.targetPath))) {
     return { ...entry, exists: true, action: 'update', existingContent: installed, managedHash: templateHash, managedSections };
   }
   // Owner-edited (or legacy, no recorded hash): merge by section, never a sidecar.

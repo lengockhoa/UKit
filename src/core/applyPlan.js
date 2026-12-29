@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { writeFileAtomic, writeFileExclusive, copyFileSafe, createDirectoryLink, linkedFileInProject, removeLinkOnly } from './fileOps.js';
+import { contentHashes, writeFileAtomic, writeFileExclusive, copyFileSafe, createDirectoryLink, linkedFileInProject, removeLinkOnly } from './fileOps.js';
 
 // CR-13 provenance: a `<file>.ukit-new` sidecar is only UKit's when install.json
 // records its sha256 (metadata.sidecars). The filename alone proves nothing — an
@@ -243,7 +243,7 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot, r
       // it counts as edited). Reported separately and in full; an unedited upgrade replacement is only summarised.
       const existing = entry.existingContent;
       const recorded = recordedManagedHashes?.get(entry.targetPath);
-      const ownerEdited = existing == null || !recorded || sha256Hex(Buffer.isBuffer(existing) ? existing : Buffer.from(String(existing), 'utf8')) !== recorded;
+      const ownerEdited = existing == null || !recorded || !contentHashes(existing).includes(recorded);
       const backupPath = path.join(backupRoot, `${relPath}.${timestamp}${ownerEdited ? OWNER_BACKUP_SUFFIX : '.bak'}`);
       try {
         await copyFileSafe(entry.targetPath, backupPath);
