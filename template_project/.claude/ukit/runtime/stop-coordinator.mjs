@@ -2605,7 +2605,7 @@ export const INTERRUPT_SCAN_MAX_BYTES = 8 * 1024 * 1024;
 const INTERRUPT_MAX_TEXT = 240;
 const WORD_END = '(?![\\p{L}\\p{N}])';
 // "STOP_WORDS is undefined" and "stop-loss logic is wrong" name things; neither opens with an order.
-const ORDER_END = '(?![\\p{L}\\p{N}_]|-\\p{L})';
+const ORDER_END = `(?!\\p{L}|\\p{N}|_[\\p{L}\\p{N}]|-loss${WORD_END})`;
 const CANCEL_RE = new RegExp(`^(?:please\\s+)?(?:cancel|abort)${ORDER_END}|^(?:hủy|huỷ|huy)${ORDER_END}`, 'iu');
 const PAUSE_RE = new RegExp(
   `^(?:please\\s+)?(?:pause|halt|stop|hold\\s+(?:on|off))${ORDER_END}`
@@ -2647,17 +2647,11 @@ function ordersNextWork(rest) {
   const file = NAMED_FILE.exec(m[2]);
   return Boolean(file) && !WARNS.test(m[2].slice(file.index + file[0].length)) && !/^\s*(?:failed|fails|failing|crashed|crashes|sai|nhầm|hỏng|lỗi)(?!\p{L})/iu.test(m[2].slice(file.index + file[0].length));
 }
-// "stop the timer in src/a.js", "stop the animation when it closes" say what the code must stop doing. Read in the first
-// clause only, up to a reason, so "stop because src/a.js is wrong" stays a stop.
-const ABOUT_CODE = new RegExp(`${NAMED_FILE.source}|(?<!\\p{L})(?:when|khi)${WORD_END}|(?<!\\p{L})from\\s+\\p{L}+ing${WORD_END}|(?<!\\p{L})(?:line|dòng)\\s+\\d`, 'iu');
-// ... but "stop editing src/a.js" tells the agent to stop its own action: that stays a stop.
-const AGENT_ACT = /^(?:please\s+)?(?:pause|halt|stop)\s+(?:editing|changing|touching|modifying|writing|running|working|doing)(?!\p{L})/iu;
-const firstClause = (text) => text.split(/[,;!?\n]|[.:](?=\s|$)|(?<!\p{L})(?:because|since|vì|tại\s+vì)(?!\p{L})/iu)[0];
 function handsOutWork(text) {
   const bare = BARE_STOP.exec(text);
   if (bare) return ordersNextWork(text.slice(bare[0].length));
   if (NAMES_A_THING.test(text)) return true;
-  if (!WORK_CLAUSE.test(text) && (AGENT_ACT.test(text) || !ABOUT_CODE.test(firstClause(text)))) return false;
+  if (!WORK_CLAUSE.test(text)) return false;
   try { return classifyOwnerControl(text)?.kind !== 'stop'; } catch { return false; }
 }
 const SYNTHETIC_USER_PREFIX = /^(?:<system-reminder|<task-notification|<local-command|<user-prompt-submit-hook|Stop hook feedback|\[ukit|Caveat:|\[Request interrupted)/i;

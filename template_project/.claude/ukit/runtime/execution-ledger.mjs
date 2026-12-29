@@ -957,6 +957,8 @@ function toolVerbKind(head, rest) {
   const words = dropOptions(rest[0]?.startsWith('+') ? rest.slice(1) : rest, new Set(valued));
   // `go test -list|-c|-n|-h` prints names or plans and still ends with `ok <pkg>`.
   if (head === 'go' && rest.some((a) => /^-{1,2}(?:test\.)?(?:list|c|n|h)(?:=|$)/.test(a))) return null;
+  // `-run` with `-bench` is how benchmarks are run alone: the package still prints `ok` with no test run.
+  if (head === 'go' && ['run', 'bench'].every((flag) => rest.some((a) => new RegExp(`^-{1,2}(?:test\\.)?${flag}(?:=|$)`).test(a)))) return null;
   if (head === 'make' && rest.some((a) => /^(?:-n|-q|--just-print|--question)$/.test(a))) return null;
   // mvn and gradle take several goals in one call: `mvn clean test`.
   const verbs = (/^(?:mvnw?|gradlew?|make)$/.test(head) ? words : words.slice(0, 1)).map((w) => w.replace(/^(?::[\w-]+)*:/, ''));

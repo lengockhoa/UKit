@@ -48,6 +48,7 @@ describe('test runners of the other toolchains count as verification', () => {
     ['bundle exec rspec', '0 examples, 0 failures\n'], ['bundle exec rspec', '2 examples, 0 failures, 2 pending\n'],
     ['dotnet test', 'No test is available in a.dll.\n'], ['make test', "make: Nothing to be done for 'test'.\n"],
     ['cargo test -- --list', '1 test, 0 benchmarks\n'], ['go test -list .', 'TestA\nok  \texample.com/a\t0.1s\n'], ['cargo build', 'Finished\n'],
+    ['go test -run XXX -bench . ./...', 'ok  \tx/pkg\t1.2s\n'], ['go test -bench=. -run=^$ ./...', 'ok  \tx/pkg\t1.2s\n'],
   ])('%s ran no test', async (command, stdout) => {
     expect(await kindOf(command, stdout)).toBeNull();
   });
