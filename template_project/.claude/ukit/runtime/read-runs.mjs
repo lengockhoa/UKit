@@ -1,8 +1,8 @@
 // read-runs.mjs - long runs of reads and commands in the main conversation: the one definition of a run (used by the
 // compaction report too) and the line that suggests a subagent for the rest of it.
 //
-// A run is a row of requests of the main agent that only read or run commands. An edit, a command that changes files or
-// history, a delegation and a new owner message end it. Waiting for a background job neither ends it nor counts. It is
+// A run is a row of requests of the main agent that only read files or run commands known to only read. Any other
+// command, an edit, a delegation and a new owner message end it. Waiting, tests and builds neither end it nor count. It is
 // worth a subagent from RUN_REQUESTS requests AND RUN_TOKENS added tokens on: many tiny commands are not.
 //
 // Advice only: every failure is silent and no result, permission or verdict changes. State is one file per session with
@@ -21,38 +21,62 @@ const READS = new Set(['read', 'notebookread', 'view_image', 'read_file', 'grep'
 const COMMANDS = new Set(['bash', 'powershell', 'shell', 'local_shell', 'exec_command', 'unified_exec', 'eval']);
 const ENDS = new Set(['edit', 'write', 'multiedit', 'notebookedit', 'apply_patch', 'ast_edit', 'multi_edit', 'notebook_edit', 'agent', 'task', 'spawn_agent', 'sendmessage', 'send_input', 'vibe_spawn']);
 
-const START = String.raw`(?:^|[;&|\n({]|\b(?:do|then|else|xargs|sudo|time)\s)\s*(?:[A-Za-z_]\w*=\S*\s+)*`;
-const WAITS = new RegExp(`${START}(?:sleep|wait|pgrep|ps|jobs|Start-Sleep)(?![\\w.-])|\\bkill\\s+-0\\b|\\bgh\\s+(?:run\\s+(?:watch|view|list)|pr\\s+checks)\\b|[\\\\/]tasks[\\\\/][\\w-]+\\.output\\b`);
-const CHANGES = new RegExp([
-  String.raw`${START}(?:rm|mv|cp|ln|chmod|touch|tee|patch|rsync|Set-Content|Remove-Item)\s`,
-  String.raw`${START}g?(?:sed|perl|ruby)(?=\s)[^|;&\n]*(?:\s-[a-zA-Z]*i\b|--in-place)`,
-  String.raw`\bgit\s+(?:-\S+\s+(?:[^-\s]\S*\s+)?)*(?:add|commit|push|pull|merge|rebase|checkout|switch|reset|restore|stash|cherry-pick|revert|apply|am|rm|mv|clean)\b`,
-  String.raw`\b(?:npm|yarn|pnpm|pip3?)\s+(?:install|add|remove|uninstall|publish|version|i|ci)\b`,
-].join('|'));
-const WRITES_FILE = /(?:^|[^0-9&<>=-])>{1,2}\s*(?!&|\s|\/dev\/null|\/(?:private\/)?tmp\/|"?\$)[^\s;|&)]/;
-const SCRIPT_WRITES = /\b(?:writeFile|appendFile)(?:Sync)?\(|\.write_(?:text|bytes)\(|\bopen\([^()\n]*,\s*(?:mode\s*=\s*)?["'][wax]/;
+// Only commands known to read count. Everything else ends a run, except waiting, tests and builds: they do neither, a
+// subagent is no better at them. A shell text is cut into its commands; quoted text is not looked at.
+const PREFIX = /^(?:(?:if|then|else|elif|do|while|until|time|command|!|\w+=\S*|timeout\s+\S+|xargs(?:\s+-\w+(?:\s+(?:\d+|%))?)*)(?:\s+|$))+/;
+const OPT = String.raw`(?:\s+-\S+(?:\s+(?![a-z-]+(?:\s|$))\S+)?)*`;
+const READ_COMMANDS = new RegExp(`^(?:${[
+  String.raw`(?:cat|head|tail|less|nl|ls|tree|grep|egrep|fgrep|rg|ag|cut|uniq|wc|tr|diff|cmp|comm|column|file|stat|du|df|pwd|cd|echo|printf|jq|awk|od|xxd|strings|md5|shasum|sha256sum|which|type|basename|dirname|realpath|readlink|date|uptime|lsof|seq|read|test|true|false|set|export|for|done|fi|\[|get-content|get-childitem|select-string)(?![\w.-])`,
+  String.raw`find(?!.*\s-(?:exec|ok|delete|fprint|fls))(?=\s|$)`,
+  String.raw`sed(?!.*\s(?:-[a-z]*i|--in-place))\s`,
+  String.raw`sort(?!.*\s(?:-[a-z]*o|--output))(?=\s|$)`,
+  String.raw`git${OPT}\s+(?:log|diff|show|status|blame|grep|ls-files|ls-tree|rev-parse|rev-list|cat-file|check-ignore|describe|shortlog|merge-base|(?:stash|worktree)\s+list|stash\s+show|(?:branch|tag|remote)(?:\s+(?:-[avrl]+|--list|--show-current))*\s*$)(?![\w-])(?!.*\s--output)`,
+  String.raw`gh\s+(?:pr|issue|release)\s+(?:view|list|diff|status)(?![\w-])`,
+  String.raw`(?:npm|yarn|pnpm)\s+(?:view|ls|list|outdated)(?![\w-])`,
+].join('|')})`, 'i');
+const NEUTRAL = new RegExp(`^(?:${[
+  String.raw`(?:sleep|wait|pgrep|ps|jobs|start-sleep|kill\s+-0)(?![\w.-])`,
+  String.raw`gh\s+(?:run\s+(?:watch|view|list)|pr\s+checks)(?![\w-])`,
+  String.raw`(?:npm|yarn|pnpm|bun)\s+(?:run\s+)?(?:test|build|lint|check|typecheck|verify)(?![a-z])`,
+  String.raw`(?:(?:npx|yarn|pnpm|bunx)\s+)?(?:\S*node_modules\/\.bin\/)?(?:vitest|jest|mocha|tsc|eslint|playwright\s+test)(?![\w-])`,
+  String.raw`(?:python3?\s+-m\s+)?(?:pytest|unittest)(?![\w-])`,
+  String.raw`(?:cargo|go|dotnet)\s+(?:test|build|check|clippy|vet)(?![\w-])`,
+  String.raw`make(?:\s+(?:all|test|build|check))?\s*$`,
+].join('|')})`, 'i');
+const HARMLESS_REDIRECT = /(?:\d|&)?>{1,2}\s*(?:&\d|\/dev\/null|\/(?:private\/)?tmp\/[^\s;|&)]*)/g;
+
+function shellKind(command) {
+  if (command.length > 8_000 || command.includes('<<')) return 'end'; // a script
+  const bare = command.replace(/\\\r?\n/g, ' ').replace(/'[^']*'|"((?:[^"\\]|\\.)*)"/g, (_all, text) => (/\$\(|`/.test(text ?? '') ? text : 'Q')).replace(HARMLESS_REDIRECT, ' ');
+  if (/\bawk\b/.test(command) && /system\s*\(|print[^}]*>/.test(command)) return 'end';
+  if (bare.includes('>') || /\s--(?:fix|write)\b/.test(bare)) return 'end';
+  let kind = /[\\/]tasks[\\/][\w-]+\.output\b/.test(command) ? 'skip' : 'read';
+  for (const part of bare.split(/[;|&\n(){}`]+|\$(?=\()/)) {
+    const one = part.trim().replace(PREFIX, '').trim();
+    if (!one || one.startsWith('#') || READ_COMMANDS.test(one)) continue;
+    if (!NEUTRAL.test(one)) return 'end';
+    kind = 'skip';
+  }
+  return kind;
+}
 
 /** The shell text of a call: Claude Code and omp send an object, Codex a JSON string or an argument list. */
 function commandOf(input) {
   let value = input;
   if (typeof value === 'string') { try { value = JSON.parse(value); } catch { return value; } }
   const command = value?.command ?? value?.cmd ?? value?.code ?? '';
-  return Array.isArray(command) ? command.join(' ') : String(command);
+  // Codex: ["bash", "-lc", "ls src"]
+  return Array.isArray(command) ? (/^-\w*c$/.test(command[1]) ? String(command[2] ?? '') : command.join(' ')) : String(command);
 }
 
-/** 'read' counts, 'end' ends the run, 'skip' does neither (waiting, and tools this module does not know). */
+/** 'read' counts, 'end' ends the run, 'skip' does neither (waiting, tests, builds, and tools this module does not know). */
 export function callKind(name, input) {
   const tool = String(name ?? '').toLowerCase();
   if (ENDS.has(tool)) return 'end';
   if (READS.has(tool)) return /[\\/]tasks[\\/][\w-]+\.output$/.test(input?.file_path ?? '') ? 'skip' : 'read';
   if (!COMMANDS.has(tool)) return 'skip';
   if (input?.run_in_background === true || input?.async === true) return 'skip';
-  const command = commandOf(input).slice(0, 20_000);
-  if (SCRIPT_WRITES.test(command)) return 'end';
-  // What stands in quotes is a pattern or a message, not a command.
-  const bare = command.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, '""');
-  if (CHANGES.test(bare) || WRITES_FILE.test(bare)) return 'end';
-  return WAITS.test(bare) || /[\\/]tasks[\\/][\w-]+\.output\b/.test(command) ? 'skip' : 'read';
+  return shellKind(commandOf(input).trim());
 }
 
 /** Follows runs. `add` returns true once per run, at the call that makes it worth a subagent; a `mute` call never is it. */
@@ -77,7 +101,7 @@ export function createRun() {
   };
 }
 
-export const ADVICE = `UKit: ${RUN_REQUESTS} or more requests in a row only read or ran commands, and their output stays in this conversation. If more broad reading or command output is coming, give it to a read-only subagent and take back at most ${HELPER_REPLY.toLocaleString('en-US')} tokens with file:line; read the code you will edit yourself.`;
+export const ADVICE = `UKit: ${RUN_REQUESTS} or more requests in a row only read files or command output, and all of it stays in this conversation. If more broad reading or command output is coming, give it to a read-only subagent and take back at most ${HELPER_REPLY.toLocaleString('en-US')} tokens with file:line; read the code you will edit yourself.`;
 
 const MAX_STATE = 64 * 1024; // a state file this large stays silent until the next owner message
 const RENEW_STATE = 32 * 1024;
@@ -87,7 +111,9 @@ const RUN_HOOKS = new Set(['PostToolUse', 'PostToolUseFailure']);
 
 const AGENTS = String.raw`(?:(?:sub-?|helper )?agents?|workers?)(?![\p{L}\w])`;
 const FILLER = String.raw`(?:\s+(?:use|using|spawn\w*|start|launch|open|call|any|an?|the|more|new|other|dùng|dung|cần|can|mở|mo|tạo|tao|gọi|goi|giao|việc|viec|cho|thêm|them|phụ|phu|được|duoc|sử|su|dụng))*`;
-const NO_AGENTS = new RegExp(String.raw`(?<![\p{L}\w])(?:no|without|never|avoid|don['’]?t|do\s+not|không|khong|đừng|cấm|ko)${FILLER}\s+(?:${AGENTS}|delegat\w*)`, 'iu');
+// "no agent field" is about code: after the word the sentence ends or goes on with one of these.
+const SENTENCE_GOES_ON = String.raw`(?=\s*(?:$|\n|[.,;:!?)]+(?:\s|$))|\s+(?:-|(?:please|for|here|to|this|now|and|or|but|nhé|nhe|nào|nao|nữa|đâu|gì|cho|và|để|vì|mà|phụ|phu|con)(?![\p{L}\w])))`;
+const NO_AGENTS = new RegExp(String.raw`(?<![\p{L}\w])(?:(?:no|without|never|avoid|don['’]?t|do\s+not|không|khong|đừng|cấm|ko)${FILLER}\s+(?:${AGENTS}${SENTENCE_GOES_ON}|delegat(?:e|ing|ion)(?![\p{L}\w]))|(?:không|khong|đừng|ko)\s+(?:giao|nhờ)\s+(?:việc\s+)?cho\s+ai(?![\p{L}\w]))`, 'iu');
 const WANTS_AGENTS = new RegExp(String.raw`(?<![\p{L}\w])(?:use|spawn|start|launch|dùng|dung|mở|gọi|giao)${FILLER}\s+${AGENTS}|(?<![\p{L}\w])delegate(?![\p{L}\w])`, 'iu');
 
 const hash = (text) => crypto.createHash('sha1').update(String(text)).digest('hex').slice(0, 12);

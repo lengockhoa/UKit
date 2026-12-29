@@ -1,4 +1,4 @@
-// What counts as a run of reads and commands (29 cases, unit). The compaction report and the advice share it.
+// What counts as a run of reads and commands (40 cases, unit). The compaction report and the advice share it.
 import { describe, expect, it } from 'vitest';
 import { buildDefaultRuntimeConfig, validateRuntimeConfig } from '../../src/core/runtimeConfig.js';
 import { callKind, createRun, HELPER_REPLY, RUN_REQUESTS, RUN_TOKENS } from '../../template_project/.claude/ukit/runtime/read-runs.mjs';
@@ -8,10 +8,10 @@ describe('what a call does to a run', () => {
     ['Read', { file_path: 'src/a.js' }, 'read'],
     ['Grep', { pattern: 'x' }, 'read'],
     ['Bash', { command: 'grep -n "a > b" src/*.js | head' }, 'read'],
-    ['Bash', { command: 'npm test 2>&1 | tail -20' }, 'read'],
+    ['Bash', { command: 'git stash list 2>/dev/null && git -C a branch -a' }, 'read'],
     ['Bash', { command: 'git log --oneline -5 && git diff HEAD~1' }, 'read'],
     ['Bash', { command: "rg 'git commit' docs" }, 'read'],
-    ['Bash', { command: 'node check.mjs > /tmp/out.txt' }, 'read'],
+    ['Bash', { command: 'for f in a b; do sed -n 1,20p "$f"; done' }, 'read'],
     ['exec_command', '{"cmd":"cat src/a.js"}', 'read'],
     ['shell', { command: ['bash', '-lc', 'ls src'] }, 'read'],
     ['Edit', { file_path: 'src/a.js' }, 'end'],
@@ -22,6 +22,17 @@ describe('what a call does to a run', () => {
     ['Bash', { command: 'git add -A && git commit -m x' }, 'end'],
     ['Bash', { command: 'cat <<EOF > src/a.js\nx\nEOF' }, 'end'],
     ['Bash', { command: "python3 -c \"open('a.txt', 'w').write('x')\"" }, 'end'],
+    ['Bash', { command: "find . -name '*.js' -exec sed -i s/a/b/ {} +" }, 'end'],
+    ['Bash', { command: 'find . -name x -delete' }, 'end'],
+    ['Bash', { command: 'bash -c "sed -i s/a/b/ f"' }, 'end'],
+    ['Bash', { command: 'npx eslint --fix src' }, 'end'],
+    ['Bash', { command: 'gofmt -w a.go' }, 'end'],
+    ['Bash', { command: 'echo x > $OUT' }, 'end'],
+    ['Bash', { command: 'git log -1 && git tag v1' }, 'end'],
+    ['Bash', { command: 'git branch -D x' }, 'end'],
+    ['Bash', { command: 'node check.mjs > /tmp/out.txt' }, 'end'],
+    ['Bash', { command: 'npm test 2>&1 | tail -20' }, 'skip'],
+    ['Bash', { command: 'cd a && cargo build' }, 'skip'],
     ['Bash', { command: 'sleep 30; tail -3 run.log' }, 'skip'],
     ['Bash', { command: 'gh run view 12' }, 'skip'],
     ['Bash', { command: 'npm test', run_in_background: true }, 'skip'],

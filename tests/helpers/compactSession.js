@@ -14,7 +14,7 @@ export function reply(at, tokens, tool = 'Bash') {
     message: {
       id: `m${n}`,
       ...(tokens == null ? {} : { usage: { input_tokens: 10, cache_read_input_tokens: tokens - 10, cache_creation_input_tokens: 0, output_tokens: 5 } }),
-      content: [{ type: 'tool_use', id: `t${n}`, name: tool, input: { command: 'SECRET-COMMAND' } }],
+      content: [{ type: 'tool_use', id: `t${n}`, name: tool, input: { command: 'cat SECRET-COMMAND' } }],
     },
   };
 }

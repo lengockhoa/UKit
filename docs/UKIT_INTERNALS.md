@@ -78,7 +78,7 @@ the root contract is the only carrier — keep both in sync with
   and the end stay; a marker gives the file with the whole output, the `sed` command for the cut part, up to 12 of its
   error lines (`runtime/failure-lines.mjs`) with a count of all, and for a patch the files it breaks off and goes on in.
   Failed commands, JSON and an output the host has shortened stay as they are. Codex has no hooks: narrow the command.
-- After 8 requests in a row that only read or ran commands and added about 8,000 tokens, the main agent gets one line:
+- After 8 requests in a row that only read (files, or read-only commands) and added about 8,000 tokens, the main agent gets one line:
   give the rest of the broad reading to a read-only subagent (`runtime/read-runs.mjs`; Claude Code and omp; off with
   `tokenPipeline.delegationAdvice: false`). It is advice: go on yourself when little is left.
 - If an older repo still has a visible `ukit/` runtime root, rerun `ukit install`; UKit

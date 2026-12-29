@@ -1,4 +1,4 @@
-// The advice to give a long run of reads to a subagent, through the real recording hook (16 cases, integration).
+// The advice to give a long run of reads to a subagent, through the real recording hook (17 cases, integration).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -88,11 +88,15 @@ describe('silent', () => {
     expect(await calls(10)).toEqual([]);
   });
   it('after an owner message that wants no agents, until one asks for them', async () => {
-    for (const text of ['Không dùng agent phụ nhé', 'tiếp tục', 'do it without subagents']) {
+    for (const text of ['Không dùng agent phụ nhé', 'tiếp tục', 'do it without subagents', 'tự làm, không giao việc cho ai']) {
       await prompt(text);
       expect(await calls(9)).toEqual([]);
     }
     await prompt('ok, use a subagent now');
+    expect(await calls(9)).toEqual([8]);
+  });
+  it('not after a message where "agent" is about the code', async () => {
+    await prompt('there is no agent field in this file, fix it');
     expect(await calls(9)).toEqual([8]);
   });
 });
