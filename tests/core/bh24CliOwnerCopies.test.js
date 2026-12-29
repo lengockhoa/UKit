@@ -147,9 +147,11 @@ describe.skipIf(!posix)('narrowing older copies', () => {
     await tightenOwnCopies(paths);
     expect([await mode(tool), await mode(below)]).toEqual([0o755, 0o755]);
     await fs.unlink(paths.backupRoot);
+    await fs.unlink(path.join(root, LEDGER));
+    await fs.link(tool, path.join(root, LEDGER));
     const own = await write(paths.backupRoot, '.claude/settings.json.1.bak', '{}\n', 0o644);
     await tightenOwnCopies(paths);
-    expect(await mode(own)).toBe(0o600);
+    expect([await mode(own), await mode(tool)]).toEqual([0o600, 0o755]);
   });
 });
 

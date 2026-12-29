@@ -328,9 +328,11 @@ export async function fileMode(filePath) {
   }
 }
 
-/** Narrow a copy to its source's permission bits; never widens it, never follows a link at `copyPath`. Best effort. */
+/** Narrow a copy to its source's permission bits; never widens it, leaves a link at `copyPath` alone. Best effort. */
 export async function tightenMode(copyPath, sourcePath) {
-  if (!(await fs.lstat(copyPath).catch(() => null))?.isFile()) return;
+  const own = await fs.lstat(copyPath).catch(() => null);
+  // a second name of the same file would change with it
+  if (!own?.isFile() || own.nlink > 1) return;
   const [copy, source] = await Promise.all([fileMode(copyPath), fileMode(sourcePath)]);
   if (copy === null || source === null) return;
   const next = copy & (source | 0o400);
