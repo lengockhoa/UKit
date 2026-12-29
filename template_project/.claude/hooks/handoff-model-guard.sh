@@ -461,7 +461,7 @@ function splitShellSegments(command) {
     if (ch === '\\' && i + 1 < command.length) { cur.text += ch + command[i + 1]; i += 1; continue; }
     if (ch === '<' && command[i + 1] === '<' && command[i + 2] !== '<') {
       const m = /^<<-?[ \t]*(['"]?)([A-Za-z_]\w*)\1/.exec(command.slice(i));
-      if (m) { pending.push({ tag: m[2], seg: cur }); cur.text += m[0]; i += m[0].length - 1; continue; }
+      if (m) { if (!m[1]) cur.expands = true; pending.push({ tag: m[2], seg: cur }); cur.text += m[0]; i += m[0].length - 1; continue; }
     }
     if (ch === '\n' && pending.length) {
       let pos = i + 1;
@@ -494,6 +494,11 @@ function splitShellSegments(command) {
   segs.push(cur);
   return segs;
 }
+// The shell runs $(...) and `...` inside double quotes (and unquoted heredocs) before the interpreter
+// starts, so those parts stay visible to the shell write scan; $((...)) only calculates.
+function shellSubstitutions(body) {
+  return (body.replace(/\\[\s\S]/g, '').match(/\$\((?!\()[\s\S]*|`[^`]*`?/g) || []).join(' ');
+}
 // -> { command: string with read-only interpreter script bodies removed, writes: boolean }
 function maskReadOnlyScripts(command) {
   let writes = false;
@@ -504,10 +509,10 @@ function maskReadOnlyScripts(command) {
     if (INTERPRETERS.test(firstWord(text))) {
       text = text.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, (body) => {
         if (SCRIPT_WRITE_API.test(body)) writes = true;
-        return "''";
+        return (body[0] === '"' && shellSubstitutions(body)) || "''";
       });
       if (SCRIPT_WRITE_API.test(heredoc)) writes = true;
-      heredoc = '';
+      heredoc = seg.expands ? shellSubstitutions(heredoc) : '';
     }
     out += text + seg.sep + heredoc;
   }
@@ -802,10 +807,12 @@ function parseGitPublication(seg) {
   return { op: 'push', positionals };
 }
 
+// A commit or push acts on the checkout the command runs in (a worktree, for example), not always the project root.
+const gitDir = typeof payload?.cwd === 'string' && path.isAbsolute(payload.cwd) ? payload.cwd : projectRoot;
 function gitRead(...args) {
   try {
     const { execFileSync } = require('child_process');
-    return execFileSync('git', ['-C', projectRoot, ...args], {
+    return execFileSync('git', ['-C', gitDir, ...args], {
       encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 4 * 1024 * 1024,
     });
   } catch { return null; }
@@ -1131,7 +1138,7 @@ async function createScopeGate() {
   const SCOPE_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Bash', 'Agent', 'Task'];
   if (process.env.CREATE_SCOPE_RUN !== '1' || !SCOPE_TOOLS.includes(toolName)) return '';
   try {
-    const cfg = JSON.parse(await fsp.readFile(path.join(projectRoot, '.ukit/storage/config.json'), 'utf8'));
+    const cfg = JSON.parse((await fsp.readFile(path.join(projectRoot, '.ukit/storage/config.json'), 'utf8')).replace(/^\uFEFF/, ''));
     if (cfg?.handoff?.createScopeGuard === false) return '';
   } catch {}
 
@@ -1234,7 +1241,7 @@ async function createScopeGate() {
 async function taskClaimGate() {
   if (process.env.TASK_CLAIM_RUN !== '1' || (toolName !== 'Agent' && toolName !== 'Task')) return;
   try {
-    const cfg = JSON.parse(await fsp.readFile(path.join(projectRoot, '.ukit/storage/config.json'), 'utf8'));
+    const cfg = JSON.parse((await fsp.readFile(path.join(projectRoot, '.ukit/storage/config.json'), 'utf8')).replace(/^\uFEFF/, ''));
     if (cfg?.handoff?.taskClaims === false) return;
   } catch {}
   let mod;
@@ -1323,7 +1330,7 @@ async function mainAgentOwnershipGate() {
   if (payload?.agent_id || payload?.agent_type) return;
   if (String(process.env.UKIT_HARNESS || 'claude-code') !== 'claude-code') return;
   try {
-    const cfg = JSON.parse(await fsp.readFile(path.join(projectRoot, '.ukit/storage/config.json'), 'utf8'));
+    const cfg = JSON.parse((await fsp.readFile(path.join(projectRoot, '.ukit/storage/config.json'), 'utf8')).replace(/^\uFEFF/, ''));
     if (cfg?.handoff?.taskClaims === false || cfg?.handoff?.mainAgentExecution === 'allow') return;
   } catch {}
   const filePath = String(input.file_path || input.path || '');
@@ -1416,7 +1423,7 @@ if (toolName === 'Write' || toolName === 'Edit') {
       // shipped template. Disable per project: handoff.fullstack.specRequired=false.
       let specRequired = true;
       try {
-        const cfg = JSON.parse(await fsp.readFile(path.join(projectRoot, '.ukit/storage/config.json'), 'utf8'));
+        const cfg = JSON.parse((await fsp.readFile(path.join(projectRoot, '.ukit/storage/config.json'), 'utf8')).replace(/^\uFEFF/, ''));
         if (cfg?.handoff?.fullstack?.specRequired === false) specRequired = false;
       } catch {}
       if (specRequired) {
