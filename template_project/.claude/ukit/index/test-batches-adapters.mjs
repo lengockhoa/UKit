@@ -435,14 +435,16 @@ const cargoTargets = (ctx, files) => {
   return walkCrates(ctx.root).flatMap((c) => discoverCargoTargets(ctx.root, c)).filter((t) => wanted.has(t.file));
 };
 
-// What the manifest says of [lib] and each [[bin]]: its name, its file and whether it is only built with certain features.
+// What the manifest says of [lib], each [[bin]] and [[test]]: its name, its file and whether it is only built with certain features.
 function cargoProduct(crate, sub, kind) {
-  const parts = (readText(path.join(crate.dir, 'Cargo.toml')) ?? '').split(/^\s*(?=\[)/m).filter((p) => p.startsWith(kind === 'lib' ? '[lib]' : '[[bin]]'));
+  const parts = (readText(path.join(crate.dir, 'Cargo.toml')) ?? '').split(/^\s*(?=\[)/m).filter((p) => p.startsWith(kind === 'lib' ? '[lib]' : `[[${kind}]]`));
   const value = (part, key) => new RegExp(`^\\s*${key}\\s*=\\s*["']([^"']*)["']`, 'm').exec(part)?.[1];
   const own = parts.find((part) => {
     if (kind === 'lib') return true;
     const at = value(part, 'path'); const name = value(part, 'name');
-    return at ? path.posix.normalize(toPosix(at)) === sub : sub === `src/bin/${name}.rs` || sub === `src/bin/${name}/main.rs` || (sub === 'src/main.rs' && name === crate.name);
+    if (at) return path.posix.normalize(toPosix(at)) === sub;
+    if (kind === 'test') return sub === `tests/${name}.rs` || sub === `tests/${name}/main.rs`;
+    return sub === `src/bin/${name}.rs` || sub === `src/bin/${name}/main.rs` || (sub === 'src/main.rs' && name === crate.name);
   });
   const inBin = /^src\/bin\/([^/]+?)(?:\.rs|\/main\.rs)$/.exec(sub)?.[1];
   return { binary: (own && value(own, 'name')) || inBin || crate.name, gated: Boolean(own) && /^\s*required-features\s*=/m.test(own) };
@@ -533,20 +535,20 @@ const cargo = {
     if (!parsed.results.length && !parsed.summaries.length && parsed.fileErrors.length) {
       return { ok: false, results: [], fileErrors: parsed.fileErrors, error: `cargo test did not run any test: ${parsed.fileErrors[0].message}` };
     }
-    // cargo leaves such a binary out without a word when its features are off.
+    // cargo can leave such a binary or integration test out without a word when its features are off.
     const ran = new Set(parsed.summaries.map((s) => s.file));
     const crates = walkCrates(ctx.root);
-    const bins = new Map(); // file -> its package
-    for (const t of cargoTargets(ctx, files).filter((x) => x.kind === 'bin')) {
+    const listed = new Map(); // file -> its package and target kind
+    for (const t of cargoTargets(ctx, files).filter((x) => x.kind !== 'lib')) {
       const crate = crates.find((c) => c.name === t.crate);
       // Without a library the one listed target stands for every binary, so a gated one under src/bin is looked up here.
-      const all = fs.existsSync(path.join(crate.dir, 'src', 'lib.rs')) ? [t.file] : [t.file, ...binsWithTests(crate.dir).map((f) => rel(ctx.root, f))];
-      for (const file of all) bins.set(file, crate);
+      const all = t.kind === 'test' || fs.existsSync(path.join(crate.dir, 'src', 'lib.rs')) ? [t.file] : [t.file, ...binsWithTests(crate.dir).map((f) => rel(ctx.root, f))];
+      for (const file of all) listed.set(file, { crate, kind: t.kind });
     }
-    const notes = [...bins].filter(([file, crate]) => {
+    const notes = [...listed].filter(([file, { crate, kind }]) => {
       const sub = toPosix(path.relative(crate.dir, path.resolve(ctx.root, file)));
-      return !ran.has(file) && !ran.has(sub) && cargoProduct(crate, sub, 'bin').gated;
-    }).map(([file]) => `${file}: its tests did not run, the binary needs features (required-features) that were not enabled`);
+      return !ran.has(file) && !ran.has(sub) && cargoProduct(crate, sub, kind).gated;
+    }).map(([file, { kind }]) => `${file}: its tests did not run, the ${kind === 'bin' ? 'binary' : 'integration test'} needs features (required-features) that were not enabled`);
     return { ok: true, results: parsed.results, fileErrors: parsed.fileErrors, ...(notes.length ? { notes } : {}) };
   },
 };

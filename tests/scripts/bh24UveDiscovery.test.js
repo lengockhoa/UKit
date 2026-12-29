@@ -94,4 +94,15 @@ describe('test discovery leaves no test target out', () => {
     const parsed = ADAPTERS.cargo.parseReport({ root: dir }, ['src/main.rs'], path.join(dir, 'report.txt'));
     expect(parsed.notes).toEqual([expect.stringContaining('src/bin/gui.rs')]);
   });
+
+  it('names a gated integration test that did not run', () => {
+    const dir = fixture({
+      'Cargo.toml': '[package]\nname = "demo"\n[[test]]\nname = "it"\nrequired-features = ["ui"]\n',
+      'src/lib.rs': '#[test]\nfn a() {}\n',
+      'tests/it.rs': '#[test]\nfn g() {}\n',
+      'report.txt': 'Running unittests src/lib.rs (target/debug/deps/demo-0a)\nrunning 1 test\ntest a ... ok\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out\n',
+    });
+    const parsed = ADAPTERS.cargo.parseReport({ root: dir }, ['src/lib.rs', 'tests/it.rs'], path.join(dir, 'report.txt'));
+    expect(parsed.notes).toEqual([expect.stringContaining('tests/it.rs')]);
+  });
 });
