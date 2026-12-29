@@ -614,19 +614,22 @@ function noteLast(g, events) {
   }
 }
 
-// Older runtimes linked requirements without a cap and left a graph.json of ~190 MB, which takes several times a restore
-// hook's deadline to parse. A restore checks the size first and, above this limit, answers from the last checkpoint and the
-// ledger instead; a later graph write reads it and leaves it small. Measured on a loaded 10-core Mac (load ~35), real hook,
-// 3 s deadline: full read within it in 28 of 28 runs at 17-34 MB (slowest 2.6 s), over it in 2 of 14 at 42 MB, 5 of 14 at
-// 50 MB and 13 of 14 at 101 MB. The full read is the more correct answer, so the limit is not set lower.
-export const OVERSIZED_GRAPH_BYTES = 40 * 1024 * 1024;
-export function graphOversized(projectRoot, missionId) {
-  try { return fs.statSync(path.join(missionDir(projectRoot, missionId), 'graph.json')).size > OVERSIZED_GRAPH_BYTES; } catch { return false; }
+// Older runtimes linked requirements without a cap and left a graph.json of up to ~190 MB, which takes several times a restore
+// hook's deadline to parse. Nearly all of it is RELATES_TO links, which a restore and a checkpoint never read: above this size
+// they are cut from the text before parsing. Only for callers that never write the graph back.
+export const OVERSIZED_GRAPH_BYTES = 34 * 1024 * 1024;
+const RELATED_LINK = /\{"from":"[\w-]+","to":"[\w-]+","type":"RELATES_TO"(?:,"promptId":(?:"[\w-]*"|null))?\},?/g;
+function readWithoutLinks(projectRoot, missionId) {
+  try {
+    const file = path.join(missionDir(projectRoot, missionId), 'graph.json');
+    if (fs.statSync(file).size <= OVERSIZED_GRAPH_BYTES) return null;
+    return JSON.parse(fs.readFileSync(file, 'utf8').replace(RELATED_LINK, '').replace(',],"workstreams":', '],"workstreams":'));
+  } catch { return null; } // read as it is
 }
 
-export async function loadGraph({ projectRoot, missionId } = {}) {
+export async function loadGraph({ projectRoot, missionId, readOnly = false } = {}) {
   try {
-    let snap = readSnapshot(projectRoot, missionId);
+    let snap = (readOnly && readWithoutLinks(projectRoot, missionId)) || readSnapshot(projectRoot, missionId);
     // V5-01: a graph.json that exists but cannot be read (torn/corrupt write) is a material failure. Fallback: the whole
     // event log is replayed (the snapshot is only a cache) and the exact condition is kept on g.recovery for callers.
     let recovery = null;
