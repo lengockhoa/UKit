@@ -2,6 +2,7 @@ import fsp from 'node:fs/promises';
 import fs from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
@@ -21,6 +22,26 @@ async function printUpdateNotice(projectRoot, log = console.log) {
     const notice = await un.getUpdateNotice({ projectRoot, config: cfg, sessionId: `codex-${new Date().toISOString().slice(0, 10)}` });
     if (notice) log(notice);
   } catch { /* advisory */ }
+}
+
+// Codex runs these from whatever folder its shell is in: a subfolder reads and writes the journal of the installed project
+// above it, never a second one (a stray journal does not see the owner STOP). The walk ends at a repository root or HOME.
+function installedRoot(from) {
+  const home = os.homedir();
+  for (let dir = path.resolve(from); dir !== home; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, '.claude', 'ukit', 'runtime', 'mission', 'store.mjs'))) return dir;
+    if (fs.existsSync(path.join(dir, '.git')) || path.dirname(dir) === dir) break;
+  }
+  return from;
+}
+
+// File arguments stay relative to the folder they were typed in.
+function fileArgsFrom(cwd, argv) {
+  return argv.map((arg, i) => {
+    const named = ['--master', '--file'].includes(argv[i - 1])
+      || (i === 2 && argv[0] === 'plan' && argv[1] === 'set') || (i === 1 && argv[0] === 'handoff-context');
+    return named && fs.existsSync(path.resolve(cwd, arg)) ? path.resolve(cwd, arg) : arg;
+  });
 }
 
 async function load(projectRoot, name) {
@@ -527,7 +548,9 @@ function splitSessionArg(rawArgv, defaultKey) {
   return { argv, sessionKey };
 }
 
-async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = [], log = console.log, sessionKey: defaultKey = SESSION_KEY, hostSession = null, trace = null } = {}) {
+async function runMissionCommand({ projectRoot: cwd = process.cwd(), argv: typedArgv = [], log = console.log, sessionKey: defaultKey = SESSION_KEY, hostSession = null, trace = null } = {}) {
+  const projectRoot = installedRoot(cwd);
+  const rawArgv = projectRoot === cwd ? typedArgv : fileArgsFrom(cwd, typedArgv);
   let { argv, sessionKey } = splitSessionArg(rawArgv, defaultKey); let engineName = 'codex';
   const sub = (argv[0] ?? 'status').toLowerCase();
   if (['help', '--help', '-h'].includes(sub)) { printMissionHelp(log); return; }
