@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { importTargetResolver } from '../../../template_project/.claude/ukit/index/lib/index-core.mjs';
 import { getArtifactPath, INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION } from '../../index/paths.js';
 import { readJsonIfExists, writeJson } from '../fileOps.js';
 import { createEdge } from './providers.js';
@@ -28,22 +29,6 @@ async function readArtifact(rootDir, name, expectedSchemaVersion) {
   } catch {
     return null;
   }
-}
-
-// Same specifier-resolution discipline as impact.js — local copy so this lane
-// does not import same-wave sibling internals.
-function resolveRelativeSpecifier(fromFile, specifier, fileSet) {
-  const candidates = [];
-  if (specifier.startsWith('.')) {
-    const base = path.posix.normalize(path.posix.join(path.posix.dirname(fromFile), specifier));
-    candidates.push(base, `${base}.js`, `${base}.ts`, `${base}.mjs`, `${base}.jsx`, `${base}.tsx`, `${base}/index.js`, `${base}/index.ts`);
-  } else {
-    candidates.push(specifier);
-  }
-  for (const candidate of candidates) {
-    if (fileSet.has(candidate)) return candidate;
-  }
-  return null;
 }
 
 /**
@@ -101,11 +86,12 @@ export async function buildGraphArtifact(projectRoot) {
     if (!edges.has(key)) edges.set(key, edge);
   };
 
+  const resolveTarget = await importTargetResolver({ rootDir, imports: importsArtifact?.items, fileSet });
   // import edges: from-file → resolved target file
   for (const imp of importsArtifact?.items ?? []) {
     if (!imp?.from || !imp?.to) continue;
     addFileNode(imp.from);
-    const target = resolveRelativeSpecifier(imp.from, imp.to, fileSet) ?? imp.to;
+    const target = resolveTarget(imp.from, imp.to) ?? imp.to;
     if (target === imp.from) continue;
     addFileNode(target);
     addEdge(createEdge({

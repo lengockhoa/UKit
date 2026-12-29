@@ -26,7 +26,7 @@ const isMetadata = (a) => { const h = stripBr(a); return h === '169.254.169.254'
 
 export function loadUserTargets(homeDir = os.homedir()) {
   try {
-    const c = JSON.parse(fs.readFileSync(path.join(homeDir, '.ukit', 'config.json'), 'utf8'));
+    const c = JSON.parse(fs.readFileSync(path.join(homeDir, '.ukit', 'config.json'), 'utf8').replace(/^\uFEFF/, ''));
     const list = c?.security?.runtimeTargets;
     if (!Array.isArray(list)) return [];
     return list.filter((e) => e && typeof e.origin === 'string').map((e) => { try { return { origin: new URL(e.origin).origin, active: e.active === true }; } catch { return null; } }).filter(Boolean);

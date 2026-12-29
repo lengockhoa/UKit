@@ -253,7 +253,7 @@ const SPAWNS = new Set(['child_process', 'node:child_process', 'worker_threads',
 export function hiddenLinkNodes({ root, index, reverseReach }) {
   const out = new Map();
   let declared = new Set();
-  try { const j = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')); declared = new Set(['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].flatMap((k) => Object.keys(j[k] ?? {}))); } catch { /* no manifest: nothing is declared */ }
+  try { const j = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8').replace(/^\uFEFF/, '')); declared = new Set(['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].flatMap((k) => Object.keys(j[k] ?? {}))); } catch { /* no manifest: nothing is declared */ }
   const memo = new Map();
   const external = (spec) => { // installed (or at least declared) third-party package, resolved outside the repo sources
     const name = pkgName(spec);

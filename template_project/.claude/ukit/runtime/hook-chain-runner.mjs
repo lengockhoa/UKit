@@ -245,7 +245,7 @@ function coalesceJsonStdout(text) {
 
 function readPromptInjectionCap(projectRoot) {
   try {
-    const cfg = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'));
+    const cfg = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8').replace(/^\uFEFF/, ''));
     const n = Number(cfg?.compact?.maxPromptInjectionChars);
     return Number.isFinite(n) && n > 0 ? n : DEFAULT_MAX_PROMPT_INJECTION_CHARS;
   } catch { return DEFAULT_MAX_PROMPT_INJECTION_CHARS; }

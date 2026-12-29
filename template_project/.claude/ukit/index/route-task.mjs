@@ -3635,7 +3635,7 @@ async function readHelperCacheSnapshot({
 
 export async function readAutoRouteFlag(rootDir) {
   try {
-    const cfg = JSON.parse(await fs.readFile(path.join(rootDir, '.ukit', 'storage', 'config.json'), 'utf8'));
+    const cfg = JSON.parse((await fs.readFile(path.join(rootDir, '.ukit', 'storage', 'config.json'), 'utf8')).replace(/^\uFEFF/, ''));
     return cfg?.techIntel?.autoRoute !== false;
   } catch {
     return true;
@@ -6058,7 +6058,7 @@ async function readProjectVerificationFingerprint(rootDir) {
       fs.readFile(packageJsonPath, 'utf8'),
       fs.stat(packageJsonPath),
     ]);
-    pkg = JSON.parse(raw);
+    pkg = JSON.parse(raw.replace(/^\uFEFF/, ''));
     entries.push({
       filePath: 'package.json',
       size: stat.size,
@@ -7011,7 +7011,7 @@ export async function appendRouteAuditEntry(filePath, entry) {
 
 async function readJson(filePath, fallback = null) {
   try {
-    return JSON.parse(await fs.readFile(filePath, 'utf8'));
+    return JSON.parse((await fs.readFile(filePath, 'utf8')).replace(/^\uFEFF/, ''));
   } catch {
     return fallback;
   }

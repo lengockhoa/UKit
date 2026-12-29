@@ -149,7 +149,7 @@ const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less']);
 const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.svelte', '.py', '.go', '.java', '.cs', '.php', '.rb', '.rs', '.sql', '.json', '.yaml', '.yml', '.md', '.sh']);
 const DISCOVERED_EXTENSIONS = new Set([...TRACKED_EXTENSIONS, ...STYLE_EXTENSIONS]);
 // Bump whenever extraction output changes, so older artifacts are never reused.
-export const INDEX_SCHEMA_VERSION = 19;
+export const INDEX_SCHEMA_VERSION = 20;
 // Files above this size are fingerprinted by size+mtime only (sha256 null) —
 // the same cap the native backend applies, so both backends agree.
 export const MAX_CONTENT_HASH_BYTES = 8 * 1024 * 1024;
@@ -199,6 +199,8 @@ const DEFAULT_ALIAS_RULES = [
   { pattern: '@/*', targets: ['src/*', '*'] },
   { pattern: '~/*', targets: ['*', 'src/*'] },
 ];
+const ALIAS_IMPORTER_RE = /\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/i;
+const PACKAGE_MARKERS = ['tsconfig.json', 'jsconfig.json', 'package.json'];
 const ALIAS_CONTEXT_CACHE = new Map();
 const ROOT_ALIAS_CONFIG_FILES = ['tsconfig.json', 'jsconfig.json'];
 const GENERIC_STOPWORDS = new Set([
@@ -927,6 +929,16 @@ async function resolveChangedHintUpdates(rootDir, changedPaths, previousRecordsB
       continue;
     }
 
+    // New ignore rules add and drop files no hint names: only full discovery sees them.
+    if (path.basename(relativePath) === '.gitignore') return null;
+
+    // An accented name in another Unicode spelling than the index has (see indexedSpelling) would become a second row
+    // beside the old one: discovery decides which spelling counts.
+    if (!/^[\x00-\x7f]*$/.test(relativePath) && !previousRecordsByPath.has(relativePath)) {
+      const composed = relativePath.normalize('NFC');
+      if (relativePath !== composed || [...previousRecordsByPath.keys()].some((known) => known.normalize('NFC') === composed)) return null;
+    }
+
     const absolutePath = path.join(rootDir, relativePath);
     let stat = null;
     try {
@@ -1460,7 +1472,7 @@ export async function getFileOutline({ rootDir = process.cwd(), filePath, limit 
   }
 
   // The index stores root-relative paths; callers also pass ./x and absolute ones.
-  const wanted = normalizeRelative(absoluteRoot, path.resolve(absoluteRoot, filePath));
+  const wanted = await indexedSpelling(absoluteRoot, normalizeRelative(absoluteRoot, path.resolve(absoluteRoot, filePath)));
   const rows = safeItems(safeSymbolsArtifact)
     .filter((item) => item?.filePath === wanted && item?.line !== null && item?.line !== undefined)
     .filter((item) => item?.type !== 'callable' || isFunctionLikeSignature(item?.signature))
@@ -1702,7 +1714,7 @@ function fusionFnv1a(str) {
 function hashVectorize(text) {
   const dims = 256;
   const vec = new Array(dims).fill(0);
-  for (const token of String(text ?? '').split(/[^A-Za-z0-9_$]+/).map((t) => t.toLowerCase()).filter(Boolean)) {
+  for (const token of String(text ?? '').normalize('NFC').split(/[^\p{L}\p{M}\p{N}_$]+/u).map((t) => t.toLowerCase()).filter(Boolean)) {
     vec[fusionFnv1a(`w:${token}`) % dims] += 1;
     const padded = `#${token}#`;
     for (let i = 0; i + 3 <= padded.length; i += 1) vec[fusionFnv1a(`t:${padded.slice(i, i + 3)}`) % dims] += 0.1;
@@ -1718,11 +1730,14 @@ function cosineSimilarity(a, b) {
   return dot;
 }
 
+// For the test that keeps both copies the same.
+export { hashVectorize as fusionHashVectorize };
+
 async function isFusionEnabled(absoluteRoot) {
   if (process.env.UKIT_INDEX_FUSION === '1') return true;
   if (process.env.UKIT_INDEX_FUSION === '0') return false;
   try {
-    const config = JSON.parse(await fs.readFile(path.join(absoluteRoot, '.ukit', 'storage', 'config.json'), 'utf8'));
+    const config = JSON.parse((await fs.readFile(path.join(absoluteRoot, '.ukit', 'storage', 'config.json'), 'utf8')).replace(/^\uFEFF/, ''));
     return config?.index?.fusion === true;
   } catch {
     return false;
@@ -2011,6 +2026,16 @@ function containsSignalWord(lower, signals) {
 
 // `./a/b.js`, an absolute path or Windows backslashes name the same file as the indexed repo-relative `a/b.js`; left as
 // typed, the target matched no relations (no related tests) and could be listed twice. Outside the repo: unchanged.
+// macOS opens `Đơn.ts` under both Unicode spellings, and git lists the composed one whatever the disk holds: a path
+// the index does not know as written is looked up under its other spelling.
+async function indexedSpelling(absoluteRoot, filePath) {
+  if (/^[\x00-\x7f]*$/.test(filePath)) return filePath;
+  const paths = safeItems(ensureArtifact(await readArtifact(absoluteRoot, INDEX_ARTIFACTS.files))).map((item) => item?.filePath);
+  if (paths.includes(filePath)) return filePath;
+  const composed = filePath.normalize('NFC');
+  return paths.find((known) => known?.normalize('NFC') === composed) ?? filePath;
+}
+
 function toRepoTargetPath(rootDir, targetFile) {
   const inside = (root, file) => {
     const relative = path.relative(root, file);
@@ -2036,7 +2061,7 @@ export async function resolveContext({
   targetFile = null,
   taskType = null,
 } = {}) {
-  if (targetFile) targetFile = toRepoTargetPath(rootDir, targetFile);
+  if (targetFile) targetFile = await indexedSpelling(path.resolve(rootDir), toRepoTargetPath(rootDir, targetFile));
   const classifiedType = taskType ?? classifyTask(intent);
   const budget = TASK_TYPE_BUDGETS[classifiedType] ?? TASK_TYPE_BUDGETS.simple;
   const queryWasUsed = shouldQueryIndex({ intent, targetFile, taskType: classifiedType });
@@ -2473,6 +2498,13 @@ async function rustTestCommandFor(rootDir, file) {
   try { return await fn(rootDir, file); } catch { return null; }
 }
 
+async function testsImporting(rootDir, filePath) {
+  try {
+    const { explanations } = await resolveImpactContext({ rootDir, changedFiles: [filePath] });
+    return await filterExistingImpactPaths(path.resolve(rootDir), [...new Set(explanations.importers)].filter((file) => isLikelyTestFilePath(file) && isRunnableTestFile(file)).slice(0, 5));
+  } catch { return []; }
+}
+
 export async function triageBug({ rootDir = process.cwd(), signature } = {}) {
   if (!signature || !signature.trim()) {
     throw new Error('Bug signature is required. Usage: node .claude/ukit/index/triage.mjs "<error signature>"');
@@ -2489,7 +2521,10 @@ export async function triageBug({ rootDir = process.cwd(), signature } = {}) {
   const lane = deepKeywords.some((k) => new RegExp(`\\b${k}`, 'i').test(signature))
     ? 'deep'
     : (top && top.score >= 8 ? 'fast' : 'deep');
-  const directRecommendedTestFile = prioritized.flatMap((item) => item.tests ?? []).find(isRunnableTestFile);
+  const ownTests = (item) => (item?.tests ?? []).filter(isRunnableTestFile);
+  // No test is named after the top suspect: one that imports it still says more than the test of the next suspect.
+  const importingTests = !top || ownTests(top).length > 0 ? [] : await testsImporting(rootDir, top.filePath);
+  const directRecommendedTestFile = ownTests(top)[0] ?? importingTests[0] ?? prioritized.flatMap(ownTests)[0];
   const shouldLoadRelatedArtifacts = Boolean(top) || !directRecommendedTestFile;
   const relatedArtifacts = shouldLoadRelatedArtifacts
     ? await loadRelatedTestArtifacts({ rootDir })
@@ -3296,14 +3331,15 @@ function computeSignature(content, lineStartIndex) {
 const POLYGLOT_EXT = /\.(?:py|go|java|cs|php|rb|rs)$/i;
 const POLY_MEMBER_SKIP = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'new', 'else', 'throw', 'using', 'lock', 'foreach', 'fixed', 'match', 'await', 'yield', 'do', 'try', 'sizeof', 'typeof', 'nameof', 'default', 'when', 'base', 'this']);
 const POLY_MODS = '(?:(?:public|protected|private|internal|static|final|abstract|sealed|partial|readonly|virtual|override|async|extern|unsafe|new|synchronized|native|strictfp|default|open)\\s+)*';
-const POLY_JAVA_TYPE_RE = new RegExp(`^[ \\t]*(?:@\\w+(?:\\([^)]*\\))?\\s+)*${POLY_MODS}(class|interface|enum|struct|record(?:\\s+(?:class|struct))?)\\s+([A-Za-z_]\\w*)`);
-const POLY_JAVA_METHOD_RE = new RegExp(`^[ \\t]*(?:@\\w+(?:\\([^)]*\\))?\\s+)*(?:<[^>]+>\\s+)?(?:[\\w.<>\\[\\],?]+\\s+)*?([A-Za-z_]\\w*)[ \\t]*(?:<[^>()]*>[ \\t]*)?\\(`);
-const POLY_PHP_TYPE_RE = /^[ \t]*(?:(?:abstract|final|readonly)\s+)*(class|interface|trait|enum)\s+([A-Za-z_]\w*)/;
-const POLY_PHP_FUNC_RE = /^[ \t]*(?:(?:public|protected|private|static|abstract|final)\s+)*function[ \t]+(?:&[ \t]*)?([A-Za-z_]\w*)/;
+const POLY_JAVA_TYPE_RE = unicodeIdents(new RegExp(`^[ \\t]*(?:@\\w+(?:\\([^)]*\\))?\\s+)*${POLY_MODS}(class|@?interface|enum|struct|record(?:\\s+(?:class|struct))?)\\s+([A-Za-z_]\\w*)`));
+const POLY_JAVA_METHOD_RE = unicodeIdents(new RegExp(`^[ \\t]*(?:@\\w+(?:\\([^)]*\\))?\\s+)*(?:<[^>]+>\\s+)?(?:[${IDENT_LETTERS}0-9.<>\\[\\],?]+\\s+)*?([A-Za-z_]\\w*)[ \\t]*(?:<[^>()]*>[ \\t]*)?\\(`));
+const POLY_CS_TUPLE_RE = unicodeIdents(/(?<=[\s<,])\([^()]*,[^()]*\)(?=[?\[\],]*(?:>[>?\[\],]*)?\s+(?!where\b)[A-Za-z_]\w*\s*[(<])/g);
+const POLY_PHP_TYPE_RE = unicodeIdents(/^[ \t]*(?:(?:abstract|final|readonly)\s+)*(class|interface|trait|enum)\s+([A-Za-z_]\w*)/);
+const POLY_PHP_FUNC_RE = unicodeIdents(/^[ \t]*(?:(?:public|protected|private|static|abstract|final)\s+)*function[ \t]+(?:&[ \t]*)?([A-Za-z_]\w*)/);
 const POLY_RS_PUB = '(?:pub(?:\\([^)]*\\))?\\s+)?';
-const POLY_RS_FN_RE = new RegExp(`^[ \\t]*(${POLY_RS_PUB})(?:(?:default|const|async|unsafe)\\s+)*(?:extern\\s+(?:"[^"]*"\\s+)?)?fn\\s+([A-Za-z_]\\w*)`);
-const POLY_RS_TYPE_RE = new RegExp(`^[ \\t]*${POLY_RS_PUB}(struct|enum|union|type)\\s+([A-Za-z_]\\w*)`);
-const POLY_RS_TRAIT_RE = new RegExp(`^[ \\t]*${POLY_RS_PUB}(?:unsafe\\s+)?trait\\s+([A-Za-z_]\\w*)`);
+const POLY_RS_FN_RE = unicodeIdents(new RegExp(`^[ \\t]*(${POLY_RS_PUB})(?:(?:default|const|async|unsafe)\\s+)*(?:extern\\s+(?:"[^"]*"\\s+)?)?fn\\s+([A-Za-z_]\\w*)`));
+const POLY_RS_TYPE_RE = unicodeIdents(new RegExp(`^[ \\t]*${POLY_RS_PUB}(struct|enum|union|type)\\s+([A-Za-z_]\\w*)`));
+const POLY_RS_TRAIT_RE = unicodeIdents(new RegExp(`^[ \\t]*${POLY_RS_PUB}(?:unsafe\\s+)?trait\\s+([A-Za-z_]\\w*)`));
 // Bounds against pathological input (regex stalls): files above 512 KB (the content-lane per-file cap) are not
 // extracted, and any line over 2000 chars is blanked in place (offsets preserved) before the per-line patterns run.
 const POLY_MAX_FILE_CHARS = 512 * 1024;
@@ -3327,11 +3363,11 @@ function polyRsImplName(line) {
   const header = cut < 0 ? rest : rest.slice(0, cut);
   const forAt = header.search(/(?:^|[ \t])for[ \t]/);
   const target = forAt < 0 ? header : header.slice(forAt).replace(/^[ \t]*for[ \t]+/, '');
-  return /^[ \t]*([A-Za-z_]\w*)/.exec(target)?.[1] ?? null;
+  return unicodeIdents(/^[ \t]*([A-Za-z_]\w*)/).exec(target)?.[1] ?? null;
 }
-const POLY_RS_MOD_RE = new RegExp(`^[ \\t]*${POLY_RS_PUB}mod\\s+([A-Za-z_]\\w*)`);
-const POLY_RS_CONST_RE = new RegExp(`^[ \\t]*${POLY_RS_PUB}(?:const|static)\\s+(?:mut\\s+)?([A-Za-z_]\\w*)\\s*:`);
-const POLY_RS_MACRO_RE = /^[ \t]*macro_rules!\s*([A-Za-z_]\w*)/;
+const POLY_RS_MOD_RE = unicodeIdents(new RegExp(`^[ \\t]*${POLY_RS_PUB}mod\\s+([A-Za-z_]\\w*)`));
+const POLY_RS_CONST_RE = unicodeIdents(new RegExp(`^[ \\t]*${POLY_RS_PUB}(?:const|static)\\s+(?:mut\\s+)?([A-Za-z_]\\w*)\\s*:`));
+const POLY_RS_MACRO_RE = unicodeIdents(/^[ \t]*macro_rules!\s*([A-Za-z_]\w*)/);
 
 // Same-length copy with comments (and, per mode, string bodies) blanked, so offsets/lines stay valid.
 // mode 0 = comments only, 1 = + "strings", 2 = + "strings" and 'chars'.
@@ -3416,6 +3452,8 @@ function pyDocQuoteAfter(line, open) {
   return quote;
 }
 
+const PY_BLOCK_RE = /^([ \t]*)(?:(?:if|elif|with|for|while|match|except|async)\b.*|(?:else|try|finally|except)[ \t]*:)/;
+
 function extractIndentLanguageSymbols(filePath, content) {
   const isPy = /\.py$/i.test(filePath);
   const scopeRe = isPy ? /^([ \t]*)class[ \t]+([A-Za-z_]\w*)/ : /^([ \t]*)(?:module|class)[ \t]+([A-Z][\w:]*)/;
@@ -3436,7 +3474,12 @@ function extractIndentLanguageSymbols(filePath, content) {
     const scope = scopePattern.exec(line);
     const def = scope ? null : defPattern.exec(line);
     const m = scope ?? def;
-    if (!m) continue;
+    if (!m) {
+      // `if TYPE_CHECKING:` or `try:` at a class's own level ends the class: a def inside it is not its method.
+      const block = isPy ? PY_BLOCK_RE.exec(line) : null;
+      while (block && stack.length > 0 && stack[stack.length - 1].indent >= block[1].length) stack.pop();
+      continue;
+    }
     const indent = m[1].length;
     while (stack.length > 0 && stack[stack.length - 1].indent >= indent) stack.pop();
     const top = stack[stack.length - 1];
@@ -3459,11 +3502,40 @@ function extractIndentLanguageSymbols(filePath, content) {
   return rows;
 }
 
+const GO_TEXT_RE = /`[^`\n]*`|\/\/[^\n]*/y;
+const GO_DECLARATION_RE = /(?:func|type|var|const)\b/y;
 function extractGoSymbols(content) {
   const text = maskCLike(content, 0);
   const rows = [];
   for (const m of text.matchAll(unicodeIdents(/^type[ \t]+([A-Za-z_]\w*)/gm))) {
     rows.push({ name: m[1], type: 'type', index: m.index });
+  }
+  // `type ( A struct {…}; B interface {…} )`: the names one bracket inside the group, not the fields deeper down.
+  const specName = unicodeIdents(/([A-Za-z_]\w*)[ \t]*[^ \t\r\n;)]/y);
+  for (const group of text.matchAll(/^type[ \t]*\(/gm)) {
+    let depth = 1;
+    let start = true; // of a type spec: after `(`, a line break or `;`
+    for (let at = group.index + group[0].length; at < text.length && depth > 0; at += 1) {
+      let c = text[at];
+      if (c === '`' || c === '/') {
+        // Brackets in a struct tag or a comment are text.
+        GO_TEXT_RE.lastIndex = at;
+        if (GO_TEXT_RE.test(text)) { at = GO_TEXT_RE.lastIndex; c = text[at]; }
+      }
+      if (c === '\n') {
+        // A declaration in the first column ends a group that was left open.
+        GO_DECLARATION_RE.lastIndex = at + 1;
+        if (GO_DECLARATION_RE.test(text)) break;
+        start = true;
+      } else if (c === ';') start = true;
+      else if (c === '(' || c === '{' || c === '[') depth += 1;
+      else if (c === ')' || c === '}' || c === ']') { depth -= 1; start = false; } else if (start && depth === 1 && !/\s/.test(c)) {
+        specName.lastIndex = at;
+        const name = specName.exec(text)?.[1];
+        if (name) { rows.push({ name, type: 'type', index: at }); at += name.length - 1; }
+        start = false;
+      }
+    }
   }
   for (const m of text.matchAll(unicodeIdents(/^func[ \t]+([A-Za-z_]\w*)[ \t]*[[(]/gm))) {
     rows.push({ name: m[1], type: /^[A-Z]/.test(m[1]) ? 'function' : 'local-function', index: m.index });
@@ -3502,7 +3574,8 @@ function extractBraceLanguageSymbols(filePath, content) {
         rows.push({ name: typeMatch[2], type: kind === 'class' ? 'class' : 'type', index, parent: top?.name });
         pushContainer(kind, typeMatch[2]);
       } else if (atMember) {
-        const m = POLY_JAVA_METHOD_RE.exec(line);
+        // A C# tuple in the return type, `Task<(int Id, string Name)>`, must not read as a parameter list.
+        const m = POLY_JAVA_METHOD_RE.exec(ext === 'cs' ? line.replace(POLY_CS_TUPLE_RE, (t) => '_'.repeat(t.length)) : line);
         if (m && !POLY_MEMBER_SKIP.has(m[1]) && !(top.kind === 'enum' && /^[A-Z0-9_]+$/.test(m[1]))) {
           rows.push({ name: m[1], type: 'method', index, parent: top.name });
         }
@@ -3801,15 +3874,15 @@ export function extractSymbols(filePath, rawContent) {
   if (filePath.endsWith('.sql')) {
     const sql = blankSqlComments(content);
     const addSql = (regex, type) => {
-      for (const match of sql.matchAll(regex)) addSymbol(match[1], type, match.index);
+      for (const match of sql.matchAll(regex)) addSymbol(sqlName(match[1]), type, match.index);
     };
-    // Capture the object name, skipping an optional schema qualifier (qas.fn_rpt_billing → fn_rpt_billing).
-    const sqlIdent = '(?:(?:["`\\[]?[A-Za-z_][A-Za-z0-9_$]*["`\\]]?)\\s*\\.\\s*)?["`\\[]?([A-Za-z_][A-Za-z0-9_$]*)["`\\]]?';
+    // Capture the object name, skipping its qualifiers (qas.fn_rpt_billing → fn_rpt_billing).
+    const sqlIdent = `${SQL_QUALIFIERS}(${SQL_NAME})`;
     addSql(new RegExp(`${SQL_CREATE}${SQL_TABLE_KIND}TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'table');
     addSql(new RegExp(`${SQL_CREATE}VIEW\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'view');
     addSql(new RegExp(`${SQL_CREATE}FUNCTION\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'function');
     addSql(new RegExp(`${SQL_CREATE}PROCEDURE\\s+${sqlIdent}`, 'gi'), 'procedure');
-    addSql(new RegExp(`CREATE\\s+(?:UNIQUE\\s+)?INDEX\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'index');
+    addSql(new RegExp(`CREATE\\s+(?:UNIQUE\\s+)?(?:(?:NON)?CLUSTERED\\s+)?INDEX\\s+(?:CONCURRENTLY\\s+)?(?:IF\\s+NOT\\s+EXISTS\\s+)?(?!(?:CONCURRENTLY|ON)\\s)${sqlIdent}`, 'gi'), 'index');
     addSql(new RegExp(`CREATE\\s+(?:TYPE|DOMAIN|SEQUENCE|MATERIALIZED\\s+VIEW)\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'type');
     addSql(new RegExp(`ALTER\\s+TABLE\\s+(?:IF\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'table');
 
@@ -3841,10 +3914,12 @@ export function extractSymbols(filePath, rawContent) {
     const typeBudget = { left: code.length * TYPE_TEXT_STEPS };
     const callables = has('=>') || hasFunction ? findCallableDeclarations(code, typeBudget) : { paren: [], plain: [], fn: [] };
     if (hasExport && hasFunction) addMatches(/export\s+(?:declare\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][A-Za-z0-9_$]*)/g, 'function');
+    // CommonJS: `exports.create = async (req) => …`, `module.exports.create = function …`.
+    if (has('exports.')) addMatches(/exports(?<=^(?<head>[ \t]*(?:module\s*\.\s*)?)exports)\s*\.\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s+)?(?:function\b|\((?:[^()]|\([^()]*\)){0,2000}\)\s*(?::[^\n=]*)?=>|[A-Za-z_$][A-Za-z0-9_$]*\s*=>)/gm, 'callable', 2);
     if (hasExport && hasClass) addMatches(/export\s+(?:(?:abstract|declare)\s+)*class\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'class');
     for (const decl of [...callables.paren, ...callables.plain]) addSymbol(decl.name, 'callable', decl.index);
     if (hasDefault && hasFunction) addMatches(/export\s+default\s+(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-function');
-    if (hasDefault && hasClass) addMatches(/export\s+default\s+class\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-class');
+    if (hasDefault && hasClass) addMatches(/export\s+default\s+class\s+(?!extends\s)([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-class');
     if (hasDefault) addMatches(/export\s+default\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:;|\n|$)/g, 'default-reference');
     // A component's `name` is a property of the options object itself: a `name:` further down is data.
     if (hasDefault || hasDefine) {
@@ -3935,6 +4010,10 @@ export function extractSymbols(filePath, rawContent) {
   });
 }
 
+// One SQL name as written: quoted ("Order Items", `mã`, [dbo]) or bare, in any script.
+const SQL_NAME = `(?:"[^"\\n]+"|\`[^\`\\n]+\`|\\[[^\\]\\n]+\\]|[${IDENT_LETTERS}][${IDENT_LETTERS}0-9$]*)`;
+const SQL_QUALIFIERS = `(?:${SQL_NAME}\\s*\\.\\s*){0,2}`;
+const sqlName = (raw) => (raw && /^["`[]/.test(raw) ? raw.slice(1, -1) : raw);
 const SQL_CREATE = 'CREATE\\s+(?:OR\\s+(?:REPLACE|ALTER)\\s+)?';
 const SQL_TABLE_KIND = '(?:(?:GLOBAL|LOCAL)\\s+)?(?:(?:TEMP|TEMPORARY|UNLOGGED)\\s+)?';
 
@@ -3947,7 +4026,7 @@ function blankSqlComments(content) {
 // so same-named objects in different schemas stay distinct records. Used for
 // column extraction and SQL reference segmentation.
 function findSqlObjects(content) {
-  const sqlQualifiedIdent = '(?:\\[?(["`]?[A-Za-z_][A-Za-z0-9_$]*["`]?)\\]?\\s*\\.\\s*)?["`\\[]?([A-Za-z_][A-Za-z0-9_$]*)["`\\]]?';
+  const sqlQualifiedIdent = `(?:${SQL_NAME}\\s*\\.\\s*(?=${SQL_NAME}\\s*\\.))?(?:(${SQL_NAME})\\s*\\.\\s*)?(${SQL_NAME})`;
   const patterns = [
     ['table', `${SQL_CREATE}${SQL_TABLE_KIND}TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlQualifiedIdent}`],
     ['view', `${SQL_CREATE}VIEW\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlQualifiedIdent}`],
@@ -3963,15 +4042,18 @@ function findSqlObjects(content) {
       }
       objects.push({
         type,
-        name: match[2],
-        schema: match[1] ? match[1].replace(/["`]/g, '') : null,
+        name: sqlName(match[2]),
+        schema: sqlName(match[1]) ?? null,
         matchIndex: match.index,
+        end: match.index + match[0].length,
       });
     }
   }
   return objects.sort((a, b) => a.matchIndex - b.matchIndex);
 }
 
+const SQL_COLUMN_RE = new RegExp(`^\\s*(${SQL_NAME})`);
+const SQL_ALIAS_RE = new RegExp(`\\bAS\\s+(?!(?:SELECT|WITH|VALUES|TABLE)\\b)(${SQL_NAME})\\s*(?=,|FROM|WHERE|;|\\n|$)`, 'gi');
 const SQL_COLUMN_CONSTRAINT_KEYWORDS = new Set([
   'primary', 'foreign', 'unique', 'check', 'constraint', 'key', 'index', 'exclude', 'like', 'period',
 ]);
@@ -3979,26 +4061,20 @@ const SQL_COLUMN_CONSTRAINT_KEYWORDS = new Set([
 // Slices a CREATE TABLE body's balanced paren list and emits one row per
 // top-level column definition (constraint rows are skipped).
 function extractSqlTableColumns(content, sqlObject) {
-  const headerPattern = new RegExp(
-    `${SQL_CREATE}${SQL_TABLE_KIND}TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(?:(?:["\`\\[]?[A-Za-z_][A-Za-z0-9_$]*["\`\\]]?)\\s*\\.\\s*)?["\`\\[]?${escapeRegExp(sqlObject.name)}["\`\\]]?`,
-    'gi',
-  );
-  headerPattern.lastIndex = sqlObject.matchIndex;
-  const headerMatch = headerPattern.exec(content);
-  if (!headerMatch) {
-    return [];
-  }
-  const openParenSearchEnd = Math.min(content.length, headerMatch.index + headerMatch[0].length + 500);
-  const openParen = content.slice(headerMatch.index + headerMatch[0].length - 1, openParenSearchEnd).indexOf('(');
+  const openParen = content.slice(sqlObject.end, sqlObject.end + 500).indexOf('(');
   if (openParen === -1) {
     return [];
   }
-  const openParenAbsolute = headerMatch.index + headerMatch[0].length - 1 + openParen;
+  const openParenAbsolute = sqlObject.end + openParen;
 
   let depth = 0;
   let closeParen = -1;
   for (let index = openParenAbsolute; index < content.length; index += 1) {
-    if (content[index] === '(') {
+    if (content[index] === "'") {
+      const from = index;
+      for (index += 1; index < content.length && content[index] !== "'"; index += 1) if (content[index] === '\\') index += 1;
+      if (index >= content.length) index = from; // an unpaired quote closes nothing
+    } else if (content[index] === '(') {
       depth += 1;
     } else if (content[index] === ')') {
       depth -= 1;
@@ -4035,10 +4111,10 @@ function extractSqlTableColumns(content, sqlObject) {
 
   let offset = openParenAbsolute + 1;
   for (const segment of segments) {
-    const columnMatch = segment.match(/^\s*["`[]?([A-Za-z_][A-Za-z0-9_$]*)["`\]]?/);
-    const columnName = columnMatch?.[1];
-    if (columnName && !SQL_COLUMN_CONSTRAINT_KEYWORDS.has(columnName.toLowerCase())) {
-      columns.push({ name: columnName, matchIndex: offset + columnMatch[0].indexOf(columnMatch[1]) });
+    const columnMatch = segment.match(SQL_COLUMN_RE);
+    // A quoted `key` is a column, a bare KEY starts a constraint.
+    if (columnMatch && !SQL_COLUMN_CONSTRAINT_KEYWORDS.has(columnMatch[1].toLowerCase())) {
+      columns.push({ name: sqlName(columnMatch[1]), matchIndex: offset + columnMatch[0].indexOf(columnMatch[1]) });
     }
     offset += segment.length + 1;
   }
@@ -4049,8 +4125,8 @@ function extractSqlTableColumns(content, sqlObject) {
 // alias is followed by a column-list boundary.
 function extractSqlViewAliases(viewSegment) {
   const aliases = [];
-  for (const match of viewSegment.matchAll(/\bAS\s+["`]?([A-Za-z_][A-Za-z0-9_$]*)["`]?\s*(?=\s*(?:,|FROM|WHERE|;|\n|$))/gi)) {
-    aliases.push({ name: match[1], matchIndex: match.index + match[0].indexOf(match[1]) });
+  for (const match of viewSegment.matchAll(SQL_ALIAS_RE)) {
+    aliases.push({ name: sqlName(match[1]), matchIndex: match.index + match[0].indexOf(match[1]) });
   }
   return aliases;
 }
@@ -4312,6 +4388,9 @@ function sliceBalancedBlock(content, startIndex) {
 // SQL keywords that appear before `(` in procedural/plain SQL but are not
 // object references (SELECT count(, IF(, CAST(...) — plus common column type
 // names, since `VARCHAR(20)` in a table body is a type, not a call.
+const SQL_READ_RE = new RegExp(`\\b(?:FROM|JOIN)\\s+${SQL_QUALIFIERS}(${SQL_NAME})`, 'gi');
+const SQL_EXEC_RE = new RegExp(`\\bEXEC(?:UTE)?\\s+(?:@\\w+\\s*=\\s*)?${SQL_QUALIFIERS}(${SQL_NAME})`, 'gi');
+const SQL_CALL_RE = new RegExp(`(?<![${IDENT_LETTERS}0-9$])([${IDENT_LETTERS}][${IDENT_LETTERS}0-9$]*)\\s*\\(`, 'g');
 const SQL_CALL_KEYWORDS = new Set([
   'select', 'from', 'where', 'and', 'or', 'not', 'case', 'when', 'then', 'else',
   'end', 'join', 'inner', 'left', 'right', 'outer', 'full', 'cross', 'on',
@@ -4355,7 +4434,7 @@ function extractSqlFunctionCalls(filePath, content) {
       if (!rawName) {
         return;
       }
-      const bareName = rawName.split('.').pop().replace(/["`]/g, '');
+      const bareName = sqlName(rawName);
       if (!bareName || bareName.toLowerCase() === sqlObject.name.toLowerCase()) {
         return;
       }
@@ -4367,13 +4446,13 @@ function extractSqlFunctionCalls(filePath, content) {
       }
     };
 
-    for (const match of segment.matchAll(/\b(?:FROM|JOIN)\s+["`]?([A-Za-z_][A-Za-z0-9_$]*(?:\s*\.\s*["`]?[A-Za-z_][A-Za-z0-9_$]*)?)/gi)) {
+    for (const match of segment.matchAll(SQL_READ_RE)) {
       addCall(match[1]);
     }
-    for (const match of segment.matchAll(/\bEXEC(?:UTE)?\s+(?:@\w+\s*=\s*)?["`]?([A-Za-z_][A-Za-z0-9_$]*)/gi)) {
+    for (const match of segment.matchAll(SQL_EXEC_RE)) {
       addCall(match[1]);
     }
-    for (const match of segment.matchAll(/\b([A-Za-z_][A-Za-z0-9_$]*)\s*\(/g)) {
+    for (const match of segment.matchAll(SQL_CALL_RE)) {
       addCall(match[1]);
     }
 
@@ -6149,16 +6228,40 @@ async function loadFreshImportAliasContext(rootDir) {
       rootDir,
       pathRules: [
         ...configuredRules,
-        ...DEFAULT_ALIAS_RULES.map((rule) => buildAliasRule({
-          pattern: rule.pattern,
-          targets: rule.targets,
-          baseDir: rootDir,
+        ...DEFAULT_ALIAS_RULES.map((rule) => ({
+          ...buildAliasRule({ pattern: rule.pattern, targets: rule.targets, baseDir: rootDir }),
+          isDefault: true,
         })),
       ],
       baseUrlDirs: [...new Set(configuredBaseUrls)],
     },
     snapshot: [...tracker.values()].sort((a, b) => a.filePath.localeCompare(b.filePath)),
   };
+}
+
+/**
+ * importTargetResolver({ rootDir, imports, fileSet }) -> (from, to) => indexed path | null.
+ * The one way to turn an imports.json row into a file: extensions, tsconfig aliases, `./x.js` for x.ts.
+ */
+export async function importTargetResolver({ rootDir, imports = [], fileSet }) {
+  const absoluteRoot = path.resolve(rootDir);
+  const aliasContext = importsNeedAliasContext(imports)
+    ? await loadImportAliasContext({ rootDir: absoluteRoot }).catch(() => null)
+    : null;
+  return (from, to) => (fileSet.has(to) ? to : resolveImportSpecifier({
+    rootDir: absoluteRoot,
+    fromFilePath: from,
+    specifier: to,
+    indexedFileSet: fileSet,
+    aliasContext,
+  }));
+}
+
+function nearestPackageDir(filePath, indexedFileSet) {
+  for (let dir = path.posix.dirname(filePath); dir !== '.' && dir !== '/'; dir = path.posix.dirname(dir)) {
+    if (PACKAGE_MARKERS.some((name) => indexedFileSet.has(`${dir}/${name}`))) return dir;
+  }
+  return null;
 }
 
 function resolveImportSpecifier({
@@ -6186,16 +6289,22 @@ function resolveImportSpecifier({
     return resolveCandidateBase(specifier.slice(1), indexedFileSet);
   }
 
+  // tsconfig aliases and baseUrl mean nothing to `import json` in Python or "config" in Go.
+  if (!ALIAS_IMPORTER_RE.test(String(fromFilePath ?? ''))) return null;
+
   for (const rule of aliasContext?.pathRules ?? []) {
     const wildcardValue = matchAliasPattern(specifier, rule.pattern);
     if (wildcardValue === null) continue;
 
-    for (const targetPattern of rule.targets) {
-      const replacedTarget = targetPattern.replaceAll('*', wildcardValue);
-      const absoluteBase = path.resolve(rule.baseDir, replacedTarget);
-      const relativeBase = normalizeRelative(rootDir, absoluteBase);
-      const resolved = resolveCandidateBase(relativeBase, indexedFileSet);
-      if (resolved) return resolved;
+    // Without a rule in tsconfig, `@/x` in a monorepo is the nearest package's file before the root's.
+    const packageDir = rule.isDefault ? nearestPackageDir(fromFilePath, indexedFileSet) : null;
+    for (const baseDir of packageDir ? [path.resolve(rootDir, packageDir), rule.baseDir] : [rule.baseDir]) {
+      for (const targetPattern of rule.targets) {
+        const replacedTarget = targetPattern.replaceAll('*', wildcardValue);
+        const relativeBase = normalizeRelative(rootDir, path.resolve(baseDir, replacedTarget));
+        const resolved = resolveCandidateBase(relativeBase, indexedFileSet);
+        if (resolved) return resolved;
+      }
     }
   }
 
@@ -6936,7 +7045,7 @@ export async function buildTestCommand(rootDir, testFile) {
 
 async function hasPlaceholderTestScript(rootDir) {
   try {
-    const pkg = JSON.parse(await fs.readFile(path.join(rootDir, 'package.json'), 'utf8'));
+    const pkg = JSON.parse((await fs.readFile(path.join(rootDir, 'package.json'), 'utf8')).replace(/^\uFEFF/, ''));
     return /^\s*echo\s+\\?["']Error: no test specified\\?["']\s*&&\s*exit 1\s*$/.test(String(pkg?.scripts?.test ?? ''));
   } catch {
     return false;
@@ -6947,7 +7056,7 @@ async function detectPackageManager(rootDir) {
   const packageJsonPath = path.join(rootDir, 'package.json');
   try {
     const raw = await fs.readFile(packageJsonPath, 'utf8');
-    const pkg = JSON.parse(raw);
+    const pkg = JSON.parse(raw.replace(/^\uFEFF/, ''));
     const declared = String(pkg?.packageManager ?? '').toLowerCase();
     if (declared.startsWith('pnpm')) return 'pnpm';
     if (declared.startsWith('yarn')) return 'yarn';

@@ -16,7 +16,7 @@ const arr = (v) => (typeof v === 'string' ? arr([v]) : Array.isArray(v) ? v.filt
 /** Load the owner-confirmed registry; missing/corrupt/unknown version -> null (everything 'uncertain'). */
 export function loadRegistry(root) {
   try {
-    const j = JSON.parse(fs.readFileSync(path.join(root, REGISTRY_REL), 'utf8'));
+    const j = JSON.parse(fs.readFileSync(path.join(root, REGISTRY_REL), 'utf8').replace(/^\uFEFF/, ''));
     if (!j || j.version !== 1) return null;
     return {
       version: 1, protected: arr(j.protected), unprotected: arr(j.unprotected), businessLogic: arr(j.businessLogic),
@@ -44,10 +44,13 @@ export function globToRegExp(glob, caseSensitive = false) {
 }
 /** True when rel (or any ancestor directory of it) matches the glob — so `src/core` covers its whole tree. */
 export function matchGlob(glob, rel, caseSensitive = false) {
-  const re = globToRegExp(glob, caseSensitive);
-  const parts = rel.split('/');
-  for (let i = 1; i <= parts.length; i++) if (re.test(parts.slice(0, i).join('/'))) return true;
-  return false;
+  const hit = (g, r) => {
+    const re = globToRegExp(g, caseSensitive);
+    const parts = r.split('/');
+    return parts.some((_, i) => re.test(parts.slice(0, i + 1).join('/')));
+  };
+  // macOS lists accented names decomposed while owners type them composed: restrictive rules match as written or composed
+  return hit(String(glob), String(rel)) || (!caseSensitive && hit(String(glob).normalize('NFC'), String(rel).normalize('NFC')));
 }
 const anyMatch = (globs, rel, cs = false) => (globs || []).some((g) => matchGlob(g, rel, cs));
 
@@ -252,7 +255,7 @@ export function suggestCoreCandidates(root, { maxDepth = 4, maxEntries = 20000 }
   };
   walk(root, '', 0);
   try {
-    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8').replace(/^\uFEFF/, ''));
     const entries = new Set();
     if (typeof pkg.main === 'string') entries.add(pkg.main);
     const ex = (v) => { if (typeof v === 'string') entries.add(v); else if (v && typeof v === 'object') Object.values(v).forEach(ex); };

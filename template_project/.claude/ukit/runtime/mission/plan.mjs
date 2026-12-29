@@ -414,7 +414,7 @@ function stoppedHere(prompts, key) {
   return stop >= 0 && !users.slice(stop + 1).some((p) => wakes(p, key));
 }
 // The STOP that holds one named caller: the mission-wide one, its own, or, for a caller with no prompt here, any session's.
-function stopHolding(prompts, sessionKey) {
+export function stopHolding(prompts, sessionKey) {
   const wide = standingOwnerStop(prompts);
   if (wide || sessionKey == null) return wide;
   const users = prompts.filter((p) => p.origin === 'user'); const key = sessionOf({ sessionKey });
@@ -1036,7 +1036,7 @@ export function destinationFromProject(projectRoot, { registry = true } = {}) {
   const root = path.resolve(projectRoot || process.cwd());
   let packageName = null;
   try {
-    packageName = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))?.name ?? null;
+    packageName = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8').replace(/^\uFEFF/, ''))?.name ?? null;
   } catch { /* no readable package.json: registry specs cannot be formed */ }
   return {
     cwd: root,

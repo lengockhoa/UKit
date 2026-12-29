@@ -887,7 +887,7 @@ export async function evaluateStopReviewPolicy({ projectRoot, completionKind = n
 async function loadHandoffGateConfig(projectRoot) {
   try {
     const parsed = JSON.parse(
-      await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'),
+      (await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')).replace(/^\uFEFF/, ''),
     );
     const gate = parsed?.handoff?.fullstack;
     const configuredAttempts = Number.isFinite(gate?.maxAttemptsPerFailure)
@@ -3325,7 +3325,7 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     // Never double-block or relax: any existing block / terminal release stands as is.
     if (merged.decision === 'block' || merged.loopBreak === true || merged.pretoolBlocked === true || merged.blockedOutcome === true) return merged;
     let config = null;
-    try { config = JSON.parse(await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')); } catch { /* defaults */ }
+    try { config = JSON.parse((await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')).replace(/^\uFEFF/, '')); } catch { /* defaults */ }
     if (config?.mission?.enabled === false) return merged;
     const store = await import('./mission/store.mjs');
     const sid = String(payload?.session_id || payload?.sessionId || 'default').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80) || 'default';
@@ -3891,7 +3891,7 @@ export async function replyLanguageReason({ merged, projectRoot, payload = {} })
     const missionId = store.readActive(projectRoot)?.sessions?.[sid]?.missionId;
     if (!missionId) return reason;
     let config = null;
-    try { config = JSON.parse(await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')); } catch { /* defaults */ }
+    try { config = JSON.parse((await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')).replace(/^\uFEFF/, '')); } catch { /* defaults */ }
     return (await import('./mission/language.mjs')).bindDelivery({ projectRoot, missionId, config }).delivery === 'vi' ? `${reason}\n${VI_REPLY}` : reason;
   } catch { return reason; }
 }

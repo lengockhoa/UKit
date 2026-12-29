@@ -81,7 +81,7 @@ async function handle(ctx) {
       try { ro = await load('rollover.mjs'); await ro.emitRescueEvent(root, 'OFFLINE_CONTEXT_REBUILT', { eventId, sha256: bundle.sha256.slice(0, 16), chars: bundle.text.length, reconcile: bundle.reconcile }); } catch { /* event is best-effort */ }
       if (ro && c.action === 'rollover') {
         let config = {};
-        try { config = JSON.parse(await fsp.readFile(path.join(root, '.ukit', 'storage', 'config.json'), 'utf8')); } catch { /* defaults */ }
+        try { config = JSON.parse((await fsp.readFile(path.join(root, '.ukit', 'storage', 'config.json'), 'utf8')).replace(/^\uFEFF/, '')); } catch { /* defaults */ }
         const lease = await (await load('lease.mjs')).readLease(root).catch(() => null);
         const state = await rs.readState({ root, missionId });
         const r = await ro.maybeRollover({ projectRoot: root, config, state, lease, autonomy: config?.autonomy?.level, failure: c, fingerprint: fp, ownerStop: recon.ownerStop === true });

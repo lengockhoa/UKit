@@ -3,10 +3,12 @@
 const ANSI_RE = /\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\)|[@-Z\\-_])/g;
 const MAX_TESTED_CHARACTERS = 2000;
 
-export const stripAnsi = (value) => String(value ?? '').replace(ANSI_RE, '');
+// A NUL is never text: UTF-16 output (a PowerShell 5 log, wsl.exe) has one after every character,
+// and no error, path or count could be read in it.
+export const stripAnsi = (value) => String(value ?? '').replaceAll('\0', '').replace(ANSI_RE, '');
 
 // One failing test per line, as each runner writes it; group 1 is the test's name.
-const FAILED_TEST_PATTERNS = [
+export const FAILED_TEST_PATTERNS = [
   /^not ok \d+ (?:- )?(?!.*# (?:TODO|SKIP)\b)(.+)$/i, // TAP (node --test)
   /^✖ (.+?) \([\d.]+m?s\)$/, // node --test spec
   /^[✕×✗] (.+?)(?: \(?[\d.]+ ?m?s\)?)?$/, // jest, vitest

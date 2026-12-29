@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { importTargetResolver } from '../../../template_project/.claude/ukit/index/lib/index-core.mjs';
 import { getArtifactPath, INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION } from '../../index/paths.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { readCoChanges, coChangeEdges } from './cochange.js';
@@ -26,23 +27,6 @@ async function readArtifact(rootDir, name) {
   } catch {
     return null;
   }
-}
-
-// Local copy of the specifier resolver (SPEC §4 — do NOT import retriever.js,
-// a same-wave file). Resolves a relative/bare import specifier against the
-// indexed file set.
-function resolveRelativeSpecifier(fromFile, specifier, fileSet) {
-  const candidates = [];
-  if (specifier.startsWith('.')) {
-    const base = path.posix.normalize(path.posix.join(path.posix.dirname(fromFile), specifier));
-    candidates.push(base, `${base}.js`, `${base}.ts`, `${base}.mjs`, `${base}.jsx`, `${base}.tsx`, `${base}/index.js`, `${base}/index.ts`);
-  } else {
-    candidates.push(specifier);
-  }
-  for (const candidate of candidates) {
-    if (fileSet.has(candidate)) return candidate;
-  }
-  return null;
 }
 
 function impactDefaults(config) {
@@ -126,9 +110,10 @@ export async function impactSet(projectRoot, seeds, {
   // Adjacency: forward = dependencies (from → to), reverse = dependents (to → from).
   const forward = new Map();
   const reverse = new Map();
+  const resolveTarget = await importTargetResolver({ rootDir, imports: importsArtifact?.items, fileSet });
   for (const imp of importsArtifact?.items ?? []) {
     if (!imp?.from || !imp?.to) continue;
-    const target = resolveRelativeSpecifier(imp.from, imp.to, fileSet);
+    const target = resolveTarget(imp.from, imp.to);
     if (!target || target === imp.from) continue;
     const edge = { from: imp.from, to: target, kind: 'import' };
     addAdjacency(forward, edge.from, edge);

@@ -14,7 +14,7 @@
 //
 // Coverage (reported honestly, see docs): Edit/Write/MultiEdit/NotebookEdit targets, and Bash commands whose
 // write/delete/move targets are literal words (redirects, heredocs, tee, sed/perl -i, cp/mv/install/dd/ln
-// destinations, rm/unlink/shred/truncate/mv sources, `bash -c` nesting). Writes made inside scripts, through
+// destinations, rm/unlink/shred/truncate/mv sources, and the same inside `bash -c`, `echo … | bash`, `bash <<EOF`). Writes made inside scripts, through
 // variables/command substitution, by subprocesses or third-party MCP tools are NOT visible to this hook — host
 // permissions/sandboxing remain the boundary there. An unrecognised command is never refused merely because its
 // write set is unknown.
@@ -23,7 +23,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { salvageField } from '../ukit/runtime/hook-field-salvage.mjs';
-import { extractHeredocs, tokenize, stripLeading } from './delegation-gate.mjs';
+import { extractHeredocs, tokenize, leadingEnd } from './delegation-gate.mjs';
 
 export const hookFailClosed = true;
 
@@ -185,9 +185,55 @@ const isFlag = (w) => /^-/.test(w);
 const readings = (command) => [...new Set([command, command.replace(/\\\r?\n/g, ' ')])];
 /** Words of the command itself, without wrappers (`sudo`) and the shell keywords that may stand before it (`then`, `{`). */
 function commandWords(raw) {
-  let words = stripLeading(raw);
-  while (/^(?:if|then|elif|else|while|until|do|!|\{|function)$/.test(words[0] ?? '')) words = stripLeading(words.slice(words[0] === 'function' ? 2 : 1));
-  return words;
+  let k = leadingEnd(raw);
+  while (/^(?:if|then|elif|else|while|until|do|!|\{|function)$/.test(raw[k] ?? '')) k = leadingEnd(raw, k + (raw[k] === 'function' ? 2 : 1));
+  return raw.slice(k);
+}
+
+/** What a shell runs: `{ script }` for `-c` (also `-lc`, `-o pipefail -ec`), `{ stdin: true }` when it reads its input, else null. */
+function shellRuns(args) {
+  for (let k = 0; k < args.length; k += 1) {
+    if (/^-[A-Za-z]*c[A-Za-z]*$/.test(args[k])) return { script: args[k + 1] };
+    if (/^-(?:[A-Za-z]*s[A-Za-z]*)?$/.test(args[k])) { if (!args.includes('-c')) return { stdin: true }; continue; }
+    if (/^[-+][A-Za-z]*[oO]$|^--(?:rcfile|init-file)$/.test(args[k])) { k += 1; continue; }
+    if (isFlag(args[k])) continue;
+    const later = args.indexOf('-c');
+    return later >= 0 ? { script: args[later + 1] } : null;
+  }
+  return { stdin: true };
+}
+const isShell = (words) => SHELLS.has(path.basename(words[0] ?? ''));
+/** Text `echo` or `printf` prints from its literal words. */
+function printed(raw) {
+  const [cmd, ...args] = commandWords(raw ?? []);
+  if (cmd !== 'echo' && cmd !== 'printf') return '';
+  while (cmd === 'echo' && /^-[neE]+$/.test(args[0] ?? '')) args.shift();
+  return args.join(cmd === 'echo' ? ' ' : '\n').replace(/\\n/g, '\n');
+}
+/** The commands segment `i` hands to a shell of its own: `bash -c`, `eval`, `trap`, `echo … | bash`, `bash <<< …`. */
+function innerCommand(words, i, { segments, piped, hereStrings }) {
+  const args = words.slice(1);
+  if (words[0] === 'eval') return args.join(' ');
+  if (words[0] === 'trap') return args.find((a) => a !== '--') ?? '';
+  if (!isShell(words)) return '';
+  const runs = shellRuns(args);
+  if (!runs?.stdin) return runs?.script ?? '';
+  return hereStrings.get(segments[i]) ?? (piped.has(segments[i]) ? printed(segments[i - 1]) : '');
+}
+/** Heredoc bodies a shell runs: `bash <<EOF`, `cat <<EOF | bash`. */
+function shellHeredocs({ bodies, openers }) {
+  let line; let parsed; let nth = 0;
+  return bodies.filter((_, b) => {
+    const { line: own, at } = openers[b];
+    if (!/sh\b/.test(own)) return false;
+    // The openers of one line share its parse; each one re-reads the line up to itself, so their number is bounded.
+    if (own !== line) { line = own; parsed = tokenize(own); nth = 0; }
+    if ((nth += 1) > 32) return false;
+    const i = tokenize(own.slice(0, at)).segments.length - 1;
+    const reads = (k) => { const words = commandWords(parsed.segments[k] ?? []); return isShell(words) && Boolean(shellRuns(words.slice(1))?.stdin); };
+    if (i < 0) return false;
+    return reads(i) || (commandWords(parsed.segments[i])[0] === 'cat' && parsed.piped.has(parsed.segments[i + 1]) && reads(i + 1));
+  });
 }
 
 // The switch that edits in place, alone or in a cluster (`-pi`, `-0pi`, `-dpi`). Only the switches known to
@@ -225,9 +271,9 @@ export function shellMutationTargets(command, depth = 0) {
 function mutationTargets(raw, depth) { return targetsOfText(extractHeredocs(raw).text, depth); }
 function targetsOfText(text, depth) {
   const out = [];
-  const { segments, redirects } = tokenize(text);
-  for (const target of redirects) out.push({ action: 'write (redirect)', target });
-  for (const rawWords of segments) {
+  const parsed = tokenize(text);
+  for (const target of parsed.redirects) out.push({ action: 'write (redirect)', target });
+  for (const [i, rawWords] of parsed.segments.entries()) {
     const words = underXargs(commandWords(rawWords));
     if (!words.length) continue;
     const cmd = editorName(path.basename(words[0]));
@@ -271,13 +317,8 @@ function targetsOfText(text, depth) {
     } else if (cmd === 'dd') {
       const of = args.find((a) => a.startsWith('of='));
       if (of) out.push({ action: 'write (dd)', target: of.slice(3) });
-    } else if (SHELLS.has(cmd) && depth < 2) {
-      const cIndex = args.indexOf('-c');
-      if (cIndex >= 0 && args[cIndex + 1] !== undefined) out.push(...shellMutationTargets(args[cIndex + 1], depth + 1));
-    } else if (cmd === 'eval' && depth < 2) {
-      out.push(...shellMutationTargets(args.join(' '), depth + 1));
-    } else if (cmd === 'trap' && depth < 2) {
-      out.push(...shellMutationTargets(args.find((a) => a !== '--') ?? '', depth + 1));
+    } else if (depth < 2) {
+      for (const op of shellMutationTargets(innerCommand(words, i, parsed), depth + 1)) out.push(op);
     }
   }
   return out;
@@ -330,12 +371,14 @@ function workingDirs(command, cwd, projectRoot, depth = 0) {
 function dirsOf(command, cwd, projectRoot, depth) { return dirsOfText(extractHeredocs(command).text, cwd, projectRoot, depth); }
 function dirsOfText(text, cwd, projectRoot, depth) {
   let dirs = new Set([cwd]);
-  const { segments } = tokenize(text);
+  const parsed = tokenize(text);
+  const { segments } = parsed;
   const repeats = /\(\s*\)/.test(text) || segments.some((w) => /^(?:for|while|until|function)$/.test(w[0]));
-  for (const raw of segments) {
+  for (const [i, raw] of segments.entries()) {
     if (leavesUnseen(raw.join(' '))) return null;
-    const [cmd, ...args] = commandWords(raw);
-    const inner = SHELLS.has(path.basename(cmd ?? '')) && args.includes('-c') ? args[args.indexOf('-c') + 1] : cmd === 'eval' ? args.join(' ') : cmd === 'trap' ? args.find((a) => a !== '--') : '';
+    const words = commandWords(raw);
+    const [cmd, ...args] = words;
+    const inner = innerCommand(words, i, parsed);
     if (inner && depth < 2) {
       const all = [...dirs].map((d) => workingDirs(inner, d, projectRoot, depth + 1));
       if (all.includes(null)) return null;
@@ -377,9 +420,11 @@ function anyNamedDir(segments) {
  * stands before `cd /` is not judged as if it came after it. A place where the text cannot be cut without reading it differently
  * (inside quotes, after `then`), a loop still open there, or a function that can run an earlier part again allows no cut.
  */
-function stretches(command, cwd, projectRoot) {
+function stretches(command, cwd, projectRoot, depth = 0) {
   return readings(command).flatMap((reading) => {
-    const { text } = extractHeredocs(reading);
+    const heredocs = extractHeredocs(reading);
+    const { text } = heredocs;
+    const fed = depth < 2 ? shellHeredocs(heredocs).flatMap((body) => stretches(body, cwd, projectRoot, depth + 1)) : [];
     const all = tokenize(text);
     const whole = JSON.stringify([all.segments, all.redirects]);
     const cuts = RUNS_LATER.test(text) ? [] : [...text.matchAll(/[\n;&|()][^\S\n]*(?=(?:cd|chdir|pushd|popd)\b)/g)].slice(0, 32).map((m) => m.index + m[0].length).filter((c) => {
@@ -387,10 +432,10 @@ function stretches(command, cwd, projectRoot) {
       return JSON.stringify([[...x.segments, ...y.segments], [...x.redirects, ...y.redirects]]) === whole
         && (text.slice(0, c).match(LOOPS) ?? []).length === x.segments.filter((w) => w[0] === 'done').length;
     });
-    return [...cuts, text.length].map((end, i) => {
+    return [...fed, ...[...cuts, text.length].map((end, i) => {
       const ops = targetsOfText(text.slice(cuts[i - 1] ?? 0, end), 0);
       return { ops, dirs: ops.length ? dirsOfText(text.slice(0, end), cwd, projectRoot, 0) ?? anyNamedDir(all.segments) : [] };
-    });
+    })];
   });
 }
 

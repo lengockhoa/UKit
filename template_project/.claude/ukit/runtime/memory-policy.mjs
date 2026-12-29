@@ -130,7 +130,7 @@ function registryPathFor(homeDir) {
 
 async function readJsonIfExists(filePath) {
   try {
-    return JSON.parse(await fs.readFile(filePath, 'utf8'));
+    return JSON.parse((await fs.readFile(filePath, 'utf8')).replace(/^\uFEFF/, ''));
   } catch (error) {
     if (error?.code === 'ENOENT') return null;
     throw error;

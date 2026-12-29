@@ -7,12 +7,12 @@ import {
   getIndexArtifactGeneratedAt,
 } from './lib/index-core.mjs';
 import { spawnBackgroundEmbed } from './lib/semantic-lane.mjs';
-import { getRootDir, readFlagValue } from './lib/kit.mjs';
+import { getRootDir, readFlagValue, splitPathList } from './lib/kit.mjs';
 
 const args = process.argv.slice(2);
 const rootDir = getRootDir(args);
 const changedArg = readFlagValue(args, '--changed');
-const changedFiles = changedArg ? changedArg.split(',').map((x) => x.trim()).filter(Boolean) : [];
+const changedFiles = splitPathList(changedArg, rootDir);
 const force = args.includes('--force');
 
 const lastRefreshMs = await getIndexArtifactGeneratedAt({ rootDir });

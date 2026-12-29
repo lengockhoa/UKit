@@ -32,6 +32,7 @@ export function auditInPage(opts) {
     if (el.labels && [...el.labels].some((l) => t(l.textContent))) return 'label';
     if (t(el.getAttribute('title'))) return 'title';
     if (el.tagName === 'INPUT' && ['submit', 'button', 'reset'].includes(el.type) && t(el.value)) return 'value';
+    if (el.tagName === 'INPUT' && ['submit', 'reset'].includes(el.type) && !el.hasAttribute('value')) return 'browser default';
     if (el.tagName === 'INPUT' && el.type === 'image' && t(el.alt)) return 'alt';
     if (t(el.textContent)) return 'text';
     if ([...el.querySelectorAll('img[alt]')].some((i) => t(i.alt)) || [...el.querySelectorAll('svg title')].some((x) => t(x.textContent))) return 'content';
@@ -83,7 +84,7 @@ export function auditInPage(opts) {
     if (isField) add('form-label', 'error', e, `${e.tagName.toLowerCase()}${e.type ? `[type=${e.type}]` : ''} has no label, aria-label or title`);
     else if (['A', 'BUTTON', 'INPUT'].includes(e.tagName) || e.getAttribute('role') === 'button') add('control-name', 'error', e, 'interactive control has no accessible name');
   }
-  for (const img of document.querySelectorAll('img')) if (!img.hasAttribute('alt') && img.getAttribute('role') !== 'presentation' && visible(img)) add('image-alt', 'error', img, 'img without alt attribute');
+  for (const img of document.querySelectorAll('img')) if (!img.hasAttribute('alt') && !['presentation', 'none'].includes(img.getAttribute('role')) && visible(img)) add('image-alt', 'error', img, 'img without alt attribute');
 
   // 4. headings
   let prev = 0; for (const h of vis.filter((e) => /^H[1-6]$/.test(e.tagName))) { const l = +h.tagName[1]; if (prev && l > prev + 1) add('heading-order', 'warn', h, `h${prev} followed by h${l}`); prev = l; }
@@ -170,7 +171,8 @@ export function paletteInPage(opts) {
   };
   const hex = (c) => `#${[c.r, c.g, c.b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
   const blend = (t, b) => ({ r: t.r * t.a + b.r * (1 - t.a), g: t.g * t.a + b.g * (1 - t.a), b: t.b * t.a + b.b * (1 - t.a), a: 1 });
-  const bgOf = (el) => { const st = []; for (let e = el; e; e = e.parentElement) { const cs = getComputedStyle(e); const c = parse(cs.backgroundColor); if (c && c.a > 0) { st.push(c); if (c.a === 1) break; } } let base = { r: 255, g: 255, b: 255, a: 1 }; for (let i = st.length - 1; i >= 0; i--) base = blend(st[i], base); return base; };
+  // `unsure`: an image or an unreadable colour lies behind the element, so a contrast against the result would be a guess.
+  const bgOf = (el) => { const st = []; let unsure = false; for (let e = el; e; e = e.parentElement) { const cs = getComputedStyle(e); const c = parse(cs.backgroundColor); if (cs.backgroundImage !== 'none' || (!c && cs.backgroundColor)) unsure = true; if (c && c.a > 0) { st.push(c); if (c.a === 1) break; } } let base = { r: 255, g: 255, b: 255, a: 1 }; for (let i = st.length - 1; i >= 0; i--) base = blend(st[i], base); return { ...base, unsure }; };
   const ratio = (a, b) => { const l1 = lum(a), l2 = lum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); };
   const visible = (el) => { const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility !== 'visible' || parseFloat(cs.opacity) === 0 || el.checkVisibility?.() === false) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   const text = new Map(), bgs = new Map(), all = new Map();
@@ -196,7 +198,7 @@ export function paletteInPage(opts) {
     let color = null; const hasOutline = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0;
     if (hasOutline) color = parse(cs.outlineColor); else { const m = /(?:rgba?|oklab|oklch|color)\([^)]+\)/.exec(cs.boxShadow); if (m && cs.boxShadow !== 'none') color = parse(m[0]); }
     const fc = color && color.a < 1 ? blend(color, bg) : color;
-    focusIndicator.push({ selector: selOf(e), changed, outline: hasOutline ? `${cs.outlineWidth} ${cs.outlineStyle} ${cs.outlineColor}` : 'none', boxShadow: cs.boxShadow === 'none' ? null : cs.boxShadow, contrast: fc ? Math.round(ratio(fc, bg) * 100) / 100 : null });
+    focusIndicator.push({ selector: selOf(e), changed, outline: hasOutline ? `${cs.outlineWidth} ${cs.outlineStyle} ${cs.outlineColor}` : 'none', boxShadow: cs.boxShadow === 'none' ? null : cs.boxShadow, contrast: fc && !bg.unsure ? Math.round(ratio(fc, bg) * 100) / 100 : null });
     e.blur();
   }
   // restore the sequential-focus starting point so a later Tab pass begins at the document start

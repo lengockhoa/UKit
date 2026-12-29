@@ -139,7 +139,7 @@ function factorFor(flags) {
 export function detectFramework(root, files) {
   const out = new Set();
   try {
-    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8').replace(/^\uFEFF/, ''));
     const deps = { ...pkg.dependencies, ...pkg.devDependencies };
     for (const k of ['vitest', 'jest', 'mocha', '@playwright/test', 'cypress', 'ava']) if (deps[k]) out.add(k);
     if (deps['@vue/test-utils']) out.add('@vue/test-utils');

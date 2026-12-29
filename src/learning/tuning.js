@@ -25,6 +25,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { mergeTunedOverlay } from './tunedOverlay.js';
+import { parseHostJson } from '../core/fileOps.js';
 
 const LEARNING_DIR_REL = path.join('.ukit', 'storage', 'learning');
 const SUGGESTIONS_REL = path.join(LEARNING_DIR_REL, 'suggestions.json');
@@ -57,7 +58,7 @@ function round1(value) {
 
 async function readJson(filePath) {
   try {
-    return JSON.parse(await fs.readFile(filePath, 'utf8'));
+    return parseHostJson(await fs.readFile(filePath, 'utf8'));
   } catch {
     return null;
   }

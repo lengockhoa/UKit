@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { installedRoot, typedPath } from '../../core/projectRoot.js';
+import { parseHostJson } from '../../core/fileOps.js';
 
 // `ukit mission [status|recall <q>|detail <id>|restore|checkpoint|capture "<prompt>"|normalize --prompt P-n [--file english.md]|plan ...]` - also the Codex path (no hooks).
 // Read-only except capture/checkpoint. Output goes through the mission redactor; secrets are never printed.
@@ -15,7 +16,7 @@ const SESSION_KEY = 'codex';
 // (session start). Reads caches only; the npm lookup is a detached child at most once per intervalHours.
 async function printUpdateNotice(projectRoot, log = console.log) {
   try {
-    const cfg = JSON.parse(await fsp.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8').catch(() => '{}'));
+    const cfg = parseHostJson(await fsp.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8').catch(() => '{}'));
     const local = path.join(projectRoot, '.claude', 'ukit', 'runtime', 'update-notice.mjs');
     const file = await fsp.access(local).then(() => local, () => path.join(PKG_MISSION, '..', 'update-notice.mjs'));
     const un = await import(pathToFileURL(file).href);
@@ -280,7 +281,7 @@ function gitHead(cwd) {
 // config (env + every npmrc layer, resolved by npm itself; only that one value is read). Unreadable -> false (fail closed).
 async function configuredPublishTag(projectRoot) {
   try {
-    const pj = JSON.parse(await fsp.readFile(path.join(projectRoot, 'package.json'), 'utf8'));
+    const pj = parseHostJson(await fsp.readFile(path.join(projectRoot, 'package.json'), 'utf8'));
     const t = pj?.publishConfig?.tag;
     if (t !== undefined) return typeof t === 'string' && t ? t : false;
   } catch (e) { if (e?.code !== 'ENOENT') return false; }
@@ -647,7 +648,7 @@ async function runMissionCommand({ projectRoot: cwd = process.cwd(), argv: rawAr
       // mission.enabled false records nothing (same as the hook path); say so instead of claiming a capture.
       if (hooks.missionEnabled) {
         let cfg = null;
-        try { cfg = JSON.parse(await fsp.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')); } catch { /* missing/corrupt = defaults */ }
+        try { cfg = parseHostJson(await fsp.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')); } catch { /* missing/corrupt = defaults */ }
         if (!hooks.missionEnabled(cfg)) { log('[UKit] mission: recording disabled (mission.enabled false in .ukit/storage/config.json); prompt not captured.'); return; }
       }
       // V5-15: repeating the capture of an unchanged master with nothing said since is the same admission, not a second one
@@ -1248,7 +1249,13 @@ async function runMissionCommand({ projectRoot: cwd = process.cwd(), argv: rawAr
       try { const cx = await load(projectRoot, 'codex-rollout.mjs'); if (cx) await cx.reconcileCodex({ projectRoot, sessionKey }); } catch { /* advisory */ }
       const [rs, hooks] = await Promise.all([load(projectRoot, 'restore.mjs'), load(projectRoot, 'hooks.mjs')]);
       if (!rs) { fail('restore runtime unavailable.'); return; }
-      const out = await store.withMissionLock(projectRoot, missionId, async () => rs.renderRestore({ projectRoot, missionId, sessionKey, git: await git(), maxChars: hooks?.COMBINED_RESTORE_CAP ?? 6000 }), { deadlineMs: 800 }).catch(() => null);
+      if (!missionId) { log('[UKit] mission: nothing to restore.'); return; }
+      // A new Codex conversation has not seen what an earlier one was shown, though both use the session key "codex".
+      const thread = sessionKey === SESSION_KEY ? String(process.env.CODEX_THREAD_ID || '').slice(0, 80) || null : null;
+      const render = { projectRoot, missionId, sessionKey, git: await git(), maxChars: hooks?.COMBINED_RESTORE_CAP ?? 6000, thread };
+      let out = await store.withMissionLock(projectRoot, missionId, async () => rs.renderRestore(render), { deadlineMs: 800 }).catch(() => null);
+      // Another process holds the mission: its files are replaced atomically, so the task can still be read and told.
+      if (!out?.ok) out = { ok: true, value: await rs.renderRestore({ ...render, readOnly: true }).catch(() => null) };
       log(out?.ok && out.value?.text ? safe(out.value.text) : '[UKit] mission: nothing to restore.');
       return;
     }

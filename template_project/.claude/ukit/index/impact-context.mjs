@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import path from 'node:path';
 import * as indexCore from './lib/index-core.mjs';
+import { splitPathList } from './lib/kit.mjs';
 
 const {
   buildCodeIndex,
@@ -25,7 +26,7 @@ const VERIFY_CAP = 3;
 async function main() {
   const args = process.argv.slice(2);
   const rootDir = getRootDir(args);
-  const changedFiles = parseCsv(readFlagValue(args, '--changed'));
+  const changedFiles = unique(splitPathList(readFlagValue(args, '--changed'), rootDir).map((file) => file.replace(/^\.\//, '')));
   const changedSymbols = parseCsv(readFlagValue(args, '--symbol'));
 
   if (changedFiles.length === 0) {

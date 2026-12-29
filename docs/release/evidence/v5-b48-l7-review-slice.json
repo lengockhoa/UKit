@@ -260,6 +260,27 @@
       "adds": "const codexThread = (env)",
       "contract": "a cancelled review reports cancelled, and a Codex thread is not taken for the Claude session",
       "test": "tests/hooks/bh24RuntimeSolReview.test.js"
+    },
+    {
+      "commit": "d18d24eed82bb1301ce61e9ef9c69ad566c93496",
+      "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+      "adds": "the review process ended before it answered",
+      "contract": "status shows a review whose process was killed as ended; the review itself and its stored state are untouched",
+      "test": "tests/hooks/bh24X3FlowSolStatus.test.js"
+    },
+    {
+      "commit": "e833aa32d0d7c874470f0fa839f17d58c4240a3b",
+      "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+      "adds": ".replace(/^\\uFEFF/, ''))?.solReview",
+      "contract": "the owner's review switch is read from a settings file with a byte order mark",
+      "test": "tests/runtime/bh24X3FlowConfigBom.test.js"
+    },
+    {
+      "commit": "e833aa32d0d7c874470f0fa839f17d58c4240a3b",
+      "file": "template_project/.claude/ukit/runtime/sol-advisor.mjs",
+      "adds": ".replace(/^\\uFEFF/, ''))?.solReview",
+      "contract": "the advisor reads the same settings file the same way",
+      "test": "tests/runtime/bh24X3FlowConfigBom.test.js"
     }
   ],
   "scope": {

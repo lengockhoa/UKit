@@ -3,6 +3,7 @@ import path from 'node:path';
 import { selectManifestItems } from '../manifest/selectItems.js';
 import { renderTemplateString } from '../render/renderTemplate.js';
 import { UKIT_PACKAGE_NAME } from './update.js';
+import { parseHostJson } from './fileOps.js';
 import { validateModuleClosureSync } from '../../scripts/install/module-dependency-closure.mjs';
 
 const BINARY_TEMPLATE_EXTENSIONS = new Set([
@@ -79,7 +80,7 @@ async function isSelfInstall({ templatesRoot, projectRoot }) {
   }
   try {
     const raw = await fs.readFile(path.join(projectRoot, 'package.json'), 'utf8');
-    return JSON.parse(raw)?.name === UKIT_PACKAGE_NAME;
+    return parseHostJson(raw)?.name === UKIT_PACKAGE_NAME;
   } catch {
     return false;
   }

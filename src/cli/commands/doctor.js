@@ -2,7 +2,7 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import { parse } from 'yaml';
-import { linkedFileInProject, pathExists } from '../../core/fileOps.js';
+import { linkedFileInProject, parseHostJson, pathExists } from '../../core/fileOps.js';
 import { readInstallMetadata } from '../../core/metadata.js';
 import { describeInterruption, readJournal } from '../../core/installJournal.js';
 import { binaryNameFor, sha256File } from '../../native/prebuilds.js';
@@ -452,7 +452,7 @@ export async function inspectVerificationRecipe({ projectRoot, homeDir = null, b
   }
   let scripts = {};
   try {
-    const pkg = JSON.parse(await fs.readFile(path.join(projectRoot, 'package.json'), 'utf8'));
+    const pkg = parseHostJson(await fs.readFile(path.join(projectRoot, 'package.json'), 'utf8'));
     scripts = pkg?.scripts && typeof pkg.scripts === 'object' ? pkg.scripts : {};
   } catch {
     scripts = {};

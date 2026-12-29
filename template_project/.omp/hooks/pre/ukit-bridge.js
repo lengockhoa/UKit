@@ -1192,7 +1192,7 @@ function sendContext(pi, context, deliverAs, { display = false } = {}) {
 async function readAllowUnsafeEval(projectRoot) {
   try {
     const parsed = JSON.parse(
-      await fs.promises.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'),
+      (await fs.promises.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')).replace(/^\uFEFF/, ''),
     );
     return parsed?.orchestration?.allowUnsafeEval === true;
   } catch {
@@ -1742,7 +1742,7 @@ async function resetCompletionCrashStreak(projectRoot) {
 async function readStopGateMaxCrashStreaks(projectRoot) {
   try {
     const parsed = JSON.parse(
-      await fs.promises.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'),
+      (await fs.promises.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')).replace(/^\uFEFF/, ''),
     );
     const value = parsed?.handoff?.fullstack?.stopGateMaxCrashStreaks;
     return Number.isFinite(value) ? Math.max(1, value) : 3;

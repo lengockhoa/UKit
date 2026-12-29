@@ -13,7 +13,7 @@ const MAX_BYTES = 16 * 1024;
 const NONE = { code: 0, stdout: '', stderr: '' };
 const safe = (v, d) => String(v || d).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80) || d;
 const readJson = async (file) => {
-  try { return JSON.parse(await fsp.readFile(file, 'utf8')); } catch { return null; }
+  try { return JSON.parse((await fsp.readFile(file, 'utf8')).replace(/^\uFEFF/, '')); } catch { return null; }
 };
 
 // Retention: over 64 entries, drop this step's own `<safe>.<safe>.json` files older than 7 days (max 32 deletions, 128 stats per run). Fire-and-forget.

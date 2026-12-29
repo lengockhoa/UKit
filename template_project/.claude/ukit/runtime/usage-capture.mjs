@@ -144,7 +144,7 @@ export function summarizeUsageRows(rows) {
 
 async function readConfig(projectRoot) {
   try {
-    return JSON.parse(await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'));
+    return JSON.parse((await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')).replace(/^\uFEFF/, ''));
   } catch {
     return null;
   }

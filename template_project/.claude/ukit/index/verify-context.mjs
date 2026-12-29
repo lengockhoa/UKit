@@ -103,7 +103,7 @@ async function readProjectVerificationFingerprint(rootDir, targetFile = null) {
       fs.readFile(packageJsonPath, 'utf8'),
       fs.stat(packageJsonPath),
     ]);
-    pkg = JSON.parse(raw);
+    pkg = JSON.parse(raw.replace(/^\uFEFF/, ''));
     entries.push({
       filePath: 'package.json',
       size: stat.size,

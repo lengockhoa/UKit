@@ -85,13 +85,15 @@ export function readGoverning(projectRoot, missionId, sessionKey) {
 
 // active.json is one file shared by every session: its read-modify-write is serialized across processes. A holder that
 // died is taken over after 10s; a lock that cannot be had within 2s does not block the caller, and one that cannot be
-// made at all (read-only or missing store) is not waited for.
-function withActiveLock(projectRoot, fn) {
+// made at all (read-only or missing store) is not waited for. `optional`: a write the caller can do without waits a moment
+// and is dropped when the lock stays busy.
+const OPTIONAL_LOCK_MS = 150;
+function withActiveLock(projectRoot, fn, { optional = false } = {}) {
   const lock = path.join(missionRoot(projectRoot), 'active.lock');
   const nap = new Int32Array(new SharedArrayBuffer(4));
   let held = false;
   try { fs.mkdirSync(path.dirname(lock), { recursive: true }); } catch { /* the write below reports it */ }
-  for (const until = Date.now() + 2000; !held && Date.now() < until;) {
+  for (const until = Date.now() + (optional ? OPTIONAL_LOCK_MS : 2000); !held && Date.now() < until;) {
     try { fs.mkdirSync(lock); held = true; } catch (e) {
       // Windows answers EPERM/EACCES/EBUSY for a folder that is just being removed: only there is it worth another try.
       if (e?.code !== 'EEXIST' && !(process.platform === 'win32' && /^(?:EPERM|EACCES|EBUSY)$/.test(e?.code))) break;
@@ -99,18 +101,19 @@ function withActiveLock(projectRoot, fn) {
       Atomics.wait(nap, 0, 0, 5);
     }
   }
+  if (optional && !held) return null;
   try { return fn(); } finally { if (held) { try { fs.rmdirSync(lock); } catch { /* taken over */ } } }
 }
 
 /** Apply `change(active)` to active.json as it is now and write it unless `change` returns false. */
-export function updateActive(projectRoot, change) {
+export function updateActive(projectRoot, change, options) {
   return withActiveLock(projectRoot, () => {
     const active = readActive(projectRoot);
     active.v = 1;
     active.sessions = nullMap(active.sessions);
     if (change(active) !== false) writeJsonAtomic(path.join(missionRoot(projectRoot), 'active.json'), active);
     return active;
-  });
+  }, options);
 }
 
 export function ensureMission({ projectRoot, sessionKey } = {}) {

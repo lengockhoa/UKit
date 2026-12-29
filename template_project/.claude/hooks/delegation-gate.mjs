@@ -56,11 +56,13 @@ export function isSourceTarget(raw, { projectRoot, cwd } = {}) {
 
 // ─── Bash scan ──────────────────────────────────────────────────────────────
 
-// Splits `command` into heredoc-free text plus the heredoc bodies (bodies may contain `>` etc.).
+// Splits `command` into heredoc-free text plus the heredoc bodies (bodies may contain `>` etc.). `openers` names,
+// for each body, the line and the place in it where the heredoc is opened.
 export function extractHeredocs(command) {
   const lines = String(command).split('\n');
   const kept = [];
   const bodies = [];
+  const openers = [];
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
     kept.push(line);
@@ -68,9 +70,9 @@ export function extractHeredocs(command) {
     const delimiters = [];
     for (let m = re.exec(line); m; m = re.exec(line)) {
       if (line[m.index - 1] === '<') continue; // here-string `<<<`
-      delimiters.push({ strip: m[1] === '-', tag: m[3] });
+      delimiters.push({ strip: m[1] === '-', tag: m[3], at: m.index });
     }
-    for (const { strip, tag } of delimiters) {
+    for (const { strip, tag, at } of delimiters) {
       const body = [];
       let closed = false;
       while (i + 1 < lines.length) {
@@ -80,16 +82,20 @@ export function extractHeredocs(command) {
         body.push(lines[i]);
       }
       bodies.push(body.join('\n'));
+      openers.push({ line, at });
       if (!closed) break;
     }
   }
-  return { text: kept.join('\n'), bodies };
+  return { text: kept.join('\n'), bodies, openers };
 }
 
-// Quote-aware pass: returns segments (arrays of words) and file-redirect targets.
+// Quote-aware pass: returns segments (arrays of words) and file-redirect targets, plus what feeds a segment's
+// input: `piped` holds the segments behind a `|`, `hereStrings` the text of a `<<<`.
 export function tokenize(text) {
   const segments = [[]];
   const redirects = [];
+  const piped = new Set();
+  const hereStrings = new Map();
   let word = null;
   const pushWord = () => { if (word !== null) { segments[segments.length - 1].push(word); word = null; } };
   const newSegment = () => { pushWord(); if (segments[segments.length - 1].length) segments.push([]); };
@@ -111,7 +117,7 @@ export function tokenize(text) {
     if (ch === '\\' && i + 1 < n) { word = (word ?? '') + text[i + 1]; i += 2; continue; }
     if (ch === '#' && word === null) { while (i < n && text[i] !== '\n') i += 1; continue; }
     if (/\s/.test(ch)) { if (ch === '\n') newSegment(); else pushWord(); i += 1; continue; }
-    if (ch === ';' || ch === '|' || ch === '(' || ch === ')' || ch === '`') { newSegment(); i += 1; if (ch === '|' && text[i] === '|') i += 1; continue; }
+    if (ch === ';' || ch === '|' || ch === '(' || ch === ')' || ch === '`') { newSegment(); i += 1; if (ch === '|') { if (text[i] === '|') i += 1; else piped.add(segments[segments.length - 1]); } continue; }
     if (ch === '&' && text[i + 1] === '&') { newSegment(); i += 2; continue; }
     if (ch === '&' && text[i + 1] !== '>') { newSegment(); i += 1; continue; }
     if (ch === '&' && text[i + 1] === '>') {
@@ -125,8 +131,11 @@ export function tokenize(text) {
       if (word !== null && /^\d$/.test(word)) word = null; else pushWord();
       i += 1;
       if (text[i] === '(') continue; // process substitution
+      const from = i;
       while (text[i] === '<' || text[i] === '-') i += 1;
-      readRedirectTarget();
+      const isHereString = text.slice(from, i) === '<<';
+      const operand = readRedirectTarget();
+      if (isHereString && operand !== null) hereStrings.set(segments[segments.length - 1], operand);
       continue;
     }
     if (ch === '>' ) {
@@ -155,25 +164,27 @@ export function tokenize(text) {
     }
     return out || null;
   }
-  return { segments: segments.filter((s) => s.length), redirects };
+  return { segments: segments.filter((s) => s.length), redirects, piped, hereStrings };
 }
 
 function isFlag(word) { return /^-/.test(word); }
 
-export function stripLeading(words) {
-  const out = [...words];
+export function stripLeading(words) { return words.slice(leadingEnd(words)); }
+
+/** Index of the first word at or after `k` that is neither an assignment nor a wrapper with its options. */
+export function leadingEnd(words, k = 0) {
   // Wrapper options that consume the NEXT word (`sudo -u bob tee f`, `env -u X cmd`, `nice -n 5 cmd`).
   const OPTION_ARG = { sudo: /^-[ughpCDRTU]$/, env: /^-[uCS]$/, nice: /^-n$/ };
-  while (out.length) {
-    if (/^[A-Za-z_]\w*=/.test(out[0])) { out.shift(); continue; }
-    if (!WRAPPERS.has(out[0])) break;
-    const wrapper = out.shift();
-    while (out.length && isFlag(out[0]) && out[0] !== '--') {
-      const flag = out.shift();
-      if (OPTION_ARG[wrapper]?.test(flag) && out.length) out.shift();
+  while (k < words.length) {
+    if (/^[A-Za-z_]\w*=/.test(words[k])) { k += 1; continue; }
+    if (!WRAPPERS.has(words[k])) break;
+    const wrapper = words[k++];
+    while (k < words.length && isFlag(words[k]) && words[k] !== '--') {
+      const flag = words[k++];
+      if (OPTION_ARG[wrapper]?.test(flag)) k += 1;
     }
   }
-  return out;
+  return k;
 }
 
 function scriptWrites(script, ctx) {

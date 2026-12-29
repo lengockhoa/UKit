@@ -190,7 +190,7 @@ async function readJsonBounded(file, maxBytes) {
   try {
     const st = await fsp.stat(file);
     if (!st.isFile() || st.size > maxBytes) return null;
-    return JSON.parse(await fsp.readFile(file, 'utf8'));
+    return JSON.parse((await fsp.readFile(file, 'utf8')).replace(/^\uFEFF/, ''));
   } catch {
     return null;
   }

@@ -171,6 +171,7 @@ export function computeUsage(root, components) {
   const byName = new Map(); for (const c of components) { if (c.kind === 'hook' || c.kind === 'composable') continue; (byName.get(c.name) ?? byName.set(c.name, []).get(c.name)).push(c); }
   const hooks = components.filter((c) => c.kind === 'hook' || c.kind === 'composable');
   const kebab = (s) => s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+  const esc = (s) => s.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&'); // route files give names such as [userId]
   const rec = (d) => {
     if (truncated) return; let ents; try { ents = fs.readdirSync(path.join(root, d), { withFileTypes: true }); } catch { return; }
     for (const e of ents.sort((a, b) => a.name.localeCompare(b.name))) {
@@ -179,13 +180,13 @@ export function computeUsage(root, components) {
       if (!SRC_EXT.test(e.name) || /\.(stories|test|spec)\./.test(e.name)) continue;
       if (n >= MAX_SCAN) { truncated = true; return; } n++;
       const src = readBounded(path.join(root, rel));
-      for (const [name, list] of byName) {
-        const k = kebab(name); const tag = NATIVE_TAGS.has(k) ? '' : `|<${k}[\\s/>]`; // `<button>` is the HTML element, not Button
+      for (const [raw, list] of byName) {
+        const name = esc(raw); const k = kebab(raw); const tag = NATIVE_TAGS.has(k) ? '' : `|<${esc(k)}[\\s/>]`; // `<button>` is the HTML element, not Button
         const used = new RegExp(`import\\s+(?:[\\w$]+\\s*,\\s*)?(?:[\\w$]+|\\{[^}]*\\b${name}\\b[^}]*\\})\\s+from\\s+['"][^'"]*\\/${name}(?:\\.\\w+)?['"]|import\\s+${name}\\b|\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from\\s*['"][^'"]+['"]|<${name}[\\s/>]${tag}|components\\/${name}\\b`).test(src);
         if (!used) continue;
         for (const c of list) if (c.path !== rel) counts.set(c.path, counts.get(c.path) + 1);
       }
-      for (const h of hooks) if (h.path !== rel && new RegExp(`\\b${h.name}\\s*\\(`).test(src)) counts.set(h.path, counts.get(h.path) + 1);
+      for (const h of hooks) if (h.path !== rel && new RegExp(`\\b${esc(h.name)}\\s*\\(`).test(src)) counts.set(h.path, counts.get(h.path) + 1);
     }
   };
   rec('');

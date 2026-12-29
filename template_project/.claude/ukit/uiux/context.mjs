@@ -11,7 +11,7 @@ const CONFIG_RE = /^(tailwind\.config\.[a-z]+|components\.json|vite\.config\.[a-
 const TOKEN_RE = /(^|\/)(tailwind\.config\.[a-z]+|uno\.config\.[a-z]+|(design-)?tokens?\.(json|css|ts|js)|[^/]*\.tokens\.json|theme\.(ts|js|css|scss)|variables\.(css|scss))$/i;
 const COMP_DIRS = /(^|\/)(components?|ui|widgets?)$/;
 
-const rj = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
+const rj = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '')); } catch { return null; } };
 const stat = (f) => { try { const s = fs.statSync(f); return `${s.mtimeMs}:${s.size}`; } catch { return null; } };
 
 const LIB_PKGS = [

@@ -17,11 +17,12 @@ import { latestCheckpoint, buildBuckets } from './checkpoint.mjs';
 import { redactText } from './redact.mjs';
 import { maintainMissionLocked, missionDir, readActive, reservedSafe, updateActive } from './store.mjs';
 import { activeTaskOf, buildWorkingMemory, readMemoryItems } from './working.mjs';
-import { publishDecision, readPlan, renderPlan, standingOwnerStop } from './plan.mjs';
+import { publishDecision, readPlan, renderPlan, standingOwnerStop, stopHolding } from './plan.mjs';
 import { goalStatus, jobLiveness, predecessorGoals, renderGoal, staleDispatches } from './goal.mjs';
 import { controllerStatus } from './controller.mjs';
 import { languageState, renderLanguageLine } from './language.mjs';
 import { listMaterials } from './materials.mjs';
+import { foldIntent, otherSessionReqs } from './classify.mjs';
 
 const clip = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 const short = (h) => String(h || '').slice(0, 7);
@@ -107,16 +108,68 @@ function fitRestore({ L, maxChars, block, tail, reqs, total, restrictionIds }) {
   return `${body}\n${redactText(end).text}`.slice(0, maxChars);
 }
 
-export async function renderRestore({ projectRoot, missionId, sessionKey = 'default', git = {}, maxChars = 6000 } = {}) {
+// The STOP that still holds the session which asked for this task, if any.
+function stopOfTask(g, task, prompts) {
+  const asked = new Set((task.reqIds || []).flatMap((id) => [g.state.reqs[id]?.promptId, ...(g.state.reqs[id]?.revisions || []).map((v) => v.promptId)]));
+  for (const p of prompts) {
+    const stop = p.sessionKey && asked.has(p.promptId) ? stopHolding(prompts, p.sessionKey) : null;
+    if (stop) return stop;
+  }
+  return null;
+}
+
+// A task the owner names by its id in this session is this session's too ("Do T-1 now"). While the session has open work of
+// its own, or once the owner stopped the task, only an order for it counts, not a mention ("... the way T-1 did", "Why did T-1 stop?").
+const ORDERS_TASK = /^(?:(?:please|now|ok|okay|then|so|and|just|also|let s|hay|vay|em|gio|cu) )*(?:do|start|take|continue|resume|finish|complete|implement|fix|work on|pick up|go on|lam|bat dau|tiep tuc|chay|hoan thanh|sua|nhan)(?: (?:with|on|the|task|tiep|not|xong|lai|viec))* t \d/;
+const LEAVES_ALONE = /(?:^|\s)(?:dung|cam|khong|never|not|don t|dont|leave|except|skip|ignore|without)(?=\s|$)/;
+function withoutNamedTasks(g, foreign, ownPrompts, prompts) {
+  if (!foreign.size) return foreign;
+  const left = new Set(foreign);
+  const busy = Boolean(activeTaskOf(g, foreign));
+  for (const p of ownPrompts) {
+    for (const clause of String(p.text || '').split(/(?<=[.!?;])\s+|\n+/)) {
+      const ids = [...clause.matchAll(/\bT-\d+\b/g)];
+      if (!ids.length) continue;
+      const fold = (text) => foldIntent(text).replace(/[^a-z0-9]+/g, ' ').trim();
+      const order = ORDERS_TASK.test(fold(clause)) && !clause.includes('?');
+      for (const { 0: id, index } of ids) {
+        const t = g.state.tasks[id];
+        if (!t) continue;
+        const reqs = (t.reqIds || []).filter((r) => foreign.has(r));
+        // Only a "not" in front of the id is about the task: "Do T-1 but do not push" is still an order for it. Later words win.
+        if (LEAVES_ALONE.test(fold(clause.slice(0, index)))) { for (const r of reqs) left.add(r); continue; }
+        // An order is for the first task it names and those listed with it: "Do T-1 and T-2", not "Do T-2 before T-1".
+        if (order ? /T-\d+(?:(?:\s|,|&|and|then|và|rồi)+T-\d+)*$/.exec(clause.slice(0, index) + id)?.index === ids[0].index : !busy && !stopOfTask(g, t, prompts)) for (const r of reqs) left.delete(r);
+      }
+    }
+  }
+  return left;
+}
+
+// `full`: the caller knows the earlier copy left the model's context (compaction), so "unchanged" would be a pointer to nothing.
+// `readOnly`: the caller does not hold the mission lock, so nothing is written.
+// `thread`: the host conversation when it is known apart from the session key (every Codex conversation shares one key); a
+// new conversation has not seen the earlier copy.
+export async function renderRestore({ projectRoot, missionId, sessionKey = 'default', git = {}, maxChars = 6000, full = false, readOnly = false, thread = null } = {}) {
   try {
-    maintainMissionLocked(projectRoot, missionId); // stat-only unless a pre-cap segment is oversized
+    if (!readOnly) maintainMissionLocked(projectRoot, missionId); // stat-only unless a pre-cap segment is oversized
     const g = await loadGraph({ projectRoot, missionId });
     const active = readActive(projectRoot);
     const cp = latestCheckpoint(projectRoot, missionId);
     const prompts = listPrompts(projectRoot, missionId);
     const items = readMemoryItems(projectRoot, missionId);
     const b = buildBuckets(g, items, prompts);
-    const working = await buildWorkingMemory({ projectRoot, missionId, graph: g, items });
+    // Sessions share one mission: the task named here is this session's own, as for the workers it starts (hooks.mjs).
+    const { foreign: others, ownPrompts } = otherSessionReqs({ prompts: prompts.filter((p) => p.origin === 'user'), reqs: g.state.reqs, sid: String(sessionKey).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80) });
+    const foreign = withoutNamedTasks(g, others, ownPrompts, prompts);
+    const task = activeTaskOf(g, foreign);
+    // With no open task of its own the session may still be the earlier one under a new id, which no host proves: the open
+    // task is named, but not handed over. Work the owner stopped says so, also to a session the owner has not written to yet.
+    const elsewhere = !task && foreign.size ? activeTaskOf(g) : null;
+    const heldBy = elsewhere || (task && !ownPrompts.length && !standingOwnerStop(prompts)) ? stopOfTask(g, elsewhere || task, prompts) : null;
+    const held = heldBy ? `stopped by the owner in ${heldBy.promptId}` : '';
+    const openElsewhere = elsewhere ? `No open task of this session. Open from an earlier or other session: ${elsewhere.id} ${clip(elsewhere.title, 70)}${held ? `, ${held}` : ''}; take it only if the owner means it` : '';
+    const working = await buildWorkingMemory({ projectRoot, missionId, graph: g, items, foreign, persist: !readOnly });
     const mism = identityMismatches({ active, missionId, sessionKey, git: git || {}, cp, projectRoot });
     const L = [];
     if (mism.length) L.push(`RECONCILE BEFORE MUTATING: ${mism.join('; ')}. Re-verify state (git status, task ownership) before any write.`);
@@ -125,10 +178,13 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     // V5-01: the exact recovery condition of a material graph failure is named, never silently absorbed.
     if (g.recovery) L.push(`RECOVERY ${g.recovery.condition}: ${g.recovery.file} unreadable; task graph ${g.recovery.fallback} (${g.recovery.events ?? 0} journal event(s) replayed); the next graph write rewrites it`);
 
-    const standingStop = standingOwnerStop(prompts);
+    // New work given in another session does not lift the STOP this session received: the edit gate still holds it here.
+    // A session the owner has not written to yet is held only by a STOP that stands for the whole mission.
+    const standingStop = ownPrompts.length ? stopHolding(prompts, sessionKey) : standingOwnerStop(prompts);
+    const stopLine = standingStop ? `owner STOP in ${standingStop.promptId}: wait for a new owner prompt${standingOwnerStop(prompts) ? '' : ' (newer work given in another session does not lift it here)'}` : '';
     if (standingStop || b.stop.blockers.length) {
       L.push('OWNER STOP / BLOCKERS (context refresh does not re-authorize):');
-      if (standingStop) L.push(`- owner STOP in ${standingStop.promptId}: wait for a new owner prompt`);
+      if (standingStop) L.push(`- ${stopLine}`);
       for (const bl of b.stop.blockers.slice(0, 8)) L.push(`- ${bl.taskId} blocked [${bl.code}]: ${clip(bl.reason, 120)}`);
     }
 
@@ -182,9 +238,9 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     const pb = activePlaybook(projectRoot, missionId);
     if (pb) L.push(pb);
 
-    const task = activeTaskOf(g);
+    if (openElsewhere && plan) L.push(openElsewhere); // a plan replaces NEXT
     if (task) {
-      L.push(`ACTIVE TASK ${task.id} [${task.status}]: ${clip(task.title, 160)}${task.paths?.length ? ` (paths: ${task.paths.slice(0, 5).join(', ')})` : ''}`);
+      L.push(`ACTIVE TASK ${task.id} [${task.status}]${held ? ` (${held})` : ''}: ${clip(task.title, 160)}${task.paths?.length ? ` (paths: ${task.paths.slice(0, 5).join(', ')})` : ''}`);
       for (const ac of working?.ac || []) L.push(`- ${ac.id} ${ac.status}: ${clip(ac.text, 140)}`);
     }
 
@@ -222,7 +278,7 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     // V5-20: the language path (binding, per-prompt direct/normalized/pending, call count) is derived from disk, so a
     // reconnect or a post-compaction session keeps the same selection and never re-translates a normalized prompt.
     try { const ll = renderLanguageLine(languageState({ projectRoot, missionId, prompts })); if (ll) L.push(ll); } catch { /* advisory */ }
-    if (!plan) L.push(`NEXT: ${clip(working?.nextAction, 200)}`);
+    if (!plan) L.push(`NEXT: ${openElsewhere || `${clip(working?.nextAction, 200)}${held ? ` (${held}; wait for the owner)` : ''}`}`);
     L.push(`Recall: ukit mission recall "<query>" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt ${prompts[0]?.promptId || 'P-1'} stays recoverable)`);
 
     let text = redactText(L.join('\n')).text;
@@ -231,17 +287,19 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     }
     const hash = crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
     const sess = active.sessions?.[reservedSafe(sessionKey)];
-    if (sess?.lastInjectHash === hash) {
-      // G22: the pointer may land in a fresh context window (same-id resume, compact without a new checkpoint), so it
-      // still names a standing owner STOP and the durable plan's next step — the two facts a new window must not lose.
-      const keep = [standingStop ? `owner STOP in ${standingStop.promptId}: wait for a new owner prompt` : '',
+    if (!full && sess?.lastInjectHash === hash && (!thread || sess.lastInjectThread === thread)) {
+      // G22: the pointer may land in a fresh context window (same-id resume), so it
+      // still names a standing owner STOP, the task, its restrictions and the durable plan's next step — what a new window must not lose.
+      const bans = restrictionIds.slice(-5).map((id) => `${id} ${clip(g.state.reqs[id].text, 100)}`);
+      const keep = [stopLine, task ? `task ${task.id}${held ? ` (${held})` : ''}: ${clip(task.title, 160)}` : openElsewhere ? openElsewhere.replace('; take', ', take') : b.objective.text && !foreign.size ? `task: ${clip(b.objective.text, 160)}` : '',
+        ...bans.map((ban) => `restriction ${ban}`), restrictionIds.length > bans.length ? `+${restrictionIds.length - bans.length} more restrictions (ukit mission status)` : '',
         plan ? L.flatMap((l) => l.split('\n')).find((l) => l.startsWith('- next (')) || '' : '', pb ? pb.replace(/; re-read .*$/, '') : '']
         .filter(Boolean).map((x) => clip(x.replace(/^- /, ''), 220)).join('; ');
       return { text: `[mission ${missionId}] context unchanged since last restore (${hash})${keep ? `; ${keep}` : ''}; recall: ukit mission recall "<query>"`, hash, deduped: true, mismatches: mism };
     }
-    try {
+    if (!readOnly) try {
       // re-read under the store's lock: other sessions bind themselves while this restore is being built
-      updateActive(projectRoot, (now) => { now.sessions[reservedSafe(sessionKey)] = { ...(now.sessions[reservedSafe(sessionKey)] || { missionId }), lastInjectHash: hash, lastInjectAt: Date.now() }; });
+      updateActive(projectRoot, (now) => { now.sessions[reservedSafe(sessionKey)] = { ...(now.sessions[reservedSafe(sessionKey)] || { missionId }), lastInjectHash: hash, lastInjectAt: Date.now(), ...(thread ? { lastInjectThread: thread } : {}) }; }, { optional: true });
     } catch { /* dedupe is best effort */ }
     return { text, hash, deduped: false, mismatches: mism };
   } catch (e) {

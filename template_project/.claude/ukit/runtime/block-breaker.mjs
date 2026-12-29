@@ -31,7 +31,7 @@ const MAX_SIGS_PER_SESSION = 50;
 
 function readConfig(projectRoot) {
   try {
-    const cfg = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit/storage/config.json'), 'utf8'));
+    const cfg = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit/storage/config.json'), 'utf8').replace(/^\uFEFF/, ''));
     const b = cfg && typeof cfg.blockBreaker === 'object' && cfg.blockBreaker ? cfg.blockBreaker : {};
     const threshold = Number.isInteger(b.threshold) && b.threshold >= 2 ? b.threshold : BLOCK_BREAKER_DEFAULTS.threshold;
     const windowMinutes = Number.isFinite(b.windowMinutes) && b.windowMinutes > 0 ? b.windowMinutes : BLOCK_BREAKER_DEFAULTS.windowMinutes;

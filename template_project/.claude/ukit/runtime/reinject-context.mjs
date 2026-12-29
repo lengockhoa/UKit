@@ -51,9 +51,35 @@ function emitSystemMessage(text) {
   } catch { /* stdout already gone */ }
 }
 
+// Degrade in steps: `ready` holds the most important text built so far (the task, its restrictions and next step), so a
+// run that is cut short still hands that over instead of only a notice.
+let ready = '';
+let delivered = false;
+// Bookkeeping after the text is out may wait on a lock; the session must not wait with it for the whole deadline.
+const AFTER_DELIVERY_MS = 1200;
+const SHORTENED_NOTE = '[UKit] This restore was cut short: routing hints and recent command output are missing. Task state on disk: ukit mission status';
+
+function deliverReady() {
+  try {
+    let rest = Buffer.from(`${ready}\n`, 'utf8');
+    while (rest.length) rest = rest.subarray(fsSync.writeSync(1, rest));
+  } catch { /* stdout already gone */ }
+}
+
+async function deliver(text) {
+  delivered = true;
+  await new Promise((resolve) => { process.stdout.write(text, () => resolve()); });
+  if (HOOK_DEADLINE_MS > 0) setTimeout(() => process.exit(0), AFTER_DELIVERY_MS).unref();
+}
+
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10);
 if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
   setTimeout(() => {
+    if (delivered) process.exit(0);
+    if (ready) {
+      deliverReady();
+      process.exit(0);
+    }
     // BUG-C23-04: deadline expiry abandons the configured context reinjection —
     // a degrade, and §8(ii) requires it be announced before the exit.
     emitSystemMessage(
@@ -149,25 +175,41 @@ export const HOST_CONTEXT_CAP = 10000;
 export const PRECOMPACT_OUTPUT_CAP = 4000;
 export const RESCUE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
-// WP-R3: a fresh rescue bundle is appended to the SessionStart restoration output once per session
-// (hash dedupe marker). Returns '' when absent, stale, already injected or unreadable.
-export async function readRescueInjection(projectRoot, sessionId, now = Date.now()) {
+// Resolves to undefined when `work` takes longer than `ms`. The caller goes on with what it has.
+async function within(work, ms) {
+  let timer;
   try {
-    const dir = path.join(projectRoot, '.ukit', 'storage', 'rescue');
+    return await Promise.race([work, new Promise((resolve) => { timer = setTimeout(resolve, ms); })]);
+  } finally { clearTimeout(timer); }
+}
+// The settings and the rescue bundle add to the task; neither may hold it back.
+const OPTIONAL_READ_MS = 400;
+
+// WP-R3: a fresh rescue bundle is appended to the SessionStart restoration output once per session
+// (hash dedupe marker). Returns '' when absent, stale, already injected, unreadable or too slow to read; a bundle that
+// was too slow is not marked, so the next start can still show it.
+export async function readRescueInjection(projectRoot, sessionId, now = Date.now()) {
+  const dir = path.join(projectRoot, '.ukit', 'storage', 'rescue');
+  const markerFile = path.join(dir, 'injected.json');
+  const read = async () => {
     const latest = JSON.parse(await fs.readFile(path.join(dir, 'latest.json'), 'utf8'));
     const created = Date.parse(latest.createdAt);
-    if (!latest.bundlePath || !latest.sha256 || !Number.isFinite(created) || now - created > RESCUE_MAX_AGE_MS) return '';
+    if (!latest.bundlePath || !latest.sha256 || !Number.isFinite(created) || now - created > RESCUE_MAX_AGE_MS) return null;
     const sid = String(sessionId || 'unknown').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
-    const markerFile = path.join(dir, 'injected.json');
     let marker = {};
     try { marker = JSON.parse(await fs.readFile(markerFile, 'utf8')) || {}; } catch { /* first injection */ }
-    if (marker[sid] === latest.sha256) return '';
+    if (marker[sid] === latest.sha256) return null;
     const text = await fs.readFile(latest.bundlePath, 'utf8');
     const keys = Object.keys(marker).slice(-15);
     const next = Object.fromEntries(keys.map((k) => [k, marker[k]]));
     next[sid] = latest.sha256;
-    await fs.writeFile(markerFile, JSON.stringify(next));
-    return text.slice(0, 6000).replace(/[\uD800-\uDBFF]$/, '');
+    return { text, next };
+  };
+  try {
+    const found = await within(read(), OPTIONAL_READ_MS);
+    if (!found) return '';
+    await within(fs.writeFile(markerFile, JSON.stringify(found.next)), OPTIONAL_READ_MS);
+    return found.text.slice(0, 6000).replace(/[\uD800-\uDBFF]$/, '');
   } catch { return ''; }
 }
 
@@ -175,11 +217,19 @@ export async function readRescueInjection(projectRoot, sessionId, now = Date.now
 async function missionHooks() {
   return import(new URL('./mission/hooks.mjs', import.meta.url).href);
 }
-export async function missionPreCompact(projectRoot, payload) {
-  try { return await (await missionHooks()).preCompactStep({ projectRoot, payload }); } catch { return ''; }
+export async function missionPreCompact(projectRoot, payload, options = {}) {
+  try { return await (await missionHooks()).preCompactStep({ projectRoot, payload, ...options }); } catch { return ''; }
 }
-export async function missionRestore(projectRoot, payload, rescue = '') {
-  try { return await (await missionHooks()).sessionRestoreStep({ projectRoot, payload, rescue }); } catch { return String(rescue || '').slice(0, 6000).replace(/[\uD800-\uDBFF]$/, ''); }
+export async function missionRestore(projectRoot, payload, rescue = '', options = {}) {
+  try { return await (await missionHooks()).sessionRestoreStep({ projectRoot, payload, rescue, ...options }); } catch { return String(rescue || '').slice(0, 6000).replace(/[\uD800-\uDBFF]$/, ''); }
+}
+
+// The task first, then the rescue bundle: `ready` holds the task before the bundle is looked for.
+async function restoreWithRescue(projectRoot, payload, options) {
+  const mission = await missionRestore(projectRoot, payload, '', options);
+  const rescue = await readRescueInjection(projectRoot, payload.session_id);
+  if (!rescue) return mission;
+  try { return (await missionHooks()).joinRescue(mission, rescue); } catch { return mission || rescue; }
 }
 
 export function capSummaryInstructions(output, cap = PRECOMPACT_OUTPUT_CAP) {
@@ -195,7 +245,7 @@ async function main() {
   const projectRoot = process.env.CLAUDE_PROJECT_DIR && path.isAbsolute(process.env.CLAUDE_PROJECT_DIR)
     ? process.env.CLAUDE_PROJECT_DIR
     : process.cwd();
-  const config = await loadRuntimeConfig(projectRoot);
+  const configRead = loadRuntimeConfig(projectRoot);
   // Session-scoped pressure bookkeeping: this PreCompact run must zero ONLY the calling
   // session's record. Reading stdin here is safe — the harness payload is modest and this
   // process owns it exclusively.
@@ -215,24 +265,36 @@ async function main() {
     }
   })();
   const hookEvent = typeof hookPayload.hook_event_name === 'string' ? hookPayload.hook_event_name : '';
+  const keepReady = (text) => { ready = text && `${text}\n${SHORTENED_NOTE}`; };
+  // Settings that cannot be read in time count as unset: the mission step falls back to its defaults.
+  const missionOptions = async (onReady) => ({ onReady, config: (await within(configRead, OPTIONAL_READ_MS)) ?? {} });
   // Claude Code only injects SessionStart stdout into model context, so the restoration block
   // is emitted there (source=compact). PreCompact is the checkpoint writer.
   if (hookEvent === 'SessionStart' && hookPayload.source !== 'compact') {
     // Fresh/resumed/cleared session after a rescue: only the on-disk restoration bundle applies.
-    const rescue = await readRescueInjection(projectRoot, hookPayload.session_id);
     // Resume also restores the mission graph (WP4); startup/clear keep the rescue-only behavior.
-    const restored = hookPayload.source === 'resume' ? await missionRestore(projectRoot, hookPayload, rescue) : rescue;
-    if (restored) process.stdout.write(restored.slice(0, HOST_CONTEXT_CAP).replace(/[\uD800-\uDBFF]$/, ''));
+    const restored = hookPayload.source === 'resume'
+      ? await restoreWithRescue(projectRoot, hookPayload, await missionOptions(keepReady))
+      : await readRescueInjection(projectRoot, hookPayload.session_id);
+    if (restored) await deliver(restored.slice(0, HOST_CONTEXT_CAP).replace(/[\uD800-\uDBFF]$/, ''));
     return;
   }
+  let missionNote = '';
+  let restored = '';
+  if (hookEvent === 'PreCompact') missionNote = await missionPreCompact(projectRoot, hookPayload, await missionOptions((note) => { if (hookPayload.ukit_harness !== 'omp') ready = note; }));
+  if (hookEvent === 'SessionStart') {
+    // First, not last: everything after this is a hint, this is the task itself.
+    // Mission restore + rescue bundle share one <=6000-char budget (WP4), deduped against each other.
+    restored = await restoreWithRescue(projectRoot, hookPayload, await missionOptions(keepReady));
+    keepReady(restored);
+  }
+  const config = await configRead;
   const sessionConfig = {
     ...config,
     sessionId: typeof hookPayload.session_id === 'string' && hookPayload.session_id.trim()
       ? hookPayload.session_id.trim()
       : undefined,
   };
-  let missionNote = '';
-  if (hookEvent === 'PreCompact') missionNote = await missionPreCompact(projectRoot, hookPayload);
   if (hookEvent !== 'SessionStart') {
     // PreCompact checkpoint: persist the durable resume intent for the post-compaction session.
     try {
@@ -243,11 +305,8 @@ async function main() {
     // here too would inject the same context twice.
     if (hookEvent === 'PreCompact' && hookPayload.ukit_harness === 'omp') return;
   }
-  const finalizeOutput = async (out) => {
+  const finalizeOutput = (out) => {
     if (hookEvent === 'SessionStart') {
-      const rescue = await readRescueInjection(projectRoot, sessionConfig.sessionId);
-      // Mission restore + rescue bundle share one <=6000-char budget (WP4), deduped against each other.
-      const restored = await missionRestore(projectRoot, hookPayload, rescue);
       if (!restored) return out.slice(0, HOST_CONTEXT_CAP).replace(/[\uD800-\uDBFF]$/, '');
       const room = HOST_CONTEXT_CAP - restored.length - 1;
       return `${room > 0 ? out.slice(0, room).replace(/[\uD800-\uDBFF]$/, '') : ''}\n${restored}`.slice(0, HOST_CONTEXT_CAP).replace(/[\uD800-\uDBFF]$/, '');
@@ -284,14 +343,22 @@ async function main() {
   const bodyLines = [...staticLines, ...dynamicLines];
   const pressureState = await readCompactPressureState(projectRoot, sessionConfig);
 
-  // Reset the hard-cap tracker as early as possible: this hook fires on every real
-  // compaction, and it is the only signal that context actually shrank. It must happen
-  // before the promptCache early-return below, otherwise a cache hit would skip it and
+  // Reset the hard-cap tracker on every path, cache hit included: this hook fires on every
+  // real compaction, and it is the only signal that context actually shrank. Skipping it would
   // leave context-hardcap-gate.sh permanently tripped. Downstream writes
   // (writeThresholdCompactPlan) re-read from disk, so they build on the zeroed state and
   // keep their own stats increments intact. Session-scoped: sibling sessions keep their
   // own records.
-  await writeCompactPressureState(projectRoot, await resetCompactPressureState(pressureState, sessionConfig), sessionConfig);
+  const resetPressure = async () => writeCompactPressureState(projectRoot, await resetCompactPressureState(pressureState, sessionConfig), sessionConfig);
+  // State files are written only after the text is out: a busy lock or an unwritable cache folder
+  // must never cost the session its context. The files are independent, so one busy file does not hold up the rest.
+  const finish = async (out, bookkeeping) => {
+    await deliver(finalizeOutput(out));
+    const failed = (await Promise.allSettled(bookkeeping.map((step) => step()))).find((r) => r.status === 'rejected');
+    if (!failed) return;
+    if (!hookEvent) throw failed.reason;
+    console.error('[UKit] reinject-context: the context was delivered, but its state could not be saved:', failed.reason?.message || String(failed.reason));
+  };
   const anchorLines = dynamicLines.filter((line) => (
     line.startsWith('- Recent routed lane:')
     || line.startsWith('- Current approach:')
@@ -333,9 +400,12 @@ async function main() {
   });
 
   if (config.tokenPipeline?.promptCache) {
-    const cached = await readPromptCacheEntry(projectRoot, requestKey, { touch: true });
+    const cached = await readPromptCacheEntry(projectRoot, requestKey, { touch: false });
     if (cached?.content) {
-      process.stdout.write(await finalizeOutput(String(cached.content)));
+      await finish(String(cached.content), [
+        resetPressure,
+        () => readPromptCacheEntry(projectRoot, requestKey, { touch: true }),
+      ]);
       return;
     }
   }
@@ -366,7 +436,15 @@ async function main() {
   const compactedLines = compactedBody.text ? compactedBody.text.split(/\r?\n/) : [];
   const output = [header, ...compactedLines, footer].join('\n');
 
-  if (thresholdPlan.active) {
+  const compactSource = thresholdPlan.active
+    ? `threshold-${thresholdPlan.phase}-precompact`
+    : 'precompact-reinject';
+  const rawTokens = estimateTokenCount(rawText);
+  const outputTokens = estimateTokenCount(output);
+
+  const savePressure = async () => {
+    await resetPressure();
+    if (!thresholdPlan.active) return;
     await writeThresholdCompactPlan(projectRoot, {
       ...thresholdPlan,
       tokensBefore: compactedBody.tokensBefore,
@@ -374,15 +452,10 @@ async function main() {
       savedTokens: compactedBody.savedTokens,
       sessionId: sessionConfig.sessionId,
     }, sessionConfig);
-  }
+  };
 
-  const compactSource = thresholdPlan.active
-    ? `threshold-${thresholdPlan.phase}-precompact`
-    : 'precompact-reinject';
-  const rawTokens = estimateTokenCount(rawText);
-  const outputTokens = estimateTokenCount(output);
-
-  if (config.tokenPipeline?.promptCache) {
+  const savePromptCache = async () => {
+    if (!config.tokenPipeline?.promptCache) return;
     await writePromptCacheEntry(projectRoot, {
       requestKey,
       kind: compactSource,
@@ -397,9 +470,9 @@ async function main() {
         thresholdPhase: thresholdPlan.active ? thresholdPlan.phase : null,
       },
     });
-  }
+  };
 
-  await recordCompaction(projectRoot, {
+  const saveHistory = () => recordCompaction(projectRoot, {
     timestamp: Date.now(),
     source: compactSource,
     tokensBefore: rawTokens,
@@ -412,7 +485,7 @@ async function main() {
     },
   });
 
-  process.stdout.write(await finalizeOutput(output));
+  await finish(output, [savePressure, savePromptCache, saveHistory]);
 }
 
 function shouldCompress(config) {
@@ -1376,11 +1449,19 @@ const isDirectRunMain = () => {
 if (isDirectRunMain()) {
   main().catch((error) => {
     console.error('[UKit] Failed to build compact reinject context:', error?.message || String(error));
+    if (!delivered && ready) {
+      // The task state was already built: hand it over. Exit 0, because hosts drop the stdout of a failed hook.
+      deliverReady();
+      return;
+    }
     // BUG-C23-01: stderr alone is invisible to the hook consumer — the §8
     // announce contract requires a stdout systemMessage on the crash path too.
+    if (delivered) process.stdout.write('\n');
     emitSystemMessage(
-      'UKit reinject-context failed before it could rebuild the compact context block; '
-      + 'the session continues without reinjected context this pass. Run `ukit doctor` if this repeats.',
+      delivered
+        ? 'UKit reinject-context rebuilt the context block but could not save its state. Run `ukit doctor` if this repeats.'
+        : 'UKit reinject-context failed before it could rebuild the compact context block; '
+          + 'the session continues without reinjected context this pass. Run `ukit doctor` if this repeats.',
     );
     process.exitCode = 1;
   });

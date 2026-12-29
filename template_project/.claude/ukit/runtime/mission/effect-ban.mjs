@@ -319,6 +319,35 @@ function afterOptions(words, valued) {
 const GIT_VALUED = /^(?:-C|-c|--git-dir|--work-tree|--namespace|--exec-path|--super-prefix|--config-env)$/;
 const NPM_VALUED = /^(?:-C|-w|--workspace|--prefix|--dir|--cwd|--registry|--tag|--otp|--filter|-F|--access|--loglevel|--userconfig|--cache)$/;
 const GH_VALUED = /^(?:-R|--repo)$/;
+// Other tools with a `publish` of their own, looked for only where a command starts (after sudo, env, npx, ...): their names
+// are everyday words too, and `docker exec bun git push` is still read as git.
+const PUBLISHER = /(?:^|[\\/])(?:bun|cargo|lerna|poetry|uv)(?:\.(?:exe|cmd|bat))?$/i;
+const PUBLISHER_VALUED = /^(?:--cwd|--filter|-F|--config|-c|--manifest-path|--color|-Z|-C|-P|--project|--directory)$/;
+const LEADS = /^(?:\w+=.*|-.*|[\d.]+[smh]?|sudo|env|time|timeout|nohup|nice|command|exec|xargs|npx|bunx|if|then|else|elif|while|until|do|!|\{)$/;
+function publisherEffects(words) {
+  const at = words.findIndex((w) => !LEADS.test(w));
+  if (at < 0 || !PUBLISHER.test(words[at])) return [];
+  const [sub, ...rest] = afterOptions(words.slice(at + 1).filter((w, i) => i > 0 || !w.startsWith('+')), PUBLISHER_VALUED); // cargo +stable
+  // `-h` right after the verb is the help page; cargo also takes it, `-n` and `--list` (only names the files) further on.
+  const cargo = /(?:^|[\\/])cargo(?:\.\w+)?$/i.test(words[at]);
+  if (sub === 'publish') return rest[0] === '-h' || (cargo && rest.some((w) => /^(?:-n|-h|--list)$/.test(w))) ? [] : ['publish'];
+  const bumps = sub === 'pm' && rest[0] === 'version' && rest.slice(1).some((w) => !w.startsWith('-')) && !rest.includes('--no-git-tag-version');
+  return bumps ? ['commit', 'tag'] : [];
+}
+/** `npm publish --dry-run=true`: a rehearsal, unless another word takes it back or it is a value or a plain argument. */
+function rehearses(args) {
+  const at = args.indexOf('--dry-run=true');
+  return at >= 0 && !args.includes('--') && !NPM_VALUED.test(args[at - 1] ?? '') && args.filter((w) => w.includes('dry-run')).length === 1;
+}
+const FOREACH_VALUED = /^(?:--include|--exclude|--from|-j|--jobs)$/;
+const TAG_LISTS = /^(?:-l|-il|-li|--list|-n\d*|(?:--contains|--no-contains|--merged|--no-merged|--points-at)(?:=.*)?|--sort.*|-v|--verify)$/;
+const TAG_VALUED = /^(?:-\w*[mFu]|--message|--file|--local-user|--cleanup|--trailer|--format)$/;
+/** `git tag` writes a tag unless it is told to list, or is given no name at all (`git tag --column 2>/dev/null`). */
+function writesTag(words) {
+  const own = words.filter((w, i) => !TAG_VALUED.test(words[i - 1] ?? ''));
+  if (own.some((w) => TAG_LISTS.test(w))) return false;
+  return !own.every((w, i) => /^(?:-i|--ignore-case|--format(?:=.*)?|--(?:no-)?column(?:=.*)?|--color(?:=.*)?|--omit-empty)$/.test(w) || /^\d*>>?./.test(w) || /^\d*>>?$/.test(w) || /^\d*>>?$/.test(own[i - 1] ?? ''));
+}
 
 // A listing or a dry run changes nothing; `sh -c "…"` and `eval` run their argument.
 export function commandEffects(command, depth = 0) {
@@ -338,20 +367,27 @@ export function commandEffects(command, depth = 0) {
     if (depth < 3 && first === 'eval') { for (const e of commandEffects(words.slice(words.indexOf('eval') + 1).join(' '), depth + 1)) out.add(e); continue; }
     let at = words.findIndex((w) => TOOL.test(w));
     if (at > 0 && /^-/.test(words[at - 1]) && TOOL.test(words[at + 1] ?? '')) at += 1; // `sudo -u git git push`
-    if (at < 0 || words.some((w) => /^--(?:dry-run|help)$/.test(w))) continue;
+    if (words.some((w) => /^--(?:dry-run|help)$/.test(w))) continue;
+    if (at < 0) { for (const e of publisherEffects(words)) out.add(e); continue; }
     const tool = words[at].replace(/^.*[\\/]/, '').replace(/\.(?:exe|cmd|bat)$/i, '').replace(/^\$\{?([a-z]+).*$/i, '$1').toLowerCase();
     if (tool === 'git') {
       const [sub, ...rest] = afterOptions(words.slice(at + 1), GIT_VALUED);
+      if (rest[0] === '-h') continue; // the help page
       if (sub === 'commit' || (sub === 'push' && !rest.includes('-n'))) out.add(sub);
-      if (sub === 'tag' && rest.length && !rest.some((w) => /^(?:-l|--list|-n\d*|--contains|--points-at|--sort.*|-v|--verify)$/.test(w))) out.add('tag');
+      if (sub === 'tag' && writesTag(rest)) out.add('tag');
     } else if (tool === 'gh') {
       const rest = afterOptions(words.slice(at + 1), GH_VALUED);
       if (rest[0] === 'release' && afterOptions(rest.slice(1), GH_VALUED)[0] === 'create') { out.add('tag'); out.add('publish'); }
     } else {
       let rest = afterOptions(words.slice(at + 1), NPM_VALUED);
       if (rest[0] === 'workspace') rest = afterOptions(rest.slice(2), NPM_VALUED);
+      if (tool === 'yarn' && rest[0] === 'workspaces' && rest[1] === 'foreach') {
+        const run = afterOptions(rest.slice(2), FOREACH_VALUED);
+        if (rest.slice(2, rest.length - run.length).some((w) => /^-[A-Za-z]*n/.test(w))) continue; // -n: only says what it would run
+        rest = run;
+      }
       if (rest[0] === 'npm') rest = afterOptions(rest.slice(1), NPM_VALUED);
-      if (rest[0] === 'publish') out.add('publish');
+      if (rest[0] === 'publish' && rest[1] !== '-h' && !(/^p?npm$/.test(tool) && rehearses(rest))) out.add('publish');
       const bump = rest.slice(1).some((w) => !w.startsWith('-') || (tool === 'yarn' && /^--(?:major|minor|patch|premajor|preminor|prepatch|prerelease|new-version)/.test(w)));
       if (rest[0] === 'version' && bump && !rest.includes('--no-git-tag-version')) { out.add('commit'); out.add('tag'); }
     }

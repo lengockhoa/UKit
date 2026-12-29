@@ -2,7 +2,6 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 
 const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
@@ -77,10 +76,4 @@ export function discoverBrowserCapabilities(root, env = process.env, { platform 
   if (!websocket) limitations.push(`global WebSocket unavailable on Node ${process.versions.node} (needs Node 22+ or --experimental-websocket); browser verification cannot run`);
   const canRender = Boolean(chromium.path) && websocket;
   return { playwright, chromium, websocket, canRender, visionReviewer: 'host-model', limitations };
-}
-
-/** Quick launch probe used at verify time to separate "found" from "actually launches". */
-export function probeLaunch(exe, timeoutMs = 10000) {
-  const r = spawnSync(exe, ['--version'], { encoding: 'utf8', timeout: timeoutMs });
-  return r.error ? { ok: false, error: String(r.error.message ?? r.error) } : { ok: r.status === 0, version: String(r.stdout ?? '').trim() || null, error: r.status === 0 ? null : `exit ${r.status}` };
 }

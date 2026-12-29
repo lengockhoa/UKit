@@ -411,9 +411,9 @@ async function classifyTarget(filePath, projectDirArg) {
 
 // git global options that may precede the subcommand (`git -c k=v commit`, `git -C dir commit`).
 const GIT_GLOBALS = String.raw`(?:(?:-c|-C)\s+\S+\s+|--(?:no-pager|paginate|bare|no-optional-locks|literal-pathspecs|no-replace-objects)\s+|--(?:git-dir|work-tree|namespace)(?:=|\s+)\S+\s+|-p\s+|-P\s+)*`;
-// Command position (start, or after `;` `&` `|` `(` `{` or a newline, past sudo/xargs/env/...):
+// Command position (start, or after `;` `&` `|` `(` `{`, a newline or a `case` pattern, past sudo/xargs/env/...):
 // keeps `touch`/`patch` as an argument (`grep touch docs`, `cat docs/touch.md`) from matching.
-const CMD_POS = String.raw`(?:^|[;&|\n({\x60!]|\$\()\s*(?:(?:sudo|xargs|env|time|nohup|exec|command|then|do|else|!)\s+|[A-Za-z_]\w*=\S*\s+)*(?:\S*/)?`;
+const CMD_POS = String.raw`(?:^|[;&|\n({\x60!]|\$\(|(?:\bcase\s[^;\n]{1,80}?\sin|;;)\s{0,40}\(?[^;()\n]{0,80}\))\s*(?:(?:sudo|xargs|env|time|nohup|exec|command|then|do|else|!)\s+|[A-Za-z_]\w*=\S*\s+)*(?:\S*/)?`;
 const SHELL_WRITE_PATTERNS = [
   /\btee\b/, /\bsed\s+-i/, /\bperl\s+-[a-z]*i/, /\bapply_patch\b/,
   new RegExp(String.raw`\bgit\s+${GIT_GLOBALS}(apply|commit|push|merge|rebase|reset|checkout|restore|clean|stash|am|cherry-pick)\b`),
@@ -461,7 +461,7 @@ function splitShellSegments(command) {
     if (ch === '\\' && i + 1 < command.length) { cur.text += ch + command[i + 1]; i += 1; continue; }
     if (ch === '<' && command[i + 1] === '<' && command[i + 2] !== '<') {
       const m = /^<<-?[ \t]*(['"]?)([A-Za-z_]\w*)\1/.exec(command.slice(i));
-      if (m) { pending.push({ tag: m[2], seg: cur }); cur.text += m[0]; i += m[0].length - 1; continue; }
+      if (m) { if (!m[1]) cur.expands = true; pending.push({ tag: m[2], seg: cur }); cur.text += m[0]; i += m[0].length - 1; continue; }
     }
     if (ch === '\n' && pending.length) {
       let pos = i + 1;
@@ -494,6 +494,48 @@ function splitShellSegments(command) {
   segs.push(cur);
   return segs;
 }
+// The shell runs $(...) and `...` inside double quotes (and unquoted heredocs) before the interpreter
+// starts, so those parts stay visible to the shell write scan; $((...)) only calculates.
+// Reads from i up to an unescaped close (a quote; none = end of text) -> { end, kept: the substitutions seen }.
+function readExpanded(s, i, close) {
+  const kept = [];
+  for (; i < s.length && s[i] !== close; i += 1) {
+    let end = 0;
+    if (s[i] === '\\') { i += 1; continue; }
+    if (s[i] === '`') { end = i + 1; while (end < s.length && s[end] !== '`') end += s[end] === '\\' ? 2 : 1; end += 1; }
+    else if (s.startsWith('$(', i) && s[i + 2] !== '(') end = substitutionEnd(s, i + 2);
+    if (end) { kept.push(s.slice(i, end)); i = end - 1; }
+  }
+  return { end: i, kept: kept.join(' ') };
+}
+// Index after the ) that closes a $( opened just before i; an unclosed one runs to the end of the text.
+// So does one with a case pattern or a comment: a ) there closes nothing, and reading too much only blocks more.
+function substitutionEnd(s, i) {
+  const from = i;
+  for (let depth = 1; i < s.length; i += 1) {
+    if ((i === from || /[\s;&|()]/.test(s[i - 1])) && /^(?:#|case\s)/.test(s.slice(i, i + 5))) break;
+    if (s[i] === '\\') i += 1;
+    else if (s[i] === "'") { i = s.indexOf("'", i + 1); if (i < 0) break; }
+    else if (s[i] === '"') i = readExpanded(s, i + 1, '"').end;
+    else if (s[i] === '(') depth += 1;
+    else if (s[i] === ')' && (depth -= 1) === 0) return i + 1;
+  }
+  return s.length;
+}
+// Quoted script text -> '' plus what the shell itself runs in it; an unclosed quote stays as it is.
+function maskQuoted(text, onBody) {
+  let out = '';
+  for (let i = 0; i < text.length; i += 1) {
+    const q = text[i];
+    if (q !== "'" && q !== '"') { out += q; continue; }
+    const body = q === '"' ? readExpanded(text, i + 1, q) : { end: text.indexOf(q, i + 1), kept: '' };
+    if (body.end < 0 || body.end >= text.length) { onBody(text.slice(i)); return out + text.slice(i); }
+    onBody(text.slice(i, body.end + 1));
+    out += body.kept || "''";
+    i = body.end;
+  }
+  return out;
+}
 // -> { command: string with read-only interpreter script bodies removed, writes: boolean }
 function maskReadOnlyScripts(command) {
   let writes = false;
@@ -502,12 +544,9 @@ function maskReadOnlyScripts(command) {
     let text = seg.text;
     let heredoc = seg.heredoc;
     if (INTERPRETERS.test(firstWord(text))) {
-      text = text.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, (body) => {
-        if (SCRIPT_WRITE_API.test(body)) writes = true;
-        return "''";
-      });
+      text = maskQuoted(text, (body) => { if (SCRIPT_WRITE_API.test(body)) writes = true; });
       if (SCRIPT_WRITE_API.test(heredoc)) writes = true;
-      heredoc = '';
+      heredoc = seg.expands ? `${readExpanded(heredoc, 0).kept}\n` : '';
     }
     out += text + seg.sep + heredoc;
   }
@@ -802,10 +841,15 @@ function parseGitPublication(seg) {
   return { op: 'push', positionals };
 }
 
+// A commit or push acts on the checkout the command runs in (a worktree, for example), not always the project root.
+// omp names that folder in the tool input, relative to the session folder or absolute.
+const sessionDir = typeof payload?.cwd === 'string' && path.isAbsolute(payload.cwd) ? payload.cwd : projectRoot;
+const runIn = typeof payload?.tool_input?.cwd === 'string' ? payload.tool_input.cwd.trim() : '';
+const gitDir = path.resolve(sessionDir, runIn.replace(/^~(?=$|[\\/])/, () => require('os').homedir()));
 function gitRead(...args) {
   try {
     const { execFileSync } = require('child_process');
-    return execFileSync('git', ['-C', projectRoot, ...args], {
+    return execFileSync('git', ['-C', gitDir, ...args], {
       encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 4 * 1024 * 1024,
     });
   } catch { return null; }
@@ -1131,7 +1175,7 @@ async function createScopeGate() {
   const SCOPE_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Bash', 'Agent', 'Task'];
   if (process.env.CREATE_SCOPE_RUN !== '1' || !SCOPE_TOOLS.includes(toolName)) return '';
   try {
-    const cfg = JSON.parse(await fsp.readFile(path.join(projectRoot, '.ukit/storage/config.json'), 'utf8'));
+    const cfg = JSON.parse((await fsp.readFile(path.join(projectRoot, '.ukit/storage/config.json'), 'utf8')).replace(/^\uFEFF/, ''));
     if (cfg?.handoff?.createScopeGuard === false) return '';
   } catch {}
 
@@ -1234,7 +1278,7 @@ async function createScopeGate() {
 async function taskClaimGate() {
   if (process.env.TASK_CLAIM_RUN !== '1' || (toolName !== 'Agent' && toolName !== 'Task')) return;
   try {
-    const cfg = JSON.parse(await fsp.readFile(path.join(projectRoot, '.ukit/storage/config.json'), 'utf8'));
+    const cfg = JSON.parse((await fsp.readFile(path.join(projectRoot, '.ukit/storage/config.json'), 'utf8')).replace(/^\uFEFF/, ''));
     if (cfg?.handoff?.taskClaims === false) return;
   } catch {}
   let mod;
@@ -1323,7 +1367,7 @@ async function mainAgentOwnershipGate() {
   if (payload?.agent_id || payload?.agent_type) return;
   if (String(process.env.UKIT_HARNESS || 'claude-code') !== 'claude-code') return;
   try {
-    const cfg = JSON.parse(await fsp.readFile(path.join(projectRoot, '.ukit/storage/config.json'), 'utf8'));
+    const cfg = JSON.parse((await fsp.readFile(path.join(projectRoot, '.ukit/storage/config.json'), 'utf8')).replace(/^\uFEFF/, ''));
     if (cfg?.handoff?.taskClaims === false || cfg?.handoff?.mainAgentExecution === 'allow') return;
   } catch {}
   const filePath = String(input.file_path || input.path || '');
@@ -1416,7 +1460,7 @@ if (toolName === 'Write' || toolName === 'Edit') {
       // shipped template. Disable per project: handoff.fullstack.specRequired=false.
       let specRequired = true;
       try {
-        const cfg = JSON.parse(await fsp.readFile(path.join(projectRoot, '.ukit/storage/config.json'), 'utf8'));
+        const cfg = JSON.parse((await fsp.readFile(path.join(projectRoot, '.ukit/storage/config.json'), 'utf8')).replace(/^\uFEFF/, ''));
         if (cfg?.handoff?.fullstack?.specRequired === false) specRequired = false;
       } catch {}
       if (specRequired) {

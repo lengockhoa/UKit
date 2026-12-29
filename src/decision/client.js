@@ -153,7 +153,9 @@ function mergeSseChunks(chunks) {
   const mergedCalls = [];
   let finishReason = null;
   let role = null;
+  let model = null;
   for (const chunk of chunks) {
+    model ??= chunk?.model;
     const choice = chunk?.choices?.[0];
     if (!choice) continue;
     if (choice.finish_reason) finishReason = choice.finish_reason;
@@ -172,6 +174,7 @@ function mergeSseChunks(chunks) {
     throw new SyntaxError('unusable SSE stream — no tool_call chunks');
   }
   return {
+    model,
     choices: [{
       index: 0,
       finish_reason: finishReason,
@@ -200,7 +203,12 @@ function raceAbort(promise, signal) {
 }
 
 async function readResponseBody(res) {
-  if (res && typeof res.text === 'function') return parseMaybeSse(await res.text());
+  if (res && typeof res.text === 'function') {
+    let text;
+    // A connection lost half-way through the body is a transport failure, not a malformed answer.
+    try { text = await res.text(); } catch (err) { throw Object.assign(new Error('body read failed', { cause: err }), { transport: true, name: err?.name ?? 'Error' }); }
+    return parseMaybeSse(text);
+  }
   if (res && typeof res.json === 'function') return res.json();
   return res;
 }
@@ -535,6 +543,11 @@ export function createDecisionClient({
             lastError = 'timeout';
             lastStatus = null;
             httpStatus = null;
+          } else if (err?.transport) {
+            lastError = 'unavailable';
+            lastStatus = null;
+            httpStatus = null;
+            if (attempt + 1 < maxAttempts) continue;
           } else {
             lastError = 'invalid';
             lastStatus = 'malformed-response';
