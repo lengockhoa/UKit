@@ -1207,7 +1207,7 @@ function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
     // "chưa được cấp quyền cập nhật" / "no permission to update" reports a missing permission (read-only
     // banners); "gì thêm [nữa]" / "thêm nữa không" mean "anything else", never the verb "add".
     .replace(/\b(?:(?:chua|khong)\s+(?:duoc\s+)?(?:cap\s+|co\s+)?quyen|(?:no|not\s+have|without|lacks?)\s+permission\s+to)\s+(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\s+the|cap\s+nhat|viet|chay|cai|chinh|trien\s+khai|cau\s+hinh)(?![a-z0-9_])/g, ' ')
-    .replace(/(?<=\b(?:con|co)\b[^.?!,;:\n]{0,40})\b(?:gi|nao)\s+them(?:\s+nua)?(?:\s+(?:khong|ko))?\s*(?=[?.!,;:\n]|$)|\bthem\s+nua\s+(?:khong|ko)\s*(?=[?.!\n]|$)/g, ' ')
+    .replace(/\b(?:gi|nao)(?<=\b(?:con|co)\b[^.?!,;:\n]{0,40}(?:gi|nao))\s+them(?:\s+nua)?(?:\s+(?:khong|ko))?\s*(?=[?.!,;:\n]|$)|\bthem\s+nua\s+(?:khong|ko)\s*(?=[?.!\n]|$)/g, ' ')
 // R2: a deferred/future clause ("chua sua", "how we would later implement", "R2 onward: ...",
     // "fix strategy ...") describes work for a LATER round, not an order for this turn.
     .replace(new RegExp(`\\bchua\\s+(?:sua|fix|implement|trien\\s+khai|viet|thay\\s+doi)\\b${WAIT_TAIL}`, 'g'), ' ')

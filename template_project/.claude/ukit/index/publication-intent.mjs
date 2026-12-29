@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:22aa39c0183016f9dc66a629cdda91ababeb9ae4cec6cddc8a5256f0d8af9efc';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:77160eb082db3fecea13cd002481983e8eeba249f398bd155d32dc6d2b1faa70';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -295,11 +295,16 @@ const OWNER_APPROVES = '(?:approve[sd]?|ok(?:ay)?(?:\'?d|s)?|confirm(?:s|ed)?|sa
   + '|have[ \\t]+(?:approved|reviewed|checked|confirmed|tested|looked)|gives?[ \\t]+(?:you[ \\t]+)?(?:the[ \\t]+|my[ \\t]+|an?[ \\t]+)?(?:ok|okay|go(?![a-z])|go[- ]ahead|approval|green[ \\t]+light|word))(?![a-z])';
 // "when I tested it locally it worked", "when I check npm view it still says 5.4.0": a report of what was seen, not
 // an approval to wait for, so the order stands.
-const OWNER_REPORTS = '[^.;,\\n]{0,80}?\\b(?:(?:it|they|there|everything|nothing|npm[ \\t]+view|the[ \\t]+[\\w-]+)[ \\t]+(?:still[ \\t]+[a-z]|(?:was|were|wasn\'t|worked|passed|failed|broke|said|showed|returned|gave|got|didn\'t|did[ \\t]+not|couldn\'t)\\b)|i[ \\t]+(?:still[ \\t]+[a-z]|mean\\b|have[ \\t]+no\\b))';
+// What the owner has yet to confirm, approve or say is waited for whatever follows it. So is a check or a review still
+// to be made, unless the words show what is still seen ("when I check npm view it still says 5.4.0").
+const OWNER_STILL_TO = '(?:\'ve|[ \\t]+have)?[ \\t]+(?:(?:explicitly|first)[ \\t]+)?(?:'
+  + '(?:confirm(?:s|ed)?|approve[sd]?|tells?|told|said|signs?[ \\t]+(?:it[ \\t]+)?off|signed|says?(?![ \\t]+(?!so\\b|go\\b)[\\w.-]+[ \\t]+i[ \\t]+mean\\b))(?![a-z])'
+  + '|(?:checks?|reviews?|(?<=(?:have|\'ve)[ \\t]+)(?:checked|reviewed))(?![a-z])(?![^.;,\\n]{0,80}?\\bstill[ \\t]+(?:says?|shows?|see|lists?|returns?)\\b))';
+const OWNER_REPORTS = '[^.;,\\n]{0,80}?\\b(?:(?:it|they|there|everything|nothing|npm[ \\t]+view|the[ \\t]+[\\w-]+)[ \\t]+(?:still[ \\t]+[a-z]|(?:was|were|wasn\'t|worked|passed|failed|broke|said|showed|returned|gave|got|didn\'t|did[ \\t]+not|couldn\'t)\\b)|i[ \\t]+(?:still[ \\t]+[a-z]|mean\\b|have[ \\t]+no\\b|(?:found|saw)[ \\t]+no(?:thing)?\\b))';
 const DEFERRED_RELEASE = new RegExp('((?:^|[.;,\\n]|\\b(?:and|then|but|roi|va|nhung|thi)\\b)[ \\t]*(?:(?:please|ok|so|just|then|only|hay|cu|you can)[ \\t]+){0,4})'
   + '(?:(?:npm[ \\t]+)?(?:publish|release|ship)|phat hanh|xuat ban|day(?=[ \\t]+len[ \\t]+npm\\b))'
   + '(?:[ \\t]+(?:it|this|that|the (?:package|release|new version)|(?:len|to) npm|npm|ban (?:nay|moi)|v?\\d[\\w.-]*))*'
-  + '(?:(?:[ \\t]*,)?[ \\t]*(?:(?:but|and)[ \\t]+)?(?:(?:only[ \\t]+)?(?:after|once|when|whenever|if)[ \\t]+(?:i|the[ \\t]+owner)(?!' + OWNER_REPORTS + ')(?:(?:\'ve|[ \\t]+have)?[ \\t]+(?:(?:explicitly|first)[ \\t]+)?' + OWNER_APPROVES + '|(?:\'m|[ \\t]+am|[ \\t]+get|[ \\t]+come)[ \\t]+back(?![a-z]))' + '[^.;,!?\\n]*'
+  + '(?:(?:[ \\t]*,)?[ \\t]*(?:(?:but|and)[ \\t]+)?(?:(?:only[ \\t]+)?(?:after|once|when|whenever|if)[ \\t]+(?:i|the[ \\t]+owner)(?!(?!' + OWNER_STILL_TO + ')' + OWNER_REPORTS + ')(?:(?:\'ve|[ \\t]+have)?[ \\t]+(?:(?:explicitly|first)[ \\t]+)?' + OWNER_APPROVES + '|(?:\'m|[ \\t]+am|[ \\t]+get|[ \\t]+come)[ \\t]+back(?![a-z]))' + '[^.;,!?\\n]*'
   + '|(?:only[ \\t]+)?(?:with|after)[ \\t]+my[ \\t]+(?:approval|ok|okay|permission|review|sign-?off|go-?ahead)\\b'
   + '|(?:after[ \\t]+asking|(?:after[ \\t]+)?checking[ \\t]+with)[ \\t]+me\\b|(?:ask|check[ \\t]+with)[ \\t]+me[ \\t]+(?:before\\b|first\\b(?![ \\t]+(?:if|when)\\b))|wait[ \\t]+for[ \\t]+me\\b'
   + '|(?:sau[ \\t]+khi|khi(?:[ \\t]+nao)?)[ \\t]+(?:anh|toi|minh)[ \\t]+(?:duyet|ok|dong y|bao|noi|cho phep|xac nhan)\\b[^.;,\\n]*'
@@ -331,9 +336,14 @@ const OWNER_HOLDS_PUBLISH = new RegExp('(?<!\\b(?:khong can|khoi|khong phai|da|n
 // work ("let me publish this page as a draft"): there the words are no hold.
 const NAMES_THE_PACKAGE = /^ *(?:(?:to|len) )?(?:npm\b|package\b|ban (?:moi|nay)\b|v?\d)|^ (?:the )?(?:package|new version|release)\b(?! of\b)/;
 const PRODUCT_NOUN = /\b(?:(?:page|post|draft|article|blog|cms|button|editor|content|form|report|dashboard)s?|nhap|nut|bai viet|trang|man hinh)\b/;
+// After an order to repair something, a publish that names nothing is the release itself ("fix the button, let me publish").
+const REPAIR_ORDER = /(?:^|[.;,!\n]|\bcon ban)[ \t]*(?:(?:please|just|em|ban) )?(?:fix|update|sua)\b/;
+const NOTHING_NAMED = /^(?: (?:it|myself|manually))*[ \t]*(?:$|[.;,!\n])/;
 const ownerHolds = (all, ...args) => (/^(?:let me|de (?:anh|toi|minh))\b/.test(all) && !/\bnpm\b/.test(all)
   && !NAMES_THE_PACKAGE.test(args.at(-1).slice(args.at(-2) + all.length, args.at(-2) + all.length + 20))
-  && PRODUCT_NOUN.test(args.at(-1)) ? all : 'do not publish');
+  && PRODUCT_NOUN.test(args.at(-1))
+  && !(REPAIR_ORDER.test(args.at(-1)) && NOTHING_NAMED.test(args.at(-1).slice(args.at(-2) + all.length, args.at(-2) + all.length + 40)))
+  ? all : 'do not publish');
 const takeBack = (all, kept) => {
   const before = all.replace(/[ ,\t.!-]*(?:don't|do not|not yet)[ \t.!]*$/, '');
   return /\b(?:if|when|unless|neu|otherwise)\b[^.;\n]{0,60}$/.test(before) || /[.!] [^.!?]*\?$/.test(before.trimEnd()) || /[.!] [^.!?]*\?[ \t]*(?:don't|do not|not yet)[ \t.!]*$/.test(all) ? all : `do not ${kept}. do not publish`;
