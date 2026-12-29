@@ -177,15 +177,17 @@ export function ruleForCommand(command) {
 }
 
 const pathExists = async (p) => { try { await fsp.access(p); return true; } catch { return false; } };
-async function readJson(p, fallback) {
+async function readJson(p, fallback, unreadable = fallback) {
   if (!(await pathExists(p))) return fallback;
-  try { return JSON.parse(await fsp.readFile(p, 'utf8')); } catch { return fallback; }
+  try { return JSON.parse((await fsp.readFile(p, 'utf8')).replace(/^\uFEFF/, '')); } catch { return unreadable; }
 }
 async function writeJsonAtomic(p, value) {
   await fsp.mkdir(path.dirname(p), { recursive: true });
   const tempPath = `${p}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
   try {
-    await fsp.writeFile(tempPath, JSON.stringify(value, null, 2) + '\n');
+    // Keep CRLF, never write a BOM: nothing shows that a host reads settings.json with one.
+    const eol = (await fsp.readFile(p, 'utf8').catch(() => '')).includes('\r\n') ? '\r\n' : '\n';
+    await fsp.writeFile(tempPath, (JSON.stringify(value, null, 2) + '\n').replace(/\n/g, eol));
     await fsp.rename(tempPath, p);
   } catch (error) {
     try { await fsp.rm(tempPath, { force: true }); } catch {}
@@ -223,8 +225,9 @@ export async function evaluateAutoAllowBash({ payload, projectRoot, env = proces
 
   const applyMutation = async () => {
     // Reads and compute are abandonable (aborted => return without writing); the write phase is not.
-    const settings = await readJson(settingsPath, {});
-    if (aborted()) return;
+    // A settings file that will not parse stays as it is: rebuilding it from {} drops the owner's deny rules.
+    const settings = await readJson(settingsPath, {}, null);
+    if (aborted() || !settings) return;
     if (!settings.permissions || typeof settings.permissions !== 'object') settings.permissions = {};
     if (!Array.isArray(settings.permissions.allow)) settings.permissions.allow = [];
     const usage = await readJson(usagePath, {});

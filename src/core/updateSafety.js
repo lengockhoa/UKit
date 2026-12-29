@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { spawnSync as defaultSpawnSync } from 'node:child_process';
 import { readInstallMetadata } from './metadata.js';
-import { createdPathFor, readJournal, rewindJournalPrunes } from './installJournal.js';
+import { createdPathFor, describeInterruption, readJournal, rewindJournalPrunes, settleRolledBackJournal } from './installJournal.js';
 import { spawnNpm } from './npmCommand.js';
 import { writeFileAtomic } from './fileOps.js';
 
@@ -129,6 +129,7 @@ export async function createUpdateSnapshot({ projectRoot, previousGlobalVersion 
   const journal = await readJournal(path.join(projectRoot, INSTALL_META_REL));
   const prunedBefore = (Array.isArray(journal?.pruned) ? journal.pruned : []).filter((e) => e?.done && typeof e.p === 'string').map((e) => e.p);
   const manifest = { version: 1, createdAt: new Date(now).toISOString(), previousGlobalVersion, files, prunedBefore };
+  manifest.interruptedBefore = describeInterruption(journal) !== null;
   await fs.writeFile(path.join(dir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   await pruneSnapshots(path.join(projectRoot, SNAPSHOT_REL_DIR));
   return { dir, manifest };
@@ -218,8 +219,12 @@ export async function restoreUpdateSnapshot({ projectRoot, snapshotDir }) {
       mismatches.push(file.rel);
     }
   }
+  const ok = failures.length === 0 && mismatches.length === 0;
+  if (ok && remaining.length === 0 && manifest.interruptedBefore === false) {
+    await settleRolledBackJournal(path.join(projectRoot, INSTALL_META_REL));
+  }
   return {
-    ok: failures.length === 0 && mismatches.length === 0,
+    ok,
     restored,
     remaining,
     failures,

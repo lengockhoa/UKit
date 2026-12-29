@@ -127,7 +127,10 @@ export function isDisposableConsumer(file) {
 export async function readJournal(installMetaPath) {
   try {
     const data = await readJsonIfExists(journalPathFor(installMetaPath));
-    return data && typeof data === 'object' ? data : null;
+    if (!data || typeof data !== 'object') return null;
+    // A hand-damaged list must not crash install or uninstall.
+    for (const key of ['pruned', 'planned']) if (key in data && !Array.isArray(data[key])) data[key] = [];
+    return data;
   } catch {
     // Unreadable journal: treat as interrupted with no details rather than blocking install.
     return { corrupt: true, status: 'in-progress', phase: 'unknown', pruned: [], planned: [] };
@@ -187,6 +190,22 @@ export async function rewindJournalPrunes(installMetaPath, keepPaths = []) {
   }
 }
 
+/**
+ * The refresh this `ukit update` started failed and the project was put back exactly: nothing is half-installed, so
+ * its journal must not read as an interrupted run. Only a journal written for this process's own child. Never throws.
+ */
+export async function settleRolledBackJournal(installMetaPath, { controllerPid = process.pid } = {}) {
+  try {
+    const file = journalPathFor(installMetaPath);
+    const data = await readJsonIfExists(file);
+    if (data?.status !== 'in-progress' || data.operation?.kind !== 'update' || data.operation.controllerPid !== controllerPid) return false;
+    await writeJson(file, { ...data, status: 'complete' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export class InstallJournal {
   constructor(installMetaPath, previous = null) {
     this.interrupted = previous && previous.status !== 'complete' ? [...(previous.resumes ?? []), ...(previous.operation ? [previous.operation] : [])] : [];
@@ -210,7 +229,7 @@ export class InstallJournal {
     }
   }
 
-  async begin({ version, planned, operation = null, provenance = null, created = null }) {
+  async begin({ version, planned, operation = null, provenance = null, created = null, ompCreated = null }) {
     this.state = {
       schemaVersion: JOURNAL_SCHEMA_VERSION,
       status: 'in-progress',
@@ -221,6 +240,7 @@ export class InstallJournal {
       // Interrupted runs whose work this one finishes, oldest first: their writes stay attributable to them.
       ...(this.interrupted.length ? { resumes: this.interrupted } : {}),
       ...(provenance ? { provenance } : {}),
+      ...(typeof ompCreated === 'string' ? { ompCreated } : {}),
       planned,
       pruned: [...this.carried], // survives repeated interruptions
     };

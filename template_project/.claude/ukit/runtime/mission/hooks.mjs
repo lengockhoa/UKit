@@ -653,7 +653,7 @@ function agentPermissionRule(projectRoot, managed = managedSettingsFiles()) {
     let perms;
     try {
       if (!fs.existsSync(f)) continue;
-      perms = JSON.parse(fs.readFileSync(f, 'utf8'))?.permissions ?? {};
+      perms = JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, ''))?.permissions ?? {};
     } catch { return 'deny'; }
     if (hit(perms.deny)) return 'deny';
     if (hit(perms.ask)) found = 'ask';

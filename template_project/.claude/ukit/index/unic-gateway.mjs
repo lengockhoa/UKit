@@ -87,7 +87,7 @@ function safeReadJson(filePath) {
   const raw = safeReadFile(filePath);
   if (raw == null) return null;
   try {
-    return JSON.parse(raw);
+    return JSON.parse(raw.replace(/^\uFEFF/, ''));
   } catch {
     return null;
   }

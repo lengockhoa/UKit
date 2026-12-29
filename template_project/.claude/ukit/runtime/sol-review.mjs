@@ -181,7 +181,7 @@ function readCodexAlias(alias, effort, env) {
   const cat = toml.match(/^\s*model_catalog_json\s*=\s*["']([^"']+)["']/m);
   if (cat) {
     try {
-      const raw = JSON.parse(fs.readFileSync(path.resolve(home, cat[1].replace(/^~(?=\/|$)/, os.homedir())), 'utf8'));
+      const raw = JSON.parse(fs.readFileSync(path.resolve(home, cat[1].replace(/^~(?=\/|$)/, os.homedir())), 'utf8').replace(/^\uFEFF/, ''));
       const list = Array.isArray(raw) ? raw : (raw.models || []);
       const entry = list.find((m) => m && (m.slug === alias || m.id === alias || m.name === alias));
       if (entry) {

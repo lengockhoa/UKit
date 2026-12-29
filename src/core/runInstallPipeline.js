@@ -8,7 +8,7 @@ import { detectProjectContext } from '../context/detectProjectContext.js';
 import { detectProviders } from '../context/detectProviders.js';
 import { buildTemplateVariables } from '../render/buildVariables.js';
 import { buildInstallPlan } from './buildPlan.js';
-import { diffInstallPlan, SETTINGS_DEFAULTS_MIGRATION_ID } from './diffPlan.js';
+import { diffInstallPlan, SETTINGS_DEFAULTS_MIGRATION_ID, settingsFormatOf } from './diffPlan.js';
 import { OWNER_BACKUP_SUFFIX, applyDiffResults, pruneOldBackups } from './applyPlan.js';
 import { summarizeDiff, toDiffRows } from './report.js';
 import { writeInstallMetadata, writeCliLocator, readInstallMetadata, backfillInstallMetadata } from './metadata.js';
@@ -583,8 +583,19 @@ async function runPipeline({
   // (only when UKit tracked the file). Never touches the user's other values.
   const trackedOmpConfig = (Array.isArray(installMetaData?.files) ? installMetaData.files : [])
     .some((e) => (typeof e === 'string' ? e : e?.p) === '.omp/config.yml');
-  const ompOwnership = installMetaData?.ompConfigOwnership
+  // A run that died before its ledger left the text of the file it was creating in the journal. It proves
+  // ownership only while the file is still exactly that text.
+  const ledgerOwnership = installMetaData?.ompConfigOwnership
     ?? (trackedOmpConfig ? { originalText: null, installedText: 'compaction:\n  thresholdTokens: 350000\n' } : null);
+  let ompCreated = null;
+  if (!ledgerOwnership) {
+    const unfinished = await readJournal(pathConfig.installMetaPath);
+    if (describeInterruption(unfinished) && typeof unfinished.ompCreated === 'string'
+      && await fs.readFile(path.join(pathConfig.projectRoot, '.omp', 'config.yml'), 'utf8').catch(() => null) === unfinished.ompCreated) {
+      ompCreated = unfinished.ompCreated;
+    }
+  }
+  const ompOwnership = ledgerOwnership ?? (ompCreated === null ? null : { originalText: null, installedText: ompCreated });
   const trackedSettings = (Array.isArray(installMetaData?.files) ? installMetaData.files : [])
     .some((e) => (typeof e === 'string' ? e : e?.p) === '.claude/settings.json');
   const settingsMigration = {
@@ -643,6 +654,7 @@ async function runPipeline({
       version: packageVersion,
       operation,
       provenance,
+      ompCreated: diffResults.find((e) => e.action === 'create' && e.ompOwnership?.originalText === null)?.ompOwnership.installedText ?? ompCreated,
       // Only an update restores a snapshot; its restore may remove exactly these, while their bytes are still these.
       created: operation.kind === 'update'
         ? diffResults.filter((e) => e.action === 'create').map((e) => ({
@@ -706,11 +718,13 @@ async function runPipeline({
     // done once the settings entry was processed, so later user edits are never migrated again.
     let settingsDefaultsMigration = null;
     let settingsShippedDefaults = null;
+    let settingsFormat = null;
     for (const entry of diffResults) {
       if (!/(^|[\\/])\.claude[\\/]settings\.json$/.test(String(entry.targetPath))) continue;
       if (!['create', 'update', 'unchanged'].includes(entry.action)) continue;
       if (entry.action !== 'unchanged' && !writes.some((w) => w.targetPath === entry.targetPath)) continue;
       settingsDefaultsMigration = SETTINGS_DEFAULTS_MIGRATION_ID;
+      settingsFormat = settingsFormatOf(entry.existingContent);
       if (entry.action === 'create') {
         // Fresh create: record what UKit wrote so later migrations can prove provenance.
         try {
@@ -874,6 +888,7 @@ async function runPipeline({
       ompConfigOwnership,
       settingsDefaultsMigration,
       settingsShippedDefaults,
+      settingsFormat,
       operation: { ...operation, ...(journal.interrupted.length ? { resumes: journal.interrupted } : {}) },
       provenance: { ...provenance, owner: { source: 'project', kept: keptOwnerPaths } },
     });
