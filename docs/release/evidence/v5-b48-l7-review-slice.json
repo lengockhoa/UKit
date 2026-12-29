@@ -288,6 +288,13 @@
       "adds": "test(relReal)",
       "contract": "a file whose name begins with two dots is inside the project and is handed to the advisor; an outside file is still skipped",
       "test": "tests/hooks/bh24X5AdvisorFiles.test.js"
+    },
+    {
+      "commit": "d10d74b5cee6ccd067ede1f5031b5ab3f7e71cd6",
+      "file": "template_project/.claude/commands/ukit/sol-review.md",
+      "adds": "node .claude/ukit/runtime/sol-review.mjs final --session <session_id>",
+      "contract": "wording only: the command text is shorter, its rounds, rules and commands are unchanged and the installed command still calls the shipped runtime script",
+      "test": "tests/hooks/w85SolReopenScope.test.js"
     }
   ],
   "scope": {
