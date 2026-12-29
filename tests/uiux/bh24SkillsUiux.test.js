@@ -32,6 +32,15 @@ describe('uiux helpers', () => {
     expect(analyzeFile(src, framework, 'Card').props).toEqual(props);
   });
 
+  it.each([
+    ['vue', 'defineProps<{ tên: string; size: string }>()'],
+    ['vue', 'defineProps({ tên: String, size: String })'],
+    ['svelte', 'export let tên; export let size;'],
+    ['react', 'function Card({ tên, size }) {}'],
+  ])('reads a prop name with non-ASCII letters: %s %s', (framework, src) => {
+    expect(analyzeFile(src, framework, 'Card').props).toEqual(['tên', 'size']);
+  });
+
   it('reads a file again when the cached inventory was written by an older version', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bh24-uiux-'));
     dirs.push(root);
