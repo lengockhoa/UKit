@@ -275,7 +275,8 @@ describe('docx ooxml.md picture example', () => {
   it('neither overwrites a picture nor lists png twice', () => {
     const md = fs.readFileSync(path.join(SKILLS, 'docx/ooxml.md'), 'utf8');
     const example = md.slice(md.indexOf('### Inserting Images'), md.indexOf('### Getting Nodes'));
-    expect(example).toContain("while os.path.exists(os.path.join(media_dir, f'image{n}.png'))");
+    expect(example).toContain('taken = {f.lower() for f in os.listdir(media_dir)}');
+    expect(example).toContain("while f'image{n}.png' in taken");
     expect(example).toContain("d.getAttribute('Extension').lower() == 'png'");
     expect(example).not.toMatch(/media\/image1\.png|docPr id="1"/);
   });
