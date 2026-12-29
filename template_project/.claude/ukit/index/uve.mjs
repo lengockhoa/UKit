@@ -84,7 +84,7 @@ export function loadIndex(root) {
   }
   const generatedAtMs = Date.parse(meta.generatedAt);
   if (!Number.isFinite(generatedAtMs)) return { ok: false, reason: 'index generatedAt unreadable' };
-  return { ok: true, meta, generatedAtMs, imports: imports.items, files: files.items, testsMap: testsMap?.items ?? [] };
+  return { ok: true, meta, generatedAtMs, imports: djangoRequestImports(root, files.items, imports.items), files: files.items, testsMap: testsMap?.items ?? [] };
 }
 
 const LIT = String.raw`(['"])[\w.@/ -]+\1`;
@@ -280,7 +280,81 @@ function djangoSettings(root, graph, top) {
       }
     }
   }
+  // None is named: every file that sets INSTALLED_APPS may be the one.
+  if (used && !modules.size) for (const f of graph.known) if (f.endsWith('.py') && /^[ \t]*(INSTALLED_APPS\b|settings\.configure\()/m.test(text(f))) modules.add(f);
   return { modules, unknown: used && !modules.size };
+}
+// What a request or a URL lookup loads and Django's startup does not: a test client, reverse(), resolve(), a live server.
+const URL_USE = /\b\w*[Cc]lient\b|(?<![.\w])(?:reverse|reverse_lazy|resolve|resolve_url|redirect)\s*\(|live_server|LiveServer|APITestCase|get_absolute_url|render_to_string|get_template\b|\bdjango_app\b|\bselenium\b|\bpage\.goto\b|ROOT_URLCONF|mark\.urls\b/;
+/**
+ * The import list with ROOT_URLCONF and MIDDLEWARE moved off the settings: an edge from there says every test loads the views.
+ * They hang from the test files that reach a client or a URL lookup instead. Anything not understood leaves the list as it is.
+ */
+function djangoRequestImports(root, files, imports) {
+  const known = new Set(files.map((f) => f.filePath));
+  let top = [];
+  try { top = fs.readdirSync(root); } catch { /* only the indexed files */ }
+  const { modules } = djangoSettings(root, { known }, top);
+  if (!modules.size) return imports;
+  const text = (f) => readText(path.join(root, f)) ?? '';
+  const target = (e) => (typeof e.to === 'string' && e.to.startsWith('.') ? path.posix.join(path.posix.dirname(e.from), e.to) : null);
+  const out = new Map(); const importers = new Map();
+  for (const e of imports) {
+    const to = target(e); if (!to) continue;
+    if (!out.has(e.from)) out.set(e.from, []); out.get(e.from).push([e, to]);
+    if (!importers.has(to)) importers.set(to, []); importers.get(to).push(e.from);
+  }
+  // The settings modules and what they take over (`from .base import *`).
+  const settings = new Set(modules);
+  for (const f of settings) for (const [e, to] of out.get(f) ?? []) if (!e.optional) settings.add(to);
+  const urlconfs = new Set(); const middleware = new Set();
+  for (const f of settings) {
+    const body = text(f).replace(/#.*$/gm, '');
+    for (const m of body.matchAll(/\bROOT_URLCONF\s*=\s*(['"])([\w.]+)\1/g)) urlconfs.add(m[2]);
+    for (const m of body.matchAll(/\bMIDDLEWARE(?:_CLASSES)?\b[^=\n(]*(?:\+?=|\.(?:append|extend|insert)\()\s*[[(]?([^\])]*)/g)) for (const n of m[1].matchAll(/['"]([\w.]+)['"]/g)) middleware.add(n[1]);
+  }
+  const isModule = (file, name) => { const stem = name.replace(/\./g, '/'); return [`${stem}.py`, `${stem}/__init__.py`].some((c) => file === c || file.endsWith(`/${c}`)); };
+  const targets = new Set(); let urls = false;
+  const loads = (e, to) => {
+    if (!e.optional || typeof e.raw !== 'string') return false;
+    if (urlconfs.has(e.raw) && isModule(to, e.raw)) { urls = true; return true; }
+    return !to.endsWith('/__init__.py') && [...middleware].some((n) => n.startsWith(`${e.raw}.`)) && isModule(to, e.raw);
+  };
+  const dropped = new Set();
+  for (const f of settings) for (const [e, to] of out.get(f) ?? []) if (loads(e, to)) { dropped.add(e); targets.add(to); }
+  if (!urls) return imports;
+  const users = []; const py = [...known].filter((f) => f.endsWith('.py'));
+  const fixtures = new Set();
+  for (const f of py) {
+    if (settings.has(f)) continue;
+    const body = text(f);
+    // A module-level reverse() runs while Django starts: then the URLs are loaded for every test.
+    if (/^\w+\s*=[^\n]*(?<![.\w])reverse\(/m.test(body)) return imports;
+    if (!URL_USE.test(body)) continue;
+    if (path.posix.basename(f) !== 'conftest.py') { users.push(f); continue; }
+    // A conftest fixture that uses a client: the tests that ask for it use one. Anywhere else in a conftest it is every test.
+    for (const block of body.split(/^(?=@|def |async def |class |[A-Za-z_])/m).reduce((all, part) => { if (all.length && /^@[^\n]*(?:\n(?![A-Za-z_@]).*)*\n?$/.test(all.at(-1))) all[all.length - 1] += part; else all.push(part); return all; }, [])) {
+      if (!URL_USE.test(block) || /^(?:from|import)\s/.test(block)) continue;
+      const name = /^@(?:pytest(?:_asyncio)?\.)?fixture(?![^\n]*autouse)[\s\S]*?\bdef (\w+)/.exec(block)?.[1];
+      if (!name) return imports;
+      fixtures.add(name);
+    }
+  }
+  if (fixtures.size) {
+    const asks = new RegExp(`\\b(?:${[...fixtures].join('|')})\\b`);
+    for (const f of py) if (isTestPath(f) && path.posix.basename(f) !== 'conftest.py' && asks.test(text(f))) users.push(f);
+  }
+  const seen = new Set(users);
+  for (const f of seen) for (const from of importers.get(f) ?? []) if (!settings.has(from)) seen.add(from);
+  const added = [];
+  for (const from of seen) {
+    if (!isTestPath(from) || path.posix.basename(from) === 'conftest.py') continue;
+    for (const to of targets) {
+      const rel = path.posix.relative(path.posix.dirname(from), to);
+      added.push({ from, to: rel.startsWith('.') ? rel : `./${rel}`, kind: 'py-import', raw: 'django-request', optional: true });
+    }
+  }
+  return [...imports.filter((e) => !dropped.has(e)), ...added];
 }
 function runnerSupport(root, graph, resolve) {
   let top = [];
