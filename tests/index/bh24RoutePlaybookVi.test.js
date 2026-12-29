@@ -35,3 +35,11 @@ describe('Vietnamese playbook parity', () => {
     expect(await pick(prompt)).toBe(id);
   });
 });
+
+describe('a work order after a why question', () => {
+  it.each(['vì sao dừng? chạy hết các task còn lại đi', 'vì sao dừng? làm tiếp đi', 'vi sao lai dung? tiep tuc di'])(
+    'is not an investigation: %s', async (promptText) => {
+      const route = await resolvePlaybookId({ promptText });
+      expect(route.playbookId).not.toBe('investigation');
+    });
+});
