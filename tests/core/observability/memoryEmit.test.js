@@ -68,8 +68,7 @@ function stage(config) {
     spy,
     async persisted() {
       spy.mockRestore();
-      // Production provisions .ukit/storage/observability via
-      // startLifecycle's crash capture; the test flush needs it up front.
+      // The flush needs the segments directory up front.
       fs.mkdirSync(segmentsRoot(tmpDir), { recursive: true });
       await recorder.flush({ deadlineMs: 5_000 });
       const file = path.join(segmentsRoot(tmpDir), 'active.jsonl');

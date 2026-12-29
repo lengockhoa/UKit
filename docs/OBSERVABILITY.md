@@ -2,7 +2,7 @@
 
 UKit ships a local telemetry pipeline, recording locally under the shipped config (`observability.stage: default`). It records **metadata about what the agent did** — timings, counts, error codes, cache hits — into append-only files inside your project's `.ukit/` directory. It does not send anything anywhere.
 
-- Data lives at `<project>/.ukit/storage/observability/` — `segments/` for records, `crashes/` for crash reports.
+- Data lives at `<project>/.ukit/storage/observability/` — `segments/` for records. Nothing records crashes: no crash handler is installed, so no crash report is written.
 - The shipped stage is **`default`** (`runtimeConfig.js`): local recording is on. **`off`** is the kill switch and also the fallback for an absent or malformed config; set it to stop all recording.
 - Every surface degrades to `unknown`, never to a fabricated zero.
 - No daemon, no sync fs on the hot path, no LLM required.
@@ -33,9 +33,9 @@ Two independent privacy gates stand between an event and disk:
 1. **`sanitizeObserved`** — runs before every persistent write. It drops any field not on the allowlist and removes deny-listed free-form keys entirely.
 2. **`sanitizeForSupport`** — an independent, default-deny second gate in front of the support view. It rejects (not repairs) records with unknown fields, residual content, or oversize values.
 
-**Recorded:** semantic event names (`execution.*`, `tool.*`, `model.*`, `verification.completed`, `memory.write`, `retrieval.query`, `outcome.observed`, `anomaly.detected`, `telemetry.crashed`), durations, counts, error/reason codes, importance levels, pseudonymous refs (`proj-<sha256>` project dir names, trace/span ids), and typed resource usage — `UNKNOWN` when the host cannot tell us.
+**Recorded:** semantic event names (`execution.*`, `tool.*`, `model.*`, `verification.completed`, `memory.write`, `retrieval.query`, `outcome.observed`, `anomaly.detected`), durations, counts, error/reason codes, importance levels, pseudonymous refs (`proj-<sha256>` project dir names, trace/span ids), and typed resource usage — `UNKNOWN` when the host cannot tell us.
 
-**Never recorded:** raw file paths, working directories, hostnames, URLs, prompts, tool arguments or output, transcripts, diffs, env values, and anything that looks like a secret. The persisted deny-list covers `prompt`, `command`/`argv`, `stdout`/`stderr`, `output`, `content`, `text`, `diff`, `env`, `token`, `api_key`, `password`, `authorization`, `path`, `cwd`, `hostname`, `stack`, and more (`src/core/observability/privacy/allowlist.js` is the canonical list). Crash reports carry only error kind, signal, exit code, and a sha256 digest of normalized stack frames — identical crashes correlate without leaking your filesystem layout.
+**Never recorded:** raw file paths, working directories, hostnames, URLs, prompts, tool arguments or output, transcripts, diffs, env values, and anything that looks like a secret. The persisted deny-list covers `prompt`, `command`/`argv`, `stdout`/`stderr`, `output`, `content`, `text`, `diff`, `env`, `token`, `api_key`, `password`, `authorization`, `path`, `cwd`, `hostname`, `stack`, and more (`src/core/observability/privacy/allowlist.js` is the canonical list).
 
 ## `Documents/UKit Support` and the zip-send flow
 
