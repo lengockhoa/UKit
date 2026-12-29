@@ -35,6 +35,7 @@ import { buildUserPaths } from '../../core/userPaths.js';
 import { pruneRegistry } from '../../core/memory/registryPrune.js';
 import { loadPlaybooks } from '../../core/userPlaybooks.js';
 import { userMemoryStats } from '../../core/memory/userMemory.js';
+import { readRecordStore } from '../../core/memory/recordStore.js';
 import {
   inspectVerificationMap,
   doctorRecipeCheck,
@@ -726,6 +727,17 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
       severity: 'warning',
       remediationClass: 'advisory',
       remedy: 'Remove it manually: rm opencode.json',
+    });
+  }
+
+  const memoryRecordsPath = buildRuntimePaths(projectRoot).memoryV2RecordsPath;
+  if (['corrupt', 'unsupported-schema'].includes((await readRecordStore(memoryRecordsPath)).state)) {
+    projectChecks.push({
+      label: `cannot read ${memoryRecordsPath} - damaged or from a newer UKit`,
+      passed: false,
+      severity: 'warning',
+      remediationClass: 'advisory',
+      remedy: 'run `ukit memory doctor`',
     });
   }
 

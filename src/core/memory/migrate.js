@@ -51,6 +51,34 @@ async function listJsonFiles(dirPath) {
     .sort();
 }
 
+const inBackup = (entry) => entry.name !== 'v2' && !entry.name.startsWith('v1-backup-');
+
+/** True when `dest` already holds a byte-identical copy of every file under `src`. */
+async function holdsSame(src, dest, keep = () => true) {
+  for (const entry of await fs.readdir(src, { withFileTypes: true })) {
+    if (!keep(entry)) continue;
+    const from = path.join(src, entry.name);
+    const to = path.join(dest, entry.name);
+    if (entry.isDirectory()) {
+      if (!await holdsSame(from, to)) return false;
+    } else if (entry.isFile()) {
+      const copy = await fs.readFile(to).catch(() => null);
+      if (!copy?.equals(await fs.readFile(from))) return false;
+    }
+  }
+  return true;
+}
+
+/** Newest v1-backup dir that already holds the current legacy files, else null. */
+async function sameBackup(memoryRoot) {
+  const newest = (await fs.readdir(memoryRoot))
+    .filter((name) => /^v1-backup-\d+$/.test(name))
+    .sort((a, b) => Number(b.slice(10)) - Number(a.slice(10)))[0];
+  if (!newest) return null;
+  const dir = path.join(memoryRoot, newest);
+  return await holdsSame(memoryRoot, dir, inBackup) ? dir : null;
+}
+
 async function copyDirRecursive(srcDir, destDir) {
   await fs.mkdir(destDir, { recursive: true });
   const entries = await fs.readdir(srcDir, { withFileTypes: true });
@@ -185,6 +213,7 @@ export async function runMigration(projectRoot, { dryRun = false, homeDir } = {}
     now: Date.now(),
     episodeTtlMs: await episodeTtlMsFor(projectRoot, { homeDir }),
     tombstones: prior.tombstones,
+    existing: prior.records,
     resolveProjectId: (legacyId) => resolvedIds.get(legacyId) ?? null,
   });
 
@@ -196,12 +225,14 @@ export async function runMigration(projectRoot, { dryRun = false, homeDir } = {}
 
   // Backup-first only when there are records to merge — a corrupt-only rerun
   // would otherwise pile up empty v1-backup dirs on every lazy retry.
-  let backupDir = null;
-  if (records.length > 0) {
+  // A migration that cannot finish (corrupt legacy file, writer stage off) runs
+  // again on every memory call: the copy it already made is not made again.
+  let backupDir = records.length > 0 ? await sameBackup(paths.memoryRoot) : null;
+  if (records.length > 0 && !backupDir) {
     backupDir = path.join(paths.memoryRoot, `v1-backup-${Date.now()}`);
     const entries = await fs.readdir(paths.memoryRoot, { withFileTypes: true });
     for (const entry of entries) {
-      if (entry.name === 'v2' || entry.name.startsWith('v1-backup-')) continue;
+      if (!inBackup(entry)) continue;
       const src = path.join(paths.memoryRoot, entry.name);
       const dest = path.join(backupDir, entry.name);
       if (entry.isDirectory()) {

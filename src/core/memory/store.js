@@ -59,9 +59,10 @@ function parsePreferenceText(text) {
   return [key, value];
 }
 
-function recordDecisionParts(text) {
+function recordDecisionParts(text, whatLength) {
   const raw = String(text ?? '');
-  const idx = raw.indexOf(' — ');
+  if (whatLength === raw.length) return { what: raw };
+  const idx = Number.isInteger(whatLength) && raw.startsWith(' — ', whatLength) ? whatLength : raw.indexOf(' — ');
   if (idx <= 0) return { what: raw };
   return { what: raw.slice(0, idx), why: raw.slice(idx + 3) };
 }
@@ -111,7 +112,7 @@ function recordsToMemoryItems(records, runtimePaths) {
       .map((r) => r.text);
     const decisions = scoped
       .filter((r) => r.type === 'derived_fact' && r.provenance === 'legacy:decisions')
-      .map((r) => ({ id: r.meta?.id ?? r.id, ...recordDecisionParts(r.text), when: r.created_at }));
+      .map((r) => ({ id: r.meta?.id ?? r.id, ...recordDecisionParts(r.text, r.meta?.whatLength), when: r.created_at }));
     const profileFacts = scoped
       .filter((r) => r.type === 'derived_fact' && r.provenance === 'legacy:project-profile')
       .map((r) => r.text);
@@ -314,7 +315,9 @@ function createSearchableText(type, content) {
   ].filter(Boolean).join('\n');
 }
 
-export async function exportMemory(projectRoot, { homeDir } = {}) {
+// `requireReadable` is for the backup lane (`ukit memory export`): an unreadable
+// store loads as no records, and an export of that looks like an empty memory.
+export async function exportMemory(projectRoot, { homeDir, requireReadable = false } = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   // FR-023/025: export is a bulk read lane — redact at the store boundary so
   // every caller (CLI, future lanes) gets defense-in-depth, not just the CLI.
@@ -322,7 +325,14 @@ export async function exportMemory(projectRoot, { homeDir } = {}) {
   const redact = (data) => redactWritePayload({ meta: data }, { config }).payload.meta;
   if (await v2Active(projectRoot, { homeDir })) {
     const v2 = await storeV2();
-    const items = recordsToMemoryItems(await v2.loadRecords(projectRoot, { homeDir }), runtimePaths);
+    const { state, records } = await v2.loadRecordsDetailed(projectRoot, { homeDir });
+    if (requireReadable && ['corrupt', 'unsupported-schema', 'migrating'].includes(state)) {
+      const why = state === 'migrating'
+        ? 'its migration has not finished'
+        : 'damaged or from a newer UKit';
+      throw new Error(`cannot read ${runtimePaths.memoryV2RecordsPath} - ${why}. Nothing was exported; run \`ukit memory doctor\`.`);
+    }
+    const items = recordsToMemoryItems(records, runtimePaths);
     const user = items.find((item) => item.type === 'user')?.content ?? defaultUserMemory();
     return redact({
       user,
@@ -494,7 +504,8 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
 export async function purgeLegacyMirror(projectRoot, record) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   const text = String(record?.text ?? '');
-  const sameDecision = (d) => d?.what === recordDecisionParts(text).what && (d?.why ?? undefined) === recordDecisionParts(text).why;
+  // Compare the joined form: `what` may hold the separator itself.
+  const sameDecision = (d) => (d?.why ? `${d.what} — ${d.why}` : d?.what) === text;
   const without = (list, gone) => (Array.isArray(list) ? list.filter((item) => !gone(item)) : list);
   const rewrite = async (filePath, edit) => {
     await withFileLock(filePath, async () => {

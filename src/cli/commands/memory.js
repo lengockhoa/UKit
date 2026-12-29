@@ -1334,7 +1334,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
   }
 
   if (subcommand === 'export') {
-    const data = await exportMemory(projectRoot, { homeDir });
+    const data = await exportMemory(projectRoot, { homeDir, requireReadable: true });
     // FR-023/025: defense-in-depth redaction at the CLI boundary too —
     // store.js exportMemory already redacts, this catches any future lane.
     const { config } = await inspectRuntimeConfig(projectRoot, { homeDir });
