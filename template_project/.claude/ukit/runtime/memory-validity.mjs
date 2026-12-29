@@ -111,18 +111,25 @@ async function saveAnchors(root, store, keep) {
   const file = storePath(root);
   await fsp.mkdir(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-  await fsp.writeFile(tmp, `${JSON.stringify(store)}\n`, 'utf8');
-  await fsp.rename(tmp, file);
+  try {
+    await fsp.writeFile(tmp, `${JSON.stringify(store)}\n`, 'utf8');
+    await fsp.rename(tmp, file);
+  } catch (error) {
+    await fsp.rm(tmp, { force: true }).catch(() => {}); // a half-written copy (full disk) must not pile up
+    throw error;
+  }
 }
 
 // Two writers (parallel sessions, parallel `memory v2 add`) must not overwrite
-// each other: re-read and merge under the lock. Returns the lock outcome.
+// each other: re-read and merge under the lock. Returns the lock outcome; its value is the
+// set of keys the saved store holds (a capture over the limits does not keep them all).
 async function mergeAnchors(root, entries) {
   await fsp.mkdir(path.dirname(storePath(root)), { recursive: true });
   const outcome = await withAsyncLock(storePath(root), { deadlineMs: LOCK_WAIT_MS }, async () => {
     const store = await loadAnchors(root);
     Object.assign(store.anchors, entries);
     await saveAnchors(root, store, new Set(Object.keys(entries)));
+    return new Set(Object.keys(store.anchors));
   });
   return outcome;
 }
@@ -264,7 +271,7 @@ export async function withValidity(root, docs, { capture = false } = {}) {
 }
 
 // Write-time / `ukit memory v2 confirm`: (re)anchor docs to the files' state now.
-// Returns how many were anchored, or null when another writer held the store.
+// Returns how many are anchored in the saved store, or null when another writer held the store.
 export async function captureAnchors(root, docs) {
   try {
     if (!root || process.env.UKIT_MEMORY_VALIDITY === '0') return 0;
@@ -273,18 +280,17 @@ export async function captureAnchors(root, docs) {
     if (todo.length === 0) return 0;
     const captured = {};
     const commit = await headCommit(root);
-    let n = 0;
+    const keys = [];
     for (const doc of todo) {
       const built = await buildEntry(root, doc, commit);
       if (!built) continue;
       captured[anchorKey(doc)] = built;
-      n += 1;
+      keys.push(anchorKey(doc));
     }
-    if (n) {
-      const outcome = await mergeAnchors(root, captured);
-      if (outcome?.ok !== true) return outcome?.reason === 'busy' ? null : 0;
-    }
-    return n;
+    if (keys.length === 0) return 0;
+    const outcome = await mergeAnchors(root, captured);
+    if (outcome?.ok !== true) return outcome?.reason === 'busy' ? null : 0;
+    return keys.filter((key) => outcome.value.has(key)).length;
   } catch {
     return 0;
   }

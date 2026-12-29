@@ -63,7 +63,7 @@ describe('failing test names survive compression', () => {
     expect(summary).toContain('test_p[a b 1]');
   });
 
-  it('keeps pytest parameter ids that hold spaces apart', () => {
+  it('names every one of 30 pytest parameter ids that hold spaces', () => {
     const summary = summarize('pytest', (n, i) => `FAILED tests/test_x.py::test_p[a b ${i}] - assert`, { count: 30 });
     expect(many(30, (i) => `test_p[a b ${i}]`).filter((id) => !summary.includes(id))).toEqual([]);
   });

@@ -1753,8 +1753,17 @@ async function emitFusionTelemetry(absoluteRoot, { query, indexPaths, vectorPath
     await withFileLock(filePath, async () => {
       try {
         const st = await fs.stat(filePath);
-        if (st.size > 256 * 1024) {
-          const kept = (await fs.readFile(filePath, 'utf8')).split('\n').filter(Boolean).slice(-2000);
+        if (st.size > 3 * 1024 * 1024) {
+          // Same limits as retriever.js: the newest lines within 2 MiB and 2000 lines.
+          const lines = (await fs.readFile(filePath, 'utf8')).split('\n').filter(Boolean);
+          let from = lines.length;
+          let bytes = 0;
+          while (from > 0 && lines.length - from < 2000) {
+            bytes += Buffer.byteLength(lines[from - 1], 'utf8') + 1;
+            if (bytes > 2 * 1024 * 1024 && from < lines.length) break;
+            from -= 1;
+          }
+          const kept = lines.slice(from);
           await fs.writeFile(filePath, kept.length ? `${kept.join('\n')}\n` : '', 'utf8');
         }
       } catch {

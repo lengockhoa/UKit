@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { buildRuntimePaths } from '../runtimePaths.js';
-import { copyFileRawExclusive, readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
+import { readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { runHygiene } from './hygiene.js';
 import { redactWritePayload } from './writeGuard.js';
@@ -196,9 +196,34 @@ async function readMemoryJson(filePath) {
   }
 }
 
+// Copies of a damaged file kept next to it: the first one ever and the newest of the rest.
+const KEPT_DAMAGED_COPIES = 5;
+
+// False when this damage is already kept. The copy gets its name only once it is complete.
+async function keepDamagedCopy(filePath, aside) {
+  const digest = crypto.createHash('sha1').update(await fs.readFile(filePath)).digest('hex').slice(0, 12);
+  const dir = path.dirname(filePath);
+  const prefix = `${path.basename(filePath)}.corrupt-`;
+  const kept = (await fs.readdir(dir)).filter((name) => name.startsWith(prefix) && !name.endsWith('.tmp')).sort();
+  if (kept.some((name) => name.endsWith(`-${digest}`))) return null;
+  const name = `${prefix}${aside}-${digest}`;
+  const temp = path.join(dir, `${name}.${process.pid}.tmp`);
+  try {
+    await fs.copyFile(filePath, temp);
+    await fs.rename(temp, path.join(dir, name));
+  } catch (error) {
+    await fs.rm(temp, { force: true }).catch(() => {}); // a half-written copy (full disk) must not pile up
+    throw error;
+  }
+  for (const old of kept.slice(1, Math.max(1, kept.length + 2 - KEPT_DAMAGED_COPIES))) {
+    await fs.rm(path.join(dir, old), { force: true }).catch(() => {});
+  }
+  return path.join(dir, name);
+}
+
 // For a file about to be rewritten: what cannot be read must not be replaced by an empty document.
-// Damaged JSON is first copied next to the file (named by its bytes, so one copy and one message per
-// damage); any other read failure, or a copy that fails, refuses the write by throwing.
+// Damaged JSON is first copied next to the file (one copy and one message per damage); any other
+// read failure, or a copy that fails, refuses the write by throwing.
 async function readForRewrite(filePath) {
   let damage;
   try {
@@ -209,15 +234,8 @@ async function readForRewrite(filePath) {
     if (!(error instanceof SyntaxError)) throw error;
     damage = error.message;
   }
-  const digest = crypto.createHash('sha1').update(await fs.readFile(filePath)).digest('hex').slice(0, 12);
-  const aside = `${filePath}.corrupt-${digest}`;
-  try {
-    await copyFileRawExclusive(filePath, aside);
-  } catch (error) {
-    if (error?.code !== 'EEXIST') throw error;
-    return null;
-  }
-  console.warn(`[UKit] Memory file ${filePath} could not be read (${damage}). Its content is kept in ${aside}; a new file is written in its place.`);
+  const aside = await keepDamagedCopy(filePath, Date.now());
+  if (aside) console.warn(`[UKit] Memory file ${filePath} could not be read (${damage}). Its content is kept in ${aside}; a new file is written in its place.`);
   return null;
 }
 
@@ -383,6 +401,10 @@ export async function listMemoryItems(projectRoot, { homeDir } = {}) {
 async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir } = {}) {
   const v2 = await storeV2();
   const { mutateMemory } = await import('./mutateMemory.js');
+  // The first refusal of a record that a `type:id` spelling names: it must be reported, not read as
+  // "nothing matched".
+  let rejected;
+  const refused = new Set();
   const archiveAll = async (records) => {
     let archived = 0;
     for (const record of records) {
@@ -393,16 +415,21 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
           { op: 'forget', payload: { id: record.id } },
         );
         if (res.status === 'ok') archived += 1;
+        else if (res.reason === 'ambiguous-id') {
+          rejected ??= res;
+          refused.add(record.id);
+        }
       }
     }
     return archived;
   };
   // Record ids the forget covered (already-archived included), so callers can scrub their cited notes.
-  const idsOf = (records) => records.map((r) => r.id).filter(Boolean);
+  const idsOf = (records) => records.map((r) => r.id).filter((id) => id && !refused.has(id));
 
   if (memoryId === 'user:user' || memoryId === 'user') {
     const userRecords = await v2.queryRecords(projectRoot, { scope: 'user', homeDir });
-    await archiveAll(userRecords);
+    const archived = await archiveAll(userRecords);
+    if (rejected) return { removed: archived > 0, type: 'user', path: null, ids: idsOf(userRecords), rejected };
     await writeJson(runtimePaths.userMemoryPath, defaultUserMemory());
     // The reset above always removes user memory — `removed` reports that the
     // forget happened, not how many v2 records were archived.
@@ -411,18 +438,23 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
 
   const id = String(memoryId);
   const records = await v2.loadRecords(projectRoot, { homeDir });
-  // V5-17: a plain v2 record id (`mem_...`, what `memory list/recall` print) is
+  // V5-17: a plain v2 record id (`mem_...`, what `memory list/recall` print) or a stored id is
   // forgotten directly; the `type:id` forms below are the legacy spellings.
-  const direct = records.find((r) => r.id === id);
-  if (direct) {
-    const archived = await archiveAll([direct]);
-    // The legacy project/user files hold the same text without the record id.
-    await purgeLegacyMirror(projectRoot, direct);
-    return { removed: archived > 0 || direct.status === 'archived', type: 'record', path: null, ids: [direct.id] };
-  }
+  // `note:9` is a stored id, not one of those spellings.
   const separatorIndex = id.indexOf(':');
-  if (separatorIndex <= 0 || separatorIndex === id.length - 1) {
-    return { removed: false, type: null, path: null };
+  const spelled = separatorIndex > 0 && separatorIndex < id.length - 1
+    && ['session', 'project', 'user'].includes(id.slice(0, separatorIndex));
+  // A record stored under the typed text is that record, whatever the text looks like.
+  const res = await mutateMemory({ kind: 'project', projectRoot, homeDir }, { op: 'forget', payload: { id } });
+  if (!spelled || res.status === 'ok' || res.reason === 'ambiguous-id') {
+    if (res.status !== 'ok') {
+      return { removed: false, type: null, path: null, rejected: res.reason === 'ambiguous-id' ? res : undefined };
+    }
+    // The legacy project/user files hold the same text without the record id.
+    for (const record of res.matches) {
+      if (typeof record.text === 'string' && record.text) await purgeLegacyMirror(projectRoot, record);
+    }
+    return { removed: true, type: 'record', path: null, ids: res.matches.map((r) => r.id), matches: res.matches };
   }
   const type = id.slice(0, separatorIndex);
   const rawId = id.slice(separatorIndex + 1);
@@ -444,8 +476,9 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
     : type === 'session'
       ? runtimePaths.sessionsDir
       : null;
+  // A refused record is still live, so the legacy file beside it stays too.
   let legacyRemoved = false;
-  if (baseDir) {
+  if (baseDir && !rejected) {
     try {
       await fs.unlink(path.join(baseDir, `${rawId}.json`));
       legacyRemoved = true;
@@ -454,7 +487,7 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
     }
   }
 
-  return { removed: archived > 0 || legacyRemoved, type: baseDir ? type : null, path: null, ids: idsOf(matched) };
+  return { removed: archived > 0 || legacyRemoved, type: baseDir ? type : null, path: null, ids: idsOf(matched), rejected };
 }
 
 /** A forgotten or purged record's text must also leave the legacy project/user files that mirror it. */

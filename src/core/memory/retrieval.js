@@ -12,7 +12,7 @@ import { POLICY_VERSION, eligible, resolveEffectiveScope } from './policy.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { resolveMemoryStage, appendRolloutReceipt, latencyBandForMs } from './memoryFlags.js';
 import { buildMemoryHit, rankHitsDetailed } from './memoryHit.js';
-import { loadMarkdownDocs, normalizeMemorySources, redactRecallDocs, renderMarkdownDoc } from './recallEngine.js';
+import { foldAccents, loadMarkdownDocs, normalizeMemorySources, redactRecallDocs, renderMarkdownDoc } from './recallEngine.js';
 import { loadTopicDocs, topicsRecallEnabled } from './topicPages.js';
 import { loadBm25Cache } from './bm25Cache.js';
 import { applyRecallLanes } from './recallLanes.js';
@@ -144,6 +144,30 @@ function scoreItem(item, queryTokens) {
 
   const recencyBonus = getTimestamp(item) > 0 ? Math.min(1, getTimestamp(item) / Date.now()) : 0;
   return score + recencyBonus;
+}
+
+// Vietnamese typed without accents, used only when no item matched as written, so
+// the legacy lane's other results are unchanged. At least half of the query words
+// (and two, when there are two) must be met by an accented stored word.
+function scoreItemUnaccented(item, queryTokens) {
+  const wanted = queryTokens.filter((token) => /^[a-z]+$/.test(token));
+  const matched = new Set();
+  let score = 0;
+  for (const segment of buildSegments(item)) {
+    const folded = new Set();
+    for (const token of tokenize(segment.text)) {
+      const plain = foldAccents(token);
+      if (plain !== token) folded.add(plain);
+    }
+    for (const token of wanted) {
+      if (folded.has(token)) {
+        score += segment.weight;
+        matched.add(token);
+      }
+    }
+  }
+  const needed = Math.max(Math.min(2, queryTokens.length), Math.ceil(queryTokens.length / 2));
+  return matched.size > 0 && matched.size >= needed ? score : 0;
 }
 
 // projectId + registry-attested aliases (legacy display names recorded at
@@ -393,12 +417,12 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
   // Distinct tokens: a repeated query word must not multiply a legacy item's score.
   const queryTokens = [...new Set(tokenize(query))];
   const inScope = items.filter((item) => withinScope(item, scope, projectId, projectAliases));
-  const legacyResults = inScope
-    .map((item) => ({
-      item,
-      score: scoreItem(item, queryTokens),
-    }))
-    .filter((entry) => entry.score > 0)
+  const scoredWith = (scoreOf) => inScope
+    .map((item) => ({ item, score: scoreOf(item, queryTokens) }))
+    .filter((entry) => entry.score > 0);
+  let scored = scoredWith(scoreItem);
+  if (scored.length === 0) scored = scoredWith(scoreItemUnaccented);
+  const legacyResults = scored
     .sort((left, right) => (
       right.score - left.score
       || getTimestamp(right.item) - getTimestamp(left.item)
