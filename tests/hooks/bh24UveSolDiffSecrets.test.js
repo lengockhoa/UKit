@@ -27,5 +27,28 @@ describe('advisor diff', () => {
     expect(await packet(d)).not.toContain(VALUE);
   });
 
+  it.each([[[]], [[['diff.noprefix', 'true']]], [[['color.ui', 'always']]]])('omits a submodule .env shown inline, settings %j', async (extra) => {
+    const sub = tmp('bh24-soldiff-sub-');
+    git(sub, 'init', '-q');
+    put(sub, '.env', 'DB_HOST=old\n');
+    commit(sub);
+    const d = repo();
+    git(d, 'submodule', '--quiet', 'add', sub, 'sub');
+    commit(d);
+    git(d, 'config', 'diff.submodule', 'diff');
+    for (const [k, v] of extra) git(d, 'config', k, v);
+    put(d, 'sub/.env', `DB_HOST=${VALUE}\n`);
+    git(path.join(d, 'sub'), 'commit', '-qam', 'x');
+    expect(await packet(d)).not.toContain(VALUE);
+  });
+
+  it('omits a diff whose added line starts with an access key', async () => {
+    const key = `AKIA${'QWERTYUIOPASDFGH'}`;
+    const d = repo();
+    commit(d);
+    put(d, 'a.js', `${key}\n`);
+    expect(await packet(d)).not.toContain(key);
+  });
+
   it.each(['dev.env', 'config/env.local'])('treats %s as sensitive', (rel) => expect(sensitivePath(rel)).toBe(true));
 });
