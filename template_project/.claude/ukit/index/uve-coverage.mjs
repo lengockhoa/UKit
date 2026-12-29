@@ -63,7 +63,7 @@ export function hashFile(root, rel) {
 
 const relOf = (rootAbs, abs, skip) => {
   const rel = posix(path.relative(rootAbs, abs));
-  if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || rel.split('/').some((d) => d === 'node_modules' || d === '__pycache__') || rel.startsWith('.ukit/') || rel.startsWith('.git/')) return null; // runtime state/instrumentation, never an input
+  if (!rel || /^\.\.(?=$|[\\/])/.test(rel) || path.isAbsolute(rel) || rel.split('/').some((d) => d === 'node_modules' || d === '__pycache__') || rel.startsWith('.ukit/') || rel.startsWith('.git/')) return null; // runtime state/instrumentation, never an input
   return skip.some((d) => abs === d || abs.startsWith(d + path.sep)) ? null : rel; // run/plugin dir (e.g. --out inside the repo): instrumentation too
 };
 
@@ -261,7 +261,7 @@ export function hiddenLinkNodes({ root, index, reverseReach }) {
       let real = null;
       try { real = fs.realpathSync(path.join(root, 'node_modules', name)); } catch { /* not installed */ }
       const rel = real ? posix(path.relative(fs.realpathSync(root), real)) : null;
-      memo.set(name, real ? rel.startsWith('..') || path.isAbsolute(rel) || rel.split('/').includes('node_modules') : declared.has(name));
+      memo.set(name, real ? /^\.\.(?=$|[\\/])/.test(rel) || path.isAbsolute(rel) || rel.split('/').includes('node_modules') : declared.has(name));
     }
     return memo.get(name);
   };

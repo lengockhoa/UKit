@@ -1796,7 +1796,7 @@ function normalizeRelativeFile(rootDir, rawFilePath) {
   const trimmed = rawFilePath.trim();
   if (path.isAbsolute(trimmed)) {
     const relative = path.relative(rootDir, trimmed);
-    if (relative && !relative.startsWith('..') && !path.isAbsolute(relative)) {
+    if (relative && !/^\.\.(?=$|[\\/])/.test(relative) && !path.isAbsolute(relative)) {
       return relative.replaceAll('\\', '/');
     }
     return null;

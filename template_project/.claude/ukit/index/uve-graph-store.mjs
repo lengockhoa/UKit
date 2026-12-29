@@ -36,7 +36,7 @@ function rowsOf(index) {
     if (!fixed) r.x = 1;
     if (!relative && !e.to.startsWith('/')) { if (fixed) r.p.add(e.to); continue; }
     const base = path.posix.normalize(relative ? path.posix.join(path.posix.dirname(e.from), e.to) : `./${e.to.replace(/^\/+/, '')}`); const at = storedPath(base);
-    const impact = fixed && base !== '..' && !base.startsWith('../'); const planner = relative && !base.startsWith('..');
+    const impact = fixed && base !== '..' && !base.startsWith('../'); const planner = relative && !/^\.\.(?=$|[\\/])/.test(base);
     if (impact && planner) r.b.add(at); else if (impact) r.a.add(at); else if (planner) r.j.add(at);
   }
   for (const m of index.testsMap ?? []) { const r = row(m.sourceFile); r.m = 1; for (const t of m.tests ?? []) r.t.add(t); }

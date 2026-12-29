@@ -57,7 +57,7 @@ function git(root, args) {
 function insideRoot(root, rel) {
   const abs = path.resolve(root, rel);
   const r = path.relative(root, abs);
-  return r && !r.startsWith('..') && !path.isAbsolute(r);
+  return r && !/^\.\.(?=$|[\\/])/.test(r) && !path.isAbsolute(r);
 }
 
 // A baseline commit comes from a document that may have been authored elsewhere:
@@ -71,7 +71,7 @@ function realInside(realRoot, abs) {
   let real;
   try { real = fs.realpathSync(abs); } catch { return false; }
   const r = path.relative(realRoot, real);
-  return Boolean(r) && !r.startsWith('..') && !path.isAbsolute(r);
+  return Boolean(r) && !/^\.\.(?=$|[\\/])/.test(r) && !path.isAbsolute(r);
 }
 
 // Dependency specs can carry internal URLs, git remotes, local paths or credentials.
@@ -492,7 +492,7 @@ function outDirContained(root, outDir) {
   let real;
   try { real = path.join(fs.realpathSync(probe), path.relative(probe, outDir)); } catch { return false; }
   const r = path.relative(realRoot, real);
-  return !r.startsWith('..') && !path.isAbsolute(r);
+  return !/^\.\.(?=$|[\\/])/.test(r) && !path.isAbsolute(r);
 }
 
 export function snapshot(draftPath, opts = {}) {
@@ -504,7 +504,7 @@ export function snapshot(draftPath, opts = {}) {
   if (!outDirContained(root, outDir)) return { code: 2, error: `--out-dir must stay inside the project root (${opts.outDir})` };
   const relOut = toPosix(path.relative(root, outDir)) || '.';
   const scopes = Array.isArray(draftMeta.scope) ? draftMeta.scope.filter((s) => s !== '.') : [];
-  const now = collect(root, { outDir: relOut.startsWith('..') ? DEFAULT_OUT_DIR : relOut, scopes });
+  const now = collect(root, { outDir: /^\.\.(?=$|[\\/])/.test(relOut) ? DEFAULT_OUT_DIR : relOut, scopes });
   // Confidentiality: fail closed unless the caller asked for redaction.
   let body = rawBody;
   const scan = scanText(body);

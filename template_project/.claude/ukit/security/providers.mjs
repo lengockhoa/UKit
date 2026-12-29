@@ -337,7 +337,7 @@ export function semgrepConfig(ctx) {
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(cfg)) throw new Error('unsafe-semgrep-config');
   if (/^[pr]\/[\w.-]+$/.test(cfg)) { if (!ctx.allowNetwork) throw new Error('unsafe-semgrep-config'); return cfg; }
   const rel = path.relative(ctx.root, path.resolve(ctx.root, cfg));
-  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) throw new Error('unsafe-semgrep-config');
+  if (!rel || /^\.\.(?=$|[\\/])/.test(rel) || path.isAbsolute(rel)) throw new Error('unsafe-semgrep-config');
   return rel;
 }
 const semgrep = {

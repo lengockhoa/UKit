@@ -33,7 +33,7 @@ function countNewlinesBefore(file, end) {
   return n;
 }
 const git = (root, args, maxBuffer = 8 * 1024 * 1024) => spawnSync('git', ['-c', 'core.quotepath=off', ...args], { cwd: root, encoding: 'utf8', timeout: 15000, maxBuffer, shell: false });
-function inside(root, p) { const r = path.resolve(root, p); const rel = path.relative(root, r); if (rel.startsWith('..') || path.isAbsolute(rel)) return null; try { const rr = fs.realpathSync(root); const ra = fs.realpathSync(r); const rl = path.relative(rr, ra); return !rl.startsWith('..') && !path.isAbsolute(rl) && fs.statSync(ra).isFile() ? r : null; } catch { return null; } }
+function inside(root, p) { const r = path.resolve(root, p); const rel = path.relative(root, r); if (/^\.\.(?=$|[\\/])/.test(rel) || path.isAbsolute(rel)) return null; try { const rr = fs.realpathSync(root); const ra = fs.realpathSync(r); const rl = path.relative(rr, ra); return !/^\.\.(?=$|[\\/])/.test(rl) && !path.isAbsolute(rl) && fs.statSync(ra).isFile() ? r : null; } catch { return null; } }
 
 /**
  * assessIncident(root, {logs:[], allowedLogRoots:[], since, discovery, id, write=true}) -> report {kind:'incident', ...}
@@ -114,10 +114,10 @@ export async function assessIncident(root, { findings = [], logs = [], allowedLo
   for (const lp of logs) {
     const abs = path.resolve(root, String(lp));
     let real; try { real = fs.realpathSync(abs); } catch { limitations.push(`log not readable: ${cl(lp, 80)}`); continue; }
-    if (!roots.some((r) => { let rr = r; try { rr = fs.realpathSync(r); } catch { /* keep */ } const rel = path.relative(rr, real); return !rel.startsWith('..') && !path.isAbsolute(rel); })) { limitations.push(`log outside allowed roots skipped: ${cl(lp, 80)}`); continue; }
+    if (!roots.some((r) => { let rr = r; try { rr = fs.realpathSync(r); } catch { /* keep */ } const rel = path.relative(rr, real); return !/^\.\.(?=$|[\\/])/.test(rel) && !path.isAbsolute(rel); })) { limitations.push(`log outside allowed roots skipped: ${cl(lp, 80)}`); continue; }
     let buf; let lineBase = 0; try { if (!fs.statSync(real).isFile()) { limitations.push(`log not a regular file: ${cl(lp, 80)}`); continue; } const fd = fs.openSync(real, 'r'); const full = fs.fstatSync(fd).size; const sz = Math.min(full, LOG_CAP); buf = Buffer.alloc(sz); fs.readSync(fd, buf, 0, sz, full - sz); fs.closeSync(fd); if (full > sz) { limitations.push(`log over cap: only the last ${sz} bytes analysed: ${cl(lp, 80)}`); lineBase = countNewlinesBefore(real, full - sz); const nl = buf.indexOf(10); if (nl >= 0) { buf = buf.subarray(nl + 1); lineBase++; } } } catch { continue; }
     logsRead++;
-    const relName = path.relative(root, real).startsWith('..') ? `external:${sha(real).slice(0, 12)}` : path.relative(root, real).split(path.sep).join('/');
+    const relName = /^\.\.(?=$|[\\/])/.test(path.relative(root, real)) ? `external:${sha(real).slice(0, 12)}` : path.relative(root, real).split(path.sep).join('/');
     if (!relName.startsWith('external:')) ref(relName, real); else referenced.set(relName, sha(buf));
     buf.toString('utf8').split('\n').forEach((l, i0) => {
       const i = i0 + lineBase;

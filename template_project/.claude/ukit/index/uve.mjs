@@ -121,7 +121,7 @@ export function literalReads(text, file) {
     const g = m.at(-1);
     const parts = g.url ? [g.url.slice(1, -1)] : [...g.parts.matchAll(/'([^']+)'|"([^"]+)"/g)].map((x) => x[1] ?? x[2]);
     const rel = path.posix.normalize(path.posix.join(path.posix.dirname(file), ...parts));
-    if (parts.some((x) => x.startsWith('/')) || rel.startsWith('..')) bad = true;
+    if (parts.some((x) => x.startsWith('/')) || /^\.\.(?=$|[\\/])/.test(rel)) bad = true;
     reads.add(rel);
     return '';
   });
@@ -214,7 +214,7 @@ export function buildGraph(root, index) {
     if (memo.has(key)) return memo.get(key);
     const base = path.posix.normalize(path.posix.join(path.posix.dirname(from), spec));
     let hit = null;
-    if (!base.startsWith('..')) {
+    if (!/^\.\.(?=$|[\\/])/.test(base)) {
       for (const c of [base, ...RESOLVE_EXT.map((e) => base + e), ...RESOLVE_EXT.map((e) => `${base}/index${e}`)]) if ((hit = fileAt(c))) break;
       compare(base, hit);
     }
@@ -821,7 +821,7 @@ export function stateDirSafe(root, dir) {
   try {
     const rootAbs = path.resolve(root);
     const rel = path.relative(rootAbs, path.resolve(dir));
-    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return false;
+    if (!rel || /^\.\.(?=$|[\\/])/.test(rel) || path.isAbsolute(rel)) return false;
     let cur = rootAbs;
     for (const seg of rel.split(path.sep)) { // every existing component must be a real directory, never a link
       cur = path.join(cur, seg);
@@ -1090,7 +1090,7 @@ function migrateLocked(dir, file, now) {
 export const ledgerDir = (root) => { const own = path.join(root, 'docs', 'release', 'uve-evidence'); return fs.existsSync(own) ? own : path.join(root, '.ukit', 'storage', 'uve', 'shadow'); };
 export const gatePath = (root) => path.join(ledgerDir(root), 'gate.json');
 /** A ledger directory inside the project that is reached through a link: nothing is written there and nothing there opens the gate. */
-export const ledgerLinked = (root, dir = ledgerDir(root)) => { const rel = path.relative(path.resolve(root), path.resolve(dir)); return Boolean(rel) && !rel.startsWith('..') && !path.isAbsolute(rel) && !stateDirSafe(root, dir); };
+export const ledgerLinked = (root, dir = ledgerDir(root)) => { const rel = path.relative(path.resolve(root), path.resolve(dir)); return Boolean(rel) && !/^\.\.(?=$|[\\/])/.test(rel) && !path.isAbsolute(rel) && !stateDirSafe(root, dir); };
 export const LINKED_LEDGER = 'the calibration directory is a link or leaves the project; use a real directory inside the project';
 /** Writes next to the target and renames, so a link planted at the target is replaced, never followed. */
 export function writeLedgerFile(root, file, rec) {

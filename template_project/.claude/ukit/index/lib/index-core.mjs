@@ -5361,7 +5361,7 @@ async function ripgrepCandidatePaths({ absoluteRoot, tokens, maxFileBytes }) {
     }
     seen.add(matchedPath);
     const relativePath = path.relative(absoluteRoot, matchedPath).replace(/\\/g, '/');
-    if (relativePath && !relativePath.startsWith('..')) {
+    if (relativePath && !/^\.\.(?=$|[\\/])/.test(relativePath)) {
       paths.push(relativePath);
     }
   }
@@ -6838,7 +6838,7 @@ function isDiscoveryPathContained(rootRealPath, realPath) {
     return true;
   }
   const relative = path.relative(rootRealPath, realPath);
-  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
+  return relative !== '' && !/^\.\.(?=$|[\\/])/.test(relative) && !path.isAbsolute(relative);
 }
 
 function createDiscoverySnapshot(rootDir, files, fingerprint, indexSeenMs) {
@@ -6871,7 +6871,7 @@ function isSnapshotPathContained(rootDir, absolutePath) {
     return false;
   }
   const relative = path.relative(rootDir, resolved);
-  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
+  return relative !== '' && !/^\.\.(?=$|[\\/])/.test(relative) && !path.isAbsolute(relative);
 }
 
 function isDiscoverySnapshotUsable(discoverySnapshot, absoluteRoot) {

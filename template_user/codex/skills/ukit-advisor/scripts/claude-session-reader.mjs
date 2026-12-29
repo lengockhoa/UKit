@@ -117,7 +117,7 @@ export function isSameOrInside(child, root, { platform = process.platform, allow
   if (c === r) return true;
   if (!allowDescendants) return false;
   const rel = api.relative(r, c);
-  return rel !== '' && !rel.startsWith('..') && !api.isAbsolute(rel);
+  return rel !== '' && !/^\.\.(?=$|[\\/])/.test(rel) && !api.isAbsolute(rel);
 }
 
 export function projectDirMatches(dirName, root, platform = process.platform) {

@@ -356,7 +356,7 @@ export async function buildSemanticVectors({
       if ((await fs.lstat(abs)).isSymbolicLink()) continue;
       const real = await fs.realpath(abs);
       const rel = path.relative(realRoot, real);
-      if (rel.startsWith('..') || path.isAbsolute(rel) || rel.split(path.sep).join('/') !== path.normalize(filePath).split(path.sep).join('/')) continue;
+      if (/^\.\.(?=$|[\\/])/.test(rel) || path.isAbsolute(rel) || rel.split(path.sep).join('/') !== path.normalize(filePath).split(path.sep).join('/')) continue;
       const fh = await fs.open(real, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0));
       try {
         const st = await fh.stat();

@@ -107,7 +107,7 @@ export function declaredRelations(root) {
   list.forEach((r, i) => {
     const bad = !RELATION_KINDS.includes(r?.kind) ? `kind is not one of ${RELATION_KINDS.join(', ')}` : ['from', 'to'].map((k) => {
       if (!Array.isArray(r[k]) || !r[k].length || r[k].some((x) => typeof x !== 'string' || !x)) return `"${k}" is not a list of paths`;
-      const lost = r[k].find((x) => path.isAbsolute(x) || path.posix.normalize(x) !== x || x.startsWith('..') || !fs.existsSync(path.join(root, x)));
+      const lost = r[k].find((x) => path.isAbsolute(x) || path.posix.normalize(x) !== x || /^\.\.(?=$|[\\/])/.test(x) || !fs.existsSync(path.join(root, x)));
       return lost ? `"${lost}" is no path inside this project` : null;
     }).find(Boolean);
     if (bad) problems.push(`relation ${i + 1}: ${bad}`); else rules.push({ kind: r.kind, from: r.from, to: r.to });
