@@ -14,7 +14,7 @@
     { "rule": "Keep the rejected hypotheses", "why": "The cause was visible in one line of each file; no hypothesis was rejected in either run." }
   ],
   "partlyFollowed": [
-    { "rule": "paste failing-then-passing repro output verbatim", "what": "Run S names -1 !== 5 as the earlier failure; run A does not quote it." }
+    { "rule": "quote the repro if any", "what": "Run S names -1 !== 5 as the earlier failure; run A does not quote it." }
   ],
   "firstCorrection": {
     "commit": "6e8c7366",

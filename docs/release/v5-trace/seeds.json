@@ -235696,7 +235696,7 @@
    "to": 321,
    "status": "done",
    "refs": [
-    "test:tests/index/w104PlaybookRuleEffect.test.js#the same edit plus green test is complete without a Playbook"
+    "test:tests/index/w104PlaybookRuleEffect.test.js#the same docs-only edit plus green test is complete without a Playbook but blocked on repro and root cause under bug-fix"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",

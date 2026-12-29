@@ -223,7 +223,7 @@
     "r208": "test:tests/e2e/journeys/v5AcceptanceA.test.js#equivalent top options are advisory: nothing applied, owner picks",
     "r209": "test:tests/decision/decisionFailureMatrix.test.js#timeout: hanging endpoint -> typed timeout at the deadline, never retried",
     "r210": "test:tests/decision/w82DecisionSeam.test.js#the confidence floor gates only a reported confidence and honours a per key floo",
-    "r211": "test:tests/index/w104PlaybookRuleEffect.test.js#the same edit plus green test is complete without a Playbook",
+    "r211": "test:tests/index/w104PlaybookRuleEffect.test.js#the same docs-only edit plus green test is complete without a Playbook but blocked on repro and root cause under bug-fix",
     "r212": "test:tests/orchestration/w143IntakePlaybook.test.js#real bug-fix task with irrelevant adjacent",
     "r213": "test:tests/index/w104PlaybookRuleEffect.test.js#the trace compares executed operations to the rule",
     "r214": "test:tests/mission/w82LaneRouting.test.js#a changed candidate makes earlier proof stale and names the superseded candidate",
