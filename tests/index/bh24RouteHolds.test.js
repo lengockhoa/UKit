@@ -26,6 +26,10 @@ describe('publish holds', () => {
     'build a draft system and let me publish manually',
     'add a review step, then let me publish the new version of the page',
     'thêm nút lưu rồi để anh publish sau',
+    'publish 5.4.2, when I reviewed the diff I found nothing',
+    'publish 5.4.2 to npm, after I tested it I saw no errors',
+    'publish it, when I say npm I mean the public registry',
+    'add an update button to the page, then let me publish',
   ])('does not hold: %s', (prompt) => {
     expect(held(prompt)).toBe(false);
   });
@@ -37,6 +41,14 @@ describe('publish holds', () => {
     'ok let me publish this',
     'let me publish 5.4.1 to npm',
     'để anh publish sau',
+    'publish it when I confirm the tests passed',
+    'publish only after I confirm it passed',
+    'publish it after I check that nothing broke',
+    'publish it after I review what I found',
+    'publish it once the owner says it worked',
+    'publish it after I sign off that it was tested',
+    'fix the button, let me publish',
+    'sửa trang login đi, để anh publish',
   ])('holds: %s', (prompt) => {
     expect(held(prompt)).toBe(true);
   });
