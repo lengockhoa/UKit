@@ -1117,27 +1117,38 @@ async function evaluate({ rawInput, projectRoot, env }) {
       }
       const sent = [];
       if (headBase === 'curl' || headBase === 'wget') {
-        const words = tokens.slice(headIdx + 1).map(unquote);
+        const words = args.map(unquote);
         words.forEach((word, k) => {
           const m = /^(--(?:form|data|data-ascii|data-binary|data-urlencode|json|upload-file|post-file|body-file)(?![A-Za-z-])|-[A-Za-z]*?[FdT])=?/.exec(word);
           if (!m) return;
           const flag = m[1];
           const value = word.length > m[0].length ? word.slice(m[0].length) : words[k + 1] ?? '';
-          if (/^--(upload-file|post-file|body-file)$/.test(flag) || /^-[A-Za-z]*T$/.test(flag)) sent.push(value);
-          else if (/^(--form|-[A-Za-z]*F)$/.test(flag)) sent.push((/^[^=]*=[@<]([^;]+)/.exec(value) ?? [])[1]);
-          else sent.push((flag === '--data-urlencode' ? /^[^=]*@(.+)$/ : /^@(.+)$/).exec(value)?.[1]);
+        const files = [];
+          if (/^--(upload-file|post-file|body-file)$/.test(flag) || /^-[A-Za-z]*T$/.test(flag)) {
+            // `-T "{a,b}"` uploads each
+            files.push(...(/^\{.*\}$/.test(value) ? value.slice(1, -1).split(',') : [value]));
+          } else if (/^(--form|-[A-Za-z]*F)$/.test(flag)) {
+            // `name=@a,b;type=x` sends both a and b
+            const list = /^[^=]*=[@<](.+)$/.exec(value)?.[1];
+            if (list) files.push(...list.split(',').map((part) => part.split(';')[0]));
+          } else files.push((flag === '--data-urlencode' ? /^[^=]*@(.+)$/ : /^@(.+)$/).exec(value)?.[1]);
+          // `@-`, `-T -`: the body comes from the input redirect
+          sent.push(...files.flatMap((file) => (file === '-' || file === '.' ? redirects.inputs : [file])));
         });
       }
       if (headBase === 'scp' || headBase === 'rsync') {
         const takesValue = headBase === 'scp' ? /^-[A-Za-z]*[ioPFJclSXD]$/
-          : /^(-[A-Za-z]*[efTB]|--(rsh|exclude|include|exclude-from|include-from|filter|files-from|password-file|log-file))$/;
+          : /^(-[A-Za-z]*[efTB]|--(rsh|exclude|include|exclude-from|include-from|exclude-if-present|filter|files-from|password-file|log-file|compare-dest|copy-dest|link-dest|backup-dir|temp-dir|partial-dir))$/;
         const operands = [];
-        for (let k = headIdx + 1; k < tokens.length; k += 1) {
-          const word = unquote(tokens[k]);
+        for (let k = 0; k < args.length; k += 1) {
+          const word = unquote(args[k]);
           if (takesValue.test(word)) k += 1;
-          else if (word && !word.startsWith('-') && !/^\d*[<>]/.test(word)) operands.push(word);
+          else if (word && !word.startsWith('-')) operands.push(word);
         }
-        if (/^(rsync|scp):\/\/|^[^/\\:]{2,}:/.test(operands.at(-1) ?? '')) sent.push(...operands.slice(0, -1).filter((o) => !/^[^/\\:]{2,}:/.test(o)));
+        // `host:path`, `[::1]:path`; a single letter is a drive on Windows and a host elsewhere
+        const isRemote = (o) => /^(rsync|scp):\/\/|^([^/\\:[]+@)?\[[^\]]*\]:|^[^/\\:]{2,}:/.test(o)
+          || (process.platform !== 'win32' && /^[A-Za-z]:/.test(o));
+        if (isRemote(operands.at(-1) ?? '')) sent.push(...operands.slice(0, -1).filter((o) => !isRemote(o)));
       }
       for (const file of sent) {
         const cleaned = cleanPathToken(file ?? '');
