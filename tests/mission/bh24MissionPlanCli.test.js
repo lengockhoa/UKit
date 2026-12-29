@@ -37,3 +37,16 @@ describe('plan writes before a plan is set', () => {
     expect((await run('plan', 'intent', 'm1', 'git push', 'origin')).code).toBe(0);
   });
 });
+
+describe('plan job --deadline-min', () => {
+  it('keeps a given value and ignores a bare flag', async () => {
+    await run('capture', 'Add CSV export to the report page.');
+    await run('plan', 'job', 'start', 'j1', 'verify', '--deadline-min');
+    await run('plan', 'job', 'start', 'j2', 'build', '--deadline-min', '5');
+    fs.writeFileSync(path.join(root, 'p.json'), JSON.stringify({ objective: 'o', milestones: [{ id: 'M1' }] }));
+    await run('plan', 'set', 'p.json');
+    const { jobs } = JSON.parse((await run('plan', 'json')).out);
+    const minutes = Object.fromEntries(jobs.map((j) => [j.id, (j.deadlineAt - j.startedAt) / 60000]));
+    expect(minutes).toEqual({ j1: 30, j2: 5 });
+  });
+});

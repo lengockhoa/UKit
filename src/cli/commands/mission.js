@@ -330,7 +330,7 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   if (sub === 'job') {
     const op = args.shift();
     if (op === 'start') {
-      const min = Number(flag(args, '--deadline-min') === true ? NaN : flag(args, '--deadline-min'));
+      const dl = flag(args, '--deadline-min'); const min = dl === true ? NaN : Number(dl); // flag() consumes: read once
       const str = (v) => (typeof v === 'string' ? v : '');
       const key = str(flag(args, '--key')); const hostId = str(flag(args, '--host-id')); const blocks = str(flag(args, '--blocks')); const scope = str(flag(args, '--scope')); const owner = str(flag(args, '--owner')); const command = str(flag(args, '--command'));
       const r = await plan.startJob({ ...ctx, jobId: args[0], kind: args[1], key, hostId, blocks, scope, owner, command, deadlineMs: Number.isFinite(min) && min > 0 ? min * 60000 : undefined });
