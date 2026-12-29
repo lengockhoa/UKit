@@ -29,7 +29,8 @@ describe('a JavaScript test script is not handed tests of another language', () 
 });
 
 describe('a wrapped or env-prefixed JavaScript runner is still JavaScript only', () => {
-  it.each(['cross-env CI=1 vitest run', 'NODE_ENV=test jest', 'yarn vitest', 'react-scripts test', 'bun test'])('%s', async (script) => {
+  it.each(['cross-env CI=1 vitest run', 'NODE_ENV=test jest', 'yarn vitest', 'react-scripts test', 'bun test',
+    'npx --yes jest', 'dotenv -e .env.test -- jest', 'c8 vitest run', 'node_modules/.bin/jest', 'node -r ts-node/register --test', 'tsc && vitest run'])('%s', async (script) => {
     await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ scripts: { test: script } }));
     const plan = await deriveVerificationPlan({
       rootDir: root,
@@ -38,5 +39,17 @@ describe('a wrapped or env-prefixed JavaScript runner is still JavaScript only',
     });
     expect(plan.commands.join('\n')).not.toContain('backend/tests/test_app.py');
     expect(plan.notes.join('\n')).toContain('backend/tests/test_app.py');
+  });
+});
+
+describe('a script that may run more than JavaScript keeps the related test', () => {
+  it.each(['pytest', 'vitest run && pytest', 'jest-py run', 'mocha-all.sh', 'jest | tee x', 'pnpm -r test', 'make test'])('%s', async (script) => {
+    await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ scripts: { test: script } }));
+    const plan = await deriveVerificationPlan({
+      rootDir: root,
+      uvePlan: null,
+      contextResult: { primaryTargets: [], relatedTests: ['backend/tests/test_app.py'] },
+    });
+    expect(plan.commands.join('\n')).toContain('backend/tests/test_app.py');
   });
 });
