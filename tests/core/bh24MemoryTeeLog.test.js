@@ -1,0 +1,50 @@
+import { spawn } from 'node:child_process';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { compressHookPayload } from '../../template_project/.claude/ukit/runtime/output-compression.mjs';
+
+const HOOK = path.resolve('template_project/.claude/ukit/runtime/output-compression.mjs');
+const MARK = '\n===== earlier run with the same summary =====\n';
+const output = (state) => Array.from({ length: 3000 }, (_, i) => `service-${String(i).padStart(4, '0')}   image:latest   ${i === 150 ? state : 'running'}`).join('\n');
+const payload = (state) => ({ session_id: state, tool_input: { command: 'docker compose ps' }, tool_response: { stdout: output(state), stderr: '' } });
+const citedLog = (hookOutput) => /\.ukit\/storage\/cache\/tee\/[^\s"\\)]+/.exec(hookOutput)[0];
+
+describe('a tee log shared by runs with the same summary', () => {
+  let root;
+  afterEach(async () => fs.rm(root, { recursive: true, force: true }));
+
+  const runHook = (state) => new Promise((resolve) => {
+    const child = spawn(process.execPath, [HOOK], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root, HOME: root, USERPROFILE: root } });
+    let stdout = '';
+    child.stdout.on('data', (chunk) => { stdout += chunk; });
+    child.on('close', () => resolve([state, stdout]));
+    child.stdin.end(JSON.stringify(payload(state)));
+  });
+
+  it('keeps every cited run whole when hooks write it at once', async () => {
+    root = await fs.mkdtemp(path.join(os.tmpdir(), 'bh24-tee-'));
+    await compressHookPayload(payload('seed'), { projectRoot: root });
+    const results = await Promise.all(['one', 'two', 'three'].map(runHook));
+    for (const [state, hookOutput] of results) {
+      const runs = (await fs.readFile(path.join(root, citedLog(hookOutput)), 'utf8')).split(MARK);
+      expect(runs.some((run) => run.includes(`image:latest   ${state}`))).toBe(true);
+      expect(runs.every((run) => run.startsWith('Command: ') && run.includes('service-2999'))).toBe(true);
+    }
+  });
+
+  it('keeps later runs when the first output comes back without history, and counts the whole log', async () => {
+    root = await fs.mkdtemp(path.join(os.tmpdir(), 'bh24-tee-'));
+    const historyPath = path.join(root, '.ukit', 'storage', 'cache', 'output-history.json');
+    const log = citedLog(await compressHookPayload(payload('first'), { projectRoot: root }));
+    await compressHookPayload(payload('second'), { projectRoot: root });
+    await fs.rm(historyPath);
+    await fs.rm(path.join(root, '.ukit', 'storage', 'cache', 'prompt-cache.json'), { force: true });
+    await compressHookPayload(payload('first'), { projectRoot: root });
+    const stored = await fs.readFile(path.join(root, log), 'utf8');
+    expect(stored).toContain('image:latest   second');
+    const [entry] = JSON.parse(await fs.readFile(historyPath, 'utf8')).entries;
+    expect(entry.rawBytes).toBe(Buffer.byteLength(stored));
+  });
+});
