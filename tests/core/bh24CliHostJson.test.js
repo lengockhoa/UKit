@@ -35,8 +35,8 @@ const SETTINGS = '.claude/settings.json';
 const LOCAL = '.claude/settings.local.json';
 const read = (root, name) => fs.readFile(path.join(root, name), 'utf8');
 
-function install(root, home) {
-  const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), XDG_CONFIG_HOME: path.join(home, '.config') };
+function install(root, home, extra = {}) {
+  const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), XDG_CONFIG_HOME: path.join(home, '.config'), ...extra };
   return spawnSync(process.execPath, [path.join(REPO, 'bin', 'ukit'), 'install'], { cwd: root, env, encoding: 'utf8', timeout: 120000 }).status;
 }
 
@@ -168,6 +168,22 @@ describe('uninstall gives settings.json back', () => {
     expect(install(root, home)).toBe(0);
     await uninstallUkit({ projectRoot: root });
     expect(await read(root, SETTINGS)).toBe(original);
+  });
+});
+
+describe('.omp/config.yml created by a first install that died before its ledger', () => {
+  it.each([
+    ['is removed by uninstall when untouched', '', false],
+    ['stays when the owner edited it before the rerun', 'theme: mine\n', true],
+  ])('%s', async (_name, added, stays) => {
+    const root = await project({ 'package.json': '{"name":"x"}\n' });
+    const home = await project();
+    const omp = path.join(root, '.omp', 'config.yml');
+    expect(install(root, home, { UKIT_TEST_FAULT_AT: 'prune' })).toBe(1);
+    await fs.appendFile(omp, added);
+    expect(install(root, home)).toBe(0);
+    await uninstallUkit({ projectRoot: root });
+    expect(await fs.access(omp).then(() => true, () => false)).toBe(stays);
   });
 });
 

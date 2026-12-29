@@ -229,7 +229,7 @@ export class InstallJournal {
     }
   }
 
-  async begin({ version, planned, operation = null, provenance = null, created = null }) {
+  async begin({ version, planned, operation = null, provenance = null, created = null, ompCreated = null }) {
     this.state = {
       schemaVersion: JOURNAL_SCHEMA_VERSION,
       status: 'in-progress',
@@ -240,6 +240,7 @@ export class InstallJournal {
       // Interrupted runs whose work this one finishes, oldest first: their writes stay attributable to them.
       ...(this.interrupted.length ? { resumes: this.interrupted } : {}),
       ...(provenance ? { provenance } : {}),
+      ...(typeof ompCreated === 'string' ? { ompCreated } : {}),
       planned,
       pruned: [...this.carried], // survives repeated interruptions
     };
