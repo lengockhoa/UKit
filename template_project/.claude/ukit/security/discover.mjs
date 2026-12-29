@@ -108,6 +108,8 @@ export function discoverProject(root, { maxFiles = 20000, maxDepth = 12, deadlin
     if (ext === 'sql') sig.add('sql');
     if (ext === 'xml' && base !== 'pom.xml') sig.add('xml');
     if (/\.(html|jsx|tsx|vue|svelte)$/.test(base)) sig.add('frontend');
+    if (base === 'AndroidManifest.xml' || (base === 'pubspec.yaml' && /sdk:\s*flutter\b/.test(rd(path.join(root, rel), 20000)))
+      || (base === 'project.pbxproj' && rd(path.join(root, rel), MAX_SNIFF).includes('IPHONEOS_DEPLOYMENT_TARGET'))) sig.add('mobile');
     if (/\.(js|mjs|cjs|jsx|ts|tsx|py|go|java|kt|php|rb|cs|rs|vue|svelte)$/.test(base)) sniffFiles.push(rel);
     if (/\.ya?ml$/.test(base) && !infra.ci.includes(rel) && !infra.compose.includes(rel) && !SEC_CFG.test(base)) {
       const t = rd(path.join(root, rel), 20000);
@@ -139,6 +141,7 @@ export function discoverProject(root, { maxFiles = 20000, maxDepth = 12, deadlin
     if (c.kind === 'node') sig.add('node');
     depText += ` ${t}`;
   }
+  if (/(?:^|\s)(?:react-native|expo)(?:\s|$)/.test(depText)) sig.add('mobile');
   if (comps.size && [...comps.values()].some((c) => c.lockfiles.length || c.manifests.length)) sig.add('deps');
 
   // content sniffing (bounded)

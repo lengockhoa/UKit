@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { main } from '../../template_project/.claude/ukit/security/security.mjs';
 import { assessIncident } from '../../template_project/.claude/ukit/security/incident.mjs';
+import { discoverProject } from '../../template_project/.claude/ukit/security/discover.mjs';
 import { importReport } from '../../template_project/.claude/ukit/security/import.mjs';
 import { PROVIDERS, runProvider } from '../../template_project/.claude/ukit/security/providers.mjs';
 
@@ -73,5 +74,22 @@ describe('incident assessment of new folders', () => {
     const r = await assessIncident(root, { write: false });
     expect(r.evidence.filter((e) => e.kind === 'uncommitted-sensitive-change').map((e) => e.file).sort())
       .toEqual(['.github/workflows/x.yml', 'public/up/s.php']);
+  });
+});
+
+describe('mobile discovery', () => {
+  it.each([
+    ['android', { 'app/src/main/AndroidManifest.xml': '<manifest/>' }, true],
+    ['react-native', { 'package.json': '{"dependencies":{"react-native":"0.76.0"}}' }, true],
+    ['flutter', { 'pubspec.yaml': 'dependencies:\n  flutter:\n    sdk: flutter\n' }, true],
+    ['web', { 'package.json': '{"dependencies":{"react":"19.0.0"}}' }, false],
+  ])('%s project: mobile signal', (_name, files, mobile) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bh24-mobile-'));
+    dirs.push(root);
+    for (const [f, text] of Object.entries(files)) {
+      fs.mkdirSync(path.join(root, path.dirname(f)), { recursive: true });
+      fs.writeFileSync(path.join(root, f), text);
+    }
+    expect(discoverProject(root).signals.includes('mobile')).toBe(mobile);
   });
 });
