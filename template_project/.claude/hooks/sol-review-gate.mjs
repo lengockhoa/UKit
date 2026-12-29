@@ -165,7 +165,7 @@ function lastOwnerPromptIsCodexCommand(transcriptPath) {
       let text = null;
       if (typeof c === 'string') text = c;
       else if (Array.isArray(c)) { const b = c.find((x) => x?.type === 'text' && typeof x.text === 'string'); text = b ? b.text : null; }
-      if (text === null || /^<(task-notification|local-command-(stdout|stderr|caveat)|system-reminder)/.test(text.trim())) continue; // tool_result entries, host notices
+      if (text === null || (e.origin?.kind !== 'human' && /^<(task-notification|local-command-(stdout|stderr|caveat)|system-reminder)/.test(text.trim()))) continue; // tool_result entries, host notices; what the owner typed counts however it starts
       return text.includes('<command-name>/codex:') || /^\s*\/codex:/.test(text);
     }
   } catch { /* none */ }
