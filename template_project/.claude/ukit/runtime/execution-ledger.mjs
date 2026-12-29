@@ -5403,6 +5403,8 @@ function publishedReleaseDrifted(pkg, tagCommit, head, cwd) {
   return workingTreeShippedChange(pkg, tagCommit, cwd);
 }
 
+export const _releaseDriftForTest = { publishedReleaseDrifted, workingTreeShippedChange };
+
 function repoTagsReleases(cwd) {
   const tags = gitOutput(['tag', '--list', 'v[0-9]*'], cwd);
   return Boolean(tags && tags.trim());
