@@ -445,16 +445,19 @@ function firstWord(text) {
   while (i < words.length && (/^[A-Za-z_]\w*=/.test(words[i]) || /^(?:sudo|time|nohup|command|exec|do|then|else|elif|if|while|until|!|\{|\()$/.test(words[i]))) i += 1;
   return (words[i] || '').replace(/^.*\//, '');
 }
-// Text up to a # may leave a bracket or backtick open, where # can be plain text (${x%% #*}). Simple closed pairs are
-// taken out first; whatever else is left (also a bracket in a quote, a nested quote, a case) counts as open.
+// Text up to a # may leave a bracket or backtick open, where # can be plain text (${x%% #*}, a[b[0] # ]). Simple closed
+// pairs are taken out first, then { [ [[ as words of their own, which hold no plain #. Any other opener left (also one in
+// a quote, around a nested quote, a line end or a case) counts as open.
 function leavesOpen(text) {
+  const inner = '[^()[\\]{}\'"\x60\\\\#\\n]*';
+  const pair = new RegExp(String.raw`(?<!\\)(?:\$?\((?![^()]*\bcase\b)${inner}\)|\$?\{#?${inner}\}|\$?\[${inner}\]|\x60${inner}\x60)`, 'g');
   let prev;
   let s = text;
   for (let n = 0; n < 8 && s !== prev; n += 1) {
     prev = s;
-    s = s.replace(/(?<!\\)(?:\$?\((?![^()]*\bcase\b)[^(){}'"`\\#\n]*\)|\$\{[^(){}'"`\\#\n]*\}|`[^(){}'"`\\#\n]*`)/g, 'x');
+    s = s.replace(pair, 'x');
   }
-  return /[`(]|\$[{[]|\w\[[^\][\n]*$/.test(s);
+  return /[\x60({[]/.test(s.replace(/(^|[\s;&|])(?:\{|\[\[?)(?=\s)/g, '$1'));
 }
 // comments: 'likely' = a # is a comment until one could be plain text, 'all' = every one that can be, 'none' = never.
 // segs.unsure: some # could be either, so the caller has to check the other readings too.

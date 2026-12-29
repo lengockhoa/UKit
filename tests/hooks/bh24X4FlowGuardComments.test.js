@@ -37,6 +37,12 @@ it.each([
   'v="${a:-"x # y"}"; echo "\nnode a.js" > f; echo "done"',
   'v=$(echo ${l%% #*}); echo "\nnode a.js" > f; echo "done"',
   "v=$'a\\' # b'; echo \"\nnode a.js\" > f; echo \"done\"",
+  // an array subscript that is still open
+  'a[b[0] # ]=1 & echo "\nnode a.js" > f; echo "done"',
+  'a[\n # ]=1 & echo "\nnode a.js" > f; echo "done"',
+  'a[b[0] + 1 # ]=1 & echo "\nnode a.js" > f; echo "done"',
+  'x[a[0]\t#]=1 & echo "\nnode a.js" > f; echo "done"',
+  'a[${b[0]} # ]+=1 & echo "\nnode a.js" > f; echo "done"',
   // both kinds in one command
   '# it\'s\nv=${l%% #*}; echo "\nnode a.js" > f; echo "done"',
   'v="${l%% #*}"; # "\necho "\nnode a.js" > f; # "\necho done',
@@ -52,6 +58,9 @@ it.each([
   'echo "a # b"; node -p "3 > 2"',
   'echo $#; node -p "3 > 2"',
   'v=${l%% #*}; node -p "3 > 2"',
+  '# it\'s\nif (( ${#a} )); then ls; fi # it\'s ok\nnode -p "3 > 2"',
+  'if [[ ${#a[@]} == 1 ]]; then { ls; }; fi # it\'s ok\nnode -p "3 > 2"',
+  'if [ "$a" = b ]; then\n# it\'s ok\nnode -p "3 > 2"; fi',
 ])('lets a read with a comment run: %j', (command) => {
   expect(guard(command)).toBe(0);
 });
