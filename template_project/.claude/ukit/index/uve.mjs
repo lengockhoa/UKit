@@ -246,7 +246,7 @@ export function buildGraph(root, index) {
 // No test imports them, so no edge leads from a test to them, yet every test runs under them.
 const RUNNER_CONFIG = /(^|\/)((vitest|vite|jest|playwright|babel|ava)\.(config|workspace|setup)\b[^/]*|\.(mocharc|babelrc|swcrc)[^/]*|conftest\.py)$/;
 const DJANGO_CONFIG = /(^|\/)(pytest\.ini|tox\.ini|setup\.cfg|pyproject\.toml|manage\.py)$/;
-const DJANGO_SETTINGS_RE = /(?:DJANGO_SETTINGS_MODULE["']?\s*[\]),=:]+|--ds[= ])\s*["']?([A-Za-z_]\w*(?:\.\w+)*)/g;
+const DJANGO_SETTINGS_RE = /(?:DJANGO_SETTINGS_MODULE["']?[\s\]),=:]+|--ds[= ])\s*["']?([A-Za-z_]\w*(?:\.\w+)*)/g;
 function runnerSupport(root, graph, resolve) {
   let top = [];
   try { top = fs.readdirSync(root); } catch { /* unreadable root: only the indexed files */ }

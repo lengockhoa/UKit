@@ -37,7 +37,7 @@ function frameworkNames(filePath, text) {
   const calls = new RegExp(String.raw`\b(?:include|from_object|config_from_object|import_string|uvicorn\.run)\s*\(\s*${PY_NAME}`, 'g');
   // Pygments and others have an `include("state")` of their own: a module path has a dot.
   for (const m of text.matchAll(calls)) if (m[2].includes('.')) out.push(m[2]);
-  for (const m of text.matchAll(/DJANGO_SETTINGS_MODULE['"]?\s*[\]),=:]+\s*(['"])([A-Za-z_]\w*(?:\.\w+)*)\1/g)) out.push(m[2]);
+  for (const m of text.matchAll(/DJANGO_SETTINGS_MODULE['"]?[\s\]),=:]+(['"])([A-Za-z_]\w*(?:\.\w+)*)\1/g)) out.push(m[2]);
   for (const m of text.matchAll(/(?:\b[A-Z_]*APPS\s*\+?=|\bautodiscover_tasks\s*\()\s*[[(]([^\])]*)/g)) {
     for (const name of strings(m[1])) {
       const app = name.replace(/\.apps\.\w+$/, '');

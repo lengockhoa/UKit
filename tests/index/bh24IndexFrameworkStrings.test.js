@@ -21,6 +21,7 @@ describe('Python modules a framework is given as strings', () => {
     ['include()', 'proj/routes.py', 'path("", include("shop.urls"))\n', 'shop/urls.py'],
     ['celery autodiscovery', 'proj/app.py', 'app.autodiscover_tasks(["jobs"])\n', 'jobs/tasks.py'],
     ['DJANGO_SETTINGS_MODULE', 'run.py', 'os.environ.setdefault("DJANGO_SETTINGS_MODULE", "shop.urls")\n', 'shop/urls.py'],
+    ['os.environ assignment', 'run.py', 'os.environ["DJANGO_SETTINGS_MODULE"] = "shop.urls"\n', 'shop/urls.py'],
     ['a uvicorn target', 'run.py', 'uvicorn.run("shop.mw:app")\n', 'shop/mw.py'],
   ])('links the module named by %s', (_name, from, code, target) => {
     expect(links(from, code, shop)).toContain(target);
