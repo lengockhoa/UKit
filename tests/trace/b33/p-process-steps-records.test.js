@@ -104,7 +104,7 @@ describe('b33 process-step lane — real drives proving the process-step sentenc
       expect(ruleBlock(shipped, String(n)), 'rule ' + n + ' governs the ' + obligation + ' (verbatim inside its own numbered rule block)').toContain(quote);
     }
     expect(shipped, 'the shipped Tests contract governs the proof obligation of a regression test').toContain('Tests: the regression test joins a focused file');
-    expect(shipped, 'the shipped Reply contract governs the proof obligation of repro evidence (quoted when there is one)').toContain('quote the repro result when you have one');
+    expect(shipped, 'the shipped Reply contract governs the proof obligation of repro evidence (quoted when there is one)').toContain('quote the repro if any');
     // real drive 2: a second natural-language prompt routes to a second shipped playbook whose rules
     // carry their own action + proof obligation — the mapping generalizes over the shipped set
     const route2 = await resolvePlaybookRoute({ promptText: 'migrate the sessions table to the new schema', ...ROUTE_INPUT(proj, home) });

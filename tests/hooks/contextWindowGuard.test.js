@@ -421,9 +421,9 @@ describe('context-window-guard.sh', () => {
   });
 
   it('honors UKIT_CONTEXT_WINDOW_TOKENS over the configured cap and reports the source', async () => {
-    // env=100k window -> derived cap 50k even though config hardCapTokens says 160k:
-    // the negotiated capacity tightens, the operator ceiling still applies.
-    setCap(160_000);
+    // env=100k window must not lower the UKit tiers: with the operator stop line at 300k
+    // (above the 240k default), ~160k tokens stays at the yellow advisory.
+    setCap(300_000);
     const transcript = writeTranscript([userEntry(640_000)]); // ~160k tokens: yellow (150k-180k)
     const result = spawnSync('bash', [HOOK], {
       cwd: sandbox,
