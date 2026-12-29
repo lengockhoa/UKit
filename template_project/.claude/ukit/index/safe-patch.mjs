@@ -76,16 +76,21 @@ function onDisk(needle, profile) {
 
 // The new lines of a block matched in another spelling: a line kept at the start or the end of the block keeps its
 // ending, a changed one takes that of the matched line at its place, an added one the last.
+// Null when a kept line in between would change its ending: which old line it was cannot be told by place alone.
 function endedAs(matched, text) {
   const old = matched.split(/\r?\n/); const ends = matched.match(/\r?\n/g) ?? []; const next = String(text).split(/\r?\n/);
   const most = Math.min(old.length, next.length);
   let head = 0; while (head < most && old[head] === next[head]) head += 1;
   let tail = 0; while (tail < most - head && old[old.length - 1 - tail] === next[next.length - 1 - tail]) tail += 1;
-  return next.map((line, i) => {
+  let sure = true;
+  const out = next.map((line, i) => {
     if (i === next.length - 1) return line;
     const at = i >= head && i >= next.length - tail ? i + old.length - next.length : i;
-    return line + (ends[Math.min(at, ends.length - 1)] ?? '\n');
+    const end = ends[Math.min(at, ends.length - 1)] ?? '\n';
+    if (i >= head && i < next.length - tail && old.some((was, j) => j >= head && j < old.length - tail && j < ends.length && was === line && ends[j] !== end)) sure = false;
+    return line + end;
   }).join('');
+  return sure ? out : null;
 }
 
 async function applySafePatchLocked({ projectRoot = process.cwd(), filePath, anchor, oldString, newString, contextLines = 8, expectSha, beforeCommit } = {}) {
@@ -132,9 +137,10 @@ async function applySafePatchLocked({ projectRoot = process.cwd(), filePath, anc
   let oldForProfile = normalizeNewlinesForProfile(oldString, beforeProfile);
   let newForProfile = normalizeNewlinesForProfile(newString ?? '', beforeProfile);
   const spelled = onDisk(oldForProfile, beforeProfile);
-  if (spelled !== oldForProfile) { // the new lines end as the replaced ones do
+  const ended = spelled === oldForProfile ? null : endedAs(spelled, newForProfile);
+  if (ended !== null) { // the new lines end as the replaced ones do; unsure ones leave the old text unmatched
     oldForProfile = spelled;
-    newForProfile = endedAs(spelled, newForProfile);
+    newForProfile = ended;
   }
   const occurrence = countOccurrences(beforeProfile.text, oldForProfile);
   if (occurrence.count !== 1) {
