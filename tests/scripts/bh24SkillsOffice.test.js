@@ -71,7 +71,7 @@ describe('docx document.py', () => {
     const dir = workdir();
     const out = py(dir, `
 from scripts.document import DocxXMLEditor
-print(DocxXMLEditor.suggest_paragraph('<w:p><w:pPr><w:rPr><w14:ligatures w14:val="standardContextual"/></w:rPr></w:pPr><w:r><w:t>New item</w:t></w:r></w:p>'))
+print(DocxXMLEditor.suggest_paragraph('<w:p><w:pPr><w:rPr><w14:ligatures w14:val="standardContextual"/></w:rPr></w:pPr><w:r><w:t>New item, m²:120</w:t></w:r></w:p>'))
 `);
     expect(out).toContain('<w14:ligatures w14:val="standardContextual"/></w:rPr></w:pPr><w:ins><w:r>');
     expect(out).not.toContain('xmlns');

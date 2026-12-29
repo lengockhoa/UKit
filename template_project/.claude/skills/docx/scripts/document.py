@@ -461,7 +461,7 @@ class DocxXMLEditor(XMLEditor):
         """
         # A copied w:pPr can use more prefixes than w (Word writes w14:ligatures);
         # declare them all so it parses. The declarations are not part of the result.
-        prefixes = set(re.findall(r"[<\s]([A-Za-z_][\w.-]*):[\w.-]+", xml_content))
+        prefixes = set(re.findall(r"[<\s]([A-Za-z_][\w.-]*):[\w.-]+", xml_content, re.ASCII))
         others = "".join(
             f' xmlns:{p}="urn:{p}"' for p in prefixes - {"w"} if not p.startswith("xml")
         )

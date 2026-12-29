@@ -453,8 +453,9 @@ doc = Document('unpacked')
 # Copy image and calculate full-width dimensions with aspect ratio
 media_dir = os.path.join(doc.unpacked_path, 'word/media')
 os.makedirs(media_dir, exist_ok=True)
+taken = {f.lower() for f in os.listdir(media_dir)}  # part names ignore letter case
 n = 1
-while os.path.exists(os.path.join(media_dir, f'image{n}.png')):  # keep the pictures already there
+while f'image{n}.png' in taken:  # keep the pictures already there
     n += 1
 name = f'image{n}.png'
 shutil.copy('image.png', os.path.join(media_dir, name))
