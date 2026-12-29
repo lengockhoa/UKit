@@ -54,7 +54,7 @@ export const factsIn = (graph, hasher, file) => once(hasher, nodeId('facts', key
   const kept = graph?.facts?.get(file); return kept && kept.sha === hasher.file(file) ? kept.facts : factsOf(file, hasher.text(file) ?? '');
 });
 
-// `node_modules/<pkg>` below the root on the way up from `file` (Node takes those first): [folder, id], read once per plan; null: unreadable, so run the tests.
+// `node_modules/<pkg>` below the root on the way up from `file` (Node takes those first): [folder, id], read once per plan; null: its content cannot be told, so run the tests.
 export function nearerPackages(root, hasher, file, spec) {
   const found = [];
   for (let at = path.posix.dirname(file); at !== '.' && !isBuiltin(spec); at = path.posix.dirname(at)) {
@@ -65,11 +65,14 @@ export function nearerPackages(root, hasher, file, spec) {
 }
 function folderId(root, hasher, dir) {
   const read = (rel) => hasher.file(rel) ?? (() => { throw new Error('unreadable'); })();
-  const walk = (d) => fs.readdirSync(path.join(root, d), { withFileTypes: true }).flatMap((e) => { const p = `${d}/${e.name}`; return e.isDirectory() ? walk(p) : [`${p} ${e.isSymbolicLink() ? fs.readlinkSync(path.join(root, p)) : read(p)}`]; });
+  const walk = (d) => fs.readdirSync(path.join(root, d), { withFileTypes: true }).flatMap((e) => { const p = `${d}/${e.name}`; return e.isDirectory() ? walk(p) : [`${p} ${e.isSymbolicLink() ? `${fs.readlinkSync(path.join(root, p))} ${hasher.file(p) ?? ''}` : read(p)}`]; });
   let stat; try { stat = fs.lstatSync(path.join(root, dir)); } catch (e) { return e.code === 'ENOENT' || e.code === 'ENOTDIR' ? '' : null; }
   try {
     if (stat.isDirectory()) return digestOf(walk(dir).sort());
-    return stat.isSymbolicLink() ? `${toPosix(path.relative(root, realOf(path.join(root, dir))))} ${read(`${dir}/package.json`)}` : read(dir); // a link counts by where it points
+    if (!stat.isSymbolicLink()) return read(dir);
+    // A link to an installed copy counts by where it points; a linked source folder has files nothing here reads: run the tests.
+    const real = realOf(path.join(root, dir));
+    return real.split(path.sep).includes('node_modules') ? `${toPosix(path.relative(root, real))} ${read(`${dir}/package.json`)}` : null;
   } catch { return null; }
 }
 const splitPackage = (spec) => (spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0]);
@@ -213,7 +216,7 @@ export function externalInputs(root, testFile, closure, { hasher, packages = new
       const p = once(hasher, nodeId('installed', keyOf('package', spec), root), () => packageInput(root, spec));
       if (!p.ok) refuse(`${p.reason} (${f})`);
       if (p.name) out.packages[p.name] = p.version;
-      const nearer = nearerPackages(root, hasher, f, spec); if (!nearer) refuse(`a node_modules folder holding "${spec}" cannot be read (${f})`);
+      const nearer = nearerPackages(root, hasher, f, spec); if (!nearer) refuse(`a node_modules folder holding "${spec}" cannot be read or links to source files (${f})`);
       for (const [dir, id] of nearer ?? []) out.packages[dir] = id; // part of the key: an older pass must not be reused past a new one
     }
   }
