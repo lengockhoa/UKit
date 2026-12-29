@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { discoverDesignContext } from '../../template_project/.claude/ukit/uiux/context.mjs';
 import { analyzeFile, buildInventory, invCachePath } from '../../template_project/.claude/ukit/uiux/inventory.mjs';
 import { auditInPage } from '../../template_project/.claude/ukit/uiux/audit-script.mjs';
 import { initDesignMemory, memoryPath } from '../../template_project/.claude/ukit/uiux/memory.mjs';
@@ -127,5 +128,15 @@ describe('uiux helpers', () => {
   it('names the files it could not check instead of only reporting zero findings', () => {
     const root = project({ 'src/Card.jsx': 'export const A = () => <div />;\n' });
     expect(uiux(root, 'debt', '--files', 'src/Card.jsx,src/Missing.jsx,src')).toMatch(/Not checked[^\n]*: src\/Missing\.jsx, src\n/);
+  });
+
+  it.each([
+    ['package.json', { 'package.json': '{"workspaces":["apps/*"]}' }],
+    ['pnpm-workspace.yaml', { 'package.json': '{}', 'pnpm-workspace.yaml': 'packages:\n  - apps/*\n' }],
+  ])('reads the UI stack of workspace members declared in %s', (_name, rootFiles) => {
+    const root = project({ ...rootFiles, 'apps/web/package.json': '{"dependencies":{"react":"18.2.0","tailwindcss":"3.4.0"}}' });
+    expect(discoverDesignContext(root)).toMatchObject({ framework: 'react', styling: 'tailwind', versions: { react: 18, tailwind: 3 } });
+    fs.writeFileSync(path.join(root, 'apps/web/package.json'), '{"dependencies":{"vue":"3.4.0"}}');
+    expect(discoverDesignContext(root)).toMatchObject({ framework: 'vue', versions: { vue: 3 } });
   });
 });

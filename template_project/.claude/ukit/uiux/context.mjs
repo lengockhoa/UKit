@@ -61,6 +61,7 @@ function themeAndTailwind(root, fileOnly, libs, deps) {
 
 function fingerprintOf(root, files) {
   const parts = ['package.json', ...LOCKS, ...MEMORY_CANDIDATES];
+  for (const f of files) if (f.endsWith('/package.json')) parts.push(f);
   for (const f of files) if (!f.endsWith('/') && (CONFIG_RE.test(path.posix.basename(f)) || TOKEN_RE.test(f)) && f.split('/').length <= 4) parts.push(f);
   for (const f of files.filter(isStyleFile).slice(0, STYLE_SCAN)) parts.push(f);
   const dirs = files.filter((f) => f.endsWith('/') && COMP_DIRS.test(f.slice(0, -1)));
@@ -77,11 +78,18 @@ export const cachePath = (root) => path.join(root, '.ukit', 'storage', 'uiux', '
 
 export function scanDesignContext(root) {
   const pkg = rj(path.join(root, 'package.json')) ?? {};
-  const deps = { ...pkg.dependencies, ...pkg.devDependencies };
-  const names = Object.keys(deps);
   const { files, truncated } = walk(root);
   const fileOnly = files.filter((f) => !f.endsWith('/'));
   const exists = (f) => fs.existsSync(path.join(root, f));
+  const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+  // A workspace root declares few dependencies of its own; the UI stack lives in the member packages.
+  if (pkg.workspaces || exists('pnpm-workspace.yaml') || exists('lerna.json')) {
+    for (const f of fileOnly.filter((x) => x.endsWith('/package.json'))) {
+      const member = rj(path.join(root, f)) ?? {};
+      for (const [name, range] of Object.entries({ ...member.dependencies, ...member.devDependencies })) deps[name] ??= range;
+    }
+  }
+  const names = Object.keys(deps);
   const ext = (e) => fileOnly.some((f) => f.endsWith(e));
 
   let framework = 'unknown';
