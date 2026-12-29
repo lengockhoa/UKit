@@ -55,6 +55,8 @@ function resolveHookHarness(payload) {
 export function buildCompressedHookOutput(payload, summary, { rawPath = '' } = {}) {
   const text = String(summary ?? '');
   const harness = resolveHookHarness(payload);
+  // omp always puts this text in place of the output: without a stored log the output itself must stay.
+  if (harness === 'omp') return text.includes('Tee log: ') && rawPath ? text : '';
   if (harness !== 'claude-code' && harness !== 'claude') return text;
   // Quality first: only replace when the summary itself carries the recovery line for
   // a persisted tee log. A failed tee persist (rawPath '') or a summary that could not
@@ -1617,6 +1619,11 @@ function splitShellCommand(command) {
     }
     if (ch === '\\' && i + 1 < text.length) { current += ch + text[i + 1]; i += 1; continue; }
     if (ch === '"' || ch === "'") { quote = ch; current += ch; continue; }
+    if (ch === '#' && /^$|[\s;&|(]/.test(text[i - 1] ?? '')) { // a comment: an apostrophe in it opens no quote
+      while (i + 1 < text.length && text[i + 1] !== '\n') i += 1;
+      current += '#';
+      continue;
+    }
     const two = text.slice(i, i + 2);
     if (two === '&&' || two === '||') { segments.push(current); ops.push(two); current = ''; i += 1; continue; }
     if (ch === ';' || ch === '\n' || ch === '|') { segments.push(current); ops.push(ch === '|' ? '|' : ';'); current = ''; continue; }
@@ -1627,15 +1634,37 @@ function splitShellCommand(command) {
 }
 
 function segmentWords(segment) {
-  const words = segment.split(/\s+/).filter(Boolean);
+  const words = segment.replace(/^[({\s]+/, '').split(/\s+/).filter(Boolean);
   const isAssign = (w) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(w);
-  while (words.length && isAssign(words[0])) words.shift();
-  // Transparent wrappers: `sudo cat f` / `time cat f` read exactly like `cat f`.
-  while (words.length > 1 && /^(?:sudo|time|command|env|nohup|builtin|exec)$/.test(words[0].replace(/^.*\//, ''))) {
-    words.shift();
-    while (words.length > 1 && (words[0].startsWith('-') || isAssign(words[0]))) words.shift();
+  const last = words.length - 1;
+  let at = 0; // where the command starts; an index, so a long run of wrappers is read once
+  for (;;) {
+    while (at <= last && isAssign(words[at])) at += 1;
+    // Transparent wrappers: `sudo cat f` / `time cat f` read exactly like `cat f`.
+    while (at < last && /^(?:sudo|time|command|env|nohup|builtin|exec)$/.test(words[at].replace(/^.*\//, ''))) {
+      at += 1;
+      while (at < last && (words[at].startsWith('-') || isAssign(words[at]))) at += 1;
+    }
+    if (!/^g?timeout$/.test(words[at] ?? '')) break;
+    let limit = at + 1;
+    while (limit <= last && !(/^[\d.]+[smhd]?$/.test(words[limit]) && !/^-[ks]$/.test(words[limit - 1]))) limit += 1;
+    if (limit > last) break;
+    at = limit + 1;
   }
-  return words;
+  return words.slice(at);
+}
+
+const isReadHead = (word) => VERBATIM_READ_HEADS.has(String(word ?? '').replace(/^.*\//, ''));
+
+// `… | xargs cat` and `find … -exec cat {} +` print file contents just as `cat` does.
+function readsThroughLauncher(stage) {
+  const words = segmentWords(stage);
+  const head = (words[0] || '').replace(/^.*\//, '');
+  if (head === 'find') return words.some((w, i) => /^-(?:exec|execdir|ok|okdir)$/.test(w) && isReadHead(words[i + 1]));
+  if (head !== 'xargs') return false;
+  let at = 1;
+  while (words[at]?.startsWith('-')) at += /^(?:-[nPILdEsJRSa]|--(?:max-args|max-procs|max-chars|delimiter|arg-file))$/.test(words[at]) ? 2 : 1;
+  return isReadHead(words[at]);
 }
 
 // Options whose value is the next word: a `-p` or `-c` there is text to search for, not a flag.
@@ -1687,7 +1716,7 @@ export function isVerbatimOutputCommand(command) {
   const pipeline = meaningful[0];
   const first = segmentWords(pipeline[0]);
   const head = (first[0] || '').replace(/^.*\//, '');
-  if (VERBATIM_READ_HEADS.has(head)) return true;
+  if (isReadHead(head) || readsThroughLauncher(pipeline[pipeline.length - 1])) return true;
   if (head === 'git') {
     // Skip git global options (`-C <dir>`, `-c k=v`, `--git-dir=..`) to reach the real subcommand.
     const rest = first.slice(1);
@@ -1830,6 +1859,10 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
   const stderr = extractText(toolOutputSource, ['stderr', 'error']);
   const exitCode = extractExitCode(payload);
   if (!stdout.trim() && !stderr.trim()) {
+    return '';
+  }
+  // The host shows such a stdout as a picture; any text in its place loses it.
+  if (toolOutputSource?.isImage === true) {
     return '';
   }
 
