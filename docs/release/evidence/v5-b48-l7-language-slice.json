@@ -179,12 +179,15 @@
    "why": "two sessions that bind the delivery language at the same moment keep the first binding",
    "commits": [
     "081aa165f",
-    "f4ac410da"
+    "f4ac410da",
+    "6a3f3ed14",
+    "f3c2ecbd2",
+    "a73c9ba52"
    ],
-   "sentence": " An ask only to run, check, explain or report something changes no file: put what you find in the report.",
-   "sentenceWhy": "5.2.89 adds one sentence to the report contract; live sessions edited a file when only a check was asked for (v5-b49-goal22-live.json)",
-   "digest": "dcccdd5f27ef08e8ed51dbe6039c08488f7bf29c6c5901dc38ed993e35c2cfb2",
-   "restOfFile5283": "70aa626020ea8e23d403a0b9b320e06bdc031acd59e706c87f61ef5224184707",
+   "sentence": " Do every safe step yourself, ask no one to run or paste;",
+   "sentenceWhy": "5.2.89 added one sentence to the report contract (an ask only to run, check, explain or report changes no file); 5.2.98 shortens the contract and keeps that duty as 'checks and already-working asks edit nothing' (v5-b49-goal22-live.json for the origin)",
+   "digest": "502e42089b384ca7609d9feec0faa2e2b57bb73ce7c9fbdc988e78d4cd676fd9",
+   "restOfFile5283": "7349a0ef7c374b819f79f3d345eb893252e9d7fb4b578acb3201f598ef9fde8b",
    "tests": [
     {
      "file": "tests/trace/b48/l3-signals.test.js",
@@ -204,16 +207,22 @@
      "why": "the owner-report check calls it"
     },
     {
-     "from": " If what was asked already works, run it,",
-     "to": "(R-1, AC-2).",
-     "why": "5.2.91: no change to what already works, and one plain question for a decision only the owner can make"
-    },
-    {
      "from": " code comments and test names are English too",
      "to": "already uses one;",
      "why": "5.2.91: a Vietnamese order no longer makes Vietnamese code comments"
+    },
+    {
+     "from": "// The owner-report duties, given in full once per context epoch",
+     "to": "under the report rules given earlier in this context.';\n",
+     "why": "5.2.98: the final-report duties are shortened, named by outcome and given in full once per context epoch (a73c9ba52, f3c2ecbd2, 6a3f3ed14); this replaces the 5.2.83 const FINAL together with the 5.2.89 sentence and the 5.2.91 wording inside it"
+    },
+    {
+     "from": "// Short English instruction injected",
+     "to": "return parts.join(' ');\n}\n",
+     "why": "the same three commits add the again/againFile parameters to languageInstruction, which chooses between the full and the short duties"
     }
-   ]
+   ],
+   "laterChangeNote": "the final-report duties (const FINAL) are rewritten shorter and given in full once per context epoch; restOfFile5283 is the 5.2.83 text without every named change, as recomputed from the 5.2.91 file with the same removals"
   }
  },
  "keptCoverage": [
