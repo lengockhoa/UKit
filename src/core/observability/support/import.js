@@ -414,6 +414,11 @@ export async function validateSupportBundle(input = {}) {
   // foreign files (projector ownership rule), so verify listed-only.
   const verified = verifyManifest(manifest, entries, { strict: !isDir });
   if (!verified.ok) return verified;
+  // Only what the manifest vouches for is imported: a user's own file or a
+  // view left over in the folder is neither evidence nor a reason to refuse.
+  for (const name of [...entries.keys()]) {
+    if (name !== MANIFEST_NAME && !Object.hasOwn(manifest.files, name)) entries.delete(name);
+  }
 
   // --- file-type allowlist + UTF-8 decode (prose stays inert data) ---
   const contents = {};
