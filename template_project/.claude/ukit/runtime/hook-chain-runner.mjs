@@ -392,6 +392,17 @@ function noticeDue(projectRoot, sessionId, name) {
   return true;
 }
 
+// The owner's report about constant compaction. It is asked for here, not from a chain step: a step's own message is not
+// shown next to the plain context of the others, and Claude Code drops the messages of its compaction events.
+async function compactNotice(projectRoot, payload) {
+  if (payload.agent_id) return [];
+  try {
+    const { ownerNotice } = await import('./compact-report.mjs');
+    const text = await ownerNotice({ projectRoot, sessionId: payload.session_id, transcriptPath: payload.transcript_path });
+    return text ? [text] : [];
+  } catch { return []; }
+}
+
 // Claude Code shows `systemMessage` only when stdout is one JSON document, so the plain context moves into
 // additionalContext byte for byte; a step's own one-line JSON message or context is folded in. The owner-rules
 // step is never read as JSON: every line of it is the owner's text, whatever it looks like.
@@ -1152,13 +1163,15 @@ try {
         const out = coalesceJsonStdout(`${contextStdout}${last.stdout || ''}`);
         let payload = null;
         const noRules = rulesStepMissing(scriptPaths);
-        if (warnings || noRules) { try { payload = JSON.parse(payloadText || '{}'); } catch { payload = null; } }
+        const compacted = payloadText?.includes('"compact"'); // cheap look first: most calls are not a compaction
+        if (warnings || noRules || compacted) { try { payload = JSON.parse(payloadText || '{}'); } catch { payload = null; } }
         const atStart = payload?.hook_event_name === 'SessionStart' && (last.code === 0 || !lastIsFailClosed);
         if (atStart) {
           const root = path.resolve(path.dirname(parseScriptArg(scriptPaths[0]).scriptPath), '../..');
           const notices = [
             ...(warnings && noticeDue(root, payload.session_id, 'no-bash-notice') ? [NO_BASH_NOTICE] : []),
             ...(noRules && noticeDue(root, payload.session_id, 'no-rules-step-notice') ? [NO_RULES_STEP_NOTICE] : []),
+            ...(payload.source === 'compact' ? await compactNotice(root, payload) : []),
           ];
           print(notices.length ? withSystemMessage(chain.results, notices.join('\n')) : out);
         } else {

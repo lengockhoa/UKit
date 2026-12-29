@@ -1683,7 +1683,18 @@ export async function runSessionCompact(pi, event, { projectRoot, context: exten
   // 'steer' only (switch to 'nextTurn' ONLY if a live omp smoke proves 'steer' is not
   // retained after compact — never both).
   sendContext(pi, result.context, 'steer');
+  await showCompactReport(metadata, { projectRoot, ui: extensionContext?.ui });
   return undefined;
+}
+
+// The owner's report about constant compaction goes to the screen only, never into the model's context.
+async function showCompactReport(metadata, { projectRoot, ui }) {
+  if (metadata.subagentSession || typeof ui?.notify !== 'function') return;
+  try {
+    const { ownerNotice } = await import('../../../.claude/ukit/runtime/compact-report.mjs');
+    const text = await ownerNotice({ projectRoot, sessionId: metadata.sessionId, transcriptPath: metadata.transcriptPath });
+    if (text) ui.notify(text, 'warning');
+  } catch { /* a report is never worth a failed compaction */ }
 }
 
 // ── BUG-C22-05 crash-streak breaker (parity with .claude/hooks/completion-gate.sh) ──

@@ -38,3 +38,23 @@ Ordering invariant: `100k <= bestTokens <= okTokens <= mandatoryTokens <= stopTo
 Per engine: Claude Code and omp get the tier guard (UserPromptSubmit) and the STOP gate
 (PreToolUse, via the omp bridge exit-2 path); Codex has no hooks, so the tiers are rendered
 as text in the instructions ("Long-Run Continuity").
+
+## Compaction Report For The Owner
+
+`template_project/.claude/ukit/runtime/compact-report.mjs` measures one session from the host's own session file (the
+last 64 MB at most) and never changes a setting. It keeps two units apart: trigger and baseline are tokens the host
+measured, what fills the context is characters of text (pictures are not counted). What the host did not write is
+"not measured".
+
+- **By itself:** right after a compaction, when there were 3 or more automatic ones in the last hour, or when at least 3
+  recent compactions left the context half full or more. At most once an hour per session, after 15 minutes when clearly
+  worse (state: `.ukit/storage/cache/compact-report.json`). Any doubt is silence.
+- **On demand:** `ukit status --compact [--session <id|file>] [--vi|--en]`, newest session of the project by default.
+- **Language:** `language.delivery` in `.ukit/storage/config.json` (Vietnamese unless set to another language, then English).
+- **"At least N":** the part of the file that was read does not reach back a full hour.
+
+| Host | By itself | Recorded by the host |
+| --- | --- | --- |
+| Claude Code | `systemMessage` of the start hook after a compaction | trigger, sizes, duration, automatic or manual |
+| omp | screen notification from the bridge | sizes; not the duration, nor automatic or manual |
+| Codex | no hooks: on demand only | sizes; not the duration, nor automatic or manual |
