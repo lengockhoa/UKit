@@ -10,7 +10,7 @@ import { spawn as nodeSpawn, execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { scanText } from './sensitive-value-scanner.mjs';
 import { URL_CRED_RE, redactBearer } from './mission/redact.mjs';
-import { sessionScope, userGoalSection, projectRules, runAdvise, renderAdvice, cancelAdvisor, semanticTokens, jaccard, STAGES, readAdvisorState, advisorSummary, appendStderr, failureText, sensitivePath, diffHasSecret, patchHeadersAllowed, PLAIN_PATCH } from './sol-advisor.mjs';
+import { sessionScope, userGoalSection, projectRules, runAdvise, renderAdvice, cancelAdvisor, semanticTokens, jaccard, STAGES, readAdvisorState, advisorSummary, appendStderr, failureText, diffHasSecret, patchHeadersAllowed, PLAIN_PATCH, sensitivePath } from './sol-advisor.mjs';
 
 const SCHEMA = 'ukit-sol-review/1';
 const HINT = 'Trong lúc đó task vẫn chạy tiếp theo default của UKit.';
