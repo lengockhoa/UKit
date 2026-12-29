@@ -4892,9 +4892,14 @@ export async function recordExecutionReceipt({
   }
   if (toolName === 'Bash' && !bashScope.foreign && !backgroundLaunchAck && (receipt.kind === 'verification' || receipt.kind === 'workspace')) {
     const shape = lightCheckShape(toolInput.command);
-    // A masked or otherwise unproven exit status is no proof at all: it neither counts as a light check nor as a failure.
-    if (shape && receipt.exitStatusUnproven !== true) {
-      if (!success || lightOutputFailed(toolResponse)) receipt.lightFailed = true;
+    if (shape) {
+      if (receipt.exitStatusUnproven === true) {
+        // An unproven exit status (piped through tail, masked) says nothing by itself, but what the run PRINTED does: a
+        // failure line is still a failure; with no failure line and at least one executed test it counts for the end of the
+        // turn only (its strict verdict stays unproven for release and close-check).
+        if (lightOutputFailed(toolResponse)) receipt.lightFailed = true;
+        else if (receipt.kind === 'verification' && executedTests(bashAllText(toolResponse)) > 0 && !isReadOnlyBashCommand(toolInput.command)) receipt.lightCheck = shape;
+      } else if (!success || lightOutputFailed(toolResponse)) receipt.lightFailed = true;
       else if (!isReadOnlyBashCommand(toolInput.command)) receipt.lightCheck = shape;
       if (!receipt.command) receipt.command = String(toolInput.command || '').trim().slice(0, 600);
     }

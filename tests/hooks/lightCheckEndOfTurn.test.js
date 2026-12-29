@@ -145,6 +145,32 @@ describe('the one-refusal count belongs to the owner prompt', () => {
   });
 });
 
+describe('a test run whose exit status is unproven (piped through tail) is judged by what it printed', () => {
+  const PASS = '✔ a (1ms)\nℹ tests 1\nℹ pass 1\nℹ fail 0';
+  const FAILOUT = '✖ a (1ms)\nℹ tests 1\nℹ pass 0\nℹ fail 1\nnot ok 1 - a';
+  beforeEach(() => { fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'p', scripts: { test: 'node --test' } })); });
+  it.each([['node --test', 'node --test src/a.test.js 2>&1 | tail -5'], ['yarn test', 'yarn test 2>&1 | tail -5']])('%s piped to tail with passing output counts for the end', async (_name, command) => {
+    await edit(); await bash(command, PASS);
+    expect((await verdict()).complete).toBe(true);
+  });
+  it('a piped run that printed no executed test does not count', async () => {
+    await edit(); await bash('node --test src/a.test.js 2>&1 | tail -5', 'ℹ tests 0\nℹ pass 0\nℹ fail 0');
+    expect((await verdict()).missingEvidence).toContain('verification-evidence');
+  });
+  it.each([
+    ['node --test', 'node --test src/a.test.js 2>&1 | tail -5', FAILOUT],
+    ['yarn test', 'yarn test 2>&1 | tail -5', 'FAIL src/a.test.js\nTests  1 failed'],
+  ])('a passing check, then a piped %s that printed a failure, refuses', async (_name, command, out) => {
+    await edit(); await bash('node src/a.js', ''); await bash(command, out);
+    expect((await verdict()).continue).toBe(true);
+  });
+  it('the strict verdict stays unproven: the evidence check without the light path does not accept it', async () => {
+    await edit(); await bash('node --test src/a.test.js 2>&1 | tail -5', PASS);
+    const ledger = await readExecutionLedger(root, { session_id: SESSION });
+    expect(ledger.receipts.at(-1)).toMatchObject({ kind: 'verification', success: false, exitStatusUnproven: true });
+  });
+});
+
 describe('the stop coordinator hands the unverified light release to the mission gate', () => {
   it('light-verified survives normalisation as a silent completion, so open mission items are not blocked on it', () => {
     expect(normalizeEvaluatorStdout('{"gateRelease":"light-verified"}')).toEqual({ kind: 'complete', gateRelease: 'light-verified' });
