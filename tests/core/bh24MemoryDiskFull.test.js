@@ -61,6 +61,14 @@ describe('memory writes on a full disk', () => {
     expect(warn.mock.calls.flat().join('\n')).toContain('could not be written');
   });
 
+  it('names the full disk when the lock cannot be written, not a lock wait', async () => {
+    const { projectRoot, homeDir } = await project();
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    fillDisk(/\.lock[\\/]owner$/);
+    await expect(runMemory({ projectRoot, homeDir, argv: ['propose', 'Refunds need approval within seven days'] }))
+      .rejects.toThrow('could not write the lock (ENOSPC)');
+  });
+
   it('a failed anchor save leaves no temporary file', async () => {
     const { projectRoot } = await project();
     await fs.writeFile(path.join(projectRoot, 'a.js'), '1');
