@@ -1981,6 +1981,25 @@ function bashWorkspaceScope(command, projectRoot, shellCwd, sessionKey) {
   return { root: topReal, foreign: false };
 }
 
+// A git call that may act on another repository or work tree. Its receipt still counts for the completion gate, but it
+// cannot close a mission requirement: anything this cannot read as this project's own tree is "elsewhere".
+function gitRunsElsewhere(command, toolInput, shellCwd, projectRoot) {
+  const text = String(command || '');
+  if (/--git-dir|--work-tree|\bGIT_(?:DIR|WORK_TREE)=/.test(text)) return true;
+  const top = (dir) => { try { const out = gitOutput(['rev-parse', '--show-toplevel'], dir); return out ? fsSync.realpathSync(out) : null; } catch { return null; } };
+  const home = top(projectRoot);
+  let at = typeof shellCwd === 'string' && path.isAbsolute(shellCwd) ? shellCwd : projectRoot;
+  if (!home || top(at) !== home) return true;
+  for (const key of ['workdir', 'cwd']) if (typeof toolInput?.[key] === 'string' && top(path.resolve(at, toolInput[key])) !== home) return true;
+  for (const move of text.matchAll(/(?:(?:^|[;&|\n(])\s*(cd|pushd)|\bgit(?:\s+(?:-c\s+\S+|--no-pager))*\s+-C)(?=\s|$)\s*/g)) {
+    const arg = /^(?:"([^"$`\\]*)"|'([^']*)'|([^\s;&|<>$`~()"'\\]+))/.exec(text.slice(move.index + move[0].length));
+    const dir = arg ? path.resolve(at, arg[1] ?? arg[2] ?? arg[3]) : null;
+    if (!dir || top(dir) !== home) return true;
+    if (move[1]) at = dir;
+  }
+  return false;
+}
+
 // Verifiable Bash-mutation evidence: a Bash command is never a write by itself. It counts
 // only when the TRACKED git workspace fingerprint (HEAD + content hash of `git diff HEAD`)
 // differs from the one recorded at the previous receipt. Any git failure, timeout or
@@ -3736,6 +3755,7 @@ function applyReceiptCore(ledger, receipt, { vibecode = false, projectRoot } = {
   if (receipt.kind === 'operation') {
     next.operationBank = foldOperationEvidence(ledger.operationBank, receipt, ledger);
   }
+  if (receipt.elsewhere) next.gitElsewhere = true;
   if (receipt.releasePreflight) next.releasePreflight = { ...receipt.releasePreflight, sequence: next.receiptSequence };
   if (receipt.kind === 'write' && receipt.success) next.releasePreflight = null;
   if (receipt.kind === 'state') {
@@ -4572,6 +4592,8 @@ export async function recordExecutionReceipt({
     || (toolName === 'Bash' && !bashScope.foreign
       ? releaseOperationReceipt(toolInput.command, toolResponse, success, { sessionId: explicitSessionId(payload), harness, candidate: cleanTreeCandidate(projectRoot) })
       : null);
+  if (nativeReceipts.some((r) => r.operation.domain === 'git-integrity')
+    && gitRunsElsewhere(toolInput.command, toolInput, payload.cwd, projectRoot)) receipt.elsewhere = true;
   // An absent native exit is not successful execution, even when no error flag was supplied —
   // except where the host's own contract carries the proof (see hostProvesCleanBashExit).
   const exitUnproven = toolName === 'Bash' && (!preservesNativeOperationExit(toolInput.command)
@@ -5712,12 +5734,18 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   // every Edit/Write, so a requestKey mismatch alone must not discard the evidence — and the
   // continuation budget — the request already accumulated. A different prompt keeps a clean slate.
   const effectiveLedger = effectiveRequestLedger(state, ledger, cwd);
-  const operationStatus = operationCompletionPolicy(scopedContract(state, effectiveLedger),
-    null, withGitAuthority(effectiveLedger, cwd));
+  const authorityLedger = withGitAuthority(effectiveLedger, cwd);
+  const operationStatus = operationCompletionPolicy(scopedContract(state, effectiveLedger), null, authorityLedger);
   const operationalTask = operationStatus !== null;
-  // Git verbs with native proof, for the mission gate: "fix X, then commit" is not an unchecked second order.
-  const provenGit = operationStatus?.complete ? contractOperationGoals(scopedContract(state, effectiveLedger))
-    .filter((goal) => goal.domain === 'git-integrity').flatMap((goal) => goal.requiredTargets ?? []) : [];
+  // What the mission gate may close without a test. Stricter than this gate's own proof: the git work happened in this
+  // project's tree, a commit left nothing behind there, and nothing but git verbs is taken from a turn that also wrote.
+  const gitGoals = operationStatus?.complete ? contractOperationGoals(scopedContract(state, effectiveLedger))
+    .filter((goal) => goal.domain === 'git-integrity') : [];
+  const gitVerbs = gitGoals.flatMap((goal) => goal.requiredTargets ?? []);
+  const auth = authorityLedger.gitAuthority;
+  const ownTree = !gitGoals.length || (!effectiveLedger.gitElsewhere && Boolean(auth) && (!gitVerbs.includes('commit') || auth.clean === true));
+  const provenGit = ownTree ? gitVerbs : [];
+  const operationClosable = operationStatus?.complete === true && ownTree && effectiveLedger.writeAttempted !== true;
   const missingEvidence = evidence.filter((item) => !evidenceSatisfied(item, effectiveLedger, state, { cwd }));
   if (operationalTask && !operationStatus.complete && !missingEvidence.includes('operation-verification')) missingEvidence.push('operation-verification');
   // A READ_ONLY request's deliverable is the reply: it may be answered from Markdown, logs or
@@ -5805,7 +5833,7 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
     // Silent success: the route is present and every required evidence is satisfied. Marked
     // `complete` so the CLI dispatch recognizes it BEFORE the loud final else — otherwise a
     // bare loud else would turn a clean stop into user-visible noise.
-    return { continue: false, notify: false, complete: true, missingEvidence: [], ...(operationalTask ? { gateRelease: 'native-operation-verified', operationProof: operationStatus.operationProof } : writeEvidenceTier(effectiveLedger)), ...(provenGit.length ? { provenGit } : {}) };
+    return { continue: false, notify: false, complete: true, missingEvidence: [], ...(operationalTask ? { gateRelease: 'native-operation-verified', operationProof: operationStatus.operationProof } : writeEvidenceTier(effectiveLedger)), ...(provenGit.length ? { provenGit } : {}), ...(operationClosable ? { operationClosable } : {}) };
   }
 
   const released = routeSummary.executionContract?.taskKind
@@ -6695,7 +6723,7 @@ async function runEvaluateStop() {
     if (result.playbookAdvisory) {
       emit({ systemMessage: advisory ? `${result.playbookAdvisory} ${advisory}` : result.playbookAdvisory });
     } else if (result.gateRelease === 'native-operation-verified') {
-      emit({ gateRelease: result.gateRelease, ...(result.provenGit ? { provenGit: result.provenGit } : {}) }); // read by the stop coordinator only; no user message
+      emit({ gateRelease: result.gateRelease, ...(result.provenGit ? { provenGit: result.provenGit } : {}), ...(result.operationClosable ? { operationClosable: true } : {}) }); // read by the stop coordinator only; no user message
     } else if (result.provenGit) {
       emit({ provenGit: result.provenGit });
     } else if (advisory) emit({});

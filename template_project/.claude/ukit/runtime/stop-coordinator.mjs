@@ -254,7 +254,7 @@ export function normalizeEvaluatorStdout(stdout) {
   if (parsed && parsed.outcome === 'blocked' && parsed.complete === false) return { kind: 'none', outcome: 'blocked', complete: false };
   // A silent pass on native operation proof: the mission gate needs to know, the user sees nothing.
   return { kind: 'complete', ...(parsed?.gateRelease === 'native-operation-verified' ? { gateRelease: parsed.gateRelease } : {}),
-    ...(Array.isArray(parsed?.provenGit) ? { provenGit: parsed.provenGit } : {}) };
+    ...(Array.isArray(parsed?.provenGit) ? { provenGit: parsed.provenGit } : {}), ...(parsed?.operationClosable === true ? { operationClosable: true } : {}) };
 }
 
 // ─── Ordered decision merge (pure) ────────────────────────────────────────
@@ -381,6 +381,7 @@ export function coordinateStopDecisions({ completion = null, watchdog = null, ha
     // R8-3: the completion gate's read-only release reason reaches the mission gate (like waitingOn).
     ...(typeof completion?.gateRelease === 'string' ? { gateRelease: completion.gateRelease } : {}),
     ...(completion?.provenGit ? { provenGit: completion.provenGit } : {}),
+    ...(completion?.operationClosable ? { operationClosable: true } : {}),
   };
 }
 
@@ -3379,7 +3380,7 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     const open = g.isComplete().missing.filter((id) => !foreign.has(id)).map((id) => g.state.reqs[id]);
     // A git/scheduled-job order has no test to run: the completion gate's native proof of it closes it the same way, but
     // only the order of this prompt; earlier items, claimed done or not, still need their own evidence.
-    const operated = merged.gateRelease === 'native-operation-verified' && !hasPlan && open.length > 0 && open.every((r) => r.promptId === askedNow);
+    const operated = merged.operationClosable === true && !hasPlan && open.length > 0 && open.every((r) => r.promptId === askedNow);
     const beyond = open.map((r) => beyondGit(r.text, merged.provenGit)); const rest = beyond.filter(Boolean);
     // What is left of an order after its proven git steps ("fix it", "rebase") is not proven by git: it needs its test.
     const gitPlus = rest.length > 0 && beyond.some((t, i) => t !== open[i].text);

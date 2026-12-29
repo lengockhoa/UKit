@@ -22,6 +22,10 @@ const capabilities = {
     const target = typeof input?.id === 'string' && ID.test(input.id) ? input.id.toLowerCase() : null;
     return { target, accepted: Boolean(target && deletedJob(response, input.id)) };
   } },
+  // A job created after the last list makes that list stale: absence has to be observed again.
+  CronCreate: { domain: 'scheduled-job', role: 'state', normalize() {
+    return { target: null, state: 'absent', presentTargets: null, complete: false, accepted: false };
+  } },
   CronList: { domain: 'scheduled-job', role: 'state', normalize(_input, response) {
     const body = response?.details && Object.hasOwn(response.details, 'jobs') ? response.details : response;
     const structured = body != null && typeof body === 'object' && Object.hasOwn(body, 'jobs');
@@ -39,7 +43,7 @@ const capabilities = {
 };
 export function cronOperationReceipt(toolName, input, response, transportSuccess, { sessionId, harness } = {}) {
   const capability = capabilities[toolName];
-  if (!capability) return null;
+  if (!capability || (toolName === 'CronCreate' && transportSuccess !== true)) return null;
   const normalized = capability.normalize(input, response);
   const { accepted, ...state } = normalized;
   const scope = typeof sessionId === 'string' && sessionId.trim() ? `session:${sessionId.trim()}` : null;

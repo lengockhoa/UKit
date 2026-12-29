@@ -123,6 +123,8 @@ const TOOL_NAME_MAP = {
   // omp delegation surface (observed in real omp sessions): `task` = subagent fan-out with
   // input {context, tasks:[{agent,name,task}]}; `vibe_spawn` starts a worker; `hub` with
   // op:'start' launches an external process (see mapToolName's input-aware branch).
+  croncreate: 'CronCreate',
+  cron_create: 'CronCreate',
   crondelete: 'CronDelete',
   cron_delete: 'CronDelete',
   cronlist: 'CronList',
@@ -960,7 +962,7 @@ function scriptsForToolCall(claudeToolName) {
 }
 
 function scriptsForToolResult(claudeToolName) {
-  if (claudeToolName === 'CronDelete' || claudeToolName === 'CronList') return ['record-execution.mjs'];
+  if (claudeToolName === 'CronCreate' || claudeToolName === 'CronDelete' || claudeToolName === 'CronList') return ['record-execution.mjs'];
   const matcherGroup = matcherGroupFor(claudeToolName);
   return matcherGroup ? (HOOK_EVENT_MAP.tool_result[matcherGroup] ?? []) : [];
 }

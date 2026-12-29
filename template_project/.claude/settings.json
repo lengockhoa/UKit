@@ -123,6 +123,16 @@
     ],
     "PostToolUse": [
       {
+        "matcher": "CronCreate",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/record-execution.mjs\":8",
+            "timeout": 18
+          }
+        ]
+      },
+      {
         "matcher": "CronDelete|CronList|TaskStop|TaskOutput",
         "hooks": [
           {
