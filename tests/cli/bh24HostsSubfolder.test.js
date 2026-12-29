@@ -69,6 +69,7 @@ async function cli() {
     const result = spawnSync(process.execPath, [bin, ...args], { cwd: sub, env, encoding: 'utf8', timeout: 60000 });
     return { status: result.status, out: result.stdout + result.stderr };
   };
+  run.env = env;
   return { proj, sub, run };
 }
 
@@ -104,5 +105,47 @@ describe('file arguments and runs stay in the typed folder', () => {
     await fs.writeFile(path.join(sub, 'plan.json'), '{}');
     expect(run('mission', '--session', 'X', 'capture', '- add a footer to a.js').status).toBe(0);
     expect(run('mission', '--session', 'X', 'plan', 'set', 'plan.json').out).not.toContain('cannot read');
+  });
+});
+
+describe('a passing run proves only the folder it ran in', () => {
+  const items = '- add a footer to a.js\n- add a header to a.js';
+  const git = (cwd, ...args) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, timeout: 30000 });
+
+  it('does not rest a subfolder receipt on the root --run of the same words', async () => {
+    const { proj, sub, run } = await cli();
+    await fs.writeFile(path.join(proj, 'check.js'), 'console.log("Tests 9 passed (ROOT)")');
+    await fs.writeFile(path.join(sub, 'check.js'), 'console.log("Tests 1 failed (SUB)"); process.exit(1)');
+    git(proj, 'init', '-q');
+    git(proj, 'add', '-A');
+    git(proj, 'commit', '-qm', 'x');
+    const atRoot = (...args) => {
+      const result = spawnSync(process.execPath, [bin, 'mission', ...args], { cwd: proj, env: run.env, encoding: 'utf8', timeout: 60000 });
+      return { status: result.status, out: result.stdout + result.stderr };
+    };
+    expect(atRoot('capture', items).status).toBe(0);
+    expect(atRoot('verify', 'AC-1', 'test', 'node check.js', '--run').status).toBe(0);
+    run('mission', 'verify', 'AC-2', 'receipt', 'node check.js');
+    expect(run('mission', 'close-check').status).not.toBe(0);
+    expect(atRoot('verify', 'AC-2', 'receipt', 'node check.js').status).toBe(0);
+    expect(atRoot('close-check').status).toBe(0);
+  });
+
+  it.each(['root', 'sub'])('takes a recorded host run from the %s only there, without --run', async (where) => {
+    const { proj, sub, run } = await cli();
+    expect(run('mission', 'capture', items).status).toBe(0);
+    const ledger = new URL('../../template_project/.claude/ukit/runtime/execution-ledger.mjs', import.meta.url).href;
+    const input = {
+      projectRoot: proj,
+      payload: { session_id: 'S1', tool_use_id: 't1', tool_name: 'Bash', cwd: where === 'sub' ? sub : proj,
+        tool_input: { command: 'npm test' }, tool_response: { stdout: 'Tests 1 passed', exitCode: 0 } },
+    };
+    const recorded = spawnSync(process.execPath, ['--input-type=module', '-e',
+      `const m = await import(${JSON.stringify(ledger)}); await m.recordExecutionReceipt(${JSON.stringify(input)});`,
+    ], { cwd: proj, env: run.env, encoding: 'utf8', timeout: 60000 });
+    expect(recorded.status).toBe(0);
+    const verify = (cwd) => spawnSync(process.execPath, [bin, 'mission', 'verify', 'AC-1', 'test', 'npm test'], { cwd, env: run.env, encoding: 'utf8', timeout: 60000 }).status;
+    expect(verify(where === 'sub' ? proj : sub)).not.toBe(0);
+    expect(verify(where === 'sub' ? sub : proj)).toBe(0);
   });
 });

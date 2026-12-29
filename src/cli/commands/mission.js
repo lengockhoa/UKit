@@ -61,7 +61,7 @@ function headCommitMs(cwd) {
 }
 
 // The newest run of a command decides: a pass recorded before a later failure of it proves nothing.
-async function findLedgerRunProof(projectRoot, ref, { now = Date.now(), failedAt = 0, seen = null } = {}) {
+async function findLedgerRunProof(projectRoot, ref, { now = Date.now(), failedAt = 0, seen = null, folder = '' } = {}) {
   let pass = null;
   let passedAt = 0;
   const notBefore = Math.max(now - RUN_PROOF_MAX_AGE_MS(), headCommitMs(projectRoot));
@@ -90,7 +90,8 @@ async function findLedgerRunProof(projectRoot, ref, { now = Date.now(), failedAt
         if (r?.kind !== 'verification' || r.exitStatusUnproven || !Number.isFinite(r.ts) || r.ts > now + 60_000
           || normCmd(r.command) !== want) continue;
         if (r.success === false) failedAt = Math.max(failedAt, r.ts);
-        else if (r.success === true && r.ts >= notBefore && (r.exitCode === 0 || hostClean(r)) && r.ts > passedAt && testedCurrentTree(r)) {
+        // A pass counts only in the folder it ran in; a receipt that names none is a root run.
+        else if (r.success === true && (r.folder || '') === folder && r.ts >= notBefore && (r.exitCode === 0 || hostClean(r)) && r.ts > passedAt && testedCurrentTree(r)) {
           passedAt = r.ts;
           pass = { exitCode: 0, source: `ledger:${n.replace(/\.json$/, '').slice(0, 24)}` };
         }
@@ -1018,7 +1019,7 @@ async function runMissionCommand({ projectRoot: cwd = process.cwd(), argv: rawAr
       // verify.run of the same command on the current candidate / its result sha), the record carries that run
       // binding; otherwise it stays unbound and the closure audit will not let the mission rest on it.
       if (kind === 'receipt') {
-        const ledgerProof = await findLedgerRunProof(projectRoot, ref, { failedAt: lastFailedRunAt(store, projectRoot, missionId, ref) });
+        const ledgerProof = await findLedgerRunProof(projectRoot, ref, { folder, failedAt: lastFailedRunAt(store, projectRoot, missionId, ref) });
         if (ledgerProof) runBound = { exitCode: 0, via: ledgerProof.source, ts: Date.now() };
         else {
           const journalProof = await findJournalRunProof(projectRoot, missionId, ref, store, evMod, folder);
@@ -1073,7 +1074,7 @@ async function runMissionCommand({ projectRoot: cwd = process.cwd(), argv: rawAr
           }
           runBound = { exitCode: 0, via: 'run', sha256: run.sha, ts: Date.now() };
         } else {
-          const proof = await findLedgerRunProof(projectRoot, ref, { failedAt: lastFailedRunAt(store, projectRoot, missionId, ref) });
+          const proof = await findLedgerRunProof(projectRoot, ref, { folder, failedAt: lastFailedRunAt(store, projectRoot, missionId, ref) });
           if (!proof) {
             fail(`refused: no passing run of \`${ref}\` is recorded for this project. Run the command first (hook engines record it automatically), or use \`ukit mission verify ${target} test ${ref} --run\` to execute it now and record its exit code.`);
             return;
@@ -1116,7 +1117,7 @@ async function runMissionCommand({ projectRoot: cwd = process.cwd(), argv: rawAr
         if (!ids.length) return false;
         for (const id of ids) {
           if (g.recordEvidence(id, {
-            kind, ref, ...(runBound ? { runBound } : {}), files: files || undefined, missionId, ...origin,
+            kind, ref, ...(folder ? { folder } : {}), ...(runBound ? { runBound } : {}), files: files || undefined, missionId, ...origin,
             ...(producer ? { producer, command: ref, status: runBound ? (runBound.exitCode === 0 ? 'passed' : 'failed') : (observed?.status ?? null), ...(observed?.source ? { statusSource: { ref: observed.source, sha256: observed.sha256 } } : {}) } : {}),
             ...(ownerStop ? { ownerStop } : {}),
           })) ok.push(id);

@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { primaryCheckout, readBoundWorktree } from './safe-patch-core.mjs';
@@ -1603,6 +1604,7 @@ async function backgroundCompletionFor({ projectRoot, payload, toolInput, toolRe
     kind: 'verification', command: launch.command, success, exitCode, backgroundCompletion: id,
     ...(masked ? { exitStatusUnproven: true } : {}),
     ...(launch.scope ? { scope: launch.scope } : {}),
+    ...(launch.folder ? { folder: launch.folder } : {}),
     ...(launch.workspaceFp ? { workspaceFp: launch.workspaceFp } : {}),
     verdict: { ...lv, kind, evidence: launch.command, verifier: lv.verifier || 'self', ts: new Date().toISOString() },
   };
@@ -1708,7 +1710,7 @@ function compactReceipt(receipt) {
     kind: receipt.kind,
     success: receipt.success,
   };
-  for (const key of ['toolName', 'toolUseId', 'file', 'command', 'exitCode', 'exitProof', 'ownerCheck', 'scope', 'error', 'verdict', 'evidence', 'evidenceSurface', 'class', 'status', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'agentId', 'agentType', 'contentSha', 'timedOut']) {
+  for (const key of ['toolName', 'toolUseId', 'file', 'command', 'exitCode', 'exitProof', 'ownerCheck', 'scope', 'error', 'verdict', 'evidence', 'evidenceSurface', 'class', 'status', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'agentId', 'agentType', 'contentSha', 'timedOut', 'folder']) {
     if (receipt[key] !== undefined && receipt[key] !== null && receipt[key] !== '') {
       compact[key] = key === 'operation' ? compactOperation(receipt[key]) : receipt[key];
     }
@@ -1796,6 +1798,24 @@ function bashWorkspaceScope(command, projectRoot, shellCwd, sessionKey) {
   const bound = readBoundWorktree(projectRoot, cwdDir, sessionKey);
   if (bound && topReal !== bound) return { root: projectRoot, foreign: true };
   return { root: topReal, foreign: false };
+}
+
+// The folder a Bash command was typed in, relative to its checkout: '' is the checkout root, and also a host that
+// names no folder. `ukit mission verify` compares it, because the same words in another folder are another check.
+function runFolder(toolInput, shellCwd, projectRoot, workspaceRoot) {
+  let dir = typeof shellCwd === 'string' && path.isAbsolute(shellCwd) ? shellCwd : projectRoot;
+  const match = String(toolInput.command || '').match(/^\s*cd\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|<>$`~]+))\s*(?:&&|;)/);
+  const own = [toolInput.cwd, toolInput.workdir].find((value) => typeof value === 'string' && value.trim()); // omp, Codex
+  // An absolute `cd` runs in the same place from anywhere, and the text names it.
+  if (match && /^(?:~|[\\/]|[A-Za-z]:)/.test(match[1] || match[2] || match[3])) return '';
+  if (own) dir = path.resolve(dir, own.replace(/^~(?=$|[\\/])/, () => os.homedir()));
+  else if (match) {
+    // A host may report the folder the leading `cd` moved to; the command text already carries that move.
+    const moved = path.normalize(match[1] || match[2] || match[3]).replace(/[\\/]+$/, '');
+    if (!moved.startsWith('..') && dir.endsWith(`${path.sep}${moved}`)) dir = dir.slice(0, -(moved.length + 1));
+  }
+  const real = (value) => { try { return fsSync.realpathSync(value); } catch { return path.resolve(value); } };
+  return path.relative(real(match ? projectRoot : workspaceRoot), real(dir)).split(path.sep).join('/');
 }
 
 // Verifiable Bash-mutation evidence: a Bash command is never a write by itself. It counts
@@ -2789,7 +2809,7 @@ function newEventId() {
   return `${Date.now().toString(36)}-${crypto.randomBytes(8).toString('hex')}`;
 }
 
-const JOURNAL_RECEIPT_FIELDS = ['ts', 'ownerCheck', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'exitProof', 'file', 'command', 'scope', 'workspaceFp', 'workspaceUntracked', 'workspaceRoot', 'workspaceHeadTs', 'bashReadOnly', 'bashEdits', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'agentId', 'agentType', 'contentSha', 'timedOut', 'handback', 'review', 'verdict'];
+const JOURNAL_RECEIPT_FIELDS = ['ts', 'ownerCheck', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'exitProof', 'file', 'command', 'scope', 'workspaceFp', 'workspaceUntracked', 'workspaceRoot', 'workspaceHeadTs', 'bashReadOnly', 'bashEdits', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'agentId', 'agentType', 'contentSha', 'timedOut', 'handback', 'review', 'verdict', 'folder'];
 
 // TASK-009 (BL-011): evidence attestations are whitelisted verbatim — class /
 // surface / result / claim, the ARCH §Evidence Schema fields a receipt may
@@ -4538,6 +4558,11 @@ export async function recordExecutionReceipt({
   }
   if (evidence) {
     receipt.evidence = evidence;
+  }
+  // A background completion keeps the folder of its launch.
+  if (toolName === 'Bash') {
+    const folder = runFolder(toolInput, payload.cwd, projectRoot, workspaceRoot);
+    if (folder) receipt.folder = folder;
   }
 
   // TASK-C85-016 (BL-016): additive per-pair tracking fields — the caller
