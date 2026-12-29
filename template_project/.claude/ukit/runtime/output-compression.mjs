@@ -2019,7 +2019,15 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
   // Nothing written under .ukit keeps a secret value. The summary the model gets now is left as
   // it was: the model ran the command, and a masked value could hide what the run was about.
   const redaction = { storedCopy: true, gateEnabled: isSensitiveDataGateEnabled(config), allowlistHashes: loadSensitiveAllowlist(config) };
-  const scrub = (value) => redactText(String(value ?? ''), redaction).text;
+  // UTF-16 output hides a value behind a NUL after every character: search it without them too,
+  // and store the readable, masked text when that finds one.
+  const scrub = (value) => {
+    const redacted = redactText(String(value ?? ''), redaction).text;
+    if (!redacted.includes('\0')) return redacted;
+    const plain = redacted.replaceAll('\0', '');
+    const plainRedacted = redactText(plain, redaction).text;
+    return plainRedacted === plain ? redacted : plainRedacted;
+  };
   const rawLogText = buildRawOutputText({ command, stdout, stderr, exitCode });
   let logText = scrub(rawLogText);
   const masked = logText !== rawLogText;
