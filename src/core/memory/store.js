@@ -844,7 +844,11 @@ async function resolvePatternCandidateV2(projectRoot, projectId, candidateId, de
       },
     }, { homeDir });
   }
-  return patternCandidateFromRecord(updated ?? target);
+  // updateRecord answers null when nothing was written (writer stage 'off', record gone).
+  if (!updated) {
+    throw new Error(`Pattern candidate ${candidateId} was not changed: the memory writer is disabled by rollout stage, or the record is gone.`);
+  }
+  return patternCandidateFromRecord(updated);
 }
 
 export async function proposePatternCandidate(projectRoot, projectId, candidate, { homeDir } = {}) {
