@@ -319,6 +319,21 @@ function afterOptions(words, valued) {
 const GIT_VALUED = /^(?:-C|-c|--git-dir|--work-tree|--namespace|--exec-path|--super-prefix|--config-env)$/;
 const NPM_VALUED = /^(?:-C|-w|--workspace|--prefix|--dir|--cwd|--registry|--tag|--otp|--filter|-F|--access|--loglevel|--userconfig|--cache)$/;
 const GH_VALUED = /^(?:-R|--repo)$/;
+const LAUNCH_VALUED = new RegExp(`${NPM_VALUED.source}|^(?:-p|--package)$`);
+const NPX = /(?:^|[\\/])(?:npx|bunx)(?:\.(?:exe|cmd|bat))?$/i;
+/** A launcher's own words: the command string given with `-c`/`--call`, else what follows its options (`-p lerna` takes one). */
+function launches(words) {
+  let call = null;
+  let i = 0;
+  let packaged = false;
+  for (; i < words.length && words[i].startsWith('-'); i += LAUNCH_VALUED.test(words[i]) ? 2 : 1) {
+    const [, flag, joined] = /^([^=]*)(?:=([\s\S]*))?$/.exec(words[i]);
+    const value = joined ?? words[i + 1] ?? '';
+    if (/^(?:-c|--call)$/.test(flag) && /\s/.test(value)) call = value;
+    packaged ||= /^(?:-p|--package)$/.test(words[i]);
+  }
+  return { call, run: words.slice(i), packaged };
+}
 // Other tools with a `publish` of their own, looked for only where a command starts (after sudo, env, npx, ...): their names
 // are everyday words too, and `docker exec bun git push` is still read as git.
 const PUBLISHER = /(?:^|[\\/])(?:bun|cargo|gem|lerna(?:@[\w.^~-]+)?|poetry|twine|uv)(?:\.(?:exe|cmd|bat))?$/i;
@@ -397,6 +412,16 @@ function readEffects(command, depth) {
     let at = words.findIndex((w) => TOOL.test(w));
     if (at > 0 && /^-/.test(words[at - 1]) && TOOL.test(words[at + 1] ?? '')) at += 1; // `sudo -u git git push`
     if (words.some((w) => /^--(?:dry-run|help)$/.test(w))) continue;
+    // `npx -c "npm publish"`, `npx -p lerna lerna publish`: read as well as the words themselves
+    const npx = words.findIndex((w) => NPX.test(w));
+    if (npx >= 0 && words.slice(0, npx).every((w) => LEADS.test(w))) {
+      const { call, run, packaged } = launches(words.slice(npx + 1));
+      if (call !== null) { if (depth < 3) for (const e of commandEffects(call, depth + 1)) out.add(e); }
+      else if (packaged && run.length) {
+        if ((launched += 1) > LAUNCH_LIMIT) throw new TooNested();
+        commands.push(run);
+      }
+    }
     if (at < 0) { for (const e of publisherEffects(words)) out.add(e); continue; }
     const tool = words[at].replace(/^.*[\\/]/, '').replace(/@.*$/, '').replace(/\.(?:exe|cmd|bat)$/i, '').replace(/^\$\{?([a-z]+).*$/i, '$1').toLowerCase();
     if (tool === 'git') {
@@ -422,8 +447,9 @@ function readEffects(command, depth) {
       // `yarn exec npm publish`, `npm exec -c "npm publish"`: what it launches is a command of its own, read later in this loop
       if (/^(?:exec|dlx|x)$/.test(rest[0] ?? '')) {
         if ((launched += 1) > LAUNCH_LIMIT) throw new TooNested();
-        const run = afterOptions(rest.slice(1), NPM_VALUED);
-        if (/\s/.test(run[0] ?? '')) { if (depth < 3) for (const e of commandEffects(run[0], depth + 1)) out.add(e); } else if (run.length) commands.push(run);
+        const { call, run } = launches(rest.slice(1));
+        const string = call ?? (/\s/.test(run[0] ?? '') ? run[0] : null);
+        if (string !== null) { if (depth < 3) for (const e of commandEffects(string, depth + 1)) out.add(e); } else if (run.length) commands.push(run);
         continue;
       }
       // `yarn lerna publish`, `yarn run lerna publish`: the package's own lerna
