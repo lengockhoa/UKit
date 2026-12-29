@@ -131,7 +131,7 @@ function makeCtx(files, rootDir, readText) {
     let d = posix.dirname(f);
     while (d && d !== '.' && !dirs.has(d)) { dirs.add(d); d = posix.dirname(d); }
   }
-  return { files, dirs, rootDir, readText, crates: null, tops: null, syspath: new Set(), settings: new Map() };
+  return { files, dirs, rootDir, readText, crates: null, tops: null, syspath: new Set(), settings: new Map(), configs: new Map(), py: new Map() };
 }
 
 // Module name -> the folders it could be imported from: every folder holding `name.py`, or a `name/` with Python below.
@@ -150,6 +150,25 @@ function pyTops(ctx) {
   return ctx.tops;
 }
 
+// What one folder's files say: read once, however many folders lie below it.
+function configAt(dir, ctx) {
+  let out = ctx.configs.get(dir);
+  if (out) return out;
+  out = { configured: ctx.syspath.has(join(dir, 'conftest.py')), renames: [] };
+  for (const file of ['pyproject.toml', 'setup.cfg', 'setup.py', 'pytest.ini', 'tox.ini']) {
+    const text = ctx.readText?.(join(dir, file));
+    if (!text) continue;
+    if (/pythonpath|package[-_]dir/i.test(text)) out.configured = true;
+    for (const block of text.matchAll(/package[-_]dir["']?\s*[=:]\s*(\{[^}]*\}|(?:\r?\n[ \t]+[^\n]+)+)/g)) {
+      for (const m of block[1].matchAll(/["']?([A-Za-z_][\w.]*)["']?[ \t]*[=:][ \t]*["']?([\w./-]+)/g)) {
+        out.renames.push({ name: m[1].split('.'), dir: posix.normalize(join(dir, m[2])).replace(/^\.$|\/$/g, '') });
+      }
+    }
+  }
+  ctx.configs.set(dir, out);
+  return out;
+}
+
 // What the project files above the importer (configuration, conftest.py) say about import paths. `configured`: some path setting exists, so the
 // folder an import comes from cannot be told from the layout. `renames`: setuptools `package-dir` entries with a name.
 function pySettings(dir, ctx) {
@@ -157,17 +176,9 @@ function pySettings(dir, ctx) {
   if (known) return known;
   const out = { configured: false, renames: [] };
   for (const a of ancestors(dir)) {
-    if (ctx.syspath.has(join(a, 'conftest.py'))) out.configured = true;
-    for (const file of ['pyproject.toml', 'setup.cfg', 'setup.py', 'pytest.ini', 'tox.ini']) {
-      const text = ctx.readText?.(join(a, file));
-      if (!text) continue;
-      if (/pythonpath|package[-_]dir/i.test(text)) out.configured = true;
-      for (const block of text.matchAll(/package[-_]dir["']?\s*[=:]\s*(\{[^}]*\}|(?:\r?\n[ \t]+[^\n]+)+)/g)) {
-        for (const m of block[1].matchAll(/["']?([A-Za-z_][\w.]*)["']?[ \t]*[=:][ \t]*["']?([\w./-]+)/g)) {
-          out.renames.push({ name: m[1].split('.'), dir: posix.normalize(join(a, m[2])).replace(/^\.$|\/$/g, '') });
-        }
-      }
-    }
+    const own = configAt(a, ctx);
+    if (own.configured) out.configured = true;
+    out.renames.push(...own.renames);
   }
   ctx.settings.set(dir, out);
   return out;
@@ -194,6 +205,14 @@ function ancestors(dir) {
   return out;
 }
 const join = (...p) => posix.join(...p.filter((x) => x !== '')) ;
+
+// A Python import resolves by the importer's folder, not by the importer: one answer serves every file there.
+function resolvePyOnce(edge, ctx) {
+  const key = `${posix.dirname(edge.from)}\0${edge.raw}\0${edge.syspath === true ? 1 : 0}`;
+  let r = ctx.py.get(key);
+  if (!r) ctx.py.set(key, r = resolvePy(edge, ctx));
+  return r;
+}
 
 function resolvePy(edge, ctx) {
   const raw = edge.raw;
@@ -340,7 +359,7 @@ function resolveRs(edge, ctx) {
  */
 export function resolvePolyglotImports(imports, fileSet, { rootDir = null, readText = null } = {}) {
   if (!imports.some(isPolyglotEdge)) return imports;
-  const reader = readText ?? (rootDir ? (rel) => { try { return fs.readFileSync(path.join(rootDir, rel), 'utf8'); } catch { return null; } } : null);
+  const reader = readText ?? (rootDir ? (rel) => { try { const file = path.join(rootDir, rel); return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null; } catch { return null; } } : null);
   const ctx = makeCtx(fileSet, rootDir, reader);
   ctx.syspath = new Set(imports.filter((edge) => edge?.syspath === true).map((edge) => edge.from));
   const out = [];
@@ -351,7 +370,7 @@ export function resolvePolyglotImports(imports, fileSet, { rootDir = null, readT
     if (seen.has(key)) continue;
     seen.add(key);
     const base = { from: edge.from, kind: edge.kind, raw: edge.raw, ...(edge.optional ? { optional: true } : {}), ...(edge.pathAttr ? { pathAttr: edge.pathAttr } : {}), ...(edge.syspath ? { syspath: true } : {}) };
-    const r = isPy(edge.from) ? resolvePy(edge, ctx) : resolveRs(edge, ctx);
+    const r = isPy(edge.from) ? resolvePyOnce(edge, ctx) : resolveRs(edge, ctx);
     if (r.hits) {
       for (const hit of new Set(r.hits)) if (hit !== edge.from) out.push({ ...base, to: relSpec(edge.from, hit) });
     } else if (r.uncertain && !edge.optional) {

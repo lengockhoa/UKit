@@ -57,3 +57,17 @@ describe('Python imports from a root other than the importer\'s own folders', ()
     expect(resolve('import logging\nimport requests\nimport os.path\n', files)).toEqual({ links: [], uncertain: [] });
   });
 });
+
+describe('one answer per folder', () => {
+  it('serves two importers of a folder without carrying one file\'s sys.path edit to the other', () => {
+    const files = ['app/__init__.py', 'app/m.py', 'other/app/__init__.py', 'other/app/m.py'];
+    const sources = { 't/a.py': 'from app.m import V\n', 't/b.py': 'import sys\nsys.path.insert(0, "other")\nfrom app.m import V\n', 't/c.py': 'from app.m import V\n' };
+    const edges = Object.entries(sources).flatMap(([f, text]) => extractPolyglotImports(f, text));
+    const out = resolvePolyglotImports(edges, new Set([...files, ...Object.keys(sources)]), { readText: () => null });
+    const linked = (from) => [...new Set(out.filter((e) => e.from === from && e.to.startsWith('.')).map((e) => path.posix.join('t', e.to)))].sort();
+
+    expect(linked('t/a.py')).toEqual(linked('t/c.py'));
+    expect(linked('t/b.py')).toContain('other/app/m.py');
+    expect(linked('t/a.py')).not.toContain('other/app/m.py');
+  });
+});
