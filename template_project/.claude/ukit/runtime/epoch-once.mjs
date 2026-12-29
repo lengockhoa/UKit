@@ -1,16 +1,13 @@
-// Text that is given in full once per context epoch of a session; later turns only point at it.
-// A context epoch is what the model still sees: it ends at compaction, /clear and a new session
-// (reinject-context.mjs calls resetEpoch on PreCompact and on every SessionStart except resume) and at an omp
-// branch/tree move (the omp bridge). Claude Code has no hook for /rewind, so every short form must carry its own way
-// back: the full text is also kept on disk (givenFile) and the short form names that file.
-// Fail-open towards MORE text: no session id, unreadable or missing state or text file, or changed text => full text.
+// Text given in full once per context epoch of a session; later turns point at it. An epoch ends at compaction,
+// /clear, a new session (reinject-context.mjs: PreCompact, SessionStart except resume) and an omp branch/tree move.
+// Claude Code has no /rewind hook, so the full text is kept on disk (givenFile) and every short form names it.
+// Fail-open towards MORE text: no session id, missing state or text file, or changed text => full text.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
 const PRUNE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
-// A long id (omp falls back to the transcript path) keeps its start and gets a hash of the whole id instead of a
-// plain cut, so two sessions whose ids share the first 80 characters never share a record.
+// A long id (omp transcript path) is hashed, not cut: ids sharing 80 characters never share a record.
 const keyOf = (sessionId) => {
   const raw = typeof sessionId === 'string' ? sessionId.trim() : '';
   if (!raw) return null;
