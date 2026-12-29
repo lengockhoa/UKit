@@ -46,6 +46,7 @@ export const PLAYBOOK_ID_ALIASES = Object.freeze({
   'issue-implementation': 'feature-implementation',
 });
 
+const ASKS_THEN_ORDERS_FIX = /\?\s{0,16}(?:(?:and|then|so|please|pls|just|r\u1ed3i|roi)\s+){0,3}(?:(?:fix|repair)\s+(?:it|this|that)(?:\s+(?:please|now))?|(?:s\u1eeda|sua|fix)(?:\s+(?:n\u00f3|no|gi\u00fap|giup))?\s+(?:\u0111i|di|lu\u00f4n|luon|nh\u00e9|nhe))\s{0,16}[.!]?\s*$/i;
 // --- Shared signal vocabulary ------------------------------------------------
 // Compiled once; every row's discriminator reads the same normalized signals so
 // confusable pairs split on the discriminator column, never trigger text.
@@ -99,7 +100,15 @@ const STRUCTURE_THEN_FIX_RE = /^(?:(?:please|ok|now)\s+)?(?:rename|extract|refac
 const fixesDefect = (text) => FIX_DEFECT_RE.test(text) && !STRUCTURE_THEN_FIX_RE.test(text);
 // "vì sao dừng? chạy tiếp đi": the order after the question is the ask.
 // A bare "resume?" or "continue explaining" is still a question: the words must ask for the work that is left.
-const WORK_AFTER_QUESTION_RE = /\?\s*(?:(?:ok|giờ|gio|now|please)\s+)?(?:(?:chạy|chay|làm|lam)\s+(?:tiếp|tiep|nốt|hết|het)(?![\p{L}\p{N}_])(?!\s+(?:test|xem)(?![\p{L}]))|(?:tiếp\s+tục|tiep\s+tuc)(?=(?:\s+(?:đi|di|nhé|nhe|luôn|luon|làm|lam|chạy|chay))*\s*(?:$|[.!,;]))|(?:continue|finish|resume|run|do)\s+(?:(?:all|with)\s+)?(?:the\s+)?(?:rest|remaining|work|tasks?)(?![\p{L}\p{N}_]))/u;
+const WORK_AFTER_QUESTION_RE = /^\?\s*(?:(?:ok|giờ|gio|now|please)\s+)?(?:(?:chạy|chay|làm|lam)\s+(?:tiếp|tiep|nốt|hết|het)(?![\p{L}\p{N}_])(?!\s+(?:test|xem)(?![\p{L}]))|(?:tiếp\s+tục|tiep\s+tuc)(?=(?:\s+(?:đi|di|nhé|nhe|luôn|luon|làm|lam|chạy|chay))*\s*(?:$|[.!,;]))|(?:(?:continue|finish|resume)\s+(?:(?:all|with)\s+)?(?:the\s+)?(?:rest|remaining|work|tasks?)|(?:run|do)\s+(?:the\s+)?rest)(?![\p{L}\p{N}_]))/u;
+// Only an order after the last question mark counts: a follow-up that asks again or wants an explanation is still
+// a question.
+const worksAfterQuestion = (text) => {
+  const tail = text.slice(text.lastIndexOf('?'));
+  return WORK_AFTER_QUESTION_RE.test(tail) && !/\bexplain|giải thích|giai thich/i.test(tail);
+};
+// "vì sao test này lỗi? chạy lại xem": a re-run order, so the "vì sao" wording does not make it an investigation.
+const VI_ASK_THEN_RERUN_RE = /(?<![\p{L}\p{N}_])(?:vì sao|tai sao)(?![\p{L}\p{N}_])[^?]*\?\s*(?:(?:ok|giờ|gio)\s+)?(?:chạy|chay)\s+(?:lại|lai)(?![\p{L}\p{N}_])[^?]*$/u;
 const DATA_MOVE_RE = /\b(schema|tables?|columns?|database|db|migration|data(?:base)? move|move (?:the |this )?(?:data|rows?|records?|sessions?)|migrat(?:e|ing) (?:[\w./-]*\bdata\/[\w./-]+|(?:(?!to\b|from\b|for\b)[\w-]+ ){0,3}(?:data|rows|records)(?= (?:to|from|into)\b)|[\w./-]+\.(?:json|jsonl|ndjson|csv|tsv|sqlite|db) from (?:[\w.-]+ ){1,4}to\b))\b/i;
 const PERFORMANCE_TRIGGER_RE = /\b(slow|perf(?:ormance)?|takes? ~?\d|(?<!\d)\d+ ?(?:ms|s|seconds?|minutes?)\b|latency|optimi[sz]e|speed up|baseline)\b/i;
 // G22: an ORDER to make something faster ("giảm thời gian test … apply", "làm test chạy nhanh hơn", "make the build
@@ -345,7 +354,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     lanes: ['find-cause', 'map-impact'],
     triggers: [/how does|how do|why does|why do|why is|why are|explain|what happens|investigate|understand how|validate the assumption|find out why|figure out (?:why|what)|where (?:does|do)\b|which (?:callers|modules|files)|who (?:calls|uses)|tại sao|tai sao|vì sao|như thế nào|thế nào/i],
     // confusable pair 4: explanation asked, no change requested.
-    discriminator: (s) => !s.instructionAudit && !s.changeRequested && !s.runAll && !WORK_AFTER_QUESTION_RE.test(s.signalText) && !s.forensicsSignal && !(s.measurable && PERFORMANCE_TRIGGER_RE.test(s.signalText)) && !s.perfImproveOrder,
+    discriminator: (s) => !s.instructionAudit && !s.changeRequested && !s.fixOrderedAfter && !s.runAll && !worksAfterQuestion(s.signalText) && !VI_ASK_THEN_RERUN_RE.test(s.signalText) && !s.forensicsSignal && !(s.measurable && PERFORMANCE_TRIGGER_RE.test(s.signalText)) && !s.perfImproveOrder,
   },
   {
     workGroup: 'runtime-forensics',
@@ -617,7 +626,9 @@ async function buildRouteSignals({
     || /\b(?:co|có)\s+(?:nên|nen|cần|can|phải|phai)\s+/.test(signalText)
     || /\b(?:chưa|chua|được không|duoc khong|đúng không|dung khong|không nhỉ|khong nhi|nhỉ|nhi|rồi|roi)\s{0,16}[?.!]?\s{0,16}$/.test(signalText);
   const firstVerbIdx = [changeIdx, createIdx].filter((i) => i !== -1).sort((a, b) => a - b)[0] ?? -1;
-  const explanationAsk = explainIdx !== -1 && (firstVerbIdx === -1 || explainIdx < firstVerbIdx);
+  // "why is it broken? fix it": the question is followed by an order of its own, which is what the turn asks for.
+  const fixOrderedAfter = ASKS_THEN_ORDERS_FIX.test(signalText);
+  const explanationAsk = !fixOrderedAfter && explainIdx !== -1 && (firstVerbIdx === -1 || explainIdx < firstVerbIdx);
   const changeRequested = !consultLead && firstVerbIdx !== -1 && (explainIdx === -1 || firstVerbIdx < explainIdx);
   const checkFirst = checkIdx !== -1 && (defectIdx === -1 || checkIdx < defectIdx);
   const buildLeadsCheck = changeRequested && checkIdx !== -1 && firstVerbIdx !== -1 && firstVerbIdx < checkIdx;
@@ -634,7 +645,7 @@ async function buildRouteSignals({
     || /(?:có|co)\s+(?:phải|phai)\s+/.test(signalText)
     || /(?:chưa|chua|được không|duoc khong|đúng không|dung khong|không nhỉ|khong nhi|thế nào|the nao|như thế nào|nhu the nao|tại sao|tai sao|là gì|la gi|bao giờ|bao gio|khi nào|khi nao|ở đâu|o dau|không biết|khong biet)/.test(signalText)
     || /(?:chưa|chua|đúng không|dung khong|không|khong)\s{0,16}[?.!]?\s{0,16}$/.test(signalText);
-  const questionAsk = questionShaped && !changeRequested;
+  const questionAsk = !fixOrderedAfter && questionShaped && !changeRequested;
   const referenceTarget = REFERENCE_TARGET_RE.test(signalText);
   const cloneIntent = CLONE_INTENT_RE.test(signalText) || hasParityIntent(signalText);
   const sqlIntent = hasSqlIntent(signalText);
@@ -649,6 +660,7 @@ async function buildRouteSignals({
     checkIdx,
     investigationIdx,
     explanationAsk,
+    fixOrderedAfter,
     changeRequested,
     questionAsk,
     checkFirst,
