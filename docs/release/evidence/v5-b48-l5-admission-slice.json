@@ -384,6 +384,33 @@
    "adds": "fs.lstatSync(abs).isSymbolicLink()",
    "what": "a new symlink is never followed into content the diff would not carry",
    "test": "tests/hooks/bugHunt5293L7Round2Sol.test.js"
+  },
+  {
+   "area": "installed admission",
+   "requirement": "V5-01:421",
+   "commit": "998b8fb2e002131b39a32250c70980c618d4fefc",
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "adds": "function nestedHostHint(env) {",
+   "what": "the refusal names the way out when the markers of two hosts are present",
+   "test": "tests/hooks/bh24RuntimeSolReview.test.js"
+  },
+  {
+   "area": "sol and verification packets",
+   "requirement": "V5-01:401",
+   "commit": "4bb083632b89b58177b7548174c0263af4140697",
+   "file": "template_project/.claude/ukit/runtime/sol-advisor.mjs",
+   "adds": "SHARED_BUDGET_WINDOW_MS",
+   "what": "changes are shown without a first commit, an unknown state is not called clean, and the shared budget counts one day",
+   "test": "tests/hooks/bh24RuntimeSolAdvisor.test.js"
+  },
+  {
+   "area": "sol and verification packets",
+   "requirement": "V5-01:401",
+   "commit": "4bb083632b89b58177b7548174c0263af4140697",
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "adds": "export function diffBase(cwd) {",
+   "what": "the advisor compares with the same base as the review",
+   "test": "tests/hooks/bh24RuntimeSolAdvisor.test.js"
   }
  ],
  "reuse": [

@@ -253,6 +253,13 @@
       "adds": "PLAIN_PATCH, sensitivePath }",
       "contract": "the order of one import line only; nothing the review does changes",
       "test": "tests/trace/b48/l5-consolidation.test.js"
+    },
+    {
+      "commit": "934bcfa71b88e325ca6f9f971337349f95a5a1ee",
+      "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+      "adds": "const codexThread = (env)",
+      "contract": "a cancelled review reports cancelled, and a Codex thread is not taken for the Claude session",
+      "test": "tests/hooks/bh24RuntimeSolReview.test.js"
     }
   ],
   "scope": {
