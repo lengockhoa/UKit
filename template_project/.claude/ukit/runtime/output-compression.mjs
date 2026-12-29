@@ -1552,6 +1552,33 @@ function segmentWords(segment) {
   return words;
 }
 
+// Options whose value is the next word: a `-p` or `-c` there is text to search for, not a flag.
+const GIT_LOG_VALUE_OPTIONS = new Set([
+  '-n', '--max-count', '--skip', '--grep', '--author', '--committer', '--since', '--until',
+  '--after', '--before', '--date', '-S', '-G', '-O', '--output',
+]);
+
+// Does this git subcommand print patch text? `-s`/`--no-patch` turns it off until a later `-p`;
+// `-c`, `--cc` and `-L` only print one when no listing format replaces it.
+function gitPrintsPatch(sub, args) {
+  if (sub !== 'log') return false;
+  let asked = false;
+  let implied = false;
+  let quiet = false;
+  let listing = false;
+  for (let i = 0; i < args.length && args[i] !== '--'; i += 1) {
+    const word = args[i];
+    if (GIT_LOG_VALUE_OPTIONS.has(word)) i += 1;
+    else if (word === '-s' || word === '--no-patch') { quiet = true; asked = false; }
+    else if (/^(?:-p$|-u$|-U\d|--unified(?:$|=)|--patch(?:$|-with))/.test(word)) { asked = true; quiet = false; }
+    else if (/^(?:-c$|--cc$|-L)/.test(word)) {
+      implied = true;
+      if (word === '-L') i += 1;
+    } else if (/^--(?:stat|numstat|shortstat|name-only|name-status|summary|dirstat|raw)\b/.test(word)) listing = true;
+  }
+  return asked || (implied && !quiet && !listing);
+}
+
 export function isVerbatimOutputCommand(command) {
   const { segments, ops } = splitShellCommand(command);
   // Group pipe stages into pipelines; drop `cd …` navigation pipelines.
@@ -1583,8 +1610,9 @@ export function isVerbatimOutputCommand(command) {
     const sub = rest[at];
     const listingOnly = first.some((w) => /^--(stat|numstat|shortstat|name-only|name-status)\b/.test(w));
     if (VERBATIM_GIT_SUBCOMMANDS.has(sub) && !listingOnly) return true;
-    // `-L`, `-u`, `-U<n>` and the combined-diff flags print patches just like `-p`.
-    if (sub === 'log' && rest.slice(at + 1).some((w) => /^(?:-p$|-u$|-c$|--cc$|-L|-U\d|--unified|--patch(?:$|-with))/.test(w))) return true;
+    // Quoted values stay one word, so `--grep "fix -p"` is not read as a flag.
+    const words = pipeline[0].match(/(?:[^\s"']+|"(?:\\.|[^"\\])*"|'[^']*')+/g) ?? [];
+    if (gitPrintsPatch(sub, words.slice(words.indexOf(sub) + 1))) return true;
   }
   if (pipeline.length > 1) {
     const last = segmentWords(pipeline[pipeline.length - 1]);
