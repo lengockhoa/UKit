@@ -2001,7 +2001,14 @@ export async function runSessionStop(
     pi.logger?.warn?.(`[UKit] stop-coordinator module unavailable (dedupe + handoff lanes skipped): ${error?.message || error}`);
   }
   const state = suppliedState ?? await readRouteState(projectRoot, payload);
-  if (ownerStopActive(state, payload)) {
+  // A STOP given in another session of this task stands in the mission journal only; the tool gate already honours it,
+  // so demanding work here would force a continuation that may not run a single tool (Claude Code releases it too).
+  let journalStop = false;
+  try {
+    journalStop = Boolean(payload.session_id
+      && (await import('../../../.claude/ukit/runtime/mission/plan.mjs')).missionOwnerStopFor(projectRoot, [String(payload.session_id)]));
+  } catch { /* an unreadable mission store never creates a STOP */ }
+  if (journalStop || ownerStopActive(state, payload)) {
     // The STOP marker is read from the route state (execution-ledger), not from the
     // coordinator — an unloadable coordinator module must not turn an explicit owner
     // STOP into an endless gate. `releaseForOwnerStop` (cursor → PAUSED) is a
