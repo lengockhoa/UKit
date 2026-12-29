@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from '../../mission/_wp3-helpers.js';
-import { cli, close, events, finish, hostHook, launch, load, reader, refused, registered, say, setConfig, status } from './_l3-drive.js';
+import { cli, close, events, finish, hostHook, launch, load, reader, refused, registered, respelled, say, setConfig, status } from './_l3-drive.js';
 
 const cap = load('dispatch'); const run = cap.runs.run2; const two = reader(run); const one = reader(cap.runs.run1);
 const { A, C, D, N, Q } = run.sessions;
@@ -51,7 +51,7 @@ describe('b48 lane 3: a real first dispatch activates one Goal', () => {
     expect(two.at(R1).command).toMatch(/--permission-mode bypassPermissions/); expect(cap.scope.policy).toMatch(/bypassPermissions/);
     const files = [...two.at('after R1').diff.matchAll(/^diff --git a\/(\S+)/gm)].map((m) => m[1]); expect(files).toEqual(['src/a.js', 'src/b.js']);
     expect(of('dispatch', A, R1).every((e) => field(e, 'worktree').endsWith('/project') && field(e, 'host') === 'claude')).toBe(true);
-    expect(two.at(REPLAY).command).toBe(registered('PreToolUse', 'Agent'));
+    expect(respelled(two.at(REPLAY).command)).toBe(registered('PreToolUse', 'Agent'));
   });
   it('V5-02:249 mutation, failure and recovery used disposable projects only', () => {
     expect(new Set(two.kinds('dispatch').map((e) => field(e, 'worktree')).filter(Boolean)).size).toBe(1); expect(field(two.kinds('dispatch')[0], 'worktree')).toMatch(/tmp3\/runR7\/project$/);
