@@ -149,7 +149,7 @@ const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less']);
 const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.svelte', '.py', '.go', '.java', '.cs', '.php', '.rb', '.rs', '.sql', '.json', '.yaml', '.yml', '.md', '.sh']);
 const DISCOVERED_EXTENSIONS = new Set([...TRACKED_EXTENSIONS, ...STYLE_EXTENSIONS]);
 // Bump whenever extraction output changes, so older artifacts are never reused.
-export const INDEX_SCHEMA_VERSION = 18;
+export const INDEX_SCHEMA_VERSION = 19;
 // Files above this size are fingerprinted by size+mtime only (sha256 null) —
 // the same cap the native backend applies, so both backends agree.
 export const MAX_CONTENT_HASH_BYTES = 8 * 1024 * 1024;
@@ -980,6 +980,15 @@ async function resolveChangedHintUpdates(rootDir, changedPaths, previousRecordsB
     // it too — the hint is a safe no-op.
   }
 
+  const unlisted = pathsDiscoveryLeavesOut(rootDir, [...upserts.keys(), ...styleUpserts].filter((p) => !previousRecordsByPath.has(p)));
+  if (!unlisted) return null;
+  for (const relativePath of unlisted) {
+    upserts.delete(relativePath);
+    styleUpserts.delete(relativePath);
+    const at = pendingHash.indexOf(relativePath);
+    if (at >= 0) pendingHash.splice(at, 1);
+  }
+
   // One native batch when available; any miss falls to the JS reference.
   const nativeHashes = await hashInBatch(rootDir, pendingHash, { maxBytes: MAX_CONTENT_HASH_BYTES });
   for (const relativePath of pendingHash) {
@@ -990,6 +999,19 @@ async function resolveChangedHintUpdates(rootDir, changedPaths, previousRecordsB
   }
 
   return { upserts, removals, styleUpserts, styleRemovals };
+}
+
+// A path the index does not hold yet is taken only if discovery would list it too: not git-ignored, and without
+// git not under a dot-directory. Returns the ones to leave out, or null when git has a repository here but no answer.
+function pathsDiscoveryLeavesOut(rootDir, paths) {
+  if (paths.length === 0) return [];
+  const listed = runGit(rootDir, ['--literal-pathspecs', 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...paths], DEFAULT_DISCOVERY_DEADLINE_MS);
+  if (listed === null) {
+    if (runGit(rootDir, ['rev-parse', '--is-inside-work-tree'], DEFAULT_DISCOVERY_DEADLINE_MS) !== null) return null;
+    return paths.filter((p) => p.split('/').slice(0, -1).some(shouldSkipDirectory));
+  }
+  const known = new Set(listed.split('\0').map((p) => p.normalize('NFC')));
+  return paths.filter((p) => !known.has(p.normalize('NFC')));
 }
 
 async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths, signal }) {
@@ -3841,7 +3863,7 @@ export function extractSymbols(filePath, rawContent) {
         continue;
       }
       const methodsStart = methodsMatch.index + methodsMatch[0].length;
-      for (const methodMatch of methodsBody.matchAll(/(?:^|[,{\n]\s*)([A-Za-z_$][A-Za-z0-9_$]*)\s*\((?:[^()]|\([^)]*\))*\)\s*\{/g)) {
+      for (const methodMatch of methodsBody.matchAll(/(?:^|[,{\n]\s*)(?:async\s+)?\*?\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*\((?:[^()]|\([^)]*\))*\)\s*(?::[^;{}\n=]*(?:=>[^;{}\n=]*)?)?\{/g)) {
         if (CLASS_METHOD_SKIP.has(methodMatch[1])) continue;
         addSymbol(methodMatch[1], 'method', methodsStart + methodMatch.index + methodMatch[0].indexOf(methodMatch[1]));
       }
