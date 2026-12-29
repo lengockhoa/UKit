@@ -17,8 +17,7 @@ import { maybeAutoPrune } from './registryPrune.js';
  * Registry shape (SPEC §7):
  *   {schemaVersion:1,
  *    projects:{<projectId>:{roots:[realpath], gitCommonDirs:[abs],
- *              aliases:[name], rootIds?:{<realpath>:<inode>},
- *              rootBirths?:{<realpath>:<birthtime ns>}, createdAt, updatedAt}},
+ *              aliases:[name], rootIds?:{<realpath>:<inode>}, createdAt, updatedAt}},
  *    aliasIndex:{<name>:[<projectId>|'ambiguous']}}
  */
 
@@ -53,63 +52,40 @@ async function writeStamp(projectRoot, projectId) {
   } catch { /* best effort */ }
 }
 
-/**
- * What tells one directory from another. A rename keeps both values. A copy made beside the original
- * gets its own inode, but Linux may give a deleted directory's inode to a later one; the creation
- * time then still differs. null when the directory cannot be read.
- */
-async function rootMarkOf(root) {
+/** Inode of a directory: a rename keeps it, a copy never has it. null when it cannot be read. */
+async function rootIdOf(root) {
   try {
-    const { ino, birthtimeNs, ctimeNs } = await fs.stat(root, { bigint: true });
-    if (ino <= 0n) return null;
-    const birth = birthtimeNs > 0n ? String(birthtimeNs) : null;
-    // Without a creation time Node may report the change time, which a rename moves: never record that.
-    return { ino: String(ino), birth, keptBirth: birthtimeNs === ctimeNs ? null : birth };
+    const { ino } = await fs.stat(root, { bigint: true });
+    return ino > 0n ? String(ino) : null;
   } catch {
     return null;
   }
 }
 
-/** Has this directory the inode recorded for `root`, and the same creation time where one is on record? */
-function isRecordedAs(entry, root, mark) {
-  const born = entry.rootBirths?.[root];
-  return entry.rootIds?.[root] === mark.ino && (!born || !mark.birth || born === mark.birth);
-}
-
 /**
- * Is this root the project `entry` at a new path? Either the directory IS a recorded root (same
- * inode), which stays true after a copy was bound meanwhile, or the folder keeps a name of the
- * project and no recorded root is left on disk. The caller has already matched the repo-local stamp.
+ * Is this root the project `entry` at a new path? Either no recorded root is left on disk, or the
+ * directory IS a recorded root (same inode), which stays true after a copy was bound meanwhile.
+ * The caller has already matched the repo-local stamp.
  */
 async function isMovedRoot(entry, realRoot) {
   const roots = Array.isArray(entry?.roots) ? entry.roots : [];
   if (roots.length === 0) return false;
-  // "Every recorded root is gone" (deleted, or on a drive that is not mounted) proves nothing about a
-  // folder under a new name: a copy of the project looks the same. It needs the directory itself.
-  const named = (entry.aliases ?? []).includes(path.basename(realRoot));
-  if (named && !(await Promise.all(roots.map(realpathOrNull))).some(Boolean)) return true;
-  const own = await rootMarkOf(realRoot);
-  return own !== null && Object.keys(entry.rootIds ?? {}).some((root) => isRecordedAs(entry, root, own));
+  if (!(await Promise.all(roots.map(realpathOrNull))).some(Boolean)) return true;
+  const ids = entry.rootIds && typeof entry.rootIds === 'object' ? Object.values(entry.rootIds) : [];
+  if (ids.length === 0) return false;
+  const own = await rootIdOf(realRoot);
+  return own !== null && ids.includes(own);
 }
 
-function lacksMark(entry, realRoot, mark) {
-  const recorded = entry.rootIds?.[realRoot];
-  return !recorded || (recorded === mark.ino && !!mark.keptBirth && !entry.rootBirths?.[realRoot]);
-}
-
-function setMark(entry, realRoot, mark) {
-  entry.rootIds = { ...entry.rootIds, [realRoot]: mark.ino };
-  if (mark.keptBirth) entry.rootBirths = { ...entry.rootBirths, [realRoot]: mark.keptBirth };
-}
-
-/** Registries written before these marks existed learn them for a root already on record (writers only). */
-async function rememberRootMark(regPath, projectId, realRoot, mark) {
+/** Registries written before rootIds existed learn the inode of a root already on record (writers only). */
+async function rememberRootId(regPath, projectId, realRoot, rootId) {
+  if (!rootId) return;
   try {
     await withFileLock(regPath, async () => {
       const fresh = await readRegistry(regPath);
       const entry = fresh?.projects?.[projectId];
-      if (!entry?.roots?.includes(realRoot) || !lacksMark(entry, realRoot, mark)) return;
-      setMark(entry, realRoot, mark);
+      if (!entry?.roots?.includes(realRoot) || entry.rootIds?.[realRoot] === rootId) return;
+      entry.rootIds = { ...entry.rootIds, [realRoot]: rootId };
       await writeJson(regPath, fresh);
     });
   } catch { /* best effort */ }
@@ -275,9 +251,8 @@ export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true
   if (byRoot) {
     if (mint) {
       await writeStamp(projectRoot, byRoot);
-      const mark = await rootMarkOf(realRoot);
-      if (mark && lacksMark(registry.projects[byRoot], realRoot, mark)) {
-        await rememberRootMark(regPath, byRoot, realRoot, mark);
+      if (!registry.projects[byRoot].rootIds?.[realRoot]) {
+        await rememberRootId(regPath, byRoot, realRoot, await rootIdOf(realRoot));
       }
     }
     return {
@@ -314,13 +289,13 @@ export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true
   if (stamp && Object.hasOwn(registry.projects, stamp) && [...aliasHits].every((id) => id === stamp)
     && await isMovedRoot(registry.projects[stamp], realRoot)) {
     if (mint) {
-      const mark = await rootMarkOf(realRoot);
+      const rootId = await rootIdOf(realRoot);
       await withFileLock(regPath, async () => {
         const fresh = await readRegistry(regPath);
         const entry = fresh?.projects?.[stamp];
         if (!entry || entry.roots.includes(realRoot)) return;
         entry.roots.push(realRoot);
-        if (mark) setMark(entry, realRoot, mark);
+        if (rootId) entry.rootIds = { ...entry.rootIds, [realRoot]: rootId };
         if (commonDir && !entry.gitCommonDirs.includes(commonDir)) entry.gitCommonDirs.push(commonDir);
         // Later lookups read the names from the entry, so it learns the new ones nobody else holds.
         const names = aliases.filter((name) => [...findByAlias(fresh, [name])].every((id) => id === stamp));
@@ -343,7 +318,7 @@ export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true
 
   // Mint under the registry file lock; re-check inside the critical section so
   // a concurrent minter cannot produce two ids for the same root.
-  const mark = await rootMarkOf(realRoot);
+  const rootId = await rootIdOf(realRoot);
   const minted = await withFileLock(regPath, async () => {
     const fresh = await readRegistry(regPath);
     if (fresh === null) return null; // became corrupt between read and lock
@@ -357,10 +332,10 @@ export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true
       roots: [realRoot],
       gitCommonDirs: commonDir ? [commonDir] : [],
       aliases,
+      ...(rootId ? { rootIds: { [realRoot]: rootId } } : {}),
       createdAt: now,
       updatedAt: now,
     };
-    if (mark) setMark(fresh.projects[projectId], realRoot, mark);
     indexAliases(fresh, projectId, aliases);
     await writeJson(regPath, fresh);
     return { projectId, entryCount: Object.keys(fresh.projects).length };
