@@ -31,6 +31,11 @@ describe('create-scope guard: shell parts of interpreter commands, worktree comm
     'node -p "$(touch "src/x.js")"',
     'jq -n "$(echo 1 > "src/x")"',
     'python3 - <<EOF\nprint("$(rm docs/a.md)")\nEOF',
+    'node -p "$(echo ")" > src/x)"',
+    'node -p "$(echo $(rm docs/a.md))"',
+    'node -p "$((1 + $(rm docs/a.md)))"',
+    'node -p "$(echo \')\'; rm docs/a.md)"',
+    'node -p "$(rm docs/a.md"',
   ])('blocks a write the shell runs before the interpreter: %s', (command) => {
     expect(bash(command)).toBe(2);
   });
@@ -42,6 +47,11 @@ describe('create-scope guard: shell parts of interpreter commands, worktree comm
     "node -p '`rm`'",
     'python3 -c "print(3 > 2)"',
     "python3 - <<'EOF'\nprint('$(rm x)')\nEOF",
+    'node -e "const r=\'$(git rev-parse HEAD)\'; console.log(r.length>3)"',
+    'jq "select(.t == \\"$(date +%F)\\" and .n > 3)" x.json',
+    'python3 -c "n=int(\'$(wc -l < a.txt)\'); print(n > 3)"',
+    'node -e "const r=\'$(echo $(git rev-parse HEAD))\'; console.log(r.length>3)"',
+    'python3 - <<EOF\nn = $(wc -l < a.txt)\nprint(n > 3)\nEOF',
   ])('still allows a read-only command: %s', (command) => {
     expect(bash(command)).toBe(0);
   });
@@ -53,6 +63,8 @@ describe('create-scope guard: shell parts of interpreter commands, worktree comm
     fs.writeFileSync(path.join(wt, 'app.js'), 'x'); git(wt, 'add', 'app.js');
     expect(bash('git commit -m x')).toBe(0);
     expect(bash('git commit -m x', wt)).toBe(2);
+    // omp names the folder in the tool input, absolute or relative to the session folder
+    for (const cwd of [wt, '.worktrees/w1']) expect(run('Bash', { command: 'git commit -m x', cwd })).toBe(2);
     git(wt, 'reset', '-q'); git(dir, 'reset', '-q');
     fs.mkdirSync(path.join(wt, 'docs')); fs.writeFileSync(path.join(wt, 'docs/b.md'), 'b'); git(wt, 'add', 'docs/b.md');
     expect(bash('git commit -m x', wt)).toBe(0);

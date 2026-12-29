@@ -496,8 +496,42 @@ function splitShellSegments(command) {
 }
 // The shell runs $(...) and `...` inside double quotes (and unquoted heredocs) before the interpreter
 // starts, so those parts stay visible to the shell write scan; $((...)) only calculates.
-function shellSubstitutions(body) {
-  return (body.replace(/\\[\s\S]/g, '').match(/\$\((?!\()[\s\S]*|`[^`]*`?/g) || []).join(' ');
+// Reads from i up to an unescaped close (a quote; none = end of text) -> { end, kept: the substitutions seen }.
+function readExpanded(s, i, close) {
+  const kept = [];
+  for (; i < s.length && s[i] !== close; i += 1) {
+    let end = 0;
+    if (s[i] === '\\') { i += 1; continue; }
+    if (s[i] === '`') { end = i + 1; while (end < s.length && s[end] !== '`') end += s[end] === '\\' ? 2 : 1; end += 1; }
+    else if (s.startsWith('$(', i) && s[i + 2] !== '(') end = substitutionEnd(s, i + 2);
+    if (end) { kept.push(s.slice(i, end)); i = end - 1; }
+  }
+  return { end: i, kept: kept.join(' ') };
+}
+// Index after the ) that closes a $( opened just before i; an unclosed one runs to the end of the text.
+function substitutionEnd(s, i) {
+  for (let depth = 1; i < s.length; i += 1) {
+    if (s[i] === '\\') i += 1;
+    else if (s[i] === "'") { i = s.indexOf("'", i + 1); if (i < 0) break; }
+    else if (s[i] === '"') i = readExpanded(s, i + 1, '"').end;
+    else if (s[i] === '(') depth += 1;
+    else if (s[i] === ')' && (depth -= 1) === 0) return i + 1;
+  }
+  return s.length;
+}
+// Quoted script text -> '' plus what the shell itself runs in it; an unclosed quote stays as it is.
+function maskQuoted(text, onBody) {
+  let out = '';
+  for (let i = 0; i < text.length; i += 1) {
+    const q = text[i];
+    if (q !== "'" && q !== '"') { out += q; continue; }
+    const body = q === '"' ? readExpanded(text, i + 1, q) : { end: text.indexOf(q, i + 1), kept: '' };
+    if (body.end < 0 || body.end >= text.length) return out + text.slice(i);
+    onBody(text.slice(i, body.end + 1));
+    out += body.kept || "''";
+    i = body.end;
+  }
+  return out;
 }
 // -> { command: string with read-only interpreter script bodies removed, writes: boolean }
 function maskReadOnlyScripts(command) {
@@ -507,12 +541,9 @@ function maskReadOnlyScripts(command) {
     let text = seg.text;
     let heredoc = seg.heredoc;
     if (INTERPRETERS.test(firstWord(text))) {
-      text = text.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, (body) => {
-        if (SCRIPT_WRITE_API.test(body)) writes = true;
-        return (body[0] === '"' && shellSubstitutions(body)) || "''";
-      });
+      text = maskQuoted(text, (body) => { if (SCRIPT_WRITE_API.test(body)) writes = true; });
       if (SCRIPT_WRITE_API.test(heredoc)) writes = true;
-      heredoc = seg.expands ? shellSubstitutions(heredoc) : '';
+      heredoc = seg.expands ? readExpanded(heredoc, 0).kept : '';
     }
     out += text + seg.sep + heredoc;
   }
@@ -808,7 +839,10 @@ function parseGitPublication(seg) {
 }
 
 // A commit or push acts on the checkout the command runs in (a worktree, for example), not always the project root.
-const gitDir = typeof payload?.cwd === 'string' && path.isAbsolute(payload.cwd) ? payload.cwd : projectRoot;
+// omp names that folder in the tool input, relative to the session folder or absolute.
+const sessionDir = typeof payload?.cwd === 'string' && path.isAbsolute(payload.cwd) ? payload.cwd : projectRoot;
+const runIn = typeof payload?.tool_input?.cwd === 'string' ? payload.tool_input.cwd.trim() : '';
+const gitDir = path.resolve(sessionDir, runIn.replace(/^~(?=$|[\\/])/, () => require('os').homedir()));
 function gitRead(...args) {
   try {
     const { execFileSync } = require('child_process');
