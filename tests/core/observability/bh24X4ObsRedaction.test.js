@@ -26,7 +26,8 @@ describe('redaction reaches past quotes and spaces', () => {
 
   it('hides a quoted value that continues after a backslash and a line break', () => {
     const text = `DB_${key.toUpperCase()}="line1\\\n${value}"`;
-    expect(redact(text)).toBe('[REDACTED:secret]');
+    // a value with a line break collapses whole to the multiline marker before any rule runs; the secret stays hidden
+    expect(redact(text)).toBe('[REDACTED:multiline]');
     expect(redactSecrets(text)).not.toContain(value);
   });
 

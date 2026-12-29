@@ -7,7 +7,7 @@
 // imports incl. execution-ledger.mjs:3712/5962/5965, config-path-then-read indirection, multi-line
 // read calls): the true set is the four runtime sites the audit named (sol-advisor.mjs:48,
 // sol-review.mjs:41, safe-patch-core.mjs:56/58 readRuntimeSafePatchConfig — a const-then-read the
-// single-line heuristic missed — observability-emit.mjs:700 loadEmitConfig, reached only through the
+// single-line heuristic missed — observability-emit.mjs:744 loadEmitConfig, reached only through the
 // non-literal dynamic import at execution-ledger.mjs:3712) PLUS the genuinely reachable index-lane
 // sites behind execution-ledger.mjs:5962/5965 (edit-graph, index-core, semantic-lane, unic-decision,
 // uve) and the token-utils configPath descriptor. The tests then drive the real entry points of the
@@ -52,7 +52,7 @@ const ENTRIES = [
   'template_project/.claude/ukit/runtime/mission/journal.mjs',
 ];
 // the TRUE enumerated config.json read-site files over the ledger/journal closure (audit fix round:
-// the old assertion missed safe-patch-core.mjs:56/58, observability-emit.mjs:700 and the whole
+// the old assertion missed safe-patch-core.mjs:56/58, observability-emit.mjs:744 and the whole
 // index lane behind execution-ledger.mjs:5962/5965's non-literal dynamic imports)
 const LEDGER_SITE_FILES = [
   'template_project/.claude/ukit/index/edit-graph.mjs',
@@ -71,7 +71,7 @@ const LEDGER_SITE_FILES = [
 // the audit-named sites the old single-line walker could not see — now enumerated
 const LEDGER_KEY_SITES = [
   { file: 'template_project/.claude/ukit/runtime/safe-patch-core.mjs', lines: [56, 58] }, // const-then-read indirection
-  { file: 'template_project/.claude/ukit/runtime/observability-emit.mjs', lines: [700] }, // non-literal dynamic import only (exec-ledger:3712)
+  { file: 'template_project/.claude/ukit/runtime/observability-emit.mjs', lines: [744] }, // non-literal dynamic import only (exec-ledger:3712)
   { file: 'template_project/.claude/ukit/runtime/sol-advisor.mjs', lines: [48] },
   { file: 'template_project/.claude/ukit/runtime/sol-review.mjs', lines: [41] },
 ];

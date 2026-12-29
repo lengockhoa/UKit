@@ -160,7 +160,7 @@ async function emitOrdinaryResume(payload, source) {
       out.push('=== END ===');
     }
     // Written first, consumed after: a hook killed in between repeats the resume, it never loses it.
-    fs.writeFileSync(1, `${out.join('\n')}\n`);
+    await new Promise((resolve, reject) => { process.stdout.write(`${out.join('\n')}\n`, (err) => (err ? reject(err) : resolve())); });
     resumeWritten = true;
     await runtime.readResumeIntent(projectRoot, payload, { consume: true, compact: source === 'compact' });
     return true;
