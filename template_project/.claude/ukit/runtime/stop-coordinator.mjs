@@ -2604,12 +2604,10 @@ export const INTERRUPT_SCAN_BUDGET_MS = 800;
 export const INTERRUPT_SCAN_MAX_BYTES = 8 * 1024 * 1024;
 const INTERRUPT_MAX_TEXT = 240;
 const WORD_END = '(?![\\p{L}\\p{N}])';
-// "STOP_WORDS is undefined" and "stop-loss logic is wrong" name things; neither opens with an order.
-const ORDER_END = `(?!\\p{L}|\\p{N}|_[\\p{L}\\p{N}]|-loss${WORD_END})`;
-const CANCEL_RE = new RegExp(`^(?:please\\s+)?(?:cancel|abort)${ORDER_END}|^(?:hủy|huỷ|huy)${ORDER_END}`, 'iu');
+const CANCEL_RE = new RegExp(`^(?:please\\s+)?(?:cancel|abort)${WORD_END}|^(?:hủy|huỷ|huy)${WORD_END}`, 'iu');
 const PAUSE_RE = new RegExp(
-  `^(?:please\\s+)?(?:pause|halt|stop|hold\\s+(?:on|off))${ORDER_END}`
-  + `|^(?:tạm\\s+dừng|tạm\\s+ngưng|tạm\\s+ngừng|tam\\s+dung|dừng(?:\\s+lại)?|dung\\s+lai|ngừng)${ORDER_END}`,
+  `^(?:please\\s+)?(?:pause|halt|stop|hold\\s+(?:on|off))${WORD_END}`
+  + `|^(?:tạm\\s+dừng|tạm\\s+ngưng|tạm\\s+ngừng|tam\\s+dung|dừng(?:\\s+lại)?|dung\\s+lai|ngừng)${WORD_END}`,
   'iu',
 );
 const RESUME_RE = new RegExp(

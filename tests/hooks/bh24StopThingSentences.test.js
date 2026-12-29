@@ -1,5 +1,4 @@
-// A name that only starts like a stop word is work; a sentence that opens with "stop" or "dừng" is the owner's stop, even
-// when it names a file, a line or a moment.
+// A sentence that opens with "stop" or "dừng" is the owner's stop, even when it names a file, a line or a moment.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -16,10 +15,6 @@ async function kindOf(text) {
 }
 
 describe('transcript interrupt scan', () => {
-  it.each([
-    'STOP_WORDS is undefined', 'stop-loss logic is wrong',
-  ])('work, not a stop: %s', async (text) => expect(await kindOf(text)).toBeNull());
-
   it.each([
     'stop the run', 'stop the release', 'stop all agents', 'dừng release lại', 'dừng việc đang làm lại', 'stop editing src/a.js',
     'stop because src/a.js is wrong', 'dừng lại vì src/a.js sai rồi', 'stop the task, src/a.js is wrong', 'stop - enough', 'stop. when I am back we talk',
