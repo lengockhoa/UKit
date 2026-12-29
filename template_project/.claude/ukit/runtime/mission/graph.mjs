@@ -614,22 +614,37 @@ function noteLast(g, events) {
   }
 }
 
-// Older runtimes linked requirements without a cap and left a graph.json of up to ~190 MB, which takes several times a restore
-// hook's deadline to parse. Nearly all of it is RELATES_TO links, which a restore and a checkpoint never read: above this size
-// they are cut from the text before parsing. Only for callers that never write the graph back.
-export const OVERSIZED_GRAPH_BYTES = 34 * 1024 * 1024;
-const RELATED_LINK = /\{"from":"[\w-]+","to":"[\w-]+","type":"RELATES_TO"(?:,"promptId":(?:"[\w-]*"|null))?\},?/g;
-function readWithoutLinks(projectRoot, missionId) {
+// Older runtimes linked requirements without a cap and left a graph.json of up to ~190 MB, which takes several times a hook's
+// deadline to parse, so it was never read and never rewritten. Nearly all of it is surplus RELATES_TO links: above this size
+// they are cut from the text before parsing, by the same first-MAX_RELATED-per-requirement rule createGraph applies.
+export const OVERSIZED_GRAPH_BYTES = 4 * 1024 * 1024;
+// Matched by the native regex and copied in runs: a replace callback or a walk in JS over 3 million links costs several times
+// as much. A quote inside a JSON string is escaped, so only edge objects match; a link of another shape stays for createGraph.
+const RELATED_LINK = /\{"from":"([\w-]+)","to":"[\w-]+","type":"RELATES_TO"(?:,"promptId":(?:"[\w-]*"|null))?\},?/g;
+function cutSurplusLinks(text) {
+  const link = new RegExp(RELATED_LINK);
+  const seen = new Map();
+  const out = [];
+  let kept = 0;
+  for (let m = link.exec(text); m; m = link.exec(text)) {
+    const n = seen.get(m[1]) ?? 0;
+    if (n < MAX_RELATED) { seen.set(m[1], n + 1); continue; }
+    if (m.index > kept) out.push(text.slice(kept, m.index));
+    kept = link.lastIndex;
+  }
+  out.push(text.slice(kept));
+  return out.join('').replace(',],"workstreams":', '],"workstreams":');
+}
+function readWithoutSurplusLinks(projectRoot, missionId) {
   try {
     const file = path.join(missionDir(projectRoot, missionId), 'graph.json');
-    if (fs.statSync(file).size <= OVERSIZED_GRAPH_BYTES) return null;
-    return JSON.parse(fs.readFileSync(file, 'utf8').replace(RELATED_LINK, '').replace(',],"workstreams":', '],"workstreams":'));
+    return fs.statSync(file).size > OVERSIZED_GRAPH_BYTES ? JSON.parse(cutSurplusLinks(fs.readFileSync(file, 'utf8'))) : null;
   } catch { return null; } // read as it is
 }
 
-export async function loadGraph({ projectRoot, missionId, readOnly = false } = {}) {
+export async function loadGraph({ projectRoot, missionId } = {}) {
   try {
-    let snap = (readOnly && readWithoutLinks(projectRoot, missionId)) || readSnapshot(projectRoot, missionId);
+    let snap = readWithoutSurplusLinks(projectRoot, missionId) || readSnapshot(projectRoot, missionId);
     // V5-01: a graph.json that exists but cannot be read (torn/corrupt write) is a material failure. Fallback: the whole
     // event log is replayed (the snapshot is only a cache) and the exact condition is kept on g.recovery for callers.
     let recovery = null;

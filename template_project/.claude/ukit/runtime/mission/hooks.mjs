@@ -1230,7 +1230,7 @@ export async function preCompactStep({ projectRoot, payload, config } = {}) {
     if (!mid) return '';
     const git = gitInfo(projectRoot);
     const r = await withMissionLock(projectRoot, mid, async () => {
-      const g = await loadGraph({ projectRoot, missionId: mid, readOnly: true });
+      const g = await loadGraph({ projectRoot, missionId: mid });
       const prev = latestCheckpoint(projectRoot, mid);
       const cp = await writeCheckpoint({ projectRoot, missionId: mid, trigger: 'pre-compact', git, graph: g });
       const findings = detectDrift(g, { checkpoint: prev || cp });
