@@ -1234,7 +1234,13 @@ async function evaluate({ rawInput, projectRoot, env }) {
         const names = listedSecrets(wordsOf(before.text));
         if (names.length) texts.add([...words, ...names.slice(0, 20)].join(' '));
       }
-      const names = /-exec|-ok/.test(item.text) ? listedSecrets(words) : [];
+      // `-name .env -o -name '*.js' -exec …` runs only for what its own side of `-o` found
+      const sides = [[]];
+      for (const w of /-exec|-ok/.test(item.text) ? words : []) {
+        if (/^-or?$/.test(w) && !words.some((x) => /^\\?\($|^["']\(["']$/.test(x))) sides.push(['find']);
+        else sides.at(-1).push(w);
+      }
+      const names = sides.filter((side) => side.some((w) => /^-(exec|ok)(dir)?$/.test(w))).flatMap(listedSecrets);
       if (names.length) {
         let run = null;
         for (const w of words) {
@@ -1262,6 +1268,33 @@ async function evaluate({ rawInput, projectRoot, env }) {
       }
     }
     return files;
+  };
+
+  // `sed -i s/a/b/ FILE` rewrites the file and prints nothing. Only that plain form counts: `-i` after nothing but
+  // switches (macOS sed stops at the first operand, so a later `-i` is a file name), then one script made of
+  // `s`, `d`, `p`, `=` and `D` commands, which cannot copy the file elsewhere (`w`), read another or run a command.
+  // `added`: a text only this guard's extra readings produced; there `-i` before the first operand is enough, so
+  // that `F=.env; sed -i -e "s/a/$B/" "$F"` stays allowed.
+  const SED_ADDRESS = String.raw`(?:\d+|\$|/(?:\\.|[^/\\\n[])*/)`;
+  const SED_COMMAND = String.raw`\s*(?:${SED_ADDRESS}(?:,${SED_ADDRESS})?)?\s*!?(?:[dDp=]|s([/|#,:@~%])(?:\\.|\[(?:(?!\1)[^\]\\\n])+\]|(?!\1)[^\\\n[])*\1(?:\\.|(?!\1)[^\\\n])*\1[gpIiMm\d]*)\s*`;
+  const SED_HARMLESS = new RegExp(`^${SED_COMMAND}$`);
+  const sedOnlyRewrites = (args, added) => {
+    let k = 0;
+    let inPlace = false;
+    for (; k < args.length; k += 1) {
+      const word = stripQuotes(args[k]);
+      if (/^(?:-[nErsuz]*i(?:\.\w+)?|--in-place(?:=\.\w+)?)$/.test(word)) {
+        inPlace = true;
+        if (/^\.\w+$/.test(stripQuotes(args[k + 1] ?? ''))) k += 1; // macOS: the backup suffix is its own word
+      } else if (!/^-[nErsuz]+$/.test(word)) break;
+    }
+    if (!inPlace) return false;
+    if (added) return true;
+    const script = args[k] ?? '';
+    const expands = /\$'|`/.test(script) || /\$[\w({]/.test(script.includes('"') ? script : script.replace(/'[^']*'/g, ''));
+    // GNU sed also reads options after the script; macOS sed takes the word after a bare `-i` as the backup
+    // suffix, so the next one (`sed -i p 'w copy' FILE`) is the script there
+    return !expands && SED_HARMLESS.test(stripQuotes(script)) && !args.slice(k + 1).some((t) => /^-|\s/.test(stripQuotes(t)));
   };
 
   // One text is reached by several routes (a substitution body, then the same
@@ -1494,9 +1527,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
       const effectiveHead = cleanPathToken(tokens[headIdx] ?? '');
       const headBase = effectiveHead.replace(/^.*\//, '');
 
-      // `sed -i` rewrites the file and prints nothing
-      const inPlaceSed = /^g?sed$/.test(headBase) && !/\/dev\//.test(segment)
-        && tokens.slice(headIdx + 1).some((t) => /^(-[nErsuz]*i|--in-place)/.test(unquote(t)));
+      const inPlaceSed = /^g?sed$/.test(headBase) && sedOnlyRewrites(tokens.slice(headIdx + 1), settled.has(command));
       if (DUMP_VERBS.has(headBase) && !inPlaceSed) {
         const isPatternVerb = PATTERN_VERBS.has(headBase);
         const patternIdx = isPatternVerb ? patternOperandIndex(tokens, headIdx) : -1;

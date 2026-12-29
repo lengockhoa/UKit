@@ -29,12 +29,16 @@ const READS = [
   ['a heredoc that is run', ['bash <<EOF\ncat .env\nEOF', "sudo bash <<'EOF'\ncat .env\nEOF", "ssh h <<'EOF'\ncat .env\nEOF", "python3 - <<'EOF'\nprint(open('.env').read())\nEOF", "node <<'EOF'\nconsole.log(require('fs').readFileSync('.env','utf8'))\nEOF"]],
   ['xargs and find -exec', ['echo .env | xargs cat', 'find . -name .env | xargs cat', 'find . -name .env -exec cat {} \\;']],
   ['other readers and spellings', ['< .env cat', 'mapfile -t a < .env; echo "${a[@]}"', 'dd if=.env', 'perl -pe 1 .env', 'gcat .env', "cat $'\\x2eenv'", "# don't\ncat .env"]],
+  ['sed that prints although -i stands after the script', ['sed -n p secrets.json -i', 'sed -n p -- secrets.json -i', 'sed -n p credentials.json -i', 'F=secrets.json; sed -n p "$F" -i']],
+  ['sed -i whose script copies, reads, runs or is unclear', ["sed -i 'w copy.txt' secrets.json", "sed -i 's/a/b/w copy.txt' secrets.json", "sed -i 'p;W copy.txt' secrets.json", "sed -i 'r secrets.json' notes.txt secrets.json", "sed -i '1e date' secrets.json", "sed -i -e 'w copy.txt' secrets.json", 'sed -i p secrets.json -e "w copy.txt"', 'sed -i -f a.sed secrets.json', 'sed -i "$S" secrets.json', "sed -i p 'w copy.txt' secrets.json", "sed -i 's/[/]/g;s/w copy/x/g' secrets.json"]],
 ];
 
 const EVERYDAY = [
   ['a variable that is only tested, sourced or written', ['F=.env; [ -f "$F" ] && echo "có $F"', 'F=.env; source "$F"', 'F=.env; cp .env.example "$F"', 'F=.env; F=README.md; cat $F', 'F="tài liệu/ghi chú.md"; cat "$F"', 'MSG="fix: không cat .env nữa"; git commit -m "$MSG"']],
   ['text that names a read but runs nothing', ['echo "chạy: cat .env để xem"', 'echo "cat .env" | wc -c', 'ls # cat .env', "cat > docs/a.md <<'EOF'\nChạy `cat .env` để xem, don't share\nEOF", "git commit -F - <<'EOF'\nfix: cat .env by hand; it's private\nEOF"]],
   ['a script that reads nothing secret', ["bash <<'EOF'\nset -e\nnpm ci\nnpm test\nEOF", 'echo "ls -la" | bash', 'source <(kubectl completion zsh)', "cat <<'EOF' | node -\nconsole.log('cat .env')\nEOF", "find . -name node_modules -prune -o -name '.env*' -print"]],
+  ['an in-place edit, which prints nothing', ['sed -i s/a/b/ src/app.js', 'sed -i s/a/b/ .env', "sed -i '' 's|^PORT=.*|PORT=3000|' .env", "sed -n -i.bak '/^#/d' .env", 'F=.env; sed -i \'\' -e "s|^PORT=.*|PORT=$P|" "$F"']],
+  ['find -exec on the other side of -o', ["find . -name .env -o -name '*.js' -exec cat {} +"]],
   ['ordinary groups, pipes and line breaks', ['(cd app && npm install)', '{ echo a; echo b; } > out.txt', "find . -name '*.md' | xargs wc -l", 'docker run \\\n  --env-file .env \\\n  app', 'dd if=/dev/zero of=/tmp/a bs=1m count=1']],
 ];
 
