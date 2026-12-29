@@ -929,6 +929,39 @@ function pmScriptKind(script) {
   return isTest ? 'test' : 'check';
 }
 
+// The verify verbs of the other toolchains projectDeclaresTestCommand() knows: without them a Go, Rust, JVM, .NET, Ruby or PHP
+// project is held to a test run that no command of its own could ever prove. [test verbs, check verbs, options that take a value]
+const TOOL_VERBS = {
+  cargo: [['test', 'nextest'], ['check', 'clippy', 'build'], ['--color', '--config', '-Z', '-C', '--manifest-path']],
+  go: [['test'], ['vet', 'build'], ['-C']],
+  deno: [['test'], ['check', 'lint'], ['--config', '-c']],
+  dotnet: [['test'], ['build'], []],
+  swift: [['test'], ['build'], ['--package-path']],
+  mix: [['test'], ['compile'], []],
+  rails: [['test'], [], []],
+  make: [['test', 'check'], ['lint'], ['-C', '-f', '-I', '-o', '-W']],
+  mvn: [['test', 'verify', 'install', 'package'], ['compile'], ['-f', '--file', '-pl', '--projects', '-P', '-s', '--settings']],
+  gradle: [['test', 'check', 'build'], ['assemble', 'classes'], ['-p', '--project-dir', '-b', '-c']],
+};
+TOOL_VERBS.mvnw = TOOL_VERBS.mvn;
+TOOL_VERBS.gradlew = TOOL_VERBS.gradle;
+// Asking a runner about itself (version, help, what it WOULD run) ends in 0 without checking anything.
+const NO_RUN_FLAGS = /^(?:--help|--version|--collect-only|--co|--listTests|--list-tests|--showConfig|--print-config|--init|--dry-run|--no-run)$/;
+function toolVerbKind(head, rest) {
+  const [tests, checks, valued] = TOOL_VERBS[head];
+  const words = dropOptions(rest[0]?.startsWith('+') ? rest.slice(1) : rest, new Set(valued));
+  if (head === 'make' && rest.some((a) => /^(?:-n|-q|--just-print|--question)$/.test(a))) return null;
+  // mvn and gradle take several goals in one call: `mvn clean test`.
+  const verbs = (/^(?:mvnw?|gradlew?|make)$/.test(head) ? words : words.slice(0, 1)).map((w) => w.replace(/^(?::[\w-]+)*:/, ''));
+  if (verbs.some((v) => tests.includes(v))) return words.some((w) => /^-D(?:skipTests|maven\.test\.skip)/.test(w)) ? 'check' : 'test';
+  return verbs.some((v) => checks.includes(v)) ? 'check' : null;
+}
+function asksOnly(runner, args) {
+  if (args.some((a) => NO_RUN_FLAGS.test(a))) return true;
+  if (/^(?:tsc|jest|vitest|eslint)$/.test(runner) && args.includes('-v')) return true;
+  return runner === 'vitest' && args[0] === 'list';
+}
+
 // Returns 'test' | 'check' | null for one simple command (already quote-masked).
 function simpleCommandVerifierKind(tokens) {
   let t = tokens.slice();
@@ -949,20 +982,29 @@ function simpleCommandVerifierKind(tokens) {
     if (head === 'sudo') { t = dropOptions(t.slice(1), new Set(['-u', '--user', '-g', '--group'])); continue; }
     break;
   }
-  const head = t[0].replace(/^.*\//, '');
-  const direct = runnerWordKind(head);
-  if (direct) return direct;
+  const head = t[0].replace(/^.*\//, '').replace(/\.(?:cmd|exe|bat)$/i, '');
   const rest = t.slice(1);
+  const direct = runnerWordKind(head);
+  if (direct) return asksOnly(head, rest) ? null : direct;
+  if (rest.some((a) => NO_RUN_FLAGS.test(a))) return null;
+  if (Object.hasOwn(TOOL_VERBS, head)) return toolVerbKind(head, rest);
+  if (/^(?:rspec|phpunit|pest|ctest)$/.test(head)) return 'test';
+  if (head === 'bundle' && rest[0] === 'exec') return simpleCommandVerifierKind(rest.slice(1));
+  if (head === 'php' && rest[0] === 'artisan') return rest[1] === 'test' ? 'test' : null;
   if (PM_WORDS.has(head)) {
     let r = dropOptions(rest, PM_VALUE_FLAGS);
     if (r[0] === 'workspace' && r.length > 2) r = dropOptions(r.slice(2), PM_VALUE_FLAGS);
     if (r[0] === 'run' || r[0] === 'run-script' || r[0] === 'exec' || r[0] === 'dlx' || r[0] === 'x') r = dropOptions(r.slice(1), PM_SUBCOMMAND_VALUE_FLAGS);
     if (!r[0]) return null;
-    return runnerWordKind(r[0]) || pmScriptKind(r[0]);
+    if (head === 'npm' && (r[0] === 't' || r[0] === 'tst')) return 'test';
+    const word = runnerWordKind(r[0]);
+    if (word) return asksOnly(r[0].replace(/^.*\//, ''), r.slice(1)) ? null : word;
+    return pmScriptKind(r[0]);
   }
   if (head === 'npx' || head === 'bunx' || head === 'pnpx') {
     const r = dropOptions(rest, NPX_VALUE_FLAGS);
-    return r[0] ? runnerWordKind(r[0]) : null;
+    const word = r[0] ? runnerWordKind(r[0]) : null;
+    return word && !asksOnly(r[0].replace(/^.*\//, ''), r.slice(1)) ? word : null;
   }
   if (/^python[\d.]*$/.test(head)) {
     // Only a `-m MOD` among the interpreter's own leading options runs a module: after a script
@@ -975,7 +1017,7 @@ function simpleCommandVerifierKind(tokens) {
       if (arg === '-c' || arg === '-' || arg === '--' || !/^-/.test(arg)) break;
     }
     if (!mod) return null;
-    if (mod === 'pytest' || mod === 'py.test') return 'test';
+    if (mod === 'pytest' || mod === 'py.test' || mod === 'unittest') return 'test';
     return PY_RUNNER_MODULES.has(mod) ? 'check' : null;
   }
   if (['uv', 'poetry', 'pipenv', 'pdm', 'hatch', 'rye', 'pipx'].includes(head)) {
