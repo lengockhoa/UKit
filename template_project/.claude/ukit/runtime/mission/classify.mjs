@@ -710,8 +710,8 @@ export function joinsSeveralOrders(texts) {
   const orders = (texts ?? []).map((t) => foldText(String(t ?? '')).trim().replace(/^[-*]\s+|[.!\s]+$/g, ''))
     .filter((t) => t && !NOT_AN_ORDER.some((re) => re.test(t)))
     // "... and verify / and run the tests" asks for the check of the same order, not for a second one.
-    .map((t) => t.replace(/(?:,|\s)\s*(?:and|then|and then)\s+(?:verify|check|confirm|test|run (?:the )?tests?)(?: (?:it|that|this|the fix))?$/, ''))
-    .filter((t) => t && !/^(?:verify|check|confirm|test|run (?:the )?tests?)(?: (?:it|that|this|the fix))?$/.test(t));
+    .map((t) => t.replace(/(?:,|\s)\s*(?:and|then|and then|va|roi|xong)\s+(?:verify|check|confirm|test|run (?:the )?tests?|kiem tra(?: lai)?|chay (?:lai )?(?:test|kiem thu)s?)(?: (?:it|that|this|the fix|lai|nhe))?$/, ''))
+    .filter((t) => t && !COMPANION.test(t));
   return orders.length > 1
     || orders.some((t) => severalChanges(t) || /^\(?\d+[).]\s|;\s|\b(?:also|as well as|additionally|dong thoi|ngoai ra|them nua)\b/.test(t));
 }
