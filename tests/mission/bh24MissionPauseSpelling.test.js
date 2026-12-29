@@ -25,6 +25,10 @@ describe('a pause line written as markdown is honoured', () => {
     expect(runCursorPaused(`Phase: implement\n${line}\nNext: TASK-001\n`)).toBe(true);
   });
 
+  it.each(['- Paused: yes from 10:00 to 11:00, lifted', '- Paused: yes means the run waits', '  - Paused: 1 time so far, resumed'])('a note after Paused: no is not a pause: %s', (note) => {
+    expect(runCursorPaused(`Phase: implement\nPaused: no\n${note}\n`)).toBe(false);
+  });
+
   it('does not read a no, or a sentence that only mentions the line, as paused', () => {
     for (const line of ['- Paused: no', '**Paused:** no', 'Set `Paused: yes` to stop the run.']) {
       expect(runCursorPaused(`Phase: implement\n${line}\n`)).toBe(false);
