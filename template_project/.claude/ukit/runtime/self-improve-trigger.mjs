@@ -273,9 +273,7 @@ export async function runEpisodeStartWorker(projectRoot) {
 }
 
 // No fs here: this runs at IMPORT time, which for the SessionStart/route-task paths is inside an
-// armed hook deadline (no sync fs there, ever). Node already resolved the main entry's symlinks
-// when it built import.meta.url, and every launcher (the detached worker, a direct
-// `node self-improve-trigger.mjs`) passes that same resolved path, so a URL compare is exact.
+// armed hook deadline (no sync fs there, ever).
 function isMainModule() {
   try {
     return Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
@@ -285,10 +283,10 @@ function isMainModule() {
 }
 
 // A symlinked entry path (`.codex/ukit/...` -> real dir) keeps its link spelling in argv[1] while
-// import.meta.url is the real path, so the URL compare misses. Only the worker launch (which
-// carries --episode-start, never the hook's plain import) pays an ASYNC realpath to compare again.
-async function isEpisodeStartEntry() {
-  if (process.argv[2] !== '--episode-start' || !process.argv[1]) return false;
+// import.meta.url is the real path, so the URL compare misses. Only an entry carrying this file's
+// name (never a hook's plain import) pays an ASYNC realpath to compare again.
+async function isLinkedEntry() {
+  if (path.basename(process.argv[1] ?? '') !== 'self-improve-trigger.mjs') return false;
   try {
     return import.meta.url === pathToFileURL(await fs.promises.realpath(process.argv[1])).href;
   } catch {
@@ -300,9 +298,10 @@ function runEpisodeStartEntry() {
   runEpisodeStartWorker(path.resolve(process.argv[3] || process.cwd())).catch(() => {}).finally(() => process.exit(0));
 }
 
-if (isMainModule()) {
+function runEntry() {
   if (process.argv[2] === '--episode-start') runEpisodeStartEntry();
   else triggerSelfImprove({ projectRoot: process.argv[2] || process.env.CLAUDE_PROJECT_DIR || process.cwd() });
-} else if (process.argv[2] === '--episode-start') {
-  isEpisodeStartEntry().then((yes) => { if (yes) runEpisodeStartEntry(); }).catch(() => {});
 }
+
+if (isMainModule()) runEntry();
+else isLinkedEntry().then((yes) => { if (yes) runEntry(); }).catch(() => {});
