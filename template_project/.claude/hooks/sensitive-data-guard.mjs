@@ -801,6 +801,26 @@ async function evaluate({ rawInput, projectRoot, env }) {
     /\bPath\(\s*(['"])([^'"\n]{1,300})\1\s*\)\s*\.(?:read_text|read_bytes|open\((?!\s*['"][wax]))/g,
     /\brequire\(\s*(['"])([^'"\n]{1,300}\.json)\1/g,
   ];
+  // `os.system('cat .env')`, `execSync("cat .env")`, `subprocess.run(['cat', '.env'])`: the command such code runs.
+  // `/x/.exec('text')` only searches the text.
+  const CODE_RUNS = /(?:\bos(?:['"]\))?\.(?:system|popen)|\bsubprocess(?:['"]\))?\.(?:run|call|check_call|check_output|Popen|getoutput|getstatusoutput)|\b(?:execSync|execFile(?:Sync)?|spawn(?:Sync)?)|(?:^|[^\w.$]|child_process['"]\)\.)exec|(?:^|[^\w.$])system)\(/g;
+  const codeRuns = (code, counts = () => true) => {
+    const commands = [];
+    for (const m of code.matchAll(CODE_RUNS)) {
+      if (commands.length >= 20) break;
+      if (!counts(m.index + m[0].length - 1)) continue;
+      let rest = code.slice(m.index + m[0].length, m.index + m[0].length + 4000);
+      const words = [];
+      while (words.length < 30 && !/\s/.test(words[0] ?? '')) {
+        const next = /^\s*,?\s*\[?\s*(?:'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)"|`((?:\\.|[^`\\])*)`)/.exec(rest);
+        if (!next) break;
+        words.push((next[1] ?? next[2] ?? next[3]).replace(/\\(['"`])/g, '$1'));
+        rest = rest.slice(next[0].length);
+      }
+      if (words.length) commands.push(words.length === 1 ? words[0] : words.map((w) => (/^[\w./:=@%+,~-]+$/.test(w) ? w : `'${w.replaceAll("'", "'\\''")}'`)).join(' '));
+    }
+    return commands;
+  };
   // The words of a `git <sub>` call whose file content it prints. A summary
   // (--stat and friends) hides it only when no patch is asked for as well.
   const gitPrintedWords = (sub, rest) => {
@@ -1255,10 +1275,12 @@ async function evaluate({ rawInput, projectRoot, env }) {
     return { texts, codes };
   };
   // Code text only: `s.replace("open('.env')", x)` names the call inside a string.
-  const codeReads = (code, runner) => {
+  const codeSpans = (code, runner) => {
     const strings = runner === 'python' ? /'''[\s\S]*?(?:'''|$)|"""[\s\S]*?(?:"""|$)|'(?:\\[\s\S]|[^'\\\n])*'?|"(?:\\[\s\S]|[^"\\\n])*"?|#[^\n]*/g
       : /'(?:\\[\s\S]|[^'\\\n])*'?|"(?:\\[\s\S]|[^"\\\n])*"?|`(?:\\[\s\S]|[^`\\])*`?|\/\/[^\n]*/g;
-    const spans = [...code.matchAll(strings)].map((m) => [m.index, m.index + m[0].length]);
+    return [...code.matchAll(strings)].map((m) => [m.index, m.index + m[0].length]);
+  };
+  const codeReads = (code, spans) => {
     const files = [];
     for (const read of CODE_READS) {
       let s = 0;
@@ -1657,6 +1679,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
             if (kind && !pathAllowed(m[2])) found.push({ label: `${headBase} code reads ${kind}`, value: m[2], isPath: true });
           }
         }
+        for (const run of depth < MAX_SUBST_DEPTH ? codeRuns(code) : []) found.push(...scanBashShapes(run, depth + 1).filter((f) => f.isPath));
       }
       // `git show REV:path` / `git cat-file -p REV:path` print the committed file.
       if (headBase === 'git') {
@@ -1778,7 +1801,14 @@ async function evaluate({ rawInput, projectRoot, env }) {
         for (const finding of scanBashShapes(text, depth + 1)) if (finding.isPath || !known.has(finding.label)) found.push(finding);
       }
       for (const { runner, text } of codes) {
-        for (const file of codeReads(text, runner)) {
+        const spans = codeSpans(text, runner);
+        let at = 0;
+        const counts = (index) => {
+          while (at < spans.length && spans[at][1] <= index) at += 1;
+          return !(spans[at] && spans[at][0] <= index);
+        };
+        for (const run of codeRuns(text, counts)) found.push(...scanBashShapes(run, depth + 1).filter((f) => f.isPath));
+        for (const file of codeReads(text, spans)) {
           const kind = classifySecretFile(file);
           if (kind && !pathAllowed(file)) found.push({ label: `${runner} code reads ${kind}`, value: file, isPath: true });
         }
