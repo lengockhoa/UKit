@@ -40,8 +40,9 @@ const SELF = fileURLToPath(import.meta.url);
 export const rulesHash = () => sha256(fs.readFileSync(SELF));
 
 // quotepath=false: otherwise a changed "src/chấm công.js" arrives as an octal-escaped name no index knows, and every test runs.
+// diff.relative=false: the caller rebases diff names from the repository root itself; a user setting must not do it twice.
 function git(root, args) {
-  const r = spawnSync('git', ['-c', 'core.quotepath=false', ...args], { cwd: root, encoding: 'utf8', timeout: 20000, maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync('git', ['-c', 'core.quotepath=false', '-c', 'diff.relative=false', ...args], { cwd: root, encoding: 'utf8', timeout: 20000, maxBuffer: 64 * 1024 * 1024 });
   return r.status === 0 ? r.stdout.split('\n').map((s) => s.trim()).filter(Boolean) : null;
 }
 
