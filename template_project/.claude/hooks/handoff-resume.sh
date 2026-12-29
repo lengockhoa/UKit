@@ -86,8 +86,10 @@ const { pathToFileURL } = require('url');
 // clean exit 0 instead of stalling session start mid-run with no visible reason.
 // Every read below is async on purpose: sync I/O would block the loop and this timer
 // could never fire. Keep it that way.
+let resumeWritten = false;
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
 setTimeout(() => {
+  if (resumeWritten) process.exit(0);
   // BUG-C23-04: deadline expiry abandons the configured resume hint — a
   // degrade, and SPEC §8(ii) requires it be announced on stdout before the
   // fail-open exit. fs.writeSync(1) because a same-tick exit can drop a
@@ -135,7 +137,7 @@ async function emitOrdinaryResume(payload, source) {
   if (!runtimeExists) return false;
   try {
     const runtime = await import(pathToFileURL(runtimePath).href);
-    const intent = await runtime.readResumeIntent(projectRoot, payload, { consume: true, compact: source === 'compact' });
+    const intent = await runtime.readResumeIntent(projectRoot, payload, { compact: source === 'compact' });
     if (!intent) return false;
     const out = [
       'UKIT ROUTED TASK RESUME — an unfinished ordinary routed task was preserved before context compaction.',
@@ -157,10 +159,13 @@ async function emitOrdinaryResume(payload, source) {
       out.push('Compaction is not completion — continue the work now; the window is clean. Do not report status and wait, and do not ask the user to /compact or start a new session.');
       out.push('=== END ===');
     }
-    process.stdout.write(`${out.join('\n')}\n`);
+    // Written first, consumed after: a hook killed in between repeats the resume, it never loses it.
+    fs.writeFileSync(1, `${out.join('\n')}\n`);
+    resumeWritten = true;
+    await runtime.readResumeIntent(projectRoot, payload, { consume: true, compact: source === 'compact' });
     return true;
   } catch {
-    return false;
+    return resumeWritten;
   }
 }
 
