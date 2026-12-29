@@ -28,7 +28,9 @@ export function resolveHeavyCap(config = null) {
 // a time ("any file outside src", "until the test fails"), or followed by a write order, is not a read-only brief.
 const BAN_VERB = '(?:edit|modify|writ(?:e|ing)|creat(?:e|ing)|chang(?:e|ing)|delet(?:e|ing)|remov(?:e|ing)|touch|updat(?:e|ing)|renam(?:e|ing)|modifying|prun(?:e|ing)|tick(?:ing)?|(?:re)?classify(?:ing)?|mark(?:ing)?|mov(?:e|ing)|add(?:ing)?|fix(?:ing)?|commit(?:ting)?|stag(?:e|ing)|stash(?:ing)?)';
 const TOTAL_BAN = new RegExp(`(?:\\b(?:do\\s+not|don['’]t|never|must\\s+not|without)\\s+(?:${BAN_VERB}(?:ing)?(?:\\s*,\\s*(?:or\\s+|and\\s+)?|\\s+or\\s+|\\s+and\\s+|\\s+))+(?:any\\s+(?:files?|code)|anything|files?)|\\b${BAN_VERB}\\s+(?:nothing|no\\s+(?:files?|code)))(?:\\s+in\\s+(?:the|this)\\s+(?:project|repo(?:sitory)?|codebase|worktree))?(?:\\s+or\\s+(?:the\\s+)?git\\s+state)?(?=\\s*(?:[.,;:!)(\\n—–]|-\\s|$))(?!\\s*[,(—–-]?\\s*(?:except|other\\s+than|apart|but|unless|until|before|outside|then)\\b)[^.\\n;]*(?:\\.(?=\\w)[^.\\n;]*)*`, 'gi');
-const WRITE_ORDER = /(?:^|[\n.;:,!]\s*|\b(?:then|and|please|must|should|you\s+to|is\s+to)\s+)[-*\d.)\s]*(?:edit|modify|write|implement|fix|repair|update|refactor|create|change|patch|rewrite|rename|delete|remove|apply|add|append|insert|extend|replace|move|generate|convert|migrate|save)\s+(?!nothing\b|no\b)\S/i;
+// The verb is looked for first and what stands before it second: matched left to right, a long run of dots or blank lines was
+// re-read from every one of its own characters.
+const WRITE_ORDER = /(?=(?:edit|modify|write|implement|fix|repair|update|refactor|create|change|patch|rewrite|rename|delete|remove|apply|add|append|insert|extend|replace|move|generate|convert|migrate|save)\s+(?!nothing\b|no\b)\S)(?<=(?:^|[\n.;:,!]|\b(?:then|and|please|must|should|you\s+to|is\s+to)\s)[-*\d.)\s]*)/i;
 // "do not create files" alone still allows editing the ones that exist, so it bans nothing here.
 const BANS_EDIT = /\b(?:edit|modify|writ|chang|touch|updat)/i;
 // A brief with a line that opens with "Read-only." says the same (a title and a [ukit-task ...] line may stand above it).
@@ -60,7 +62,7 @@ const pointedAt = (before) => REFERENCE_BEFORE.test(before.slice(-60)) || ELSEWH
 // "Scope: edit src/a.js only" or "Edit only src/a.js" bounds the write scope: any other file counts only when the brief also orders a write to it.
 const FILE_NAME = '["\'`]?(?:\\.{0,2}\\/)?(?:[\\w@.-]+\\/)+[\\w@.-]+\\.[A-Za-z0-9]{1,6}["\'`]?';
 const FILE_LIST = `${FILE_NAME}(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+)${FILE_NAME})*`;
-const ONLY_SCOPE = new RegExp(`(?:^|[\\n.;:,]\\s*|\\b(?:then|and|please|must|should)\\s+)[-*\\d.)\\s]*(?:edit|modify|create|change|write|update|fix)\\s+(?:only\\s+${FILE_LIST}|${FILE_LIST}\\s+only\\b)(?!\\s+(?:if|when|where|once|after|before|until|as|to|for|in)\\b)`, 'i');
+const ONLY_SCOPE = new RegExp(`(?=(?:edit|modify|create|change|write|update|fix)\\s)(?<=(?:^|[\\n.;:,]|\\b(?:then|and|please|must|should)\\s)[-*\\d.)\\s]*)(?:edit|modify|create|change|write|update|fix)\\s+(?:only\\s+${FILE_LIST}|${FILE_LIST}\\s+only\\b)(?!\\s+(?:if|when|where|once|after|before|until|as|to|for|in)\\b)`, 'i');
 const normPath = (p) => String(p).trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+/g, '/').slice(0, 200);
 export function declaredFiles(input = {}, text = '') {
   const explicit = [input.files, input.target_files, input.ukit_files].find((x) => Array.isArray(x) && x.length);
