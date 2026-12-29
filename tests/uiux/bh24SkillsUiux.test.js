@@ -139,4 +139,27 @@ describe('uiux helpers', () => {
     fs.writeFileSync(path.join(root, 'apps/web/package.json'), '{"dependencies":{"vue":"3.4.0"}}');
     expect(discoverDesignContext(root)).toMatchObject({ framework: 'vue', versions: { vue: 3 } });
   });
+
+  const manifest = (dependencies, extra = {}) => JSON.stringify({ dependencies, ...extra });
+
+  it.each([
+    ['the root framework wins over a member', { 'package.json': manifest({ react: '18.0.0' }, { workspaces: ['apps/*'] }), 'apps/docs/package.json': manifest({ astro: '4.0.0' }) }, 'react'],
+    ['members of different frameworks', { 'package.json': manifest({}, { workspaces: ['apps/*'] }), 'apps/web/package.json': manifest({ vue: '3.0.0' }), 'apps/mobile/package.json': manifest({ 'react-native': '0.74.0' }) }, 'unknown'],
+    ['a package outside the workspaces', { 'package.json': manifest({}, { workspaces: { packages: ['packages/*'] } }), 'packages/core/package.json': '{}', 'test/fixtures/nuxt/package.json': manifest({ nuxt: '3.0.0' }) }, 'unknown'],
+    ['an excluded member', { 'package.json': '{}', 'pnpm-workspace.yaml': "packages:\n  - 'apps/**'\n  - '!apps/old'\n", 'apps/web/package.json': manifest({ react: '19.0.0' }), 'apps/old/package.json': manifest({ vue: '2.0.0' }) }, 'react'],
+    ['an app and a UI package of the same family', { 'package.json': '{}', 'lerna.json': '{}', 'packages/web/package.json': manifest({ next: '15.0.0', react: '19.0.0' }), 'packages/ui/package.json': manifest({ react: '19.0.0' }) }, 'next'],
+    ['a member that is not valid', { 'package.json': manifest({}, { workspaces: ['a', 'b'] }), 'a/package.json': '{bad', 'b/package.json': 'null' }, 'unknown'],
+  ])('picks the workspace framework: %s', (_name, files, framework) => {
+    expect(discoverDesignContext(project(files)).framework).toBe(framework);
+  });
+
+  it('does not mix the versions or CSS libraries of two apps', () => {
+    const root = project({
+      'package.json': manifest({}, { workspaces: ['apps/*'] }),
+      'apps/legacy/package.json': manifest({ react: '17.0.0', bootstrap: '4.0.0' }),
+      'apps/web/package.json': manifest({ react: '19.0.0', tailwindcss: '4.0.0' }),
+    });
+    expect(discoverDesignContext(root)).toMatchObject({ framework: 'react', styling: 'plain-css', competingCss: false, componentLibraries: [], versions: { react: null, tailwind: null, bootstrap: null } });
+  });
+
 });
