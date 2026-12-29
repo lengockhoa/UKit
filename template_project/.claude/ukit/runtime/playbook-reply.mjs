@@ -82,7 +82,7 @@ const missingOf = (fields, low) => fields.filter((f) => !f.anchors.some((a) => h
 
 // The anchors are English words, so a reply written in Vietnamese, Chinese, ... cannot be judged by them.
 // Quoted messages and code are someone else's words: only the reply's own prose says what language it is in.
-const ownProse = (text) => text.replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`|"[^"\n]{0,500}"|“[^”\n]{0,500}”|«[^»\n]{0,500}»|^[ \t]*>.*$/gm, ' ');
+const ownProse = (text) => text.replace(/```[\s\S]*?(?:```|(?![\s\S]))|`[^`\n]*`|"[^"\n]{0,500}"|“[^”\n]{0,500}”|«[^»\n]{0,500}»|^[ \t]*>.*$/gm, ' ');
 const nonEnglish = (raw) => {
   const text = ownProse(raw);
   const letters = text.normalize('NFC').match(/\p{L}/gu) || [];
