@@ -60,6 +60,48 @@ function shippedConfig() {
   return YAML.parse(fs.readFileSync(SHIPPED_URL, 'utf8').replace(/\{\{[^}]*\}\}/g, 'x'));
 }
 
+// A list of rules, told apart by their `match`: the merge may have rewritten a rule of the owner, so its value alone
+// does not say whether the owner still has it. A rule that did not change since the install goes back to the original.
+function ownerList(before, inst, now, isUkits) {
+  const nameOf = (item) => (isObject(item) && item.match !== undefined ? `match ${stable(item.match)}` : stable(item));
+  const places = (list, name) => list.flatMap((item, at) => (nameOf(item) === name ? [at] : []));
+  // The original rules behind each installed one; the merge keeps their order and makes one rule of what UKit ships too.
+  const origins = inst.map((item, at) => {
+    const [mine, theirs] = [places(inst, nameOf(item)), places(before, nameOf(item))];
+    if (mine.length === theirs.length) return [theirs[mine.indexOf(at)]];
+    return mine[0] === at ? theirs : [];
+  });
+  const free = new Set(inst.keys());
+  const claim = (fits) => {
+    const at = [...free].find((index) => fits(inst[index]));
+    free.delete(at);
+    return at;
+  };
+  const exact = now.map((item) => claim((other) => same(other, item)));
+  const from = now.map((item, i) => exact[i] ?? claim((other) => nameOf(other) === nameOf(item)));
+  // `at` is the place in the original list, none for a rule that came later.
+  const left = now.flatMap((item, i) => {
+    const old = origins[from[i]] ?? [];
+    if (exact[i] === undefined) return [{ item, at: old[0] }];
+    if (old.length > 0) return old.map((at) => ({ item: before[at], at }));
+    return isUkits(item) ? [] : [{ item }];
+  });
+  // A rule the install itself left out is still the owner's.
+  const reached = new Set(origins.flat());
+  const all = [...left, ...before.flatMap((item, at) => (reached.has(at) ? [] : [{ item, at }]))];
+  const known = from.filter((at) => at !== undefined);
+  const moved = known.some((at, i) => i > 0 && at < known[i - 1]);
+  // The original order, unless the owner put the rules in another one; what is missing in it follows its neighbour.
+  const inPlace = (entry) => (moved ? left.includes(entry) : entry.at !== undefined);
+  const list = moved ? [...left] : all.filter(inPlace).sort((a, b) => a.at - b.at);
+  for (const entry of all) {
+    if (inPlace(entry)) continue;
+    const previous = moved ? list.findLast((other) => other.at < entry.at) : left[left.indexOf(entry) - 1];
+    list.splice(list.indexOf(previous) + 1, 0, entry);
+  }
+  return list.map((entry) => entry.item);
+}
+
 // What the owner's data must be: the original with the owner's later changes, and nothing UKit added.
 function ownerData(inst, now, orig, shipped) {
   const out = new Map(Object.entries(orig));
@@ -77,10 +119,7 @@ function ownerData(inst, now, orig, shipped) {
       const before = owned && Array.isArray(orig[key]) ? orig[key] : [];
       const theirs = Array.isArray(shipped[key]) ? shipped[key] : [];
       const isUkits = (item) => theirs.some((s) => same(s, item) || (isObject(s) && isObject(item) && s.match === item.match));
-      const list = [
-        ...before.filter((item) => !(has(inst[key], item) && !has(now[key], item))),
-        ...now[key].filter((item) => !has(before, item) && !(has(inst[key], item) && isUkits(item))),
-      ];
+      const list = ownerList(before, inst[key], now[key], isUkits);
       if (!(same(list, before) && (owned || list.length === 0))) out.set(key, list);
     } else if (!same(inst[key], now[key]) || (!ukits && !owned)) out.set(key, now[key]);
   }
