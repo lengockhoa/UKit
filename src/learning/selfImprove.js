@@ -112,7 +112,8 @@ export async function applyTuning(projectRoot, suggestions, { now = Date.now() }
     const key = suggestion?.target;
     if (!TUNABLE_KEYS[key]) continue;
     const last = Number(doc.lastAppliedAt[key]);
-    if (Number.isFinite(last) && now - last < TUNING_COOLDOWN_MS) continue;
+    // a stamp from the future (clock skew, hand-edit) is stale: it would otherwise hold the key forever
+    if (Number.isFinite(last) && last <= now && now - last < TUNING_COOLDOWN_MS) continue;
     const value = clampTunable(key, suggestion.suggested);
     if (value === null || doc.overrides[key] === value) continue;
     const from = doc.overrides[key] ?? suggestion.current ?? null;

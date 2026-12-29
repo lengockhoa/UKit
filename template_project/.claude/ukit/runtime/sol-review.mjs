@@ -762,7 +762,7 @@ function gitOk(cwd, args) {
 }
 function git(cwd, args) { return gitOk(cwd, args).out; }
 // HEAD when it resolves; the repo's own empty tree for an unborn branch; null when HEAD is broken.
-function diffBase(cwd) {
+export function diffBase(cwd) {
   const ok = (args) => { try { execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000 }); return true; } catch { return false; } };
   const out = (args) => { try { return String(execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000 })).trim(); } catch { return ''; } };
   if (ok(['rev-parse', '--verify', '-q', 'HEAD^{commit}'])) return 'HEAD';
@@ -1293,6 +1293,8 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
     const tmo = setTimeout(() => { if (!exited) { timedOut = true; kill(); } }, cfg.timeoutMs);
     await done;
     clearInterval(poll); clearTimeout(tmo);
+    // `cancel` signals the reviewer itself, so its exit can arrive before the poll sees the cancelled task.
+    if (readSolState(projectRoot, sessionId)?.tasks?.[taskId]?.cancelled) cancelled = true;
 
     if (cancelled) { setJob({ status: 'cancelled', reason: 'cancelled' }); return { status: 'cancelled' }; }
     if (timedOut) return failRound({ status: 'failed', reason: 'timeout' });
@@ -1407,13 +1409,15 @@ function parseArgs(argv) {
 // harness is named its id is used; when it is not and the exported ids disagree, no id is trusted.
 // Limit: an id inherited from a parent engine's env (omp started inside a Claude Code shell, no UKIT_HARNESS and no
 // own id exported) cannot be told apart from the env alone — name the harness (UKIT_HARNESS) in nested launches.
+// A Codex thread is visible: unnamed, it is never attributed to the inherited Claude/omp id (mission hostSessionOf).
+const codexThread = (env) => Boolean(env.CODEX_THREAD_ID || env.CODEX_SANDBOX);
 export function hostIdentity(env) {
   const claude = env.CLAUDE_CODE_SESSION_ID || env.CLAUDE_SESSION_ID || null;
   const byHarness = { claude, omp: env.OMP_SESSION_ID || env.PI_SESSION_ID || null, codex: env.CODEX_SESSION_ID || null };
   let h = String(env.UKIT_HARNESS || '').toLowerCase();
   if (h === 'claude-code') h = 'claude';
   if (h in byHarness) return byHarness[h] ? { id: byHarness[h], engine: h } : null;
-  const found = Object.entries(byHarness).filter(([, v]) => v);
+  const found = Object.entries(byHarness).filter(([k, v]) => v && (k === 'codex' || !codexThread(env)));
   return found.length === 1 ? { id: found[0][1], engine: found[0][0] } : null;
 }
 function hostSessionId(env) { return hostIdentity(env)?.id || null; }
@@ -1505,7 +1509,7 @@ export function adapterCapabilities(env = process.env) {
   // Two or more host session ids with no UKIT_HARNESS is ambiguous: never fall back to an inherited CLAUDECODE.
   const ids = [env.CLAUDE_CODE_SESSION_ID || env.CLAUDE_SESSION_ID, env.OMP_SESSION_ID || env.PI_SESSION_ID, env.CODEX_SESSION_ID].filter(Boolean).length;
   const ambiguous = !engine && !env.UKIT_HARNESS && ids > 1;
-  if (!engine && !ambiguous) { const h = String(env.UKIT_HARNESS || '').toLowerCase(); engine = h === 'claude-code' ? 'claude' : ['omp', 'codex'].includes(h) ? h : env.CLAUDECODE === '1' ? 'claude' : null; }
+  if (!engine && !ambiguous) { const h = String(env.UKIT_HARNESS || '').toLowerCase(); engine = h === 'claude-code' ? 'claude' : ['omp', 'codex'].includes(h) ? h : codexThread(env) ? 'codex' : env.CLAUDECODE === '1' ? 'claude' : null; }
   const claude = engine === 'claude';
   // An unidentified host is never assumed to be Claude Code: plan/final review is reported as undetermined, not supported.
   const no = engine ? 'needs the Claude Code hook gate (UserPromptExpansion/router task binding) which this host does not provide'
@@ -1541,6 +1545,12 @@ export function reviewerStatus(s) {
   } catch { return { state: 'idle', nextAction: 'Reviewer status unavailable: continue with your own verification.' }; }
 }
 
+// A Claude Code started inside a Codex shell carries both hosts' markers, so no id is trusted: say what to do.
+function nestedHostHint(env) {
+  const claude = env.CLAUDE_CODE_SESSION_ID || env.CLAUDE_SESSION_ID;
+  return !env.UKIT_HARNESS && claude && (codexThread(env) || env.CODEX_SESSION_ID) ? ' Codex and Claude Code markers are both present: set UKIT_HARNESS=claude-code for a Claude started inside a Codex shell.' : '';
+}
+
 async function main(argv) {
   const o = parseArgs(argv);
   const cmd = o._[0];
@@ -1548,11 +1558,12 @@ async function main(argv) {
   const out = (obj, code) => { process.stdout.write(`${JSON.stringify(obj)}\n`); process.exitCode = code; };
   if (cmd === 'advise') return advise(o, root, out);
   const mm = sessionMismatch(o);
-  if (mm) return out(mm, 2);
+  const hint = ['plan', 'final'].includes(cmd) ? nestedHostHint(process.env) : '';
+  if (mm) return out({ ...mm, reason: `${mm.reason}${hint && `.${hint}`}` }, 2);
   const sid = o.session || hostSessionId(process.env);
   // plan/final/cancel act on a session's review state: only the host's own verified id may select it.
-  if (['plan', 'final', 'cancel'].includes(cmd) && sid && !hostSessionId(process.env)) return out({ status: 'usage', reason: 'session-unverified: the host exposes no session id (CLAUDE_CODE_SESSION_ID); /ukit:sol-review plan/final run only inside its Claude Code session' }, 2);
-  if (!['plan', 'final', 'status', 'cancel', 'preflight'].includes(cmd) || !sid) return out({ status: 'usage', usage: `sol-review.mjs <plan|final|status|cancel|preflight> --session <id> [--root d] [--plan-file f] [--fingerprint fp] [--counter-file f] [--evidence-file f] [--question q]  |  ${ADVISE_USAGE}` }, 2);
+  if (['plan', 'final', 'cancel'].includes(cmd) && sid && !hostSessionId(process.env)) return out({ status: 'usage', reason: 'session-unverified: the host exposes no session id (CLAUDE_CODE_SESSION_ID); /ukit:sol-review plan/final run only inside its Claude Code session' + (hint && `.${hint}`) }, 2);
+  if (!['plan', 'final', 'status', 'cancel', 'preflight'].includes(cmd) || !sid) return out({ status: 'usage', usage: `sol-review.mjs <plan|final|status|cancel|preflight> --session <id> [--root d] [--plan-file f] [--fingerprint fp] [--counter-file f] [--evidence-file f] [--question q]  |  ${ADVISE_USAGE}`, ...(hint && { reason: hint.trim() }) }, 2);
   if (cmd === 'status') {
     const s = readSolState(root, sid);
     // The advisor ledger lives in its own engine-scoped file: fold it in so status shows advisor findings and their time.
