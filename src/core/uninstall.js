@@ -649,10 +649,13 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
     const currentText = isFile ? await fs.readFile(settingsTarget, 'utf8').catch(() => null) : null;
     const template = await fs.readFile(path.join(PACKAGE_ROOT, 'template_project', '.claude', 'settings.json'), 'utf8').catch(() => null);
     if (currentText !== null) {
+      const unfinished = await readJournal(installMetaPath);
       const text = ownerSettingsRemainder(currentText, template, {
         gatewayDefaults: GATEWAY_RESILIENCE_ENV_DEFAULTS,
         shippedDefaults: installData.settingsShippedDefaults ?? null,
-        format: installData.settingsFormat ?? settingsFormatOf(installData.settingsOriginal),
+        // A later install that died left the newer record in its journal: it no longer names what the owner removed.
+        format: (describeInterruption(unfinished) && unfinished.settingsFormat)
+          || (installData.settingsFormat ?? settingsFormatOf(installData.settingsOriginal)),
       });
       if (linked && text === null) {
         // Nothing of the owner's is left in the target; the link and the file stay, emptied of UKit's part.
