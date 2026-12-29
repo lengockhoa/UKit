@@ -708,6 +708,19 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
       remedy: `${INSTALL_REPAIR} to resume it, unless one is running right now`,
     });
   }
+  // A hook or module that is gone is skipped at run time, so the guard it carried is off while its setting reads on.
+  const scripts = trackedPaths.filter((p) => /^\.claude\/(hooks|ukit\/(runtime|index))\//.test(p));
+  const present = await Promise.all(scripts.map((p) => pathExists(path.join(projectRoot, p))));
+  const gone = scripts.filter((_, i) => !present[i]);
+  if (gone.length) {
+    projectChecks.push({
+      label: `Installed hook and runtime files are present (missing ${gone.length}: ${gone.slice(0, 3).join(', ')}${gone.length > 3 ? ', ...' : ''})`,
+      passed: false,
+      failed: true,
+      remediationClass: 'install-repairable',
+      remedy: `${INSTALL_REPAIR} to put them back`,
+    });
+  }
   const nativeDir = path.join(projectRoot, '.claude', 'ukit', 'native');
   const nativeManifest = await fs.readFile(path.join(nativeDir, 'manifest.json'), 'utf8').then(JSON.parse).catch(() => null);
   const nativeSha = nativeManifest?.sha256 ? await sha256File(path.join(nativeDir, binaryNameFor(process.platform))).catch(() => null) : null;
