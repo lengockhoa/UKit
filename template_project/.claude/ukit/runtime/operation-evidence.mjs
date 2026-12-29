@@ -121,7 +121,9 @@ export function operationEvidenceStatus(goal, ledger = {}) {
   // Named verbs/services are ALL required: a receipt for another target never stands in for one.
   const requiredTargets = Array.isArray(goal.requiredTargets) && goal.requiredTargets.length > 0 ? goal.requiredTargets : [goal.target];
   const latestFor = (target) => attempts.filter((r) => r.operation.target === target).sort((a, b) => b.sequence - a.sequence)[0];
-  const proofs = requiredTargets.map(latestFor);
+  // "Cancel every job" names no id: each job it did try to delete stands for itself (the empty list proves the rest).
+  const everyJob = goal.domain === 'scheduled-job' && goal.target === null && attempts.length > 0;
+  const proofs = (everyJob ? [...new Set(attempts.map((r) => r.operation.target))] : requiredTargets).map(latestFor);
   const attempt = proofs[0];
   const observation = entries.map((e) => e.state).filter(matches).sort((a, b) => b.sequence - a.sequence)[0];
   const op = observation?.operation;

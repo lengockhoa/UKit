@@ -4112,7 +4112,12 @@ function liveBaseLedger(event, current, payload, routeState, harness, fallbackLe
     // re-demanded every evidence the request had produced and froze the run. Without a
     // live requestKey the only safe move is to keep appending to the current ledger.
     const nextRequestKey = routeState?.requestKey || null;
-    if (current && !nextRequestKey) return { ...current, harness: current.harness || harness };
+    // A native operation proof stamped for the routed task can never count in another task's
+    // ledger, so it opens that task's ledger (cron tools re-key no request, unlike Bash and Edit).
+    const newTaskProof = event.receipt?.operation && routeState?.taskInstanceId
+      && event.receipt.taskInstanceId === routeState.taskInstanceId
+      && current?.taskInstanceId !== routeState.taskInstanceId;
+    if (current && !nextRequestKey && !newTaskProof) return { ...current, harness: current.harness || harness };
     if (!current || current.requestKey !== nextRequestKey
       || (current.taskInstanceId || null) !== (routeState?.taskInstanceId || null)) {
       return carriedEvidenceLedger(freshLedger(payload, routeState, harness), current);
