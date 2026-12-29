@@ -9,15 +9,25 @@ import { realOf as real } from './lib/kit.mjs';
 
 const SKIP_DIRS = new Set(['target', 'build', 'node_modules']);
 const LANGS = ['java', 'kotlin', 'groovy', 'scala'];
-const TEST = String.raw`(?:Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate|ArchTest|Property|Theory)`;
+const TEST = String.raw`(?:Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate|ArchTest|Property|Theory|Example)`;
 // Other libraries have annotations of these names too (Spring Data, Micronaut): a test only when the file takes it from a test library.
-const FROM = { ArchTest: ['com.tngtech.archunit.junit'], Property: ['net.jqwik.api', 'com.pholser.junit.quickcheck'], Theory: ['org.junit.experimental.theories'] };
+const FROM = { ArchTest: ['com.tngtech.archunit.junit'], Property: ['net.jqwik.api', 'com.pholser.junit.quickcheck'], Theory: ['org.junit.experimental.theories'], Example: ['net.jqwik.api'] };
 function meant(code, name) {
   if (!FROM[name]) return true;
   const at = FROM[name].map((p) => p.replace(/\./g, '\\.')).join('|');
-  if (new RegExp(`(?:@|\\bimport\\s+)(?:${at})\\.${name}\\b`).test(code)) return true;
-  // An import of that very name from elsewhere outranks a wildcard.
-  return !new RegExp(`\\bimport\\s+[\\w.]+\\.${name}\\b`).test(code) && new RegExp(`\\bimport\\s+(?:${at})\\.[*_]`).test(code);
+  if (new RegExp(`(?:@|\\bimport\\s+)(?:${at})\\.(?:${name}\\b|\\{[^}]*\\b${name}\\b)`).test(code)) return true;
+  // Scala names a package by its last part after importing it: @api.Property.
+  if (FROM[name].some((p) => new RegExp(`\\bimport\\s+${p.replace(/\./g, '\\.')}(?![\\w.])`).test(code) && new RegExp(`@${p.split('.').pop()}\\.${name}\\b`).test(code))) return true;
+  // An import of that very name from elsewhere outranks a wildcard, unless that import renames it.
+  return !new RegExp(`\\bimport\\s+[\\w.]+\\.${name}\\b(?!\\s+as\\b|\\s*=>|\\.)`).test(code) && new RegExp(`\\bimport\\s+(?:${at})\\.[*_]`).test(code);
+}
+// Kotlin and Groovy `import a.b.Property as Prop`, Scala `import a.b.{Property => Prop}`: what the new name stands for.
+function renamedImports(code) {
+  const names = new Map(); const test = new RegExp(`^${TEST}$`);
+  const note = (pkg, from, to) => { if (test.test(from) && (FROM[from]?.includes(pkg) || /^org\.junit(?:\.|$)/.test(pkg))) names.set(to, from); };
+  for (const [, pkg, from, to] of code.matchAll(/\bimport\s+([\w.]+)\.(\w+)\s+as\s+(\w+)/g)) note(pkg, from, to);
+  for (const [, pkg, body] of code.matchAll(/\bimport\s+([\w.]+)\.\{([^}]*)\}/g)) for (const [, from, to] of body.matchAll(/(\w+)\s*(?:=>|\bas\b)\s*(\w+)/g)) note(pkg, from, to);
+  return names;
 }
 const list = (dir) => { try { return fs.readdirSync(dir, { withFileTypes: true }); } catch { return []; } };
 function sourcesBelow(dir) {
@@ -28,6 +38,8 @@ function sourcesBelow(dir) {
 export function jvmTypes(source) {
   const code = String(source).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g, (m) => (m[0] === '/' ? ' ' : '""'));
   const pkg = /^\s*package\s+([\w.`]+)/m.exec(code)?.[1].replace(/`/g, '') ?? ''; const out = [];
+  const plain = code.replace(/`/g, ''); const renamed = renamedImports(plain);
+  const annotations = (text, re) => [...text.matchAll(re)].map((x) => renamed.get(x[1]) ?? x[1]);
   const head = /(?:^|[;}\s)])((?:(?:public|protected|private|internal|final|abstract|open|sealed|static|strictfp|data|annotation|case|non-sealed)\s+)*)(class|@?interface|record|enum|object|trait)\s+(\w+)/g;
   for (let m = head.exec(code); m; m = head.exec(code)) {
     // To the body, then over it: a type inside another one belongs to that one. A Kotlin class may have no body at all.
@@ -40,9 +52,11 @@ export function jvmTypes(source) {
     const ext = colon != null ? names(colon) : names(/\bextends\s+([\s\S]*?)(?:\bimplements\b|\bpermits\b|$)/.exec(header)?.[1]);
     const impl = names(/\bimplements\s+([\s\S]*?)(?:\bpermits\b|$)/.exec(header)?.[1]);
     out.push({ name: pkg ? `${pkg}.${m[3]}` : m[3], simple: m[3], abstract: /\b(?:abstract|sealed|annotation)\b/.test(m[1]) || /interface|trait/.test(m[2]), marker: m[2] === '@interface' || /\bannotation\b/.test(m[1]),
-      extends: ext, parents: [...ext, ...impl], marks: [...`${before}`.matchAll(/@(?:[\w.]+\.)?(\w+)/g)].map((x) => x[1]).filter((a) => meant(code, a)), used: new Set([...body.matchAll(/@(?:[\w]+\.)*(\w+)/g)].map((x) => x[1]).filter((a) => meant(code, a))), old: /\bvoid\s+test\w*\s*\(/.test(body) });
+      extends: ext, parents: [...ext, ...impl], marks: annotations(before, /@(?:[\w.]+\.)?(\w+)/g), used: new Set(annotations(body, /@(?:[\w]+\.)*(\w+)/g)), old: /\bvoid\s+test\w*\s*\(/.test(body) });
   }
-  return out;
+  // Names that look like a test annotation and that this file takes from somewhere else. A project's own annotation is judged by jvmTests.
+  const foreign = Object.keys(FROM).filter((name) => !meant(plain, name));
+  return out.map((type) => ({ ...type, foreign }));
 }
 
 const ANNOTATION = new RegExp(`^${TEST}$`);
@@ -52,10 +66,12 @@ export function jvmTests(files) {
   const all = Object.entries(files).flatMap(([file, types]) => types.map((t) => ({ ...t, file }))); const bySimple = new Map();
   for (const t of all) bySimple.set(t.simple, [...(bySimple.get(t.simple) ?? []), t]);
   // An annotation of the project that carries @Test is one itself, also through another one.
-  const own = new Set(); for (let more = true; more;) { more = false; for (const t of all) if (t.marker && !own.has(t.simple) && t.marks.some((a) => ANNOTATION.test(a) || own.has(a))) { own.add(t.simple); more = true; } }
+  const own = new Set(); const declared = new Set(all.filter((t) => t.marker && t.simple !== 'Example').map((t) => t.simple));
+  const isTest = (t, a) => own.has(a) || (ANNOTATION.test(a) && (declared.has(a) || !t.foreign.includes(a)));
+  for (let more = true; more;) { more = false; for (const t of all) if (t.marker && !own.has(t.simple) && t.marks.some((a) => isTest(t, a))) { own.add(t.simple); more = true; } }
   const holds = (t, seen = new Set()) => {
     if (seen.has(t)) return false; seen.add(t);
-    if ([...t.used].some((a) => ANNOTATION.test(a) || own.has(a)) || (t.old && t.extends.includes('TestCase'))) return true;
+    if ([...t.used].some((a) => isTest(t, a)) || (t.old && t.extends.includes('TestCase'))) return true;
     return t.parents.some((p) => (bySimple.has(p) ? bySimple.get(p).some((q) => holds(q, seen)) : t.extends.includes(p) && p !== 'TestCase' && TEST_BASE.test(p)));
   };
   const out = {}; for (const t of all) if (!t.abstract && holds(t)) (out[t.file] ??= []).push(t.name);

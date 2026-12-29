@@ -51,6 +51,19 @@ describe('test discovery leaves no test target out', () => {
     })).toEqual(['ArchTest.java', 'PropTest.java', 'FullTest.java', 'TheoryTest.java']);
   });
 
+  it("counts a project's own annotation whatever its name, and renamed, selected and package imports", () => {
+    expect(listed({
+      'Theory.java': 'import org.junit.jupiter.api.Test; @Test public @interface Theory {}',
+      'OwnTest.java': 'class OwnTest { @Theory void a() {} }',
+      'AliasTest.kt': 'import net.jqwik.api.Property as Prop\nclass AliasTest {\n @Prop fun p() = true\n}',
+      'StarTest.kt': 'import org.springframework.data.neo4j.core.schema.Property as Col\nimport net.jqwik.api.*\nclass StarTest {\n @Property fun p() = true\n}',
+      'QuotedTest.kt': 'import net.jqwik.api.`Property`\nclass QuotedTest {\n @Property fun p() = true\n}',
+      'SelectorTest.scala': 'import net.jqwik.api.{Property, ForAll}\nclass SelectorTest { @Property def p(): Boolean = true }',
+      'PackageTest.scala': 'import net.jqwik.api\nclass PackageTest { @api.Property def p(): Boolean = true }',
+      'ExampleTest.java': 'import net.jqwik.api.*; class ExampleTest { @Example void e() {} }',
+    })).toEqual(['OwnTest.java', 'AliasTest.kt', 'StarTest.kt', 'QuotedTest.kt', 'SelectorTest.scala', 'PackageTest.scala', 'ExampleTest.java']);
+  });
+
   it('leaves mapping annotations that share a test annotation name out', () => {
     expect(listed({
       'Node.java': 'import org.springframework.data.neo4j.core.schema.*; public class Node { @Property("n") String n; }',
