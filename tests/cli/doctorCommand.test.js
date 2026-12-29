@@ -710,7 +710,7 @@ describe('runDoctor', () => {
       {
         name: 'oversized',
         mutate: () => fs.writeFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), 'x'.repeat(6001)),
-        remedy: 'Shorten PROJECT_IMPORTANT.md to 6,000 Unicode code points or fewer.',
+        remedy: 'Shorten PROJECT_IMPORTANT.md to 6,000 characters or fewer (UTF-16 units; an emoji counts 2).',
       },
       {
         name: 'empty',

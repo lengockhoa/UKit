@@ -292,7 +292,7 @@ describe('runStatus', () => {
       await seedProjectImportantWiring();
 
       const combined = await captureStatus();
-      expect(combined).toMatch(/Project rules:\s+ready \/ \d+ of 6,000 code points/);
+      expect(combined).toMatch(/Project rules:\s+ready \/ \d+ of 6,000 characters/);
       expect(combined).toMatch(/Rule wiring:.*Claude runtime ✓/);
       // .codex/ is seeded by the fixture → its fallback is checked.
       expect(combined).toMatch(/Rule wiring:.*Codex fallback ✓/);
@@ -308,12 +308,12 @@ describe('runStatus', () => {
         {
           name: 'ready',
           setup: () => fs.writeFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), 'owner rules\n'),
-          expect: /Project rules:\s+ready \/ \d+ of 6,000 code points/,
+          expect: /Project rules:\s+ready \/ \d+ of 6,000 characters/,
         },
         {
           name: 'oversized',
           setup: () => fs.writeFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), 'x'.repeat(6001)),
-          expect: /Project rules:\s+oversized \/ >6,000 code points \/ injects first 6,000/,
+          expect: /Project rules:\s+oversized \/ >6,000 characters \/ injects first 6,000/,
         },
         {
           name: 'empty',

@@ -672,8 +672,8 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
       'Remove unsupported control characters from PROJECT_IMPORTANT.md.'),
     contentCheck('empty', 'PROJECT_IMPORTANT.md is not empty',
       'Add project-owner instructions to PROJECT_IMPORTANT.md.'),
-    contentCheck('oversized', 'PROJECT_IMPORTANT.md within 6,000 code points',
-      'Shorten PROJECT_IMPORTANT.md to 6,000 Unicode code points or fewer.'),
+    contentCheck('oversized', 'PROJECT_IMPORTANT.md within 6,000 characters',
+      'Shorten PROJECT_IMPORTANT.md to 6,000 characters or fewer (UTF-16 units; an emoji counts 2).'),
     contentCheck('secret-blocked', 'PROJECT_IMPORTANT.md free of unallowlisted secrets',
       'Redact the secret or explicitly allowlist it.'),
     {

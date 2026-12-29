@@ -50,7 +50,7 @@ describe('installed runtime module', () => {
     const body = fs.readFileSync(fixture('valid.md'), 'utf8');
     const r = await renderProjectImportantForProject(tmpRoot);
     expect(Object.keys(r).sort()).toEqual(
-      ['body', 'bom', 'codePointCount', 'oversized', 'remediationClass', 'rendered', 'state'].sort(),
+      ['body', 'bom', 'characterCount', 'codePointCount', 'oversized', 'remediationClass', 'rendered', 'state'].sort(),
     );
     expect(r.state).toBe('ready');
     expect(r.oversized).toBe(false);
