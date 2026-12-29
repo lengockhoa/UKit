@@ -30,4 +30,11 @@ describe('watchdog clock of a task that left in_progress', () => {
     await at(5, 'in_progress');
     expect((await at(20, 'in_progress')).kind).toBe('block');
   });
+
+  it('keeps the clock while the task file is briefly missing', async () => {
+    await at(0, 'in_progress');
+    await fs.rm(path.join(root, 'docs/AI_HANDOFF/tasks/TASK-001.md'));
+    await evaluateStopWatchdog({ projectRoot: root, now: start + 14 * 60_000 });
+    expect((await at(20, 'in_progress')).kind).toBe('block');
+  });
 });
