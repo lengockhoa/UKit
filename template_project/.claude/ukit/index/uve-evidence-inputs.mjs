@@ -213,6 +213,8 @@ export function externalInputs(root, testFile, closure, { hasher, packages = new
       const p = once(hasher, nodeId('installed', keyOf('package', spec), root), () => packageInput(root, spec));
       if (!p.ok) refuse(`${p.reason} (${f})`);
       if (p.name) out.packages[p.name] = p.version;
+      const nearer = nearerPackages(root, hasher, f, spec); if (!nearer) refuse(`a node_modules folder holding "${spec}" cannot be read (${f})`);
+      for (const [dir, id] of nearer ?? []) out.packages[dir] = id; // part of the key: an older pass must not be reused past a new one
     }
   }
   out.env = [...env].sort();

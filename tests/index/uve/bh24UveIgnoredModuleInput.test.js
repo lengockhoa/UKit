@@ -57,6 +57,18 @@ describe('UVE inputs git does not report', () => {
     expect(statuses(p, 'tests/e.test.js', () => p.write('src/node_modules/dep/index.js', 'module.exports = 7;\n'))).toEqual(['unaffected', 'required']);
   });
 
+  it('does not reuse a pass from before a nearer node_modules folder took over a package', () => {
+    const p = makeProject({ '.gitignore': 'node_modules/\n', 'node_modules/dep/index.js': '1', 'src/a.js': "require('dep');\n", 'tests/e.test.js': "import '../src/a.js';\n" });
+    made.push(p.root);
+    execFileSync('git', ['-C', p.root, 'init', '-q']);
+    const test = 'tests/e.test.js';
+    recordEvidence(p.root, null, { runId: 'r1', fileResults: { [test]: { count: 1, failed: 0, passed: 1, skipped: 0, batchComplete: true, batchExit: 0, collectionError: false, durationMs: 1 } } }, [test], { index: buildIndex(p.root) });
+    const status = () => buildPlan({ root: p.root, universe: [test], changed: ['src/a.js'], index: buildIndex(p.root), lastEnv: null, impact: nativeProvesAll([test]) }).files[test].status;
+    expect(status()).toBe('cached');
+    p.write('src/node_modules/dep/index.js', '2');
+    expect(status()).toBe('required');
+  });
+
   it('reads a nearer package folder as often for four tests as for one, and an over-long package name costs no other test its pass', () => {
     const reads = (count) => {
       const tests = Array.from({ length: count }, (_, i) => `tests/t${i}.test.js`);
