@@ -847,6 +847,7 @@ async function runMemoryStoreOps(subcommand, { projectRoot, homeDir, isUser, res
       projectRoot: isUser ? null : projectRoot,
       homeDir,
       dryRun,
+      includeUser: isUser, // a shared folder holds both: the user store only with --user
     });
     for (const entry of result.plan) {
       const detail = entry.reason ?? (entry.records != null ? `records=${entry.records}` : `added=${entry.added ?? 0}`);

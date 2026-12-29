@@ -3,7 +3,8 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { createBackup } from '../../src/core/memory/storeBackup.js';
+import { createBackup, restoreBackup } from '../../src/core/memory/storeBackup.js';
+import { buildUserPaths } from '../../src/core/userPaths.js';
 
 let root;
 
@@ -54,5 +55,29 @@ describe('a backup into a folder with a manifest it cannot read', () => {
 
     await expect(createBackup({ projectRoot: root, outDir })).rejects.toThrow('not a readable backup manifest');
     expect(await fs.readFile(path.join(outDir, 'project-records.json'), 'utf8')).toBe(GOOD);
+  });
+});
+
+describe('a folder shared by the user backup and the project backup', () => {
+  it('keeps both entries, and restores the user store only when asked', async () => {
+    root = await fs.mkdtemp(path.join(os.tmpdir(), 'bh24-bk-'));
+    const homeDir = path.join(root, 'home');
+    const outDir = path.join(root, 'bk');
+    const userStore = buildUserPaths({ homeDir }).memoryV2RecordsPath;
+    for (const file of [userStore, path.join(root, '.ukit/storage/memory/v2/records.json')]) {
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.writeFile(file, GOOD);
+    }
+    await createBackup({ homeDir, outDir, includeUser: true });
+    const { manifest } = await createBackup({ projectRoot: root, outDir });
+    expect(manifest.stores.map((entry) => entry.kind).sort()).toEqual(['project', 'user']);
+
+    const project = await restoreBackup(outDir, { projectRoot: root, homeDir, dryRun: true, includeUser: false });
+    expect(project.plan.find((entry) => entry.kind === 'user').action).toBe('skip');
+    const user = await restoreBackup(outDir, { homeDir, dryRun: true });
+    expect(user.plan.find((entry) => entry.kind === 'user').action).toBe('dry-run');
+
+    await fs.writeFile(userStore, '{"rec');
+    await expect(createBackup({ homeDir, outDir, includeUser: true })).rejects.toThrow('was kept');
   });
 });

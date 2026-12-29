@@ -90,8 +90,7 @@ export async function createBackup({ projectRoot, homeDir, outDir, includeUser }
     throw new Error(`${previousPath} is not a readable backup manifest; nothing was written. Use another --out folder.`);
   }
   for (const store of previous ? stores : []) {
-    const held = previous.stores.find((entry) => entry.kind === store.kind);
-    if (!held?.file) continue;
+    if (!await pathExists(path.join(backupDir, backupFileName(store.kind)))) continue;
     const { state } = await readRecordStore(store.recordsPath);
     if (['missing', 'corrupt', 'unsupported-schema'].includes(state)) {
       throw new Error(`the ${store.kind} store is ${state}; ${backupDir} holds an earlier backup, which was kept. Use another --out folder.`);
@@ -121,6 +120,9 @@ export async function createBackup({ projectRoot, homeDir, outDir, includeUser }
       }
       manifest.stores.push(entry);
     }
+    // One folder may take the user store and the project store in turn: keep the other's entry.
+    manifest.stores.push(...(previous?.stores ?? [])
+      .filter((entry) => !stores.some((store) => store.kind === entry.kind)));
     const manifestPath = path.join(backupDir, 'manifest.json');
     await writeJson(manifestPath, manifest, { fsync: true });
     await fs.chmod(manifestPath, COPY_MODE).catch(() => {});
@@ -143,7 +145,7 @@ export async function createBackup({ projectRoot, homeDir, outDir, includeUser }
  * target is quarantined inside that path (first call returns 'corrupt' after
  * the quarantine copy, the retry merges onto the now-missing doc).
  */
-export async function restoreBackup(backupDir, { projectRoot, homeDir, dryRun } = {}) {
+export async function restoreBackup(backupDir, { projectRoot, homeDir, dryRun, includeUser = true } = {}) {
   const plan = [];
   let restored = 0;
   let skipped = 0;
@@ -153,7 +155,7 @@ export async function restoreBackup(backupDir, { projectRoot, homeDir, dryRun } 
     return { restored, skipped, plan: [{ kind: 'manifest', action: 'skip', reason: 'manifest-missing-or-invalid' }] };
   }
 
-  const stores = resolveStores({ projectRoot, homeDir, includeUser: true });
+  const stores = resolveStores({ projectRoot, homeDir, includeUser });
   const byKind = new Map(stores.map((s) => [s.kind, s]));
 
   for (const entry of manifest.stores) {
