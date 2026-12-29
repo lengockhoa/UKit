@@ -75,6 +75,18 @@ describe('incident assessment of new folders', () => {
     expect(r.evidence.filter((e) => e.kind === 'uncommitted-sensitive-change').map((e) => e.file).sort())
       .toEqual(['.github/workflows/x.yml', 'public/up/s.php']);
   });
+
+  it('keeps the shorter listing and says so when the full one is too large', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bh24-incident-'));
+    dirs.push(root);
+    spawnSync('git', ['init', '-q'], { cwd: root });
+    fs.writeFileSync(path.join(root, 'evil.sh'), 'x\n');
+    fs.mkdirSync(path.join(root, 'data'));
+    for (let i = 0; i < 20; i += 1) fs.writeFileSync(path.join(root, 'data', `file-${i}.txt`), '');
+    const r = await assessIncident(root, { write: false, listingCap: 64 });
+    expect(r.evidence.map((e) => e.file)).toContain('evil.sh');
+    expect(r.limitations.join(' ')).toMatch(/too many new files/);
+  });
 });
 
 describe('mobile discovery', () => {
