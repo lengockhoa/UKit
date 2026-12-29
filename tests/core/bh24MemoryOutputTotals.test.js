@@ -59,15 +59,16 @@ describe('reused summaries', () => {
       lines[150] = `service-150   image:latest   ${state}`;
       const out = await compressHookPayload({ tool_input: { command: 'docker compose ps' }, tool_response: { stdout: lines.join('\n'), stderr: '' } }, { projectRoot: root });
       const log = /\.ukit\/storage\/cache\/tee\/[^\s"\\)]+/.exec(out)[0];
-      return fs.readFile(path.join(root, log), 'utf8');
+      return path.join(root, log);
     };
     try {
-      await run('running');
-      const log = await run('crashed');
-      expect(log.indexOf('service-150   image:latest   crashed')).toBeGreaterThan(-1);
-      // the earlier message cites the same log, so its run stays readable below
-      expect(log.indexOf('service-150   image:latest   running'))
-        .toBeGreaterThan(log.indexOf('service-150   image:latest   crashed'));
+      const logs = { running: await run('running'), crashed: await run('crashed') };
+      // read after both runs: the later one must not have touched the log the earlier message cites
+      for (const [state, other] of [['running', 'crashed'], ['crashed', 'running']]) {
+        const text = await fs.readFile(logs[state], 'utf8');
+        expect(text).toContain(`service-150   image:latest   ${state}`);
+        expect(text).not.toContain(`service-150   image:latest   ${other}`);
+      }
     } finally {
       await fs.rm(root, { recursive: true, force: true });
     }
