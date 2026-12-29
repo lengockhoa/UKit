@@ -74,7 +74,7 @@ describe('Windows invocation path executed through a fake cmd.exe (simulation, n
     writeNpm('echo 10.9.2');
     const meta = path.join(root, 'proj', '.claude', 'ukit', '.ukit');
     fs.mkdirSync(meta, { recursive: true });
-    fs.writeFileSync(path.join(meta, 'install.json'), JSON.stringify({ version: 1, files: {} }));
+    fs.writeFileSync(path.join(meta, 'install.json'), JSON.stringify({ version: 1, files: [] }));
     const r = await preflightUpdate({ projectRoot: path.join(root, 'proj') });
     expect(r.problems.filter((p) => /npm/.test(p))).toEqual([]);
   });

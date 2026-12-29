@@ -318,7 +318,8 @@ it(title('231', SENTENCES['231'], 'driven: real installed-entry trace for retrie
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   assert.equal(pkg.bin.ukit, 'bin/ukit');
   const cliSrc = fs.readFileSync(path.join(ROOT, 'src', 'cli', 'index.js'), 'utf8');
-  assert.match(cliSrc, /import \{ runMemory \} from '\.\/commands\/memory\.js'/);
+  assert.match(cliSrc, /^  memory: \(\) => import\('\.\/commands\/memory\.js'\),$/m);
+  assert.match(cliSrc, /\(await load\.memory\(\)\)\.runMemory\(\{/);
   assert.match(cliSrc, /command === 'memory'/);
   const memSrc = fs.readFileSync(MEMORY_CMD_JS, 'utf8');
   assert.match(memSrc, /import \{ expand, getContextInjection, search \} from '\.\.\/\.\.\/core\/memory\/retrieval\.js'/);

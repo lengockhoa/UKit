@@ -208,7 +208,8 @@ it(title('079', SENTENCES['079'], 'driven: real installed-entry-point trace — 
   assert.ok(fs.existsSync(BIN), 'the package entry point exists');
   assert.match(fs.readFileSync(BIN, 'utf8'), /from '\.\.\/src\/cli\/index\.js'/);
   const cliSrc = fs.readFileSync(path.join(ROOT, 'src', 'cli', 'index.js'), 'utf8');
-  assert.match(cliSrc, /import \{ runAdvisor \} from '\.\/commands\/advisor\.js'/);
+  assert.match(cliSrc, /^  advisor: \(\) => import\('\.\/commands\/advisor\.js'\),$/m);
+  assert.match(cliSrc, /\(await load\.advisor\(\)\)\.runAdvisor\(\{/);
   assert.match(cliSrc, /command === 'advisor'/);
   assert.match(fs.readFileSync(ADVISOR_CMD_JS, 'utf8'), /from '\.\.\/\.\.\/core\/codexAdvisor\.js'/);
   // real installed drive 1: the package entry point reaches the owning advisor command
