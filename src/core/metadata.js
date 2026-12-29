@@ -25,7 +25,9 @@ export class InstallMetadataError extends Error {
  */
 export async function readInstallMetadata(installMetaPath) {
   try {
-    return await readJsonIfExists(installMetaPath);
+    const data = await readJsonIfExists(installMetaPath);
+    if (data !== null && (typeof data !== 'object' || Array.isArray(data))) throw new SyntaxError('not a JSON object');
+    return data;
   } catch (error) {
     if (error instanceof SyntaxError) {
       throw new InstallMetadataError(

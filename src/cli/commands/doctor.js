@@ -579,6 +579,11 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
     docsWorklogExists: await pathExists(path.join(projectRoot, 'docs', 'WORKLOG.md')),
     docsWorklogUnderBudget: worklogLineCount <= WORKLOG_MAX_LINES,
     allProvidersConfigured: providers.allSupported,
+    // What the hosts read: an install that put them there and a project that lost them is broken.
+    ...(trackedPaths.includes('CLAUDE.md') ? { claudeRulesExist: await pathExists(path.join(projectRoot, 'CLAUDE.md')) } : {}),
+    ...(trackedPaths.some((entry) => entry.startsWith('.claude/agents/'))
+      ? { claudeAgentsDirExists: await fs.stat(path.join(projectRoot, '.claude', 'agents')).then((s) => s.isDirectory(), () => false) }
+      : {}),
     ...(codexAdapterTracked
       ? {
           codexReadmeExists: await pathExists(path.join(projectRoot, '.codex', 'README.md')),
@@ -758,6 +763,8 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
   console.log(`[UKit]   ${ok(checks.docsAiHandoffExists)}  docs/AI_HANDOFF/`);
   console.log(`[UKit]   ${ok(checks.docsWorklogExists)}  docs/WORKLOG.md`);
   console.log(`[UKit]   ${ok(checks.docsWorklogUnderBudget)}  docs/WORKLOG.md under budget (${worklogLineCount}/${WORKLOG_MAX_LINES} lines)`);
+  if ('claudeRulesExist' in checks) console.log(`[UKit]   ${ok(checks.claudeRulesExist)}  CLAUDE.md`);
+  if ('claudeAgentsDirExists' in checks) console.log(`[UKit]   ${ok(checks.claudeAgentsDirExists)}  .claude/agents/`);
   if (codexAdapterTracked) {
     console.log(`[UKit]   ${ok(checks.codexReadmeExists)}  .codex/README.md`);
     console.log(`[UKit]   ${ok(checks.codexSettingsExists)}  .codex/settings.json`);
