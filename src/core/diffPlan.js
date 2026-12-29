@@ -375,13 +375,6 @@ export function ownerSettingsRemainder(currentContent, templateContent, { gatewa
   const current = parseSettingsJson(currentContent);
   const template = parseSettingsJson(templateContent);
   if (!current || !template) return currentContent;
-  const left = ownerEntries(current, template, { gatewayDefaults, shippedDefaults });
-  // An owner file that was `{}` to begin with stays.
-  if (Object.keys(left).length === 0) return format?.keyOrder?.length === 0 ? writeInFormat(left, format) : null;
-  return format ? writeInFormat(left, format) : keepNewlines(currentContent, `${JSON.stringify(left, null, 2)}\n`);
-}
-
-function ownerEntries(current, template, { gatewayDefaults, shippedDefaults }) {
   const same = (a, b) => JSON.stringify(canonicalize(a)) === JSON.stringify(canonicalize(b));
   const left = {};
   for (const [key, value] of Object.entries(current)) {
@@ -414,7 +407,14 @@ function ownerEntries(current, template, { gatewayDefaults, shippedDefaults }) {
       left[key] = value;
     }
   }
-  return left;
+  // The owner's recorded layout; an owner file that was `{}` to begin with stays.
+  if (format && (Object.keys(left).length > 0 || format.keyOrder?.length === 0)) return writeInFormat(left, format);
+  const text = remainderText(left);
+  return text === null ? null : keepNewlines(currentContent, text);
+}
+
+function remainderText(left) {
+  return Object.keys(left).length > 0 ? `${JSON.stringify(left, null, 2)}\n` : null;
 }
 
 function withoutGatewayEnv(settings) {

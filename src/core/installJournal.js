@@ -190,6 +190,22 @@ export async function rewindJournalPrunes(installMetaPath, keepPaths = []) {
   }
 }
 
+/**
+ * The refresh this `ukit update` started failed and the project was put back exactly: nothing is half-installed, so
+ * its journal must not read as an interrupted run. Only a journal written for this process's own child. Never throws.
+ */
+export async function settleRolledBackJournal(installMetaPath, { controllerPid = process.pid } = {}) {
+  try {
+    const file = journalPathFor(installMetaPath);
+    const data = await readJsonIfExists(file);
+    if (data?.status !== 'in-progress' || data.operation?.kind !== 'update' || data.operation.controllerPid !== controllerPid) return false;
+    await writeJson(file, { ...data, status: 'complete' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export class InstallJournal {
   constructor(installMetaPath, previous = null) {
     this.interrupted = previous && previous.status !== 'complete' ? [...(previous.resumes ?? []), ...(previous.operation ? [previous.operation] : [])] : [];
