@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:7172797b580ef2b61336f045738d31e45a0e35a9d56de6158e99755f26aab72b';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:c75cd41d3441723a48a53752e476c7de9245e07f1d4a93e89450846c930d8299';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -349,6 +349,24 @@ const BAN_GOES_ON = /(\bkhong (?:duoc |nen )?(?:git )?(?:commit|push|merge|tag|d
 export function publicationScope(promptText = '') {
   return memoCloned(scopeMemo, String(promptText), () => publicationScopeUncached(promptText));
 }
+// The words in this order within one comma-free stretch. One forward pass: the same test written as
+// `A[^,]*B[^,]*C` rescans the clause from every A and freezes on a long pasted one.
+const NOT_YET = /\b(?:do not|don't|must not|not yet)\b/g;
+const MUST_NOT_YET = /\b(?:must not|not yet)\b/g;
+const PUBLISH_WORD = /\b(?:publish|publication|release)\b/g;
+const UNTIL_WORD = /\b(?:while|until|before)\b/g;
+function inOrder(text, ...words) {
+  return text.split(',').some((part) => {
+    let at = 0;
+    return words.every((word) => {
+      word.lastIndex = at;
+      const found = word.test(part);
+      at = word.lastIndex;
+      return found;
+    });
+  });
+}
+
 function publicationScopeUncached(promptText = '') {
   let plain = String(promptText).normalize('NFC')
     .replace(/((?:^|[.;,\n])[ \t]*(?:đừng|không|chớ|khỏi)(?!\p{L})[^.;,\n]*),\s*hãy(?=\s+(?:npm|publish|release|commit|push|phát|xuất))/giu, '$1.') // "đừng sửa code, hãy phát hành": two orders
@@ -437,8 +455,7 @@ function publicationScopeUncached(promptText = '') {
         const before = said;
         said = `${said}${item}, `.slice(-400);
         if (UNRELEASED_STATUS.test(item.replace(/[.!]+$/, ''))) continue;
-        if (/\b(?:do not|don't|must not|not yet)\b[^,]*\b(?:publish|publication|release)\b[^,]*\b(?:while|until|before)\b/.test(item)
-          || /\b(?:publish|publication|release)\b[^,]*\b(?:must not|not yet)\b[^,]*\b(?:until|before|while)\b/.test(item)) continue;
+        if (inOrder(item, NOT_YET, PUBLISH_WORD, UNTIL_WORD) || inOrder(item, PUBLISH_WORD, MUST_NOT_YET, UNTIL_WORD)) continue;
         const stated = item.replace(VI_ASKS, '$1');
         if (stated !== item && !PUBLISH_ORDER_NEGATOR.test(stated)) continue;
         if (PUBLISH_ORDER_NEGATOR.test(item)) negated = true;
