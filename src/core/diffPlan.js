@@ -71,7 +71,7 @@ async function resolveManagedTemplateAction(entry, recordedHashes, recordedSecti
   }
   // Owner-edited (or legacy, no recorded hash): merge by section, never a sidecar.
   const merged = mergeManagedTemplate({
-    existing: installed.toString('utf8'),
+    existing: decodeOwnerText(installed),
     template: templateText,
     recorded: recordedSections?.get(entry.targetPath) ?? null,
     markdown,
@@ -89,6 +89,12 @@ async function resolveManagedTemplateAction(entry, recordedHashes, recordedSecti
     renderedContent: mergedBuf,
     managedHash: sha256(mergedBuf) === templateHash ? templateHash : null,
   };
+}
+
+// Windows PowerShell saves `echo x > CLAUDE.md` as UTF-16; read as UTF-8 the owner's rules would turn into noise.
+function decodeOwnerText(bytes) {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return bytes.subarray(2).toString('utf16le');
+  return bytes.toString('utf8');
 }
 
 // A CRLF checkout (git autocrlf) of an unedited file is not drift. Shell scripts are excluded: bash rejects CRLF.
