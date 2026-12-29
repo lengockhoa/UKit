@@ -68,7 +68,8 @@ export function projectForModel(envelope, { section, claim } = {}) {
     if (claim) {
       const terms = String(claim).toLowerCase().split(/[^a-z0-9_]+/).filter((t) => t.length > 2);
       const hit = obs.filter((o) => terms.some((t) => JSON.stringify(o).toLowerCase().includes(t)));
-      if (hit.length) obs = hit;
+      // A note that a list is cut applies to every claim.
+      if (hit.length) obs = obs.filter((o) => o.kind === 'diff-cut' || hit.includes(o));
       lines.push(`claim ${safeText(claim, 300)}`);
     }
     lines.push(`observations (${obs.length}):`);
