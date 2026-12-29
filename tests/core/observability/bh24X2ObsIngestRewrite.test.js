@@ -51,4 +51,13 @@ describe('a log cut down to its newest lines', () => {
     fs.writeFileSync(file, rows(20, 24));
     expect(await collect()).toHaveLength(4);
   });
+
+  it('reads from the start when the last rows read occur twice in a file that lost them', async () => {
+    const { file, collect } = setup();
+    const same = row(7);
+    fs.writeFileSync(file, rows(0, 3) + same + same);
+    await collect();
+    fs.writeFileSync(file, rows(20, 22) + same + same + rows(22, 24) + same + same);
+    expect(await collect()).toEqual(['h20.sh', 'h21.sh', 'h7.sh', 'h7.sh', 'h22.sh', 'h23.sh', 'h7.sh', 'h7.sh']);
+  });
 });

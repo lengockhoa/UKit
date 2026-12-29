@@ -139,13 +139,16 @@ function tailAt(buf, end) {
 }
 
 // A rewrite that kept the newest lines (hook telemetry, retriever lanes) still holds the last lines read: the offset
-// right after them, or 0.
+// right after them, or 0. When they occur more than once any choice could skip unread rows, so that reads from 0 too.
 function offsetAfterTail(buf, tail) {
   if (typeof tail !== 'string') return 0;
+  let found = 0;
   for (let nl = buf.indexOf(LF); nl !== -1; nl = buf.indexOf(LF, nl + 1)) {
-    if (tailAt(buf, nl + 1) === tail) return nl + 1;
+    if (tailAt(buf, nl + 1) !== tail) continue;
+    if (found > 0) return 0;
+    found = nl + 1;
   }
-  return 0;
+  return found;
 }
 
 function parses(buf, from, end, parseLine) {
