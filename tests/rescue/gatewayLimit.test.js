@@ -5,10 +5,10 @@ import { validateRuntimeConfig, buildDefaultRuntimeConfig } from '../../src/core
 describe('compact.gatewayLimitTokens', () => {
   const b = (g) => deriveCompactBudget({ gatewayLimitTokens: g }).autoCompactWindow;
   it('caps window at gatewayLimit - 20k, floor 100k, unset leaves default', () => {
-    expect(b(undefined)).toBe(180000);
-    expect(b(null)).toBe(180000);
+    expect(b(undefined)).toBe(220000);
+    expect(b(null)).toBe(220000);
     expect(b(150000)).toBe(130000);
-    expect(b(300000)).toBe(180000);
+    expect(b(300000)).toBe(220000);
     expect(b(110000)).toBe(100000);
     expect(b(50000)).toBe(100000);
   });

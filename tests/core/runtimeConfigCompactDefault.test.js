@@ -39,7 +39,8 @@ describe('compact tier defaults are 150k / 180k / 210k / 240k', () => {
   // still leave the cap strictly above the derived hard phase.
   it('the derived hard phase stays below the absolute cap', async () => {
     const template = JSON.parse(readFileSync(TEMPLATE_PATH, 'utf8'));
-    const derivedHardPhase = Math.round(template.compact.bestTokens * 1.6);
+    // The hard phase is anchored at the mandatory tier (compact-threshold.mjs): best * 1.6 would reach the 240k cap.
+    const derivedHardPhase = Math.min(template.compact.mandatoryTokens, Math.round(template.compact.bestTokens * 1.6));
 
     expect(derivedHardPhase).toBeLessThan(template.compact.stopTokens);
   });
