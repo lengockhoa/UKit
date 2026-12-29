@@ -19,3 +19,15 @@ describe('a hand-written pause line is honoured whatever its letter case', () =>
     expect(runCursorPaused('Phase: implement\npaused: no\nnext: go on\n')).toBe(false);
   });
 });
+
+describe('a pause line written as markdown is honoured', () => {
+  it.each(['- Paused: yes', '   Paused: yes', '**Paused:** yes', '**Paused**: yes', 'Paused : yes', '* **Paused:** YES'])('%s', (line) => {
+    expect(runCursorPaused(`Phase: implement\n${line}\nNext: TASK-001\n`)).toBe(true);
+  });
+
+  it('does not read a no, or a sentence that only mentions the line, as paused', () => {
+    for (const line of ['- Paused: no', '**Paused:** no', 'Set `Paused: yes` to stop the run.']) {
+      expect(runCursorPaused(`Phase: implement\n${line}\n`)).toBe(false);
+    }
+  });
+});

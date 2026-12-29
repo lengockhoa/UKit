@@ -5103,8 +5103,9 @@ function planRequiredEvidence(plan, routeSummary = {}) {
           const cursor = await fs.promises.readFile(cursorPath, 'utf8');
           const cursorIds = [...cursor.matchAll(/^RunId:\s*(\S+)\s*$/gim)];
           if (cursorIds.length !== 1 || cursorIds[0][1] !== handoffRunId) throw new Error('cursor identity changed before pause lift');
-          if (/^Paused:\s*yes\s*$/im.test(cursor)) {
-            const next = cursor.replace(/^(Paused:\s*)yes(\s*)$/im, '$1no$2');
+          const { PAUSED_YES_LINE } = await import('./handoff-intent.mjs');
+          const next = cursor.replace(new RegExp(`${PAUSED_YES_LINE.source}(?=[*_]{0,2}[ \\t\\r]*$)`, 'gim'), '$1no');
+          if (next !== cursor) {
             if (await fs.promises.readFile(cursorPath, 'utf8') !== cursor) throw new Error('cursor changed before pause lift');
             const tmp = `${cursorPath}.${process.pid}.${crypto.randomUUID()}.tmp`;
             try {
