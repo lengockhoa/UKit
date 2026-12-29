@@ -1445,15 +1445,26 @@ function teeLogAvailable(projectRoot, rawPath) {
   return !rawPath || fsSync.existsSync(path.resolve(projectRoot, rawPath));
 }
 
+// The same summary can stand for different raw output (the difference was in a dropped line).
+function teeLogHolds(projectRoot, rawPath, rawText) {
+  if (!rawPath) return true;
+  try {
+    return fsSync.readFileSync(path.resolve(projectRoot, rawPath), 'utf8') === rawText;
+  } catch {
+    return false;
+  }
+}
+
 // Reusable only when the stored summary is exactly what this run would print: the fresh summary,
-// or the fresh summary with the recovery line (which may trim lines to fit) for the stored path.
-async function findOutputHistoryEntry(projectRoot, command, summary, tokensBefore) {
+// or the fresh summary with the recovery line (which may trim lines to fit) for the stored path —
+// and the stored log holds this run's output.
+async function findOutputHistoryEntry(projectRoot, command, summary, tokensBefore, rawText) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   const current = normalizeOutputHistoryDocument(await readJson(runtimePaths.outputHistoryPath, { entries: [] }));
   return current.entries.find((candidate) => candidate.command === String(command ?? '').trim()
     && (candidate.summary === summary
       || candidate.summary === buildRecoveryHintSummary(summary, candidate.rawPath, { tokensBefore }))
-    && teeLogAvailable(projectRoot, candidate.rawPath)) ?? null;
+    && teeLogHolds(projectRoot, candidate.rawPath, rawText)) ?? null;
 }
 
 function shouldCompress(config) {
@@ -1751,7 +1762,8 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
     projectRoot,
   });
 
-  const historyMatch = await findOutputHistoryEntry(projectRoot, result.command, result.summary, result.tokensBefore);
+  const historyMatch = await findOutputHistoryEntry(projectRoot, result.command, result.summary, result.tokensBefore,
+    buildRawOutputText({ command, stdout, stderr, exitCode }));
   if (historyMatch?.summary) {
     await appendOutputHistory(projectRoot, {
       timestamp: Date.now(),

@@ -31,3 +31,22 @@ describe('patch output', () => {
     }
   });
 });
+
+describe('reused summaries', () => {
+  it('never point at the log of an earlier, different output', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'bh24-tee-'));
+    const run = async (state) => {
+      const lines = Array.from({ length: 300 }, (_, i) => `service-${String(i).padStart(3, '0')}   image:latest   running`);
+      lines[150] = `service-150   image:latest   ${state}`;
+      const out = await compressHookPayload({ tool_input: { command: 'docker compose ps' }, tool_response: { stdout: lines.join('\n'), stderr: '' } }, { projectRoot: root });
+      const log = /\.ukit\/storage\/cache\/tee\/[^\s"\\)]+/.exec(out)[0];
+      return fs.readFile(path.join(root, log), 'utf8');
+    };
+    try {
+      await run('running');
+      await expect(run('crashed')).resolves.toContain('service-150   image:latest   crashed');
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+});
