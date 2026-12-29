@@ -35,6 +35,16 @@ describe('memory export with a record store it cannot read', () => {
   });
 });
 
+describe('memory export before the migration with a newer store', () => {
+  it('says the store is from a newer UKit, not that the migration is unfinished', async () => {
+    const options = await projectWithStore('{"schemaVersion":99,"records":[]}');
+    const legacy = path.join(root, '.ukit/storage/memory/projects/a.json');
+    await fs.mkdir(path.dirname(legacy), { recursive: true });
+    await fs.writeFile(legacy, '{"id":"a","conventions":["keep me"]}');
+    await expect(exportMemory(root, { ...options, requireReadable: true })).rejects.toThrow('newer UKit');
+  });
+});
+
 describe('memory export with a damaged legacy file', () => {
   it('fails and names the file while the migration has not taken it', async () => {
     const options = await projectWithStore('{"schemaVersion":2,"generation":1,"records":[]}');
