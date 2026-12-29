@@ -42,6 +42,7 @@
  "owner": "template_project/.claude/ukit/runtime/mission/language.mjs",
  "callers": {
   "src/cli/commands/mission.js": "mission normalize, goal condition, reply-check --owner-report",
+  "template_project/.claude/ukit/runtime/compact-report.mjs": "language of the compaction report",
   "template_project/.claude/ukit/runtime/mission/hooks.mjs": "prompt instruction, worker guidance, brief advice",
   "template_project/.claude/ukit/runtime/mission/journal.mjs": "language detection at owner entry",
   "template_project/.claude/ukit/runtime/mission/native-goal.mjs": "Goal condition text",
