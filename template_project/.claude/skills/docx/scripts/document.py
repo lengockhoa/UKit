@@ -578,19 +578,55 @@ class DocxXMLEditor(XMLEditor):
                     run.setAttribute("w:rsidDel", self.rsid)
 
             # Wrap all non-pPr children in <w:del>
-            del_wrapper = self.dom.createElement("w:del")
-            for child in [c for c in elem.childNodes if c.nodeName != "w:pPr"]:
-                elem.removeChild(child)
-                del_wrapper.appendChild(child)
-            elem.appendChild(del_wrapper)
-
-            # Inject attributes to the deletion wrapper
-            self._inject_attributes_to_nodes([del_wrapper])
+            self._inject_attributes_to_nodes(self._wrap_content_in_del(elem))
 
             return elem
 
         else:
             raise ValueError(f"Element must be w:r or w:p, got {elem.nodeName}")
+
+    def _wrap_content_in_del(self, paragraph):
+        """Move a paragraph's content into <w:del> wrappers and return them.
+
+        The schema does not allow a hyperlink or a simple field inside <w:del>,
+        so those stay where they are and their own runs are wrapped instead.
+        """
+        containers = ("w:hyperlink", "w:fldSimple")
+        properties = ("w:pPr", "w:sdtPr", "w:sdtEndPr", "w:smartTagPr", "w:customXmlPr")
+        wrappers = []
+
+        def holds_container(node):
+            return node.nodeType == node.ELEMENT_NODE and (
+                node.nodeName in containers
+                or any(node.getElementsByTagName(name) for name in containers)
+            )
+
+        def wrap(parent):
+            group = []
+
+            def flush():
+                if any(n.nodeType == n.ELEMENT_NODE for n in group):
+                    wrapper = self.dom.createElement("w:del")
+                    parent.insertBefore(wrapper, group[0])
+                    for node in group:
+                        wrapper.appendChild(node)
+                    wrappers.append(wrapper)
+                group.clear()
+
+            for child in list(parent.childNodes):
+                if child.nodeName in properties:
+                    flush()
+                elif holds_container(child):
+                    flush()
+                    wrap(child)
+                else:
+                    group.append(child)
+            flush()
+
+        wrap(paragraph)
+        if not wrappers:  # an empty paragraph still gets its (empty) marker
+            wrappers.append(paragraph.appendChild(self.dom.createElement("w:del")))
+        return wrappers
 
 
 def _generate_hex_id() -> str:
@@ -814,6 +850,9 @@ class Document:
             parent_ref_run, self._comment_ref_run_xml(comment_id)
         )
 
+        if parent_info["para_id"] is None:
+            parent_info["para_id"] = self._assign_comment_para_id(parent_comment_id)
+
         # Add to comments.xml immediately
         self._add_to_comments_xml(
             comment_id, para_id, text, self.author, self.initials, timestamp
@@ -943,12 +982,27 @@ class Document:
             for p_elem in comment_elem.getElementsByTagName("w:p"):
                 para_id = p_elem.getAttribute("w14:paraId") or para_id
 
-            if not para_id:
+            # python-docx and other writers leave out w14:paraId; one is
+            # assigned when such a comment is replied to.
+            if not comment_elem.getElementsByTagName("w:p"):
                 continue
 
             existing[int(comment_id)] = {"para_id": para_id}
 
         return existing
+
+    def _assign_comment_para_id(self, comment_id):
+        """Give a comment written without w14:paraId one, so it can be replied to."""
+        editor = self["word/comments.xml"]
+        comment = editor.get_node(tag="w:comment", attrs={"w:id": str(comment_id)})
+        para_id = _generate_hex_id()
+        durable_id = _generate_hex_id()
+        editor._ensure_w14_namespace()
+        comment.getElementsByTagName("w:p")[-1].setAttribute("w14:paraId", para_id)
+        self._add_to_comments_extended_xml(para_id, parent_para_id=None)
+        self._add_to_comments_ids_xml(para_id, durable_id)
+        self._add_to_comments_extensible_xml(durable_id)
+        return para_id
 
     # ==================== Private: Setup Methods ====================
 
