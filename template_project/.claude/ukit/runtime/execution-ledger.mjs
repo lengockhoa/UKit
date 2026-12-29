@@ -1800,11 +1800,12 @@ function bashWorkspaceScope(command, projectRoot, shellCwd, sessionKey) {
   return { root: topReal, foreign: false };
 }
 
-// The folder a Bash command was typed in, relative to its checkout: '' is the checkout root, and also a host that
-// names no folder. `ukit mission verify` compares it, because the same words in another folder are another check.
+// The folder a Bash command was typed in, relative to the project (in a linked worktree: to the same project folder
+// inside it). '' is the project root, and also a host that names no folder. `ukit mission verify` compares it, because the same words in another folder are another check.
 function runFolder(toolInput, shellCwd, projectRoot, workspaceRoot) {
   let dir = typeof shellCwd === 'string' && path.isAbsolute(shellCwd) ? shellCwd : projectRoot;
-  const match = String(toolInput.command || '').match(/^\s*cd\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|<>$`~]+))\s*(?:&&|;)/);
+  // Only `set` and `export` lines may stand before the `cd`: they move nothing.
+  const match = String(toolInput.command || '').match(/^\s*(?:(?:set|export)[ \t]+[^;&|\n<>$`()]+(?:;|&&|\n)\s*)*cd\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|<>$`~]+))\s*(?:&&|;|\n)/);
   const own = [toolInput.cwd, toolInput.workdir].find((value) => typeof value === 'string' && value.trim()); // omp, Codex
   // An absolute `cd` runs in the same place from anywhere, and the text names it.
   if (match && /^(?:~|[\\/]|[A-Za-z]:)/.test(match[1] || match[2] || match[3])) return '';
@@ -1815,7 +1816,13 @@ function runFolder(toolInput, shellCwd, projectRoot, workspaceRoot) {
     if (!moved.startsWith('..') && dir.endsWith(`${path.sep}${moved}`)) dir = dir.slice(0, -(moved.length + 1));
   }
   const real = (value) => { try { return fsSync.realpathSync(value); } catch { return path.resolve(value); } };
-  return path.relative(real(match ? projectRoot : workspaceRoot), real(dir)).split(path.sep).join('/');
+  // The project need not be the git top level, and `verify` measures from the project.
+  const home = real(workspaceRoot) === real(projectRoot) ? real(projectRoot)
+    : path.join(real(workspaceRoot), gitOutput(['rev-parse', '--show-prefix'], projectRoot) || '');
+  const typed = real(dir);
+  // A leading `cd` can lead into another checkout than the one it was typed in; the typed one counts.
+  const inHome = !path.relative(home, typed).startsWith('..');
+  return path.relative(match && !inHome ? real(projectRoot) : home, typed).split(path.sep).join('/');
 }
 
 // Verifiable Bash-mutation evidence: a Bash command is never a write by itself. It counts

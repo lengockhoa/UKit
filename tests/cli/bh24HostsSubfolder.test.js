@@ -149,3 +149,21 @@ describe('a passing run proves only the folder it ran in', () => {
     expect(verify(where === 'sub' ? sub : proj)).toBe(0);
   });
 });
+
+describe('a project below the git top level', () => {
+  it('counts a host run at the project root as a root run', async () => {
+    const { proj, run } = await cli();
+    expect(spawnSync('git', ['init', '-q'], { cwd: path.dirname(proj), timeout: 30000 }).status).toBe(0);
+    const at = (...args) => spawnSync(process.execPath, args, { cwd: proj, env: run.env, encoding: 'utf8', timeout: 60000 });
+    expect(at(bin, 'mission', 'capture', '- add a footer to a.js').status).toBe(0);
+    const ledger = new URL('../../template_project/.claude/ukit/runtime/execution-ledger.mjs', import.meta.url).href;
+    const input = {
+      projectRoot: proj,
+      payload: { session_id: 'S1', tool_use_id: 't1', tool_name: 'Bash', cwd: proj,
+        tool_input: { command: 'npm test' }, tool_response: { stdout: 'Tests 1 passed', exitCode: 0 } },
+    };
+    expect(at('--input-type=module', '-e',
+      `const m = await import(${JSON.stringify(ledger)}); await m.recordExecutionReceipt(${JSON.stringify(input)});`).status).toBe(0);
+    expect(at(bin, 'mission', 'verify', 'AC-1', 'test', 'npm test').status).toBe(0);
+  });
+});
