@@ -87,6 +87,8 @@ function wj(f, o) {
 const stateOf = (root) => rj(path.join(secDir(root), 'state.json'), { findings: [], baseline: null });
 const extraOf = (root) => rj(path.join(secDir(root), 'extra.json'), { findings: [], reviewedChecks: [] });
 const allFindings = (root) => [...arr(stateOf(root).findings), ...arr(extraOf(root).findings)];
+/** Reported again: keep the stored triage and history, reopen a fixed one (same rules as a rescan). */
+function putReported(byFp, list) { for (const f of list) { const p = byFp.get(f.fingerprint); byFp.set(f.fingerprint, p ? F.mergeState([p], [f])[0] : f); } }
 function saveAll(root, list) {
   const st = stateOf(root); const ex = extraOf(root);
   st.findings = list.filter((f) => f.origin === 'scanner'); ex.findings = list.filter((f) => f.origin !== 'scanner');
@@ -487,7 +489,7 @@ async function runSub(ctx, sub, args) {
       const raws = arr(data.findings).map((x) => ({ ...x, providerId: 'semantic-review', nonSecurity: nonSec || x.nonSecurity }));
       const norm = F.normalize(raws, { aiOrigin: true });
       const ex = extraOf(root); const byFp = new Map(arr(ex.findings).map((f) => [f.fingerprint, f]));
-      for (const f of norm) if (!byFp.has(f.fingerprint)) byFp.set(f.fingerprint, f);
+      putReported(byFp, norm);
       const rc = arr(data.reviewedChecks).map(String); const scope = String(data.scope ?? 'full');
       ex.findings = [...byFp.values()];
       if (!scope.startsWith('changed')) ex.reviewedChecks = uniq([...arr(ex.reviewedChecks), ...rc]); else ex.reviewedIncremental = uniq([...arr(ex.reviewedIncremental), ...rc]);
@@ -508,7 +510,7 @@ async function runSub(ctx, sub, args) {
       const r = importReport(txt, { format: flags.format ?? 'auto' });
       if (!r.findings.length && r.warnings.length) { ctx.out(`import failed: ${r.warnings.join('; ')}\n`); return 4; }
       const ex = extraOf(root); const cor = correlate(r.findings, allFindings(root).filter((f) => f.origin === 'scanner'));
-      const byFp = new Map(arr(ex.findings).map((f) => [f.fingerprint, f])); for (const f of cor.imported) byFp.set(f.fingerprint, f);
+      const byFp = new Map(arr(ex.findings).map((f) => [f.fingerprint, f])); putReported(byFp, cor.imported);
       ex.findings = [...byFp.values()]; wj(path.join(secDir(root), 'extra.json'), ex);
       j(ctx, { format: r.format, imported: cor.imported.length, linked: cor.links.length }, `Imported ${cor.imported.length} external finding(s) (${r.format}); all suspected until verified locally; ${cor.links.length} correlated with local findings`);
       return 0;
