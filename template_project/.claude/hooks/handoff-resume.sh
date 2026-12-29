@@ -125,6 +125,19 @@ async function readHandoffIntent(transcriptPath) {
   }
 }
 
+// The evidence list stands on its own line above, so the next step does not say it twice more.
+function withoutListedEvidence(step) {
+  return String(step)
+    .replace(/^Produce the missing evidence \([^)]*\) for the goal above(?: — |$)/, 'Produce the unmet evidence. ')
+    .replace(/UKit completion gate: missing [\w, -]+\.\s*/, '')
+    .trim();
+}
+
+// A long field is cut; RUN.md, which the resume tells to read first, holds it whole.
+const FIELD_CHARS = 1200;
+const bounded = (value) => (value.length > FIELD_CHARS
+  ? `${value.slice(0, FIELD_CHARS).replace(/[\uD800-\uDBFF]$/, '')}… (whole in docs/AI_HANDOFF/RUN.md)` : value);
+
 async function emitOrdinaryResume(payload, source) {
   // A session actively driving (or handed) a fullstack run is owned by that run —
   // the Stop gate holds the stop, not the ordinary routed-task resume lane.
@@ -141,22 +154,18 @@ async function emitOrdinaryResume(payload, source) {
     if (!intent) return false;
     const out = [
       'UKIT ROUTED TASK RESUME — an unfinished ordinary routed task was preserved before context compaction.',
-      '',
-      'This is a CONTINUATION, not a new request. Do not re-plan or ask whether to continue.',
-      'Resume the current routed task from its existing route state and execution ledger.',
-      'Use one bounded source/context slice if needed, then execute the next missing edit or verification milestone.',
+      'This is a CONTINUATION, not a new request: do not re-plan or ask whether to continue. After at most one bounded read, do the next missing edit or verification.',
     ];
     if (source === 'compact') {
-      out.push('');
       out.push('=== POST-COMPACTION RESUME ===');
       // Snapshot fields come from the PreCompact checkpoint; absent on legacy intents.
       if (intent.goal) out.push(`Goal: ${intent.goal.replace(/\s+/g, ' ').slice(0, 1200)}`);
       if (intent.contract) out.push(`Contract: ${intent.contract}`);
       if (intent.observedEvidence?.length) out.push(`Evidence observed: ${intent.observedEvidence.join(', ')}`);
       if (intent.unmetEvidence?.length) out.push(`Unmet evidence: ${intent.unmetEvidence.join(', ')}`);
-      if (intent.nextStep) out.push(`Next step: ${intent.nextStep}`);
+      if (intent.nextStep) out.push(`Next step: ${withoutListedEvidence(intent.nextStep)}`);
       if (intent.git?.head) out.push(`Git at compaction: HEAD ${String(intent.git.head).slice(0, 12)}, ${intent.git.dirtyFiles || 0} dirty file(s) — re-check git status before mutating.`);
-      out.push('Compaction is not completion — continue the work now; the window is clean. Do not report status and wait, and do not ask the user to /compact or start a new session.');
+      out.push('Compaction is not completion: continue now. Do not report status and wait, or ask the user to /compact or to start a new session.');
       out.push('=== END ===');
     }
     // Written first, consumed after: a hook killed in between repeats the resume, it never loses it.
@@ -432,12 +441,12 @@ function boundedTaskScopeLines(all, runCycle, currentTask) {
 
   const out = [
     'UKIT HANDOFF RESUME — an unfinished handoff-fullstack run was found on disk.',
-    `  Goal:   ${goal || '(not recorded)'}`,
+    `  Goal:   ${bounded(goal) || '(not recorded)'}`,
     `  Base:   ${base || '(not recorded)'}`,
     `  Phase:  ${phase}`,
     `  Cursor: ${cursor || '(not recorded)'}`,
     `  Next:   ${next || '(not recorded)'}`,
-    ...(acceptance ? [`  Acceptance: ${acceptance}`] : []),
+    ...(acceptance ? [`  Acceptance: ${bounded(acceptance)}`] : []),
     ...(currentTask ? [`  CurrentTask: ${currentTask}`] : []),
     ...(retryFingerprint ? [`  RetryFingerprint: ${retryFingerprint} (RetryCount: ${retryCount || '0'})`] : []),
     ...(scopePlans ? [`  ScopePlans: ${scopePlans}`] : []),

@@ -1280,7 +1280,8 @@ export function joinRescue(mission, rescue) {
   return (rescueUnique && room > 200 ? `${mission}\n${rescueUnique.slice(0, room)}` : mission).slice(0, COMBINED_RESTORE_CAP);
 }
 
-export async function sessionRestoreStep({ projectRoot, payload, rescue = '', config, onReady } = {}) {
+// `room`: what the host still shows of this hook's output; the mission is fitted to it, not cut at its end.
+export async function sessionRestoreStep({ projectRoot, payload, rescue = '', config, onReady, room = COMBINED_RESTORE_CAP } = {}) {
   try {
     let mission = '';
     if (missionEnabled(config ?? readConfig(projectRoot))) {
@@ -1290,7 +1291,7 @@ export async function sessionRestoreStep({ projectRoot, payload, rescue = '', co
         const git = gitInfo(projectRoot);
         const compacted = payload?.source === 'compact';
         const ended = compacted ? [] : await settleEndedHosts({ projectRoot, missionId: mid });
-        const render = { projectRoot, missionId: mid, sessionKey, git, maxChars: MISSION_RESTORE_CAP, full: compacted };
+        const render = { projectRoot, missionId: mid, sessionKey, git, maxChars: Math.min(MISSION_RESTORE_CAP, room), full: compacted };
         let r = await withMissionLock(projectRoot, mid, async () => {
           const out = await renderRestore(render);
           onReady?.(out.text);

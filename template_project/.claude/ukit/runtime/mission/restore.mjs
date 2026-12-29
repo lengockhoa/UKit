@@ -266,7 +266,11 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     const pend = b.pending.filter((t) => t.id !== task?.id).slice(0, 10);
     if (pend.length || b.failures.length) {
       L.push(`PENDING (${b.pending.length} open tasks)${b.failures.length ? ' / FAILURES' : ''}:`);
-      for (const t of pend) L.push(`- ${t.id} ${t.status}: ${clip(t.title, 100)}`);
+      // A task made from a requirement listed above carries its words; naming the pair says it without printing them again.
+      const twin = new Map(pend.filter((t) => t.status === 'pending')
+        .map((t) => [t, reqs.find((r) => r.text === t.title || (t.title.length >= 100 && r.text.startsWith(t.title)))]).filter(([, r]) => r));
+      if (twin.size > 3) L.push(`- pending, worded as the requirement: ${[...twin].map(([t, r]) => `${t.id} = ${r.id}`).join(', ')}`);
+      for (const t of pend) if (twin.size < 4 || !twin.has(t)) L.push(`- ${t.id} ${t.status}: ${clip(t.title, 100)}`);
       if (b.pending.length > pend.length + (task ? 1 : 0)) L.push(`- +${b.pending.length - pend.length - (task ? 1 : 0)} more (use recall)`);
       for (const f of b.failures.slice(-5)) L.push(`- FAILURE ${f.id}: ${clip(f.text, 120)}`);
     }
