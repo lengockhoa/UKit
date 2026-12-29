@@ -13,3 +13,38 @@ const verdict = async (command) => (await runHook({
   projectRoot: proj,
   env: { PROJECT_ROOT: proj, CLAUDE_PROJECT_DIR: proj },
 })).code;
+
+describe('sensitive-data-guard: jq and yq printing a secret file', () => {
+  it.each([
+    'jq . credentials.json',
+    'jq -r .private_key config/service-account.json',
+    'jq -r .a < credentials.json',
+    'jq -n --slurpfile c credentials.json .',
+    'jq -n --rawfile e .env .',
+    'jq -r --arg n x . secrets.json',
+    'yq eval . secrets.yaml',
+    'yq secrets.yaml',
+    'echo $(jq -r .a secrets.json)',
+    'T=$(jq -r .env.ANTHROPIC_AUTH_TOKEN ~/.claude/settings.json); echo "${#T}"',
+    'T=$(yq .env.API_TOKEN config.yml)',
+  ])('blocks %s', async (command) => {
+    expect(await verdict(command)).toBe(2);
+  });
+
+  it.each([
+    'jq .env package.json',
+    'jq -r ".scripts" package.json',
+    'jq .key config.json',
+    "jq -r '.[].key' data.json",
+    'yq .tls.key values.yaml',
+    "gh api repos/a/b | jq -r '.key'",
+    'jq --arg file server.pem .name data.json',
+    'jq -n --args .a server.key',
+    "yq -i '.a=1' secrets.yaml",
+    'jq . data.json > secrets.json',
+    'echo $(jq -r .key config.json)',
+    'V=$(jq -r .env.NODE_ENV settings.json)',
+  ])('allows %s', async (command) => {
+    expect(await verdict(command)).toBe(0);
+  });
+});
