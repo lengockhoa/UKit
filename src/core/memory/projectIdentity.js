@@ -280,39 +280,36 @@ export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true
   }
 
   const aliases = await aliasesFor(projectRoot, realRoot);
-  // V5-17 moved project: the repo-local stamp names a project and this root is that project at a
-  // new path (isMovedRoot), even under a name the registry has never seen (renamed folder, no
-  // package name). A nearby copy leaves the original root on disk, has another inode, and is not
-  // taken for it. A name that belongs to any other project still denies.
+  // Alias is a weak display-name signal only: any hit for a different root
+  // denies (ambiguous) rather than letting a same-named repo inherit an id.
   const aliasHits = findByAlias(registry, aliases);
-  const stamp = await readStamp(projectRoot);
-  if (stamp && Object.hasOwn(registry.projects, stamp) && [...aliasHits].every((id) => id === stamp)
-    && await isMovedRoot(registry.projects[stamp], realRoot)) {
-    if (mint) {
-      const rootId = await rootIdOf(realRoot);
-      await withFileLock(regPath, async () => {
-        const fresh = await readRegistry(regPath);
-        const entry = fresh?.projects?.[stamp];
-        if (!entry || entry.roots.includes(realRoot)) return;
-        entry.roots.push(realRoot);
-        if (rootId) entry.rootIds = { ...entry.rootIds, [realRoot]: rootId };
-        if (commonDir && !entry.gitCommonDirs.includes(commonDir)) entry.gitCommonDirs.push(commonDir);
-        // Later lookups read the names from the entry, so it learns the new ones nobody else holds.
-        const names = aliases.filter((name) => [...findByAlias(fresh, [name])].every((id) => id === stamp));
-        entry.aliases = [...new Set([...(entry.aliases ?? []), ...names])];
-        indexAliases(fresh, stamp, names);
-        entry.updatedAt = new Date().toISOString();
-        await writeJson(regPath, fresh);
-      });
-      await writeStamp(projectRoot, stamp);
+  if (aliasHits.size > 0) {
+    // V5-17 moved project: the alias names exactly one project and this root is
+    // that project at a new path (isMovedRoot). A nearby copy leaves the original
+    // root on disk, has another inode, and stays denied.
+    // Privacy: reuse requires the repo-local stamp to match that id, so an unrelated
+    // same-named repo (no/foreign stamp) fails closed instead of inheriting it.
+    const moved = aliasHits.size === 1 ? [...aliasHits][0] : null;
+    if (moved && moved !== 'ambiguous' && (await readStamp(projectRoot)) === moved
+      && await isMovedRoot(registry.projects[moved], realRoot)) {
+      if (mint) {
+        const rootId = await rootIdOf(realRoot);
+        await withFileLock(regPath, async () => {
+          const fresh = await readRegistry(regPath);
+          const entry = fresh?.projects?.[moved];
+          if (!entry || entry.roots.includes(realRoot)) return;
+          entry.roots.push(realRoot);
+          if (rootId) entry.rootIds = { ...entry.rootIds, [realRoot]: rootId };
+          if (commonDir && !entry.gitCommonDirs.includes(commonDir)) entry.gitCommonDirs.push(commonDir);
+          entry.updatedAt = new Date().toISOString();
+          await writeJson(regPath, fresh);
+        });
+      }
+      if (mint) await writeStamp(projectRoot, moved);
+      return { projectId: moved, source: 'registry', ambiguous: false, aliases };
     }
-    const known = registry.projects[stamp].aliases ?? [];
-    return { projectId: stamp, source: 'registry', ambiguous: false, aliases: [...new Set([...known, ...aliases])] };
+    return { projectId: null, source: 'alias', ambiguous: true };
   }
-  // Alias is a weak display-name signal only: any other hit for a different root denies
-  // (ambiguous) rather than letting a same-named repo inherit an id. Privacy: an unrelated
-  // same-named repo (no/foreign stamp) fails closed.
-  if (aliasHits.size > 0) return { projectId: null, source: 'alias', ambiguous: true };
 
   if (!mint) return unverified;
 

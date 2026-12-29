@@ -247,20 +247,13 @@ function findByAlias(registry, aliases) {
   return hits;
 }
 
-async function readStamp(projectRoot) {
-  try {
-    const data = JSON.parse(await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'project-identity.json'), 'utf8'));
-    return typeof data?.projectId === 'string' ? data.projectId : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Mirror of the resolver's moved-root rule: no recorded root is left, or this directory is one (inode). */
-async function isMovedRoot(entry, realRoot) {
+/** Mirror of the resolver's moved-project rule: stamp matches, and no recorded root is left or this directory is one (inode). */
+async function isMovedRoot(projectRoot, realRoot, projectId, entry) {
   const roots = Array.isArray(entry?.roots) ? entry.roots : [];
   if (roots.length === 0) return false;
   try {
+    const stamp = JSON.parse(await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'project-identity.json'), 'utf8'));
+    if (stamp?.projectId !== projectId) return false;
     if (!(await Promise.all(roots.map(realpathOrNull))).some(Boolean)) return true;
     const ids = entry.rootIds && typeof entry.rootIds === 'object' ? Object.values(entry.rootIds) : [];
     if (ids.length === 0) return false;
@@ -312,18 +305,16 @@ export async function resolveProjectIdentityMirror(projectRoot, { homeDir } = {}
   }
 
   const aliases = await aliasesFor(projectRoot, realRoot);
-  // Moved project: the repo-local stamp names a project and this root is that project at a new
-  // path, even under a name the registry has never seen. A name of any other project still denies.
-  const aliasHits = findByAlias(registry, aliases);
-  const stamp = await readStamp(projectRoot);
-  if (stamp && Object.hasOwn(registry.projects, stamp) && [...aliasHits].every((id) => id === stamp)
-    && await isMovedRoot(registry.projects[stamp], realRoot)) {
-    const known = registry.projects[stamp].aliases ?? [];
-    return { projectId: stamp, source: 'registry', ambiguous: false, aliases: [...new Set([...known, ...aliases])] };
-  }
-  // Alias is a weak display-name signal only: any other hit for a different root
+  // Alias is a weak display-name signal only: any hit for a different root
   // denies (ambiguous) rather than letting a same-named repo inherit an id.
-  if (aliasHits.size > 0) return { projectId: null, source: 'alias', ambiguous: true };
+  const aliasHits = findByAlias(registry, aliases);
+  if (aliasHits.size > 0) {
+    const moved = aliasHits.size === 1 ? [...aliasHits][0] : null;
+    if (moved && moved !== 'ambiguous' && await isMovedRoot(projectRoot, realRoot, moved, registry.projects[moved])) {
+      return { projectId: moved, source: 'registry', ambiguous: false, aliases };
+    }
+    return { projectId: null, source: 'alias', ambiguous: true };
+  }
 
   return unverified;
 }
