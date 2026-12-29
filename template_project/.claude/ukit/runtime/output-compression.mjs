@@ -1274,6 +1274,70 @@ function selectCandidateLines(lines, profile = null) {
   };
 }
 
+// One failing test per line, as each runner writes it; group 1 is the test's name.
+const FAILED_TEST_PATTERNS = [
+  /^not ok \d+ (?:- )?(?!.*# (?:TODO|SKIP)\b)(.+)$/i, // TAP (node --test)
+  /^✖ (.+?) \([\d.]+m?s\)$/, // node --test spec
+  /^[✕×✗] (.+?)(?: \(?[\d.]+ ?m?s\)?)?$/, // jest, vitest
+  /^● (?!Console$)(.+)$/, // jest
+  /^FAIL\s+\S+ > (.+)$/, // vitest
+  /^test (\S+) \.\.\. FAILED$/, // cargo
+  /^--- FAIL: (\S+)/, // go
+  /^FAILED (\S+::\S+)/, // pytest
+  /^(?:FAIL|ERROR): (\S+ \(\S+\))/, // unittest
+  /^Failed (\S.*?) \[[^\]]*\d ?m?s\]$/, // dotnet test
+  /^(\S+ > .+?) FAILED$/, // gradle
+  /^\[ERROR\]\s+(\S+(?: \S+)?)\s+Time elapsed: .*<<< (?:FAILURE|ERROR)!/, // maven
+  /^rspec \S+ # (.+)$/,
+];
+// `1) name` is an ordinary list item unless the run itself reports failures (mocha, phpunit, rspec).
+const NUMBERED_FAILURE_PATTERN = /^\d+\) (.+)$/;
+const NUMBERED_FAILURE_GATE = /^(?:\d+ failing\b|There (?:was|were) \d+ (?:failure|error)|Failures:$)/;
+const MAX_FAILED_TEST_NAMES = 40;
+const MAX_FAILED_TEST_CHARS = 3000;
+
+function collectFailedTestNames(lines) {
+  const texts = lines.map((line) => String(line ?? '').replace(/^stderr:\s*/, '').trim());
+  const patterns = texts.some((text) => NUMBERED_FAILURE_GATE.test(text))
+    ? [...FAILED_TEST_PATTERNS, NUMBERED_FAILURE_PATTERN]
+    : FAILED_TEST_PATTERNS;
+  const names = new Set();
+  for (const text of texts) {
+    for (const pattern of patterns) {
+      const name = pattern.exec(text)?.[1]?.trim();
+      if (!name) continue;
+      if (!/^\d+ problems?\b/.test(name)) names.add(name);
+      break;
+    }
+  }
+  // Some runners print a failure twice, once bare and once behind its suite; count it once.
+  const qualified = new Set([...names].map((name) => / [›>] ([^›>]+)$/.exec(name)?.[1]).filter(Boolean));
+  return [...names].filter((name) => !qualified.has(name));
+}
+
+function mentionsName(text, name) {
+  for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1)) {
+    if (!/\w/.test(text[at + name.length] ?? '')) return true;
+  }
+  return false;
+}
+
+// Appended after the line and token limits: which tests failed is what the next step needs.
+function appendFailedTestNames(summary, lines) {
+  const missing = collectFailedTestNames(lines).filter((name) => !mentionsName(summary, name));
+  if (missing.length === 0) return summary;
+  const shown = [];
+  let chars = 0;
+  for (const name of missing.slice(0, MAX_FAILED_TEST_NAMES)) {
+    const line = `- Failed test: ${name.slice(0, 200)}`;
+    chars += line.length;
+    if (chars > MAX_FAILED_TEST_CHARS) break;
+    shown.push(line);
+  }
+  const more = missing.length - shown.length;
+  return [summary, ...shown, ...(more > 0 ? [`- +${more} more failed tests`] : [])].join('\n');
+}
+
 export function compressToolOutput({
   command = '',
   stdout = '',
@@ -1327,6 +1391,8 @@ export function compressToolOutput({
       }).join('\n').trim();
     }
   }
+
+  summary = appendFailedTestNames(summary, allLines);
 
   const tokensBefore = estimateTokenCount(rawText);
   const tokensAfter = estimateTokenCount(summary);
