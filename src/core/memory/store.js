@@ -401,6 +401,10 @@ export async function listMemoryItems(projectRoot, { homeDir } = {}) {
 async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir } = {}) {
   const v2 = await storeV2();
   const { mutateMemory } = await import('./mutateMemory.js');
+  // The first refusal of a record that a `type:id` spelling names: it must be reported, not read as
+  // "nothing matched".
+  let rejected;
+  const refused = new Set();
   const archiveAll = async (records) => {
     let archived = 0;
     for (const record of records) {
@@ -411,16 +415,21 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
           { op: 'forget', payload: { id: record.id } },
         );
         if (res.status === 'ok') archived += 1;
+        else if (res.reason === 'ambiguous-id') {
+          rejected ??= res;
+          refused.add(record.id);
+        }
       }
     }
     return archived;
   };
   // Record ids the forget covered (already-archived included), so callers can scrub their cited notes.
-  const idsOf = (records) => records.map((r) => r.id).filter(Boolean);
+  const idsOf = (records) => records.map((r) => r.id).filter((id) => id && !refused.has(id));
 
   if (memoryId === 'user:user' || memoryId === 'user') {
     const userRecords = await v2.queryRecords(projectRoot, { scope: 'user', homeDir });
-    await archiveAll(userRecords);
+    const archived = await archiveAll(userRecords);
+    if (rejected) return { removed: archived > 0, type: 'user', path: null, ids: idsOf(userRecords), rejected };
     await writeJson(runtimePaths.userMemoryPath, defaultUserMemory());
     // The reset above always removes user memory — `removed` reports that the
     // forget happened, not how many v2 records were archived.
@@ -433,9 +442,11 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
   // forgotten directly; the `type:id` forms below are the legacy spellings.
   // `note:9` is a stored id, not one of those spellings.
   const separatorIndex = id.indexOf(':');
-  if (separatorIndex <= 0 || separatorIndex === id.length - 1
-    || !['session', 'project', 'user'].includes(id.slice(0, separatorIndex))) {
-    const res = await mutateMemory({ kind: 'project', projectRoot, homeDir }, { op: 'forget', payload: { id } });
+  const spelled = separatorIndex > 0 && separatorIndex < id.length - 1
+    && ['session', 'project', 'user'].includes(id.slice(0, separatorIndex));
+  // A record stored under the typed text is that record, whatever the text looks like.
+  const res = await mutateMemory({ kind: 'project', projectRoot, homeDir }, { op: 'forget', payload: { id } });
+  if (!spelled || res.status === 'ok' || res.reason === 'ambiguous-id') {
     if (res.status !== 'ok') {
       return { removed: false, type: null, path: null, rejected: res.reason === 'ambiguous-id' ? res : undefined };
     }
@@ -465,8 +476,9 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
     : type === 'session'
       ? runtimePaths.sessionsDir
       : null;
+  // A refused record is still live, so the legacy file beside it stays too.
   let legacyRemoved = false;
-  if (baseDir) {
+  if (baseDir && !rejected) {
     try {
       await fs.unlink(path.join(baseDir, `${rawId}.json`));
       legacyRemoved = true;
@@ -475,7 +487,7 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
     }
   }
 
-  return { removed: archived > 0 || legacyRemoved, type: baseDir ? type : null, path: null, ids: idsOf(matched) };
+  return { removed: archived > 0 || legacyRemoved, type: baseDir ? type : null, path: null, ids: idsOf(matched), rejected };
 }
 
 /** A forgotten or purged record's text must also leave the legacy project/user files that mirror it. */

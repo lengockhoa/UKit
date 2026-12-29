@@ -163,7 +163,11 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard, 
       for (const r of unread) storedIds.add(r.id);
       const matches = [...found.map((r) => r.record), ...unread.map((r) => ({ ...r, unreadable: true }))];
       if (matches.length === 0) return { result: { status: 'not-found' } };
-      if (storedIds.size > 1) return { result: { status: 'rejected', reason: 'ambiguous-id', id, matches } };
+      if (storedIds.size > 1) {
+        // Two ids can read as one; the stored spelling is what tells the listed records apart.
+        const listed = [...found.map((r) => ({ ...r.record, storedId: r.storedId })), ...matches.slice(found.length)];
+        return { result: { status: 'rejected', reason: 'ambiguous-id', id, matches: listed } };
+      }
       if (expectedRevision !== undefined && found[0]?.record.revision !== expectedRevision) {
         return { result: { status: 'conflict', reason: 'revision-mismatch' } };
       }

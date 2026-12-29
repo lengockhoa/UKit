@@ -170,7 +170,8 @@ const GATE_FIXES = {
 };
 function listRecords(records) {
   for (const r of records) {
-    console.log(`  ${r.id} [${r.type}/${r.status}${r.unreadable ? ', written by a newer UKit' : ''}] ${String(r.text ?? '').slice(0, 80)}`);
+    const storedAs = r.storedId && r.storedId !== r.id ? ` (stored as ${r.storedId})` : '';
+    console.log(`  ${r.id}${storedAs} [${r.type}/${r.status}${r.unreadable ? ', written by a newer UKit' : ''}] ${String(r.text ?? '').slice(0, 80)}`);
   }
 }
 
@@ -183,7 +184,7 @@ function reportShared(matches) {
 
 function printGuardRejection(res) {
   if (res.reason === 'ambiguous-id') {
-    console.log(`[UKit] rejected: ambiguous-id — "${res.id}" matches ${res.matches.length} records, so nothing was changed:`);
+    console.log(`[UKit] rejected: ambiguous-id — "${res.id}" matches ${res.matches.length} records, so ${res.partial ? 'they were not' : 'nothing was'} changed:`);
     listRecords(res.matches);
     // One stored as r-5 and one stored literally under r-5's mem_ id: every spelling reaches both.
     console.log('  No id you can type names only one of them: change one of the two ids in records.json.');
@@ -1266,8 +1267,9 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
 
     const result = await forgetMemoryItem(projectRoot, memoryId, { homeDir });
     if (result.rejected) {
-      printGuardRejection(result.rejected);
-      return;
+      printGuardRejection({ ...result.rejected, partial: result.removed });
+      if (!result.removed) return;
+      console.log('[UKit] The other records named by that id were forgotten.');
     }
     if (!result.removed) {
       throw new Error(`Memory item not found: ${memoryId}`);
