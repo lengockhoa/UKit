@@ -48,6 +48,11 @@ function load(extra, imports = IMPORTS) {
 const requesters = (imports) => [...new Set(imports.filter((e) => e.raw === 'django-request').map((e) => e.from))].sort();
 
 describe('what Django loads only for a request', () => {
+  it('keeps them for every test when a signal receiver asks for a URL', () => {
+    const signals = 'from django.urls import reverse\n@receiver(post_save)\ndef on(sender, **kwargs):\n    reverse("home")\n';
+    expect(load({ 'shop/signals.py': signals })).toEqual(IMPORTS);
+  });
+
   it('still moves them when the app list is a sum of written lists', () => {
     const settings = PROJECT['proj/settings.py'].replace('INSTALLED_APPS = ["shop"]', 'LOCAL_APPS = [\n  "shop",  # ours\n]\nINSTALLED_APPS = LOCAL_APPS');
     expect(load({ 'proj/settings.py': settings }).filter((e) => e.from === 'proj/settings.py')).toEqual([]);
@@ -75,6 +80,10 @@ describe('what Django loads only for a request', () => {
     ['the test imports a view that renders a template', {
       'shop/pages.py': 'def page(request):\n    return render(request, "a.html")\n', 'tests/test_seen.py': 'from shop.pages import page\n',
     }],
+    ['the test waits for a fixture by a computed name', { 'tests/test_seen.py': 'def test_s(request):\n    request.getfixturevalue(NAME)\n' }],
+    ['the test looks a model up by name', { 'tests/test_seen.py': 'def test_s():\n    apps.get_model("shop", "Item")\n' }],
+    ['the test starts the WSGI application', { 'tests/test_seen.py': 'def test_s():\n    get_wsgi_application()\n' }],
+    ['the test runs the system checks', { 'tests/test_seen.py': 'def test_s():\n    checks.run_checks()\n' }],
   ])('counts the test as one that can request when %s', (_name, extra) => {
     const imports = [...IMPORTS, edge('tests/test_seen.py', '../shop/pages.py', 'shop.pages', false)];
     expect(requesters(load(extra, imports))).toContain('tests/test_seen.py');

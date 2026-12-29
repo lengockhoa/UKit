@@ -210,12 +210,13 @@ export function buildGraph(root, index) {
     memo.set(key, hit);
     return hit;
   };
+  const symbolOfModule = symbolImports(root, index);
   for (const e of index.imports) {
     nodes.add(e.from);
     if (typeof e.to === 'string' && !e.to.startsWith('.')) add(packages, e.from, e.to);
     if (typeof e.to !== 'string' || !e.to.startsWith('.')) continue; // builtins / packages: covered by lockfile + node-version inputs
     const to = resolve(e.from, e.to);
-    if (!to) { add(unresolved, e.from, e.to); continue; }
+    if (!to) { if (!symbolOfModule(e)) add(unresolved, e.from, e.to); continue; }
     nodes.add(to);
     add(fwd, e.from, to);
     add(rev, to, e.from);
@@ -283,7 +284,8 @@ function djangoSettings(root, graph, top) {
   return { modules, unknown: used && !modules.size };
 }
 // What a request or a URL lookup loads and Django's startup does not: a test client, reverse(), resolve(), a live server.
-const URL_USE = /\b\w*[Cc]lient\b|(?<![.\w])(?:reverse|reverse_lazy|resolve|resolve_url|redirect)\s*\(|live_server|LiveServer|APITestCase|get_absolute_url|(?<![\w])render\s*\(|render_to_string|get_template\b|TemplateResponse|call_command|get_resolver|\bdjango_app\b|\bselenium\b|\bpage\.goto\b|ROOT_URLCONF|mark\.urls\b/;
+const URL_USE = /\b\w*[Cc]lient\b|(?<![.\w])(?:reverse|reverse_lazy|resolve|resolve_url|redirect)\s*\(|live_server|LiveServer|APITestCase|get_absolute_url|(?<![\w])render\s*\(|render_to_string|get_template\b|TemplateResponse|call_command|get_resolver|\bdjango_app\b|\bselenium\b|\bpage\.goto\b|ROOT_URLCONF|mark\.urls\b|getfixturevalue\s*\((?!\s*['"])|\bself\.app\b|\bget_model\b|get_[wa]sgi_application|WSGIHandler|ASGIHandler|BaseHandler|\brun_checks\b/;
+const PY_SETTINGS_FILE = /(^|\/)(settings[^/]*\.py|settings\/[^/]+\.py)$/;
 const PY_TEST_FILE = /(^|\/)(test_[^/]*|[^/]*_test|tests)\.py$/;
 // The statements at the left edge, each with its body; decorators stay with what they decorate.
 function pyBlocks(body) {
@@ -318,6 +320,54 @@ const APPS_SUM = /^[A-Z_]*APPS[ \t]*=[ \t]*[A-Z_]*APPS(?:[ \t]*\+[ \t]*[A-Z_]*AP
 function appsAreWritten(bodies) {
   const all = bodies.join('\n').replace(/\r\n?/g, '\n');
   return /^INSTALLED_APPS[ \t]*=/m.test(all) && !/APPS\b/.test(all.replace(APPS_LIST, '').replace(APPS_SUM, '').replace(/#.*$/gm, ''));
+}
+// True when the Django app list is written out and no Python file loaded for every test computes what it loads.
+const PY_STARTUP_LOAD = /\b(?:import_module|__import__|autodiscover_modules|runpy|pkgutil|subprocess|glob)\b/;
+function writtenStartup(root, support, text) {
+  const bodies = [...support].filter((f) => f.endsWith('.py')).map(text);
+  return !bodies.some((b) => PY_STARTUP_LOAD.test(b)) && appsAreWritten(bodies.filter((b) => /^[A-Z_]*APPS\b/m.test(b)));
+}
+// Ways a Python project loads a module that no import shows. Where one is written, every name the scan cannot resolve stays doubtful.
+const PY_HIDDEN_LOAD = /\b(?:importlib|import_module|__import__|import_string|runpy|pkgutil|subprocess|multiprocessing|exec|execfile|eval|pickle|cloudpickle|dill|joblib|shelve|call_command|find_spec|load_module|spec_from_file_location|entry_points|pytest11|autodiscover\w*|ProcessPoolExecutor|Celery|uvicorn|gunicorn|dictConfig|fileConfig)\b|\bsys\.(?:path|modules)\b|\bfrom[ \t]+sys[ \t]+import\b|\bos\.(?:system|popen|spawn\w*|exec\w*|fork)\b/;
+/**
+ * True for `from module import name` where `name` is a symbol of the module, not a file that is missing. Said only when the whole
+ * project is plain: nothing above, one file per module name, no template tags, no migration that imports the project, and a
+ * Django app list and settings file names the scan reads in full.
+ */
+function symbolImports(root, index) {
+  const none = () => false;
+  const known = new Set(index.files.map((f) => f.filePath));
+  const modules = new Map(); // `from\0raw` of an import that reached a module file
+  for (const e of index.imports) {
+    if (e.kind !== 'py-import' || !e.to.startsWith('.')) continue;
+    const to = path.posix.join(path.posix.dirname(e.from), e.to);
+    if (/(^|\/)migrations\//.test(e.from) && !/(^|\/)migrations\//.test(to)) return none;
+    if (!e.optional && to.endsWith('.py') && !to.endsWith('/__init__.py')) modules.set(`${e.from}\0${e.raw}`, e.raw);
+  }
+  if (!modules.size) return none;
+  let top = [];
+  try { top = fs.readdirSync(root); } catch { /* only the indexed files */ }
+  const names = new Map(); // every dotted name a file answers to, and how many do
+  for (const file of new Set([...known, ...top])) {
+    if (/(^|\/)templatetags\//.test(file)) return none;
+    if (!/\.py$|^(pyproject\.toml|setup\.cfg)$/.test(file)) continue;
+    const body = readText(path.join(root, file));
+    if (body === null || PY_HIDDEN_LOAD.test(body)) return none;
+    const parts = file.replace(/(\/__init__)?\.py$/, '').split('/');
+    for (let i = 0; i < parts.length; i++) { const name = parts.slice(i).join('.'); names.set(name, (names.get(name) ?? 0) + 1); }
+  }
+  const settings = djangoSettings(root, { known }, top);
+  if (settings.unknown) return none;
+  if (settings.modules.size) {
+    const all = new Set(settings.modules);
+    for (const f of all) for (const e of index.imports) if (e.from === f && !e.optional && e.to.startsWith('.')) all.add(path.posix.join(path.posix.dirname(f), e.to));
+    if (![...settings.modules].every((f) => PY_SETTINGS_FILE.test(f)) || !appsAreWritten([...all].map((f) => readText(path.join(root, f)) ?? ''))) return none;
+  }
+  return (e) => {
+    if (!e.optional || e.kind !== 'py-import') return false;
+    const module = modules.get(`${e.from}\0${e.raw.replace(/\.[^.]*$/, '')}`);
+    return Boolean(module) && (module.startsWith('.') || names.get(module) === 1);
+  };
 }
 /**
  * The import list with ROOT_URLCONF and MIDDLEWARE moved off the settings: an edge from there says every test loads the views.
@@ -365,6 +415,8 @@ function djangoRequestImports(root, files, imports) {
     if (body === null) return imports;
     // A module-level reverse() runs while Django starts: then the URLs are loaded for every test.
     if (/^\w+\s*=[^\n]*(?<![.\w])reverse\(/m.test(body)) return imports;
+    // A signal receiver that asks for a URL can run under any test.
+    if (/^[ \t]*@(?:[\w.]+\.)?receiver\b/m.test(body) && URL_USE.test(body)) return imports;
     const conftest = path.posix.basename(f) === 'conftest.py';
     if (conftest || (!PY_TEST_FILE.test(f) && /^@(?:[\w.]+\.)?fixture\b|\bfixture\(|^(?:async )?def pytest_/m.test(body))) shared.set(f, pyBlocks(body));
     if (!conftest && URL_USE.test(body)) users.push(f);
@@ -1446,8 +1498,15 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   const covered = (n) => { if (!seeds.get(n).startsWith('references "')) return false; const t = stripSpec(text(n)); return ![...bases.values()].some((b) => t.includes(b)); };
   const direct = new Set(seedsReal); const relations = []; const hiddenRows = [];
   for (const n of new Set([...graph.nodes, ...seeds.keys()])) for (const [to, source] of hidden.next(n)) { let r = relations.indexOf(source); if (r < 0) r = relations.push(source) - 1; hiddenRows.push([n, to, r]); }
-  const answer = decide({ seeds: [...seeds.keys()].map((n) => ({ file: n, changed: direct.has(n), covered: !direct.has(n) && covered(n) })), relations, hidden: hiddenRows, links: [...graph.links], support: [...graph.support],
-    edited: (f) => directTests.has(f), guards: (f) => Boolean(highImpact) && guardsOrCrosses(f) });
+  const question = { seeds: [...seeds.keys()].map((n) => ({ file: n, changed: direct.has(n), covered: !direct.has(n) && covered(n) })), relations, hidden: hiddenRows, links: [...graph.links], support: [...graph.support],
+    edited: (f) => directTests.has(f), guards: (f) => Boolean(highImpact) && guardsOrCrosses(f) };
+  let answer = decide(question);
+  // Startup files that load nothing by name: a missing name of a module that exists (`from .models import M`) puts no test in doubt.
+  if (answer?.runner && writtenStartup(root, graph.support, text)) {
+    const symbol = (f, spec) => { const m = /^(\.+)([\w.]+)\.\w+$/.exec(spec); return Boolean(m) && fs.existsSync(path.join(root, path.posix.join(path.posix.dirname(f), '../'.repeat(m[1].length - 1), `${m[2].replace(/\./g, '/')}.py`))); };
+    const rest = question.seeds.filter((s) => s.changed || !graph.support.has(s.file) || !seeds.get(s.file).startsWith('unresolved import') || ![...graph.unresolved.get(s.file)].every((spec) => symbol(s.file, spec)));
+    if (rest.length < question.seeds.length) answer = decide({ ...question, seeds: rest });
+  }
   // A runner file that may load the change without naming it puts every test in doubt.
   if (answer?.runner) return all(`shared-input-uncertain: the test runner loads ${answer.runner} for every test, and it may load the change`);
   const via = answer?.via ?? new Map(); // reached by something else than an import
