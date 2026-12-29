@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { runHook } from '../../template_project/.claude/hooks/edit-hint.mjs';
 import { editHintFor } from '../../template_project/.claude/ukit/runtime/memory-lanes.mjs';
+import { withValidity } from '../../template_project/.claude/ukit/runtime/memory-validity.mjs';
 
 const roots = [];
 afterEach(async () => {
@@ -60,5 +61,18 @@ describe('edit hints in a long-used project', () => {
     expect(out.stdout).toContain('tests/a.test.js');
     // Delivered once per file per task, like any other hint.
     expect((await runHook({ ...edit, signal: undefined, deps: undefined })).stdout).toBe('');
+  });
+
+  it('does not mark an observation stale when records.json is too large to check its episodes', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'bh24-obs-'));
+    roots.push(root);
+    const dir = path.join(root, '.ukit/storage/memory/v2');
+    await fs.mkdir(dir, { recursive: true });
+    const records = [{ id: 'mem_ep', type: 'episode', text: 'ran tests' },
+      { id: 'mem_obs', type: 'observation', text: 'tests flake on CI', meta: { evidence: { episodes: ['mem_ep'] } } }];
+    for (let i = 0; i < 9000; i += 1) records.push({ id: `f${i}`, type: 'derived_fact', text: 'x'.repeat(1000) });
+    await fs.writeFile(path.join(dir, 'records.json'), JSON.stringify({ records }));
+    const doc = { id: 'record:mem_obs', type: 'observation', text: 'tests flake on CI' };
+    expect(await withValidity(root, [doc])).toEqual([doc]);
   });
 });
