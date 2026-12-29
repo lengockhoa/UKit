@@ -870,7 +870,15 @@ async function evaluate({ rawInput, projectRoot, env }) {
           // `ssh -v -i KEY … 2>&1` all echo the filename, which an outer
           // `cat $(…)` or a later `cat $L` then reads (3.5.19 review rounds 4-5).
           segTokens.forEach((rawTok, ti) => {
-            if (skip.has(ti)) return;
+            if (skip.has(ti)) {
+              // a jq/yq filter is not a file, but it can pull a credential out
+              // of a JSON document (`.env.API_TOKEN` in a settings file)
+              const filter = segHead === 'jq' || segHead === 'yq' ? cleanPathToken(rawTok) : '';
+              if (/^\.env\./.test(filter) && JQ_SECRET_FIELD_RE.test(filter)) {
+                found.push({ label: 'jq path reads a credential field of a JSON document referenced in command substitution', value: filter, isPath: true });
+              }
+              return;
+            }
             const files0 = /^--files0-from=(.+)$/.exec(stripQuotes(rawTok));
             const cleaned = cleanPathToken(files0 ? files0[1] : rawTok);
             const kind = classifySecretFile(cleaned);
