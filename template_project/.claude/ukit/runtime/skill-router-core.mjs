@@ -4375,6 +4375,9 @@ function planRequiredEvidence(plan, routeSummary = {}) {
   let previous = sessionId
     ? [storedPrevious, sidecarPrevious].find((state) => String(state?.sessionId || '').trim() === sessionId && publishedPrevious(state)) || {}
     : storedPrevious;
+  // A damaged state file (wrong types) is no previous route: it must not fail every "continue" turn.
+  const isRecord = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  if (!isRecord(previous) || (previous.routeSummary && !isRecord(previous.routeSummary))) previous = {};
   const explicitContinuationPrompt = /^(?:continue|resume|keep going|go on|proceed|tiep tuc|lam tiep)(?:\s+(?:with\s+)?(?:the\s+|this\s+)?(?:previous\s+|last\s+|current\s+|same\s+)?(?:implementation\s+)?(?:task|work))?(?:\s+(?:thoi|di|đi|nhe|nao|nua|a|ha|please|pls|now|then))*\s*[.!]?$/i.test(
     extractPrompt(payload).normalize('NFD').replace(/[̀-ͯ]/g, '').trim());
   // A bare "yes / ok / có / được / ừ" is normally a social turn that parks the previous contract. When it
