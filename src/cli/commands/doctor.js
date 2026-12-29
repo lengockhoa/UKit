@@ -8,7 +8,10 @@ import { describeInterruption, readJournal } from '../../core/installJournal.js'
 import { binaryNameFor, sha256File } from '../../native/prebuilds.js';
 import { buildPathConfig } from '../../core/paths.js';
 import { buildRuntimePaths } from '../../core/runtimePaths.js';
-import { inspectRuntimeConfig } from '../../core/runtimeConfig.js';
+import { inspectRuntimeConfig, readUserWindow } from '../../core/runtimeConfig.js';
+import { deriveHostBudget, describeIgnoredWindow } from '../../core/compact/contextBudget.js';
+import { describeWindowOverride } from '../../core/codexWindowConfig.js';
+import { windowOverrides } from '../../../template_project/.claude/ukit/runtime/compact-report.mjs';
 import { loadManifest } from '../../manifest/loadManifest.js';
 import { detectStack } from '../../stack/detectStack.js';
 import { detectProviders } from '../../context/detectProviders.js';
@@ -761,6 +764,29 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
       severity: 'warning',
       remediationClass: 'advisory',
       remedy: 'Remove it manually: rm opencode.json',
+    });
+  }
+
+  const { contextWindowTokens } = deriveHostBudget(runtimeConfigInspection.config?.compact);
+  const ignoredWindow = describeIgnoredWindow(runtimeConfigInspection.config?.compact, await readUserWindow(homeDir));
+  if (ignoredWindow) {
+    projectChecks.push({
+      label: ignoredWindow,
+      passed: true,
+      severity: 'warning',
+      remediationClass: 'advisory',
+      remedy: 'Keep one compact.contextWindowTokens, in the project: the window your model really accepts, or 200000.',
+    });
+  }
+  for (const override of windowOverrides({ projectRoot, homeDir, windowTokens: contextWindowTokens })) {
+    projectChecks.push({
+      label: describeWindowOverride(override, contextWindowTokens),
+      passed: true,
+      severity: 'warning',
+      remediationClass: 'advisory',
+      remedy: override.key === 'CLAUDE_CODE_DISABLE_1M_CONTEXT'
+        ? 'Nothing to do unless `/context` in Claude Code shows a smaller window than you set.'
+        : `Remove ${override.key} there if you want the window UKit sets. UKit does not change that file.`,
     });
   }
 

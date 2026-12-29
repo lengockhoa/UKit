@@ -22,7 +22,10 @@ import { retireLegacyStopHooks } from './retireLegacyStopHooks.js';
 import { applyGatewayResilienceEnv } from './gatewayResilienceEnv.js';
 import { cleanupEmptyParents, copyFileSafe, hasSymlinkedParent, removeFileOrLinkOnly, resolveProjectRelativePath, writeJson } from './fileOps.js';
 import { findOpencodeArtifacts, opencodeSteerMessage } from './opencodeSteer.js';
-import { loadRuntimeConfig } from './runtimeConfig.js';
+import { loadRuntimeConfig, readUserWindow } from './runtimeConfig.js';
+import { applyCodexWindow } from './codexWindowConfig.js';
+import { deriveHostBudget, describeIgnoredWindow } from './compact/contextBudget.js';
+import { windowOverrides } from '../../template_project/.claude/ukit/runtime/compact-report.mjs';
 import { installCodexPlugin } from './codexPlugin.js';
 import { buildUserPaths } from './userPaths.js';
 import { installCodexAdvisor } from './codexAdvisor.js';
@@ -852,6 +855,16 @@ async function runPipeline({
       projectRoot: pathConfig.projectRoot,
     });
 
+    // Claude Code and omp get the window from their rendered files; Codex has only its own config.toml.
+    const budget = deriveHostBudget(runtimeConfig?.compact);
+    const contextWindow = {
+      budget,
+      ignored: describeIgnoredWindow(runtimeConfig?.compact, await readUserWindow(homeDir)),
+      codex: await applyCodexWindow({ projectRoot: pathConfig.projectRoot, budget })
+        .catch((error) => ({ status: 'failed', reason: error?.message ?? String(error), kept: [] })),
+      overrides: windowOverrides({ projectRoot: pathConfig.projectRoot, homeDir, windowTokens: budget.contextWindowTokens }),
+    };
+
     // C92-C-02: the obsolete-path prune is the only deletion lane for
     // .claude/skills/** — it must carry the same backup discipline as
     // overwrite_with_backup, and its result is surfaced to the caller so the
@@ -993,6 +1006,7 @@ async function runPipeline({
       nativePrebuild,
       stopRetirement,
       gatewayResilience,
+      contextWindow,
       codexPlugin,
       userLayer,
       prune: pruneResult,

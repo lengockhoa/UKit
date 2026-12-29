@@ -131,6 +131,8 @@ Maintainer/debug commands (advanced workflows, not team onboarding):
 - `ukit doctor --prune-registry [--dry-run]` — drop user-registry entries whose project root provably no longer exists (unmounted volumes, stat errors and entries with user memory are kept; `--dry-run` prints counts only)
 - `ukit uninstall` — remove UKit-managed assets
 - `ukit status` — inspect shared UKit runtime state
+- `ukit status --compact` — how often a session compacts its context, how many rounds it gets in between, what fills it, and
+  the options with the rounds each would give
 - `ukit memory ...` — inspect/export/forget shared memory items
 - `ukit update` — upgrade the global UKit CLI to the latest published version
 - `ukit index ...` — run repo indexing/query/triage tools directly

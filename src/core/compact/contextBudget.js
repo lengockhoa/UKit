@@ -1,24 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { MIN_WINDOW, SHIPPED_WINDOW, ignoredWindow, scaleCompactToWindow, withoutShippedPins } from '../../../template_project/.claude/ukit/runtime/context-capacity.mjs';
 
 // The shipped compact.* numbers are the ONLY place the context budget is written down.
 // UKit-owned tiers (bestTokens/okTokens/mandatoryTokens/stopTokens) are policy and do not
-// depend on any model window; legacy hardCapTokens -> stopTokens and tokenThreshold ->
+// depend on any model window (they move only with an owner's own contextWindowTokens); legacy hardCapTokens -> stopTokens and tokenThreshold ->
 // bestTokens when an install still sets them. Everything the HOST needs
 // (CLAUDE_CODE_MAX_CONTEXT_TOKENS + CLAUDE_CODE_AUTO_COMPACT_WINDOW in .claude/settings.json,
 // compaction.thresholdTokens in .omp/config.yml) is rendered from here.
 const SHIPPED_CONFIG_URL = new URL('../../../template_project/ukit/storage/config.json', import.meta.url);
 
 // Only reachable if the package ships without its own templates.
-const EMERGENCY_BUDGET = {
-  bestTokens: 100_000,
-  okTokens: 150_000,
-  mandatoryTokens: 200_000,
-  stopTokens: 250_000,
-  contextWindowTokens: 200_000,
-  hostAutoCompactTokens: 180_000,
-  ompCompactionThresholdTokens: 170_000,
-};
+const EMERGENCY_BUDGET = SHIPPED_WINDOW;
 
 // Host auto-compaction numbers. Compaction must ALWAYS be automatic (the owner never runs
 // /compact), so the host has to fire inside the 150k-200k band, well before stopTokens.
@@ -32,8 +25,7 @@ const EMERGENCY_BUDGET = {
 //  - omp: compaction.thresholdTokens is a fixed token limit that overrides thresholdPercent
 //    when > 0 (omp v18.8.9); project .omp/config.yml takes precedence over ~/.omp. 170000
 //    sits inside the band with headroom for omp's mid-turn compaction.
-// Both are clamped to the declared model window (host-env rendering ONLY - the tiers above
-// are never lowered by contextWindowTokens). Legacy autoCompactWindowRatio still applies
+// Both, like the tiers, move with an owner's own window and never pass it. Legacy autoCompactWindowRatio still applies
 // when no explicit hostAutoCompactTokens is set and the install pins hardCapTokens.
 export function deriveAutoCompactWindow(base, ratio) {
   const safeRatio = Number.isFinite(ratio) && ratio > 0 && ratio < 1 ? ratio : 0.7;
@@ -47,10 +39,9 @@ function positiveInteger(value, fallback) {
 }
 
 const GATEWAY_HEADROOM_TOKENS = 20_000;
-const GATEWAY_WINDOW_FLOOR = 100_000;
 
 export function deriveCompactBudget(compact = {}) {
-  const source = compact && typeof compact === 'object' ? compact : {};
+  const source = scaleCompactToWindow(compact && typeof compact === 'object' ? compact : {});
   const stopTokens = positiveInteger(source.hardCapTokens, positiveInteger(source.stopTokens, EMERGENCY_BUDGET.stopTokens));
   const mandatoryTokens = Math.min(positiveInteger(source.mandatoryTokens, EMERGENCY_BUDGET.mandatoryTokens), stopTokens);
   const okTokens = Math.min(positiveInteger(source.okTokens, EMERGENCY_BUDGET.okTokens), mandatoryTokens);
@@ -66,7 +57,7 @@ export function deriveCompactBudget(compact = {}) {
   // Optional gateway limit: the window must sit >= 20k under what the gateway really accepts (floor 100k,
   // the host's documented minimum). UKit does not write CLAUDE_CODE_MAX_OUTPUT_TOKENS, so nothing else to cap.
   const gatewayLimit = positiveInteger(source.gatewayLimitTokens, 0);
-  const gatewayCap = gatewayLimit > 0 ? Math.max(GATEWAY_WINDOW_FLOOR, gatewayLimit - GATEWAY_HEADROOM_TOKENS) : Infinity;
+  const gatewayCap = gatewayLimit > 0 ? Math.max(MIN_WINDOW, gatewayLimit - GATEWAY_HEADROOM_TOKENS) : Infinity;
   const autoCompactWindow = Math.min(hostRaw, contextWindowTokens, stopTokens - 1, gatewayCap);
   const ompCompactionThresholdTokens = Math.min(
     positiveInteger(source.ompCompactionThresholdTokens, EMERGENCY_BUDGET.ompCompactionThresholdTokens),
@@ -84,6 +75,33 @@ export function deriveCompactBudget(compact = {}) {
     autoCompactWindow,
     ompCompactionThresholdTokens,
   };
+}
+
+// What install renders for the hosts from the project's own config.json. Numbers that an older
+// version shipped and an update kept do not count as the owner's.
+export function deriveHostBudget(compact) {
+  return deriveCompactBudget(withoutShippedPins(compact));
+}
+
+// One line for install and doctor when a window the owner wrote is not used, else null. `userWindow` is the one in the
+// user's own config.json (readUserWindow), which never counts.
+export function describeIgnoredWindow(compact, userWindow = null) {
+  const n = (value) => value.toLocaleString('en-US');
+  const used = n(SHIPPED_WINDOW.contextWindowTokens);
+  switch (ignoredWindow(compact)) {
+    case 'not-a-number':
+      return `compact.contextWindowTokens is not a whole number (write it without quotes, for example 400000); UKit uses ${used} instead`;
+    case 'too-small':
+      return `compact.contextWindowTokens is below ${n(MIN_WINDOW)}, the smallest window that works; UKit uses ${used} instead`;
+    case 'old-version':
+      return `compact.contextWindowTokens ${n(compact.contextWindowTokens)} came from an older UKit version; UKit uses ${used}. To really use ${n(compact.contextWindowTokens)}, remove hardCapTokens, tokenThreshold and autoCompactWindowRatio from compact in .ukit/storage/config.json and run ukit install`;
+    default: {
+      const window = deriveHostBudget(compact).contextWindowTokens;
+      if (userWindow === null || userWindow === window) return null;
+      const next = window === SHIPPED_WINDOW.contextWindowTokens ? 'Set it there and run ukit install, or remove it from ~/.ukit' : 'Remove it from ~/.ukit';
+      return `compact.contextWindowTokens in ~/.ukit/storage/config.json is not used, only the one in the project's .ukit/storage/config.json is; UKit uses ${n(window)}. ${next}`;
+    }
+  }
 }
 
 let cachedBudget = null;

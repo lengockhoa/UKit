@@ -253,3 +253,14 @@ describe('AGENTS.md Codex owner-instructions fallback', () => {
     expect(agents.length - claude.length).toBeLessThan(2000);
   });
 });
+
+describe('context growth guidance', () => {
+  it.each(['template_project/CLAUDE.md', 'template_project/AGENTS.md'])('%s asks for small results and hands broad reading to a subagent', (file) => {
+    const text = read(file);
+    expect(text).toContain('never dump several whole files in one command');
+    expect(text).toMatch(/Broad reading goes to a subagent:.*8 or more reads or commands.*Read the code you change yourself/);
+  });
+  it('AGENTS.md stays under the 32 KiB Codex reads of project instructions', () => {
+    expect(Buffer.byteLength(read('template_project/AGENTS.md'))).toBeLessThan(32 * 1024);
+  });
+});

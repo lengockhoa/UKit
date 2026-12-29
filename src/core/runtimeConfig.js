@@ -7,6 +7,7 @@ import { buildUserPaths } from './userPaths.js';
 import { loadShippedCompactBudget } from './compact/contextBudget.js';
 import { buildConfigContracts } from './executionContracts.js';
 import { mergeTunedOverlay } from '../learning/tunedOverlay.js';
+import { withoutShippedPins } from '../../template_project/.claude/ukit/runtime/context-capacity.mjs';
 import { resolveDirectorBinding } from '../../template_project/.claude/ukit/runtime/mission/route-fallback.mjs';
 
 const require = createRequire(import.meta.url);
@@ -142,6 +143,13 @@ function stripProjectManagedKeys(userRaw) {
       console.warn(`[UKit] Ignoring project-managed key "${key}" in user-level config (~/.ukit/storage/config.json).`);
     }
   }
+  // Every user file is seeded with compact numbers of an old version. Merged in, they would pass for numbers of the project.
+  // The window is the project's alone: the hooks read it there, and install writes one into every project, so a window
+  // from here would hold for a single install.
+  if (isPlainObject(stripped.compact)) {
+    stripped.compact = withoutShippedPins(stripped.compact);
+    delete stripped.compact.contextWindowTokens;
+  }
   return stripped;
 }
 
@@ -158,6 +166,11 @@ async function readUserConfig(homeDir) {
     // layer is ignored either way.
     return { exists: true, rawConfig: null, parseError: error?.message ?? String(error) };
   }
+}
+
+/** compact.contextWindowTokens as written in the user's own config.json, or null. It is not used; install and doctor say so. */
+export async function readUserWindow(homeDir) {
+  return (await readUserConfig(homeDir)).rawConfig?.compact?.contextWindowTokens ?? null;
 }
 
 // Raw merged view (pre-validation) for consumers that only need key values — the
@@ -449,6 +462,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       promptCache: true,
       outputMaxTokens: 600,
       outputMaxLines: 40,
+      maxResultCharacters: 8000,
     },
     router: {
       enabled: true,
@@ -953,6 +967,10 @@ export function validateRuntimeConfig(config) {
     }
     if (config.tokenPipeline.outputMaxLines !== undefined) {
       pushPositiveNumberError(errors, config.tokenPipeline.outputMaxLines, 'tokenPipeline.outputMaxLines');
+    }
+    const resultLimit = config.tokenPipeline.maxResultCharacters;
+    if (resultLimit !== undefined && !(typeof resultLimit === 'number' && Number.isFinite(resultLimit) && resultLimit >= 0)) {
+      errors.push('tokenPipeline.maxResultCharacters must be 0 (off) or a positive number.');
     }
   }
 

@@ -264,6 +264,15 @@ describe('tokenPipeline output budget (TASK-001)', () => {
     }
   });
 
+  it('ships the limit for one Bash result; 0 turns it off, a negative or text value is refused', () => {
+    expect(buildDefaultRuntimeConfig().tokenPipeline.maxResultCharacters).toBe(8000);
+    const check = (maxResultCharacters) => validateRuntimeConfig(buildDefaultRuntimeConfig({ tokenPipeline: { maxResultCharacters } }));
+    expect(check(0).valid).toBe(true);
+    for (const bad of [-1, '8000', NaN]) {
+      expect(check(bad).errors).toContain('tokenPipeline.maxResultCharacters must be 0 (off) or a positive number.');
+    }
+  });
+
   it('accepts custom positive budgets', () => {
     const config = buildDefaultRuntimeConfig({
       tokenPipeline: { outputMaxTokens: 50, outputMaxLines: 8 },

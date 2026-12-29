@@ -18,6 +18,8 @@ import {
 } from './token-utils.mjs';
 import { isSensitiveDataGateEnabled, loadSensitiveAllowlist, redactText } from './sensitive-value-scanner.mjs';
 import { updateCompactPressureFromOutput } from './compact-threshold.mjs';
+import { boundBashResult } from './bash-result-bound.mjs';
+import { FAILED_TEST_PATTERNS, failedTestPatterns, stripAnsi } from './failure-lines.mjs';
 
 // Hook-context self-deadline (2.4.1 orphan-leak class): the compress-output hook passes
 // UKIT_HOOK_DEADLINE_MS so a wedged read can never orphan this process past the hook
@@ -114,7 +116,6 @@ if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
   }, HOOK_DEADLINE_MS).unref();
 }
 
-const ANSI_RE = /\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\)|[@-Z\\-_])/g;
 const DEFAULT_MAX_OUTPUT_TOKENS = 600;
 const DEFAULT_MAX_OUTPUT_LINES = 40;
 const DEFAULT_OUTPUT_HISTORY_MAX_ENTRIES = 25;
@@ -314,12 +315,6 @@ async function readStdin() {
     chunks.push(typeof chunk === 'string' ? Buffer.from(chunk, 'utf8') : chunk);
   }
   return Buffer.concat(chunks).toString('utf8');
-}
-
-// A NUL is never text: UTF-16 output (a PowerShell 5 log, wsl.exe) has one after every character,
-// and no error, path or count could be read in it.
-function stripAnsi(value) {
-  return String(value ?? '').replaceAll('\0', '').replace(ANSI_RE, '');
 }
 
 function splitLines(value) {
@@ -1270,40 +1265,12 @@ function selectCandidateLines(lines, profile = null) {
   };
 }
 
-// One failing test per line, as each runner writes it; group 1 is the test's name.
-const FAILED_TEST_PATTERNS = [
-  /^not ok \d+ (?:- )?(?!.*# (?:TODO|SKIP)\b)(.+)$/i, // TAP (node --test)
-  /^✖ (.+?) \([\d.]+m?s\)$/, // node --test spec
-  /^[✕×✗] (.+?)(?: \(?[\d.]+ ?m?s\)?)?$/, // jest, vitest
-  /^FAIL\s+\S+ > (.+)$/, // vitest
-  /^test (\S+) \.\.\. FAILED$/, // cargo
-  /^--- FAIL: (\S+)/, // go
-  // pytest; a parameter id in brackets may hold spaces.
-  /^FAILED ([^\s[]+::[^\s[]+(?:\[.*?\](?= - |$))?)/,
-  /^(?:FAIL|ERROR): (\S+ \(\S+\))/, // unittest
-  // No `[` inside the duration: every ` [` of a long line would rescan the rest of it.
-  /^Failed (\S.*?) \[[^[\]]*\d ?m?s\]$/, // dotnet test
-  /^\[ERROR\]\s+(\S+(?: \S+)?)\s+Time elapsed: .*<<< (?:FAILURE|ERROR)!/, // maven
-  /^rspec \S+ # (.+)$/,
-];
-// Shapes that ordinary output shares (a status bullet, a numbered list, `a > b FAILED`) name a
-// test only when the output also carries what their runner prints around them.
-const GATED_FAILED_TEST_PATTERNS = [
-  // jest; `●` also marks systemd units and the `next build` legend.
-  { gate: /^(?:Test Suites:|Tests:|FAIL\s+\S+\.\w)/, pattern: /^● (?!Console$)(.+)$/ },
-  // mocha, phpunit, rspec, jasmine: only a run that totals its failures.
-  { gate: /^(?:\d+ failing\b|There (?:was|were) \d+ (?:failure|error)|\d+ (?:examples?|specs?), [1-9]\d* failures?\b)/, pattern: /^\d+\) (.+)$/ },
-  { gate: /^\d+ tests? completed, \d+ failed/, pattern: /^(\S+ > .+?) FAILED$/ }, // gradle
-];
 const MAX_FAILED_TEST_NAMES = 40;
 const MAX_FAILED_TEST_CHARS = 3000;
 
 function collectFailedTestNames(lines) {
   const texts = lines.map((line) => String(line ?? '').replace(/^stderr:\s*/, '').trim());
-  const patterns = [
-    ...FAILED_TEST_PATTERNS,
-    ...GATED_FAILED_TEST_PATTERNS.filter(({ gate }) => texts.some((text) => gate.test(text))).map(({ pattern }) => pattern),
-  ];
+  const patterns = failedTestPatterns(texts);
   const names = new Set();
   for (const text of texts) {
     for (const pattern of patterns) {
@@ -1955,6 +1922,17 @@ async function main() {
   if (out) process.stdout.write(out);
 }
 
+// Kept word for word up to tokenPipeline.maxResultCharacters; beyond it the middle stays on disk.
+async function boundVerbatimResult(payload, { config, ...rest }) {
+  const { cacheRoot } = buildRuntimePaths(rest.projectRoot);
+  const redaction = { storedCopy: true, gateEnabled: isSensitiveDataGateEnabled(config), allowlistHashes: loadSensitiveAllowlist(config) };
+  const bounded = await boundBashResult(payload, {
+    ...rest, config, cacheRoot, harness: resolveHookHarness(payload), store: writeTeeLog, redact: (text) => redactText(text, redaction).text,
+  });
+  if (bounded) await maybeSweepTeeCache(path.join(cacheRoot, 'tee')).catch(noteSweepFailure);
+  return bounded;
+}
+
 // Shared by the CLI and hooks/compress-output.mjs; returns hook stdout or '' (pass-through).
 export async function compressHookPayload(payload, { projectRoot } = {}) {
   payload = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
@@ -2014,7 +1992,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
   // 3.5.14 (#11): count-ranked tables pass through raw (their order is the content).
   // A patch is exact text whatever printed it (`gh pr diff`, `git stash show -p`).
   if (isVerbatimOutputCommand(command) || isPassThroughOutput(stdout) || stripAnsi(stdout).startsWith('diff --git ')) {
-    return '';
+    return boundVerbatimResult(payload, { command, stdout, exitCode, config, projectRoot });
   }
 
   // Nothing written under .ukit keeps a secret value. The summary the model gets now is left as

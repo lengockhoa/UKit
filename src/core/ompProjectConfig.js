@@ -10,8 +10,9 @@ import { restoreOwnerOmp } from './ompOwnerText.js';
 //   other byte (comments, BOM, CRLF, unrelated keys) survives untouched. The
 //   only value ever REWRITTEN is a legacy `thresholdTokens: 350000`, and only
 //   when the ownership record proves ukit itself installed that same value
-//   (ownership.installedText parses to the same thresholdTokens). Everything
-//   else the user set stays.
+//   (ownership.installedText parses to the same thresholdTokens), and a value
+//   UKit rendered itself when compact.contextWindowTokens has changed since.
+//   Everything else the user set stays.
 //
 // cleanupOmpProjectConfig(currentText, ownership):
 //   Uninstall counterpart. Unchanged file → restore originalText (delete, i.e.
@@ -179,6 +180,13 @@ function ownershipProvesThreshold(ownership, value) {
   }
 }
 
+// The value on disk is one UKit rendered for an earlier window, not one the owner wrote here.
+function isEarlierWindow(ownership, value, next) {
+  return value !== next && Number.isInteger(value)
+    && ownershipProvesThreshold(ownership, value)
+    && originalCompactionOf(ownership)?.thresholdTokens !== value;
+}
+
 export function mergeOmpProjectConfig(existingText, defaultsText, ownership) {
   if (typeof defaultsText !== 'string') {
     throw new TypeError('mergeOmpProjectConfig: defaultsText must be a string');
@@ -236,7 +244,10 @@ export function mergeOmpProjectConfig(existingText, defaultsText, ownership) {
         missing.push([defaultKey, defaultValue]);
         continue;
       }
-      if (
+      if (defaultKey === 'thresholdTokens' && existingPair.value instanceof Scalar
+        && existingPair.value.value !== LEGACY_THRESHOLD_TOKENS && isEarlierWindow(ownership, existingPair.value.value, defaultValue)) {
+        edits.push({ start: existingPair.value.range[0], end: existingPair.value.range[1], replacement: formatYamlValue(defaultValue) });
+      } else if (
         defaultKey === 'thresholdTokens' &&
         existingPair.value instanceof Scalar &&
         existingPair.value.value === LEGACY_THRESHOLD_TOKENS &&

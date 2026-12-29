@@ -152,7 +152,8 @@ export function resolveContextCapTokens({ env, config, modelMetadata } = {}) {
 
 // ── UKit-owned context tiers ──
 // UKit owns these four numbers (compact.bestTokens / okTokens / mandatoryTokens / stopTokens)
-// and they do NOT depend on any model's context window:
+// and they do NOT depend on any model's context window. They are written for the shipped 200k
+// window; an owner who sets another compact.contextWindowTokens gets them scaled with it:
 //   < best        green   silent
 //   best..ok      yellow  one-line advisory (delegate broad reads, short replies)
 //   ok..mandatory orange  staying under mandatoryTokens is required: land, persist, delegate
@@ -175,8 +176,67 @@ function positiveInt(value) {
     : null;
 }
 
+const positiveNumber = (value) => typeof value === 'number' && value > 0;
+
+// Token numbers written for the shipped window. They must equal the shipped config.json
+// (tests/core/bh24ContextWindow.test.js compares them).
+export const SHIPPED_WINDOW = Object.freeze({
+  ...DEFAULT_CONTEXT_TIERS,
+  contextWindowTokens: 200_000,
+  hostAutoCompactTokens: 180_000,
+  ompCompactionThresholdTokens: 170_000,
+});
+// Values older versions wrote into every config.json: they are not an owner's choice.
+const OLD_SHIPPED_PINS = { hardCapTokens: [500_000, 235_000, 185_000], tokenThreshold: [150_000, 115_000], autoCompactWindowRatio: [0.7, 0.8] };
+
+// 3.5.10-3.5.17 shipped this window, and an update from before 3.5.10 added it to the older numbers it kept. No
+// version that ships 200,000 has written those older keys, so next to one of them the window is UKit's as well.
+const OLD_SHIPPED_WINDOW = 250_000;
+// Claude Code's own minimum for its compaction window; a smaller number is a slip, not a window.
+export const MIN_WINDOW = 100_000;
+
+/** Why compact.contextWindowTokens does not count as the owner's window: 'not-a-number', 'too-small', 'old-version', or null. */
+export function ignoredWindow(compact) {
+  const tokens = compact?.contextWindowTokens;
+  if (tokens === undefined || tokens === null) return null;
+  if (!Number.isInteger(tokens)) return 'not-a-number';
+  if (tokens < MIN_WINDOW) return 'too-small';
+  return tokens === OLD_SHIPPED_WINDOW && Object.keys(OLD_SHIPPED_PINS).some((key) => positiveNumber(compact[key])) ? 'old-version' : null;
+}
+
+export function withoutShippedPins(compact) {
+  const own = compact && typeof compact === 'object' ? { ...compact } : {};
+  if (ignoredWindow(own)) delete own.contextWindowTokens;
+  for (const [key, values] of Object.entries(OLD_SHIPPED_PINS)) if (values.includes(own[key])) delete own[key];
+  return own;
+}
+
+// The largest window that has been seen to work through the hosts.
+export const MAX_WINDOW = 1_000_000;
+// Claude Code keeps a fixed buffer of about 33k below its number, so that one follows the window more closely than
+// in proportion: 180,000 at 200,000 and 960,000 at 1,000,000. omp and Codex compact at their number itself.
+export const HOST_WINDOW_SLOPE = 0.975;
+
+// With another window than the shipped one, every number the owner did not change moves with it, so that a smaller
+// one is compacted before it is full too. Claude Code accepts no number under MIN_WINDOW and keeps its buffer below it.
+export function scaleCompactToWindow(compact) {
+  const own = withoutShippedPins(compact);
+  const window = Math.min(positiveInt(own.contextWindowTokens) ?? 0, MAX_WINDOW);
+  const more = window - SHIPPED_WINDOW.contextWindowTokens;
+  if (window === 0 || more === 0) return compact ?? {};
+  own.contextWindowTokens = window;
+  for (const [key, shipped] of Object.entries(SHIPPED_WINDOW)) {
+    if (key !== 'contextWindowTokens' && (positiveInt(own[key]) ?? shipped) === shipped) {
+      own[key] = key === 'hostAutoCompactTokens'
+        ? Math.max(MIN_WINDOW, Math.round(shipped + more * HOST_WINDOW_SLOPE))
+        : Math.round(shipped * (window / SHIPPED_WINDOW.contextWindowTokens));
+    }
+  }
+  return own;
+}
+
 export function resolveContextTiers(config = {}) {
-  const compact = config?.compact ?? {};
+  const compact = scaleCompactToWindow(config?.compact);
   const stop = positiveInt(compact.hardCapTokens) ?? positiveInt(compact.stopTokens) ?? DEFAULT_CONTEXT_TIERS.stopTokens;
   const mandatory = Math.min(positiveInt(compact.mandatoryTokens) ?? DEFAULT_CONTEXT_TIERS.mandatoryTokens, stop);
   const ok = Math.min(positiveInt(compact.okTokens) ?? DEFAULT_CONTEXT_TIERS.okTokens, mandatory);
