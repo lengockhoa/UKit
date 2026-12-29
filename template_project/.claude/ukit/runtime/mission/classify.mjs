@@ -156,7 +156,8 @@ function kindOf(segment) {
 const FORGET_RE = /\b(?:forget|quen)\b/;
 // Wider than CLAUSE_SPLIT (shared with the question logic): contrast/sequence connectors also start a new order.
 const RESTRICTION_SPLIT = /\s*[,;!]\s*|\s*[.:](?=\s|$)\s*|\s+(?:va|roi|and|then|thi|sau do|but|however|instead|afterwards|after that|nhung|tuy nhien|thay vao do|sau khi|sau day|ma|con|plus)\s+/;
-const POLITE = /^(?:please|thanks?|thank you|cam on|nhe|nha)[.!]*$/;
+// Words that name no work of their own, also when they open a correction: "No, do not do that".
+const POLITE = /^(?:please|thanks?|thank you|cam on|nhe|nha|no|nope|khong|wait|ok|okay|oke)[.!]*$/;
 export function isRestrictionReq(kind, text) {
   try {
     if (kind === 'question' || kind === 'suggestion' || kind === 'example') return true;
