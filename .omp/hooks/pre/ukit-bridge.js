@@ -962,6 +962,27 @@ export async function runScriptChain(
   return { block: false, context, invoked, replacesOutput };
 }
 
+const expandHome = (dir) => (dir === '~' || dir.startsWith('~/') ? path.join(os.homedir(), dir.slice(1)) : dir);
+
+// The command with `$NAME` and `${NAME}` replaced from a bash call's `env`, quoted so that each value stays the
+// data the shell would make of it. Single-quoted and escaped references are not expanded by the shell, nor here.
+function withEnv(command, env) {
+  if (!env || typeof env !== 'object' || Array.isArray(env)) return command;
+  let quote = '';
+  return command.replace(/\\[\s\S]|["']|\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))/g, (match, braced, plain) => {
+    if (match === '"' || match === "'") {
+      if (!quote) quote = match; else if (quote === match) quote = '';
+      return match;
+    }
+    const name = braced ?? plain;
+    if (match[0] !== '$' || quote === "'" || !Object.hasOwn(env, name)) return match;
+    const value = String(env[name]);
+    if (quote) return value.replace(/["\\$`]/g, '\\$&');
+    return value.split(/\s+/).filter(Boolean)
+      .map((word) => (/^[\w./:=@%+,~*?-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`)).join(' ');
+  });
+}
+
 function scriptsForToolCall(claudeToolName) {
   const matcherGroup = matcherGroupFor(claudeToolName);
   return matcherGroup ? (HOOK_EVENT_MAP.tool_call[matcherGroup] ?? []) : [];
@@ -1159,13 +1180,24 @@ export async function runToolCall(pi, event, { projectRoot, context: extensionCo
   // a second look from the folder the command really runs in; the first verdict is never loosened by it.
   const runIn = toolName === 'Bash' && typeof event.input?.cwd === 'string' && event.input.cwd.trim();
   if (runIn && !result.block && !result.ask) {
-    const home = runIn === '~' || runIn.startsWith('~/') ? path.join(os.homedir(), runIn.slice(1)) : runIn;
     const base = metadata.cwd || projectRoot;
-    const cwd = path.resolve(base, home);
+    const cwd = path.resolve(base, expandHome(runIn));
     if (cwd !== path.resolve(base)) {
       const again = await runScriptChain(pi, ['protect-files.mjs'], { ...payload, cwd }, { projectRoot, failClosedOnTransportError });
       if (again.block || again.ask) verdict = again;
     }
+  }
+  // The same for its `env`: the guards read the command, so they look once more with the variables it names filled
+  // in. Only a refusal is taken from that look, and the receipt keeps the command as sent.
+  const sent = toolName === 'Bash' ? payload.tool_input?.command : null;
+  const filled = typeof sent === 'string' ? withEnv(sent, event.input?.env) : sent;
+  if (filled !== sent && !verdict.block && !verdict.ask) {
+    const guards = ['block-dangerous.mjs', 'protect-files.mjs', 'sensitive-data-guard.mjs'];
+    const cwd = runIn ? path.resolve(metadata.cwd || projectRoot, expandHome(runIn)) : payload.cwd;
+    const again = await runScriptChain(pi, scriptsForToolCall(toolName).filter((name) => guards.includes(name)),
+      { ...payload, ...(cwd ? { cwd } : {}), tool_input: { ...payload.tool_input, command: filled } },
+      { projectRoot, failClosedOnTransportError });
+    if (again.block || again.ask) verdict = again;
   }
   const merged = { ...verdict, context: [...priorContext, ...(result.context || [])] };
   if (!merged.block) sendContext(pi, merged.context, 'steer');

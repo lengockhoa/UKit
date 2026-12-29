@@ -115,3 +115,46 @@ describe('omp modelRoles block', () => {
     expect(result).toEqual({ action: 'selected', model: 'unic-smart' });
   });
 });
+
+describe('omp bash env', () => {
+  const run = async (input) => {
+    const seen = [];
+    const result = await runToolCall(
+      // Stands in for the guards: refuses a command that names .env outside double quotes.
+      fakePi((name, payload) => {
+        const command = payload.tool_input.command;
+        if (name !== 'sensitive-data-guard.mjs') return null;
+        seen.push(command);
+        return /\.env/.test(command.replace(/"(?:\\.|[^"\\])*"/g, '""')) ? { code: 2, stderr: 'secret' } : null;
+      }),
+      { toolName: 'bash', input, toolCallId: 'x', sessionId: 's1' },
+      { projectRoot, context: { cwd: projectRoot } },
+    );
+    return { result, seen };
+  };
+
+  it.each([['cat $F'], ['cat ${F}']])('judges %s with the variable filled in', async (command) => {
+    const { result } = await run({ command, env: { F: '.env' } });
+    expect(result.block).toBe(true);
+  });
+
+  it.each([
+    ['cat "$F"', { F: '.env' }, 'cat ".env"'],
+    ['git commit -m "$M"', { M: 'say "$x" `y`' }, 'git commit -m "say \\"\\$x\\" \\`y\\`"'],
+    ['echo $M', { M: "a; b's" }, `echo 'a;' 'b'\\''s'`],
+  ])('keeps a value the data the shell would make of it: %s', async (command, env, filled) => {
+    const { seen } = await run({ command, env });
+    expect(seen).toEqual([command, filled]);
+  });
+
+  it.each([
+    ['ls', { F: '.env' }],
+    ["echo '$F' \\$F", { F: '.env' }],
+    ['git status', undefined],
+    ['git status', 'oops'],
+  ])('takes one look at %s', async (command, env) => {
+    const { result, seen } = await run({ command, env });
+    expect(seen).toEqual([command]);
+    expect(result.block).toBe(false);
+  });
+});
