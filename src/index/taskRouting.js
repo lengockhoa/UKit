@@ -236,24 +236,6 @@ export const MODEL_ROLES_DELEGATING_MODES = new Set([
 
 const MAX_ACTIVE_ROUTE_SKILLS = 2;
 
-// Declared complexity→docs mapping (DOC-201 FR-001). Canonical declaration lives in
-// manifests/documentation.yaml `context_layers`; this constant is the routing-side copy
-// (the router must not read the registry at runtime — zero new deps). Keep in sync.
-// `queued-task` is omitted v1: docs/TASKS.md does not exist in every repo (SPEC §14).
-// `shared-simple` mirrors the non-trivial layer to match deriveContextMode's FULL lane.
-const CONTEXT_LAYER_DOCS = {
-  taskTypes: {
-    trivial: [],
-    simple: ['docs/MEMORY.md'],
-    'non-trivial': ['docs/MEMORY.md', 'docs/PROJECT.md', 'docs/CODE_MAP.md'],
-    'shared-simple': ['docs/MEMORY.md', 'docs/PROJECT.md', 'docs/CODE_MAP.md'],
-  },
-  intents: {
-    'open-ended': ['docs/STATUS.md'],
-    'open-ended-status': ['docs/STATUS.md'],
-    handoff: ['docs/AI_HANDOFF/INDEX.md'],
-  },
-};
 const CONTEXT_DOCS_MAX = 4;
 
 
@@ -1685,21 +1667,6 @@ function deriveNextAction({
 }
 
 // --- C89 TASK-005 (SPEC §6 FR-04, §11): typed delegation advice (shadow) ------
-// Wraps the single route owner (deriveDelegationRecommendation above) — never
-// a second router, never a spawn path. Gated on
-// `subagentOrchestrator.roleAdvice.stage` ('off'/malformed → null, zero cost);
-// any other stage emits the typed advisory struct. The optional unic-decision
-// consult (applyRoleAdviceConsult) only ever answers an owner-bounded enum
-// question; deterministic fields stay authoritative and every failure records
-// a typed outcome on advice.model — never silent.
-export const DELEGATION_ADVICE_POLICY_VERSION = 'role-advice.v1';
-export const DELEGATION_ADVICE_DECISION_KEY = 'route.delegation-role.v1';
-// SPEC §6 initial role vocabulary — maps onto existing frontmatter agents,
-// no new agent file (retriever/reviewer reserved for role-bearing lanes;
-// C89-006 consumes role+contextMode only as advisory unless host-verified).
-export const DELEGATION_ADVICE_ROLES = Object.freeze(['retriever', 'reasoner', 'reviewer']);
-export const DELEGATION_ADVICE_CONTEXT_MODES = Object.freeze(['isolated', 'curated']);
-
 function deriveContextIntent({ promptText, commandText, targetFile, selectedIds }) {
   if (promptText.trim()) {
     return promptText.trim();

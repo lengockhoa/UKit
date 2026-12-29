@@ -611,11 +611,7 @@ export async function writeResumeIntent(projectRoot, payload = {}, { now = Date.
 
 // ─── Gate-continuation provenance ───────────────────────────────────────────
 // A blocking Stop gate has its reason re-injected by the harness as the next prompt. That is the gate's own voice,
-// not a user order: routed as a new task it would mint a fresh taskInstanceId and the gate could loop on itself.
-// The shape check below only recognizes our envelope; trust comes from positive host provenance
-// (ukit_prompt_origin=system, marker consumed on an exact session+task+reason-hash match within TTL) or the native
-// adapter (ukit_harness=omp + origin=system). Without it the prompt is the user's own, marker or not.
-export const GATE_CONTINUATION_TTL_MS = 30 * 60 * 1000;
+// not a user order; the router treats this envelope shape as an inert echo (route-task.mjs).
 const GATE_CONTINUATION_PREFIX = /^UKit completion gate:/;
 // The exact diagnostics tail evaluateCompletion appends to every gate reason. The
 // observed=/unmet=/cover= fields are optional in the shape so gate text emitted by an
@@ -627,81 +623,6 @@ export function isCompletionGateContinuationText(text) {
   const value = String(text ?? '').trim();
   if (!value || value.length > GATE_CONTINUATION_MAX_CHARS) return false;
   return GATE_CONTINUATION_PREFIX.test(value) && GATE_CONTINUATION_DIAGNOSTICS.test(value);
-}
-
-export function completionContinuationTaskId(text) {
-  if (!isCompletionGateContinuationText(text)) return null;
-  // Anchor on the trailing diagnostics block: an earlier `[task=x contract=y]` inside the reason text is not the gate's own tag.
-  return String(text).trim().match(/\[task=([^\]\s]+) contract=\S+ accepted-count=\d+[^\]]*\]\s*$/)?.[1] || null;
-}
-
-// Binds a marker to the EXACT reason text the gate emitted (hash only — the
-// marker record never carries prompt text). Prevents a different gate-shaped
-// message about the same task from being mistaken for our own continuation.
-export function completionContinuationReasonHash(text) {
-  return crypto.createHash('sha256').update(String(text ?? '').trim(), 'utf8').digest('hex');
-}
-
-function completionContinuationPath(projectRoot) {
-  return path.join(projectRoot, '.ukit', 'storage', 'cache', 'completion-continuation.json');
-}
-
-// Bounded ring (newest first): session, task id, contract kind and reason hash
-// only — never prompt text. Fail-closed: no task id or no reason text, no
-// marker. Advisory: a failed write degrades to today's behavior (the envelope
-// is then just an unbound user turn), never breaks the gate. Read-modify-write
-// runs under the ledger lock so concurrent recorders/takers serialize —
-// unlocked, two takes could both "win" and parallel records could clobber the
-// ring down to a single entry. A lock failure is conservative on both sides:
-// record nothing, resume nothing.
-export async function recordPendingCompletionContinuation(projectRoot, { sessionId, taskInstanceId, contract, reason }, { now = Date.now() } = {}) {
-  if (!taskInstanceId || !String(reason ?? '').trim()) return null;
-  const file = completionContinuationPath(projectRoot);
-  try {
-    const outcome = await withLedgerLock(file, {}, async () => {
-      const store = await readJson(file, {}) || {};
-      const entries = Array.isArray(store.entries) ? store.entries : [];
-      const next = [
-        { sessionId: sessionId == null ? null : String(sessionId), taskInstanceId: String(taskInstanceId), contract: contract == null ? null : String(contract), reasonHash: completionContinuationReasonHash(reason), ts: now },
-        ...entries.filter((entry) => entry?.taskInstanceId !== taskInstanceId),
-      ].slice(0, 4);
-      await writeJsonAtomic(file, { entries: next });
-      return next[0];
-    });
-    return outcome?.ok === true ? outcome.value ?? null : null;
-  } catch {
-    return null;
-  }
-}
-
-// Exact-bound take: the envelope's own task id AND the consuming session AND
-// the reason hash must all match a fresh marker, otherwise nothing is returned
-// and nothing is consumed (an unbound or re-worded quote of the gate text stays
-// a genuine user turn). A call without the reason hash never consumes. The
-// matched entry is removed under the same lock that read it, so of N concurrent
-// takers exactly one wins.
-export async function takePendingCompletionContinuation(projectRoot, { sessionId, taskInstanceId, reasonHash }, { now = Date.now(), consume = true } = {}) {
-  if (!taskInstanceId || !reasonHash) return null;
-  const file = completionContinuationPath(projectRoot);
-  try {
-    const outcome = await withLedgerLock(file, {}, async () => {
-      const store = await readJson(file, {}) || {};
-      const entries = Array.isArray(store.entries) ? store.entries : [];
-      const index = entries.findIndex((entry) => entry?.taskInstanceId === String(taskInstanceId)
-        && (entry.sessionId ?? null) === (sessionId == null ? null : String(sessionId))
-        && typeof entry.reasonHash === 'string' && entry.reasonHash === String(reasonHash)
-        && Number.isFinite(entry.ts) && now - entry.ts <= GATE_CONTINUATION_TTL_MS);
-      if (index < 0) return null;
-      if (consume) {
-        const next = entries.filter((_, i) => i !== index);
-        await writeJsonAtomic(file, { entries: next });
-      }
-      return entries[index];
-    });
-    return outcome?.ok === true ? outcome.value ?? null : null;
-  } catch {
-    return null;
-  }
 }
 
 function explicitError(payload = {}) {
@@ -6541,17 +6462,6 @@ async function runEvaluateStop() {
     if (result.finalNotice) await markNotified(projectRoot, payload, ledger, marker);
     else await incrementContinuation(projectRoot, payload, ledger, state?.requestKey || null, evidencePromptKey(state), marker);
     if (result.missingEvidence?.includes('release-publication')) await noteStopProgress(projectRoot, payload);
-    // Provenance: the harness will re-inject this reason as a prompt. Bind it to this
-    // session+task+exact-reason (hash) so the router can recognise our own continuation
-    // (advisory — a failed write only leaves it unbound).
-    try {
-      await recordPendingCompletionContinuation(projectRoot, {
-        sessionId: explicitSessionId(payload),
-        taskInstanceId: state?.taskInstanceId || null,
-        contract: state?.routeSummary?.executionContract?.taskKind || null,
-        reason: result.reason,
-      });
-    } catch { /* advisory */ }
     emit({ decision: 'block', reason: result.reason });
     return;
   }

@@ -670,6 +670,11 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     '!scripts/release/staged-release-core.mjs',
     '!scripts/release/installed-package-check.mjs',
     '!scripts/release/run-core-batch.mjs',
+    // Loaded only by repo-only run-core-batch.mjs; the installed verifier loads core-done.mjs.
+    '!scripts/release/core-plan.mjs',
+    '!scripts/release/heavy-first.mjs',
+    // Only importer is repo-only scripts/bench/decision-prompt-eval.mjs.
+    '!src/decision/heldOutEval.js',
     '!scripts/release/suite-evidence.mjs',
     '!scripts/release/flaky-policy.mjs',
     '!scripts/e2e/real-v3-upgrade.mjs',
