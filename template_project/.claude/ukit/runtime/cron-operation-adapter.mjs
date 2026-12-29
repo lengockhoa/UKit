@@ -76,15 +76,20 @@ const GIT_LS_REMOTE = /^git\s+ls-remote\s+(\S+)\s+(refs\/heads\/\S+)\s*$/;
 const GH_REPO_VIEW = /^gh\s+repo\s+view(?:\s+(\S+))?\s+--json\s+([A-Za-z0-9_,]+)\s*$/;
 const GH_VISIBILITY = /^(?:PUBLIC|PRIVATE|INTERNAL)$/;
 // `git tag`, `git branch -a`, `git stash list` only read: they are not a mutation proof.
-const LIST_ONLY = /^(?:-l|--list|-v|--verify|--contains|--no-contains|--points-at|--merged|--no-merged|--show-current)(?:=|$)/;
-const VIEW_FLAG = /^(?:-[ari]+|-v+|--all|--remotes|--verbose|--ignore-case|--no-color|--no-column|--omit-empty|(?:--color|--column|--sort|--format|--abbrev|--no-abbrev)(?:=.*)?)$/;
+const LIST_ONLY = /^(?:-l|--list|--contains|--no-contains|--points-at|--merged|--no-merged|--show-current)(?:=|$)/;
+// -v verifies a tag and -n<n> lists its message; on a branch -v only widens a listing and still creates a named one.
+const TAG_LIST_ONLY = /^(?:-v|--verify|-n\d*)$/;
+const VIEW_FLAG = /^(?:-[arvi]+|--all|--remotes|--verbose|--ignore-case|--no-color|--no-column|--omit-empty|(?:--color|--column|--sort|--format|--abbrev|--no-abbrev)(?:=.*)?)$/;
 function isGitListing(seg) {
   const [, verb, ...args] = seg.replace(/'[^']*'|"[^"]*"/g, 'q').replace(/\d*>>?\s*&?\S+/g, '').trim().split(/\s+/);
+  if (args.some((x) => x === '-h' || x === '--help')) return true;
   if (verb === 'stash') return args[0] === 'list' || args[0] === 'show';
   if (verb !== 'tag' && verb !== 'branch') return false;
   // a -m/-F message makes it a write whatever else is on the line
   if (args.some((x) => x === '-m' || x === '-F')) return false;
-  return args.some((x) => LIST_ONLY.test(x)) || args.every((x) => VIEW_FLAG.test(x));
+  // `--sort x` and `--format x`: the next word is the option's value, not a name to create
+  const own = args.filter((x, i) => !/^(?:--sort|--format)$/.test(args[i - 1] ?? ''));
+  return own.some((x) => LIST_ONLY.test(x) || (verb === 'tag' && TAG_LIST_ONLY.test(x))) || own.every((x) => VIEW_FLAG.test(x));
 }
 const DRY_RUN = /(?:^|\s)(?:--dry-run|--check|--no-act|-n)(?:\s|=|$)/;
 const CURL = /^curl\s/;
