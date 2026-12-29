@@ -705,11 +705,17 @@ export function otherSessionReqs({ prompts, reqs, sid }) {
   return { foreign: new Set(Object.values(reqs).filter((r) => { const by = askedBy(r); return by.length > 0 && by.every((id) => others.has(id)); }).map((r) => r.id)), ownPrompts };
 }
 
+const CHECK_HEAD = /^(?:(?:then|also|please|roi|hay|nho|xong|xong thi)\s+)*(?:re-?)?(?:run|verify|test|check|confirm|chay|kiem tra)\b/;
+const CHECK_RUNNER = /\b(?:node(?:js)?|npm|yarn|pnpm|npx|bun|vitest|jest|mocha|pytest|python[\d.]*|go test|cargo test|make test|bash|sh)\b(?:\s+(?!(?:and|then|va|roi|also)\b)\S+)*/g;
+const CHECK_TEST_PATH = /\S*(?:\.test\.|\.spec\.|__tests__|\btests?\/)\S*/g;
 /** A requirement that only asks for a check: a companion form with no change verb and no file target (a leading companion word alone is not enough). */
 function pureCheck(t) {
-  if (!COMPANION.test(t)) return false;
+  if (!COMPANION.test(t) && !CHECK_HEAD.test(t)) return false;
   const rest = t.replace(/\bmake sure\b/g, '');
-  return !new RegExp(`(?<![\\w./-])(?:${CHANGE_EN}|${CHANGE_VI})(?=\\s)`).test(`${rest} `) && !/[\w-]+[/.][\w-]+\.\w{1,5}\b|\b\w+\.\w{1,5}\b/.test(rest);
+  if (new RegExp(`(?<![\\w./-])(?:${CHANGE_EN}|${CHANGE_VI})(?=\\s)`).test(`${rest} `)) return false;
+  // The runner argument and the test path of a check are the check's own target, not a change target.
+  const target = rest.replace(CHECK_RUNNER, ' ').replace(CHECK_TEST_PATH, ' ');
+  return !/[\w-]+[/.][\w-]+\.\w{1,5}\b|\b\w+\.\w{1,5}\b/.test(target);
 }
 
 /** Whether a mission's texts join several orders (several requirements, numbered, "also", several changes): one passing check cannot close those. */

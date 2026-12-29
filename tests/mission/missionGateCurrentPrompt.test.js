@@ -2,7 +2,7 @@
 // Owner decision: the mission-continuity gate decides the end of a turn on the CURRENT owner prompt only, refuses at most once per
 // owner prompt, and lets a completion gate that already verified the end (strict or light) through. Older prompts' items stay
 // recorded (release and close-check still enforce them). Joined orders are not closed by one check.
-// Budget: small (12 cases), one temp mission per case, removed in afterEach.
+// Budget: small (13 cases), one temp mission per case, removed in afterEach.
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup, feed } from './_wp3-helpers.js';
 import { evaluateMissionGate, normalizeEvaluatorStdout } from '../../template_project/.claude/ukit/runtime/stop-coordinator.mjs';
@@ -41,6 +41,12 @@ describe('the end verified by the completion gate is not asked for again', () =>
     for (const second of ['Report the result and update README.md', 'Khi bấm nút xuất, thêm log vào src/b.js']) {
       const c = await setup('s1'); await feed(c, `Fix the exported value a in src/a.js so it is 2. ${second}`);
       expect((await gate(c, { decision: null, completeVerified: true })).decision).toBe('block');
+    }
+  });
+  it('a check sentence naming its own runner or test file is still only a check', async () => {
+    for (const tail of ['Run node --test tests/a.test.js.', 'Verify it with node src/a.js.', 'Chạy lại test trong tests/a.test.js.', 'Kiểm tra bằng node src/a.js.']) {
+      const c = await setup('s1'); await feed(c, `Fix the exported value a in src/a.js so it is 2. ${tail}`);
+      expect((await gate(c, { decision: null, completeVerified: true })).decision).not.toBe('block');
     }
   });
   it('a light-verified release does not close several orders either', async () => {
