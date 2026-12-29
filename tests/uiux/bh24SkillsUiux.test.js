@@ -45,6 +45,12 @@ describe('uiux helpers', () => {
     expect(Date.now() - started).toBeLessThan(2000);
   });
 
+  it('skips unclosed type arguments in linear time', () => {
+    const started = Date.now();
+    analyzeFile(`const A = () => null;\n${'memo<'.repeat(13000)}`, 'react', 'A');
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
   it.each([
     'React.forwardRef<HTMLButtonElement, ButtonProps>(({ variant, size }, ref) => null)',
     'forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(({ variant, size }, ref) => null)',
@@ -120,6 +126,9 @@ describe('uiux helpers', () => {
     ['web app/Card.jsx', '"web app/Card.jsx"'],
     ['app/(shop)/page.jsx', '"app/(shop)/page.jsx"'],
     ['routes/users.$id.jsx', "'routes/users.$id.jsx'"],
+    ['a!b.jsx', "'a!b.jsx'"],
+    ['~/Card.jsx', '"~/Card.jsx"'],
+    ['=ls', '"=ls"'],
   ])('prints a debt command a shell can run for %s', (name, quoted) => {
     const root = project({ [name]: 'export const A = () => <div />;\n' });
     expect(uiux(root, 'route', 'make the button prettier', '--files', name)).toContain(`debt --files ${quoted}\``);

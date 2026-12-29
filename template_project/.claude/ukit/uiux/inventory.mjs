@@ -42,15 +42,18 @@ const unionValues = (src, prop) => { const m = new RegExp(`\\b${prop}\\??\\s*:\\
 // `forwardRef<Ref, Props>(` reads like `forwardRef(`: type arguments may nest and hold `=>`.
 function dropTypeArguments(src) {
   const code = maskLiterals(src);
+  const opens = [...code.matchAll(/\b(?:forwardRef|memo)\s*</g)].map((m) => m.index + m[0].length - 1);
+  if (!opens.length) return src;
+  // One pass pairs every bracket; searching for the end of each one in turn is quadratic.
+  const close = new Map(); const stack = [];
+  for (let k = opens[0]; k < code.length; k++) {
+    if (code[k] === '<') stack.push(k);
+    else if (code[k] === '>' && code[k - 1] !== '=' && stack.length) close.set(stack.pop(), k);
+  }
   let out = ''; let from = 0;
-  for (const m of code.matchAll(/\b(?:forwardRef|memo)\s*</g)) {
-    const open = m.index + m[0].length - 1;
-    if (open < from) continue;
-    let depth = 0;
-    for (let k = open; k < code.length; k++) {
-      if (code[k] === '<') depth++;
-      else if (code[k] === '>' && code[k - 1] !== '=' && --depth === 0) { out += src.slice(from, open); from = k + 1; break; }
-    }
+  for (const open of opens) {
+    if (open < from || !close.has(open)) continue;
+    out += src.slice(from, open); from = close.get(open) + 1;
   }
   return out + src.slice(from);
 }
