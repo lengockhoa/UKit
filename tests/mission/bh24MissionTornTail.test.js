@@ -74,4 +74,17 @@ describe('append after a torn last line', () => {
     expect(fs.readFileSync(file, 'utf8')).toContain('half wri');
     expect(listPrompts(dir, missionId).map((p) => p.text)).toEqual(['Add a CSV export.', 'Add an audit log.']);
   });
+
+  // Others wait on the same lock: an owner STOP written only after it would let a waiting dispatch through.
+  it('a prompt is on disk before the recorder waits for the mission lock', async () => {
+    const { missionId } = ensureMission({ projectRoot: dir, sessionKey: 's' });
+    let pending;
+    let seen = [];
+    await withMissionLock(dir, missionId, async () => {
+      pending = recordPrompt({ projectRoot: dir, missionId, sessionKey: 's', text: 'stop', ownerStop: true });
+      seen = listPrompts(dir, missionId).map((p) => p.text);
+    }, { deadlineMs: 2000 });
+    await pending;
+    expect(seen).toEqual(['stop']);
+  });
 });
