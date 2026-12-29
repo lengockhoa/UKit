@@ -111,9 +111,8 @@ from pypdf import PdfReader, PdfWriter
 reader = PdfReader("template.pdf")
 writer = PdfWriter()
 
-# Clone all pages
-for page in reader.pages:
-    writer.add_page(page)
+# Copy pages and the form itself (add_page alone drops the form)
+writer.append(reader)
 
 # Fill form fields
 writer.update_page_form_field_values(
@@ -299,9 +298,8 @@ from pypdf import PdfReader, PdfWriter
 reader = PdfReader("multi_page_form.pdf")
 writer = PdfWriter()
 
-# Clone all pages
-for page in reader.pages:
-    writer.add_page(page)
+# Copy pages and the form itself (add_page alone drops the form)
+writer.append(reader)
 
 # Fill fields on page 1
 writer.update_page_form_field_values(
@@ -368,12 +366,15 @@ from pypdf import PdfReader, PdfWriter
 reader = PdfReader("filled.pdf")
 writer = PdfWriter()
 
-# Add all pages
-for page in reader.pages:
-    writer.add_page(page)
+writer.append(reader)
 
-# Flatten all form fields
-writer.flatten_fields()
+# Draw each value into its page, then remove the editable fields
+values = {name: field["/V"] for name, field in reader.get_fields().items() if "/V" in field}
+for page in writer.pages:
+    if "/Annots" in page:
+        writer.update_page_form_field_values(page, values, auto_regenerate=False, flatten=True)
+writer.remove_annotations(subtypes="/Widget")
+writer.root_object.pop("/AcroForm", None)  # or the form still lists the removed fields
 
 # Save flattened PDF
 with open("flattened.pdf", "wb") as output:
@@ -417,8 +418,7 @@ def fill_form_safe(template_path, data, output_path):
 
         # Create writer
         writer = PdfWriter()
-        for page in reader.pages:
-            writer.add_page(page)
+        writer.append(reader)
 
         # Validate data against schema
         missing_required = []
