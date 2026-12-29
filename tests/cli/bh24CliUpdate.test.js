@@ -57,6 +57,17 @@ describe('ukit update: retries that change nothing', () => {
     expect(snapshots()).not.toContain('1');
   });
 
+  it('keeps the snapshot of this update when older ones carry a later time', async () => {
+    const dir = path.join(proj, '.claude', 'ukit', '.ukit', 'update-snapshots');
+    const later = [1, 2, 3].map((n) => String(Date.now() + n * 86_400_000));
+    for (const name of later) fs.mkdirSync(path.join(dir, name));
+    runInstallAfterUpdate.mockReturnValue({ ran: true, reason: null });
+    await update();
+    expect(snapshots()).toHaveLength(3);
+    expect(snapshots()).not.toContain(later[0]);
+    expect(snapshots().some((name) => name !== '1' && !later.includes(name))).toBe(true);
+  });
+
   it('does not suggest returning to the version that is already installed', async () => {
     readInstalledGlobalVersion.mockReturnValue('5.0.0');
     runInstallAfterUpdate.mockReturnValue({ ran: false, reason: 'install-exited-1' });

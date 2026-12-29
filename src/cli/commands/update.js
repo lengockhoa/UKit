@@ -99,7 +99,7 @@ export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd()
     return;
   }
   // Only now does the new snapshot push out an old one: an update that stopped above took nothing with it.
-  if (snapshot) await safety.pruneUpdateSnapshots?.(cwd);
+  if (snapshot) await safety.pruneUpdateSnapshots?.(cwd, snapshot.dir);
   if (verification?.status === 'unverifiable') {
     for (const note of verification.notes) console.log(`[UKit] Warning: ${note}`);
   }
