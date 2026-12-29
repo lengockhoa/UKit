@@ -57,11 +57,16 @@ export async function allowRoot(targetPath, { homeDir = os.homedir(), env = proc
   let file = userConfigPath(homeDir);
   let doc = {};
   let raw = '';
+  let mode = 0o600;
   // Only a missing or empty file starts new: the owner's other settings are in it, so one UKit cannot read is left alone.
   try {
     file = await fs.realpath(file).catch((error) => { if (error?.code === 'ENOENT') return file; throw error; });
     raw = await fs.readFile(file, 'utf8');
+    mode = (await fs.stat(file)).mode & 0o777;
   } catch (error) {
+    if (error?.code === 'ENOENT' && await fs.lstat(file).then((st) => st.isSymbolicLink(), () => false)) {
+      return { ok: false, code: 'denied:user-config-broken-link', detail: `${file} is a link that leads nowhere; restore the file it points to or remove the link, nothing was changed` };
+    }
     if (error?.code !== 'ENOENT') return { ok: false, code: 'denied:user-config-unreadable', detail: `${file} cannot be read (${error?.code ?? error?.message}); nothing was changed` };
   }
   if (raw.replace(/^\uFEFF/, '').trim()) {
@@ -75,7 +80,8 @@ export async function allowRoot(targetPath, { homeDir = os.homedir(), env = proc
   doc.techIntel = { ...(doc.techIntel ?? {}), allowedRoots: [...roots] };
   await fs.mkdir(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
-  await fs.writeFile(tmp, hostJsonText(raw, doc), { mode: 0o600 });
+  await fs.writeFile(tmp, hostJsonText(raw, doc), { mode });
+  await fs.chmod(tmp, mode); // writeFile applies the umask
   await fs.rename(tmp, file);
   return { ok: true, root: real };
 }

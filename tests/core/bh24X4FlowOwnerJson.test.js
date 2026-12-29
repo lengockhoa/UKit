@@ -37,6 +37,28 @@ it.skipIf(process.platform === 'win32')('ukit decision writes through a linked f
   expect(JSON.parse(read(real))).toMatchObject({ mine: 1, UKIT_DECISION_SCHEME: 'api-key' });
 });
 
+it.skipIf(process.platform === 'win32')('a link that leads nowhere is refused by both commands and stays', async () => {
+  const error = quiet();
+  const home = tmp();
+  fs.mkdirSync(path.join(home, '.ukit/storage'), { recursive: true });
+  const links = ['.ukit/config.json', '.ukit/storage/gatewayDecision.json'].map((rel) => path.join(home, rel));
+  for (const link of links) fs.symlinkSync(path.join(home, 'gone.json'), link);
+  expect(await allow(home, tmp())).toMatchObject({ ok: false, code: 'denied:user-config-broken-link' });
+  await runDecision({ projectRoot: home, homeDir: home, argv: ['--scheme', 'api-key'] });
+  expect(process.exitCode).toBe(1);
+  expect(error.mock.calls.flat().join('\n')).toContain('link that leads nowhere');
+  for (const link of links) expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
+  expect(fs.existsSync(path.join(home, 'gone.json'))).toBe(false);
+});
+
+it.skipIf(process.platform === 'win32').each([0o644, 0o600, 0o664])('ukit intel allow keeps mode %o', async (mode) => {
+  const home = tmp();
+  const f = put(home, '.ukit/config.json', '{"mine":1}\n');
+  fs.chmodSync(f, mode);
+  expect(await allow(home, tmp())).toMatchObject({ ok: true });
+  expect(fs.statSync(f).mode & 0o777).toBe(mode);
+});
+
 it('hostJsonText writes the BOM and the line ends of the original', () => {
   expect(hostJsonText('', { a: 1 })).toBe('{\n  "a": 1\n}\n');
   expect(hostJsonText(null, { a: 1 })).toBe('{\n  "a": 1\n}\n');

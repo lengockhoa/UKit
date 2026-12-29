@@ -323,7 +323,14 @@ export async function runDecision({ projectRoot, argv, homeDir = os.homedir(), b
 
   let raw = null;
   let json = {};
-  try { raw = await fs.readFile(filePath, 'utf8'); } catch { /* missing/unreadable: treated as empty */ }
+  try { raw = await fs.readFile(filePath, 'utf8'); } catch (error) {
+    // missing/unreadable: treated as empty
+    if (error?.code === 'ENOENT' && await fs.lstat(filePath).then((st) => st.isSymbolicLink(), () => false)) {
+      console.error(`gatewayDecision.json is a link that leads nowhere. Nothing was written. Restore the file it points to or remove the link ${filePath}, then rerun the command.`);
+      process.exitCode = 1;
+      return;
+    }
+  }
   // A file that is not a JSON object still holds the owner's URL and keys: it is never replaced by a fresh one.
   if (raw?.replace(/^\uFEFF/, '').trim()) {
     let why = 'it is not a JSON object';
