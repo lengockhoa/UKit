@@ -479,13 +479,23 @@ export function rankDocs(docs, query, { limit = 10, twins = 'detail', statsOf = 
   };
 
   const tiers = [[], []];
+  const typed = [];
   let candidateCount = 0;
   for (const stat of stats) {
     const asTyped = accentedQuery ? judge(stat, false) : null;
     const best = asTyped && !asTyped.dropped ? asTyped : judge(stat, true);
     if (asTyped || best) candidateCount += 1;
     if (!best || best.dropped) continue;
-    tiers[accentedQuery && best !== asTyped ? 1 : 0].push(best);
+    if (accentedQuery && best === asTyped) typed.push([best, stat]);
+    else tiers[accentedQuery ? 1 : 0].push(best);
+  }
+  // A document whose exact words alone are too weak for the cutoff below may still be reached
+  // through the other spelling: it is judged that way instead of being lost.
+  const typedTop = typed.reduce((max, [entry]) => Math.max(max, entry.score), 0);
+  for (const [entry, stat] of typed) {
+    const other = entry.score < RELATIVE_CUTOFF * typedTop ? judge(stat, true) : null;
+    if (other && !other.dropped && other.score > entry.score) tiers[1].push(other);
+    else tiers[0].push(entry);
   }
   // Ties break on the stable logical id, never on a timestamp (CTX-01): a re-saved
   // entry must not reorder the injected block and invalidate the prompt cache.
