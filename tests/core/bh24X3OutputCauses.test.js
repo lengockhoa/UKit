@@ -75,6 +75,13 @@ describe('what went wrong survives compression', () => {
     expect(summary).not.toContain('more error lines');
   });
 
+  it('keeps a staged file apart from an unstaged one', () => {
+    const stdout = ['M  src/staged.js', ' M src/unstaged.js', ...many((i) => `?? src/new/file${i}.js`)].join('\n');
+    const { summary } = compressToolOutput({ command: 'git status --short', stdout, exitCode: 0 });
+    expect(summary).toContain('M  src/staged.js');
+    expect(summary).toContain('M src/unstaged.js');
+  });
+
   it('reads UTF-16 output, which has a NUL after every character', () => {
     const text = [...many((i) => `  Project${i} -> C:\\p\\bin\\Project${i}.dll`), 'C:\\p\\Api\\Startup.cs(12,5): error CS1002: ; expected', 'Build FAILED.', '    1 Error(s)'].join('\r\n');
     const { summary } = compressToolOutput({ command: 'type build.log', stdout: `\ufffd\ufffd${[...text].join('\0')}\0`, exitCode: 1 });

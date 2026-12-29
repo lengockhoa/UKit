@@ -722,9 +722,10 @@ function isTailSummaryLine(line, profile = null) {
 }
 
 // Output and commands are quoted, so only blank runs are folded: `yarn test:unit` and `:app:build`
-// must stay as they are.
+// must stay as they are. A double blank stays too: in `git status --short`, `M  a.js` is staged
+// and `M a.js` (trimmed from ` M a.js`) is not.
 function foldLine(line) {
-  return String(line ?? '').trim().replace(/\s+/g, ' ');
+  return String(line ?? '').trim().replace(/\s+/g, (blanks) => (blanks === '  ' ? blanks : ' '));
 }
 
 function buildCompactedSummaryLines(lines, { maxTokens = DEFAULT_MAX_OUTPUT_TOKENS, maxLines = DEFAULT_MAX_OUTPUT_LINES, forceFirstCount = 1 } = {}) {
