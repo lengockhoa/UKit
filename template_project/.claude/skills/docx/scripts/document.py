@@ -348,6 +348,16 @@ class DocxXMLEditor(XMLEditor):
 
         return [elem]
 
+    @staticmethod
+    def _inside_run(node, stop):
+        """True when a w:r sits between node and its ancestor stop."""
+        parent = node.parentNode
+        while parent is not None and parent is not stop:
+            if parent.nodeName == "w:r":
+                return True
+            parent = parent.parentNode
+        return False
+
     def revert_deletion(self, elem):
         """Reject a deletion by re-inserting the deleted content.
 
@@ -395,7 +405,13 @@ class DocxXMLEditor(XMLEditor):
         # Process all deletions - create insertions that copy the deleted content
         for del_elem in del_elements:
             # Clone the deleted runs and convert them to insertions
-            runs = list(del_elem.getElementsByTagName("w:r"))
+            # A run inside a text box or ruby of another deleted run is copied
+            # with that outer run; copying it again would repeat its text.
+            runs = [
+                run
+                for run in del_elem.getElementsByTagName("w:r")
+                if not self._inside_run(run, del_elem)
+            ]
             if not runs:
                 continue
 

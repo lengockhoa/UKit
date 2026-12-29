@@ -131,6 +131,20 @@ print(sum(len(r.getElementsByTagName('w:del')) for r in editor.dom.getElementsBy
     expect(out.trim().split('\n').pop()).toBe('0');
   });
 
+  it('does not repeat text-box text when a deletion is rejected', () => {
+    const dir = workdir();
+    const gone = (text) => `<w:r><w:delText xml:space="preserve">${text}</w:delText></w:r>`;
+    const box = `<w:r><w:pict xmlns:v="urn:schemas-microsoft-com:vml"><v:textbox><w:txbxContent><w:p>${gone('box')}</w:p></w:txbxContent></v:textbox></w:pict></w:r>`;
+    unpackedDocx(dir, `<w:p><w:del w:id="1" w:author="Ann">${gone('A ')}${box}${gone(' end')}</w:del></w:p>`);
+    const out = py(dir, `
+from scripts.document import Document
+editor = Document('un')['word/document.xml']
+editor.revert_deletion(editor.dom.getElementsByTagName('w:p')[0])
+print(''.join(t.firstChild.data for t in editor.dom.getElementsByTagName('w:t')))
+`);
+    expect(out.trim().split('\n').pop()).toBe('A box end');
+  });
+
   it('gives the deleted list number of a paragraph an id and an author', () => {
     const dir = workdir();
     unpackedDocx(dir, `<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>${run('Item')}</w:p>`);
