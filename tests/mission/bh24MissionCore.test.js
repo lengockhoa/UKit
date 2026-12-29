@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
 import { dispatchStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
 import { goalStatus } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
+import { loadGraph, mutateGraph, persistGraph } from '../../template_project/.claude/ukit/runtime/mission/graph.mjs';
 import { literalsOf } from '../../template_project/.claude/ukit/runtime/mission/language.mjs';
 import { readPlan, reconcile, setPlan } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 import { appendEvent, drainSpool, readEvents, withMissionLock } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
@@ -74,5 +75,19 @@ describe('plan set', () => {
     expect(r.ok).toBe(false);
     expect(r.reason).toContain('too-many-milestones');
     expect(readPlan(c.projectRoot, c.missionId)).toBeNull();
+  });
+});
+
+describe('a save without a sequence check keeps what another session wrote meanwhile', () => {
+  it('does not move the snapshot past events the saving graph never read', async () => {
+    const at = await setup();
+    const where = { projectRoot: at.projectRoot, missionId: at.missionId };
+    await mutateGraph(where, (g) => g.addRequirement({ promptId: 'P-1', text: 'csv export' }));
+    const stale = await loadGraph(where);
+    await mutateGraph(where, (g) => g.addRequirement({ promptId: 'P-2', text: 'dark mode' }));
+    stale.setReqStatus('R-1', 'conflict');
+    expect((await persistGraph(stale, where)).ok).toBe(true);
+    const reqs = (await loadGraph(where)).state.reqs;
+    expect(Object.values(reqs).map((r) => `${r.text}:${r.status}`)).toEqual(['csv export:conflict', 'dark mode:active']);
   });
 });
