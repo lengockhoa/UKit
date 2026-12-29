@@ -2,7 +2,7 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import { parse } from 'yaml';
-import { pathExists } from '../../core/fileOps.js';
+import { linkedFileInProject, pathExists } from '../../core/fileOps.js';
 import { readInstallMetadata } from '../../core/metadata.js';
 import { describeInterruption, readJournal } from '../../core/installJournal.js';
 import { binaryNameFor, sha256File } from '../../native/prebuilds.js';
@@ -616,6 +616,8 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
     remedy,
   });
 
+  // Install will not write through such a link, so "run ukit install" would change nothing.
+  const settingsLinkBlocked = await linkedFileInProject(projectRoot, path.join(projectRoot, '.claude', 'settings.json')) === null;
   const projectChecks = [
     // Without the record UKit cannot tell its own files from the owner's, so its absence never reads as a pass.
     {
@@ -676,8 +678,10 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
       label: 'Claude settings SessionStart order (project-important.sh first)',
       passed: piWiring.claude.settingsWired,
       failed: !piWiring.claude.settingsWired,
-      remediationClass: 'install-repairable',
-      remedy: INSTALL_REPAIR,
+      remediationClass: settingsLinkBlocked ? 'owner-action' : 'install-repairable',
+      remedy: settingsLinkBlocked
+        ? '.claude/settings.json is a link that leaves the project or leads nowhere, so ukit install does not write it. Replace it with a regular file, or point it at a file inside the project, then run ukit install.'
+        : INSTALL_REPAIR,
     },
   ];
   // An interrupted install and a damaged native binary are only listed when they exist; the next install repairs both.

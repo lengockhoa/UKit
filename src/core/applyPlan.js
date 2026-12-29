@@ -222,7 +222,7 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot, r
     if (projectRoot && /^\.(claude|codex)\/settings(\.local)?\.json$/.test(path.relative(projectRoot, entry.targetPath).split(path.sep).join('/'))) {
       const linked = await linkedFileInProject(projectRoot, entry.targetPath);
       if (linked === null) {
-        console.warn(`[UKit] Warning: ${path.relative(projectRoot, entry.targetPath)} is a symlink that leaves the project or leads nowhere — not written.`);
+        console.warn(`[UKit] Warning: ${path.relative(projectRoot, entry.targetPath)} is a symlink that leaves the project or leads nowhere — not written, so UKit's hooks are not active. Replace the link with a regular file, or point it at a file inside the project, then run \`ukit install\`.`);
         skippedUpdates += 1;
         skippedByAction[entry.action] += 1;
         continue;

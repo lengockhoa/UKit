@@ -315,7 +315,7 @@ export async function applyGatewayResilienceEnv({
 
   const linked = await linkedFileInProject(projectRoot, settingsPath);
   if (linked === null) {
-    return { ...detection, applied: [], unchanged, skipped: [...skipped, ...applied], migrated: [], changed: false };
+    return { ...detection, applied: [], unchanged, skipped, migrated: [], changed: false, linkBlocked: applied };
   }
 
   // Backup-then-write, same convention as `src/core/repairBrokenHooks.js`.
@@ -357,8 +357,11 @@ export function formatGatewayResilienceReport(report) {
     ? 'environment'
     : 'Claude Code settings';
   lines.push(
-    `Custom gateway detected (${sourceLabel}: ${report.baseUrl}). Writing resilience env defaults to project .claude/settings.json.`,
+    `Custom gateway detected (${sourceLabel}: ${report.baseUrl}). ${report.linkBlocked
+      ? 'Resilience env defaults NOT written: .claude/settings.json is a link that leaves the project or leads nowhere. Replace it with a regular file and run `ukit install`, or add these under "env" yourself:'
+      : 'Writing resilience env defaults to project .claude/settings.json.'}`,
   );
+  for (const key of report.linkBlocked || []) lines.push(`  - ${key} = ${JSON.stringify(GATEWAY_RESILIENCE_ENV_DEFAULTS[key])}`);
 
   for (const key of report.applied || []) {
     const legacyValue = GATEWAY_RESILIENCE_ENV_LEGACY_DEFAULTS[key];

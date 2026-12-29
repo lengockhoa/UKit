@@ -35,7 +35,7 @@ async function world(files = {}) {
     cwd: root, env: { ...env, ...extra }, encoding: 'utf8', timeout: 120000,
   }).status;
   const read = (name) => fs.readFile(path.join(root, name), 'utf8');
-  const run = (command) => spawnSync(process.execPath, [path.join(REPO, 'bin', 'ukit'), command], { cwd: root, env, encoding: 'utf8', timeout: 120000 });
+  const run = (command, extra = {}) => spawnSync(process.execPath, [path.join(REPO, 'bin', 'ukit'), command], { cwd: root, env: { ...env, ...extra }, encoding: 'utf8', timeout: 120000 });
   return { root, ukit, read, run };
 }
 
@@ -61,5 +61,21 @@ describe('doctor and status on state that parses but holds nothing usable', () =
     expect(w.run('status').stdout).toContain('Install record: unreadable');
     expect(w.ukit('doctor')).toBe(1);
     expect(w.ukit('uninstall')).toBe(1);
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('a .claude/settings.json link install will not write through', () => {
+  it('says so without claiming a write, and doctor does not advise a reinstall', async () => {
+    const w = await world();
+    const outside = path.join(await tempDir(), 's.json');
+    await fs.mkdir(path.join(w.root, '.claude'), { recursive: true });
+    await fs.symlink(outside, path.join(w.root, '.claude', 'settings.json'));
+    const install = w.run('install', { ANTHROPIC_BASE_URL: 'http://gateway.invalid' });
+    expect(install.status).toBe(0);
+    expect(install.stdout + install.stderr).toContain('then run `ukit install`');
+    expect(install.stdout).not.toContain('Writing resilience env defaults');
+    const doctor = w.run('doctor');
+    expect(doctor.status).toBe(1);
+    expect(doctor.stdout).toContain('[owner-action] .claude/settings.json is a link');
   });
 });
