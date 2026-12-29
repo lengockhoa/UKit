@@ -309,7 +309,7 @@ function asksFirst(words) {
   const at = words.findIndex((w) => /(?:^|\/)ukit(?:@[\w.-]+)?$/.test(w));
   return at >= 0 && words.slice(0, at).every((w) => /^(?:\w+=.*|npx|yarn|pnpm|npm|node|exec|dlx|run|-.*)$|\/node$/.test(w)) && /^mission (?:guard|plan intent) /.test(words.slice(at + 1).join(' '));
 }
-const TOOL = /(?:^|[\\/])(?:git|npm|yarn|pnpm|gh)(?:\.(?:exe|cmd|bat))?$|^\$\{?(?:git|npm)(?:_\w+)?\}?$/i;
+const TOOL = /(?:^|[\\/])(?:git|(?:npm|yarn|pnpm)(?:@[\w.-]+)?|gh)(?:\.(?:exe|cmd|bat))?$|^\$\{?(?:git|npm)(?:_\w+)?\}?$/i;
 /** The words after a tool's own options, e.g. `-C dir push origin` -> [push, origin]. `valued`: options that take the next word. */
 function afterOptions(words, valued) {
   let i = 0;
@@ -321,22 +321,24 @@ const NPM_VALUED = /^(?:-C|-w|--workspace|--prefix|--dir|--cwd|--registry|--tag|
 const GH_VALUED = /^(?:-R|--repo)$/;
 // Other tools with a `publish` of their own, looked for only where a command starts (after sudo, env, npx, ...): their names
 // are everyday words too, and `docker exec bun git push` is still read as git.
-const PUBLISHER = /(?:^|[\\/])(?:bun|cargo|gem|lerna|poetry|twine|uv)(?:\.(?:exe|cmd|bat))?$/i;
+const PUBLISHER = /(?:^|[\\/])(?:bun|cargo|gem|lerna(?:@[\w.^~-]+)?|poetry|twine|uv)(?:\.(?:exe|cmd|bat))?$/i;
 const PUBLISHER_VALUED = /^(?:--cwd|--filter|-F|--config|-c|--manifest-path|--color|-Z|-C|-P|--project|--directory)$/;
 const LEADS = /^(?:\w+=.*|-.*|[\d.]+[smh]?|sudo|env|time|timeout|nohup|nice|command|exec|xargs|npx|bunx|if|then|else|elif|while|until|do|!|\{)$/;
-/** `python -m twine …`, `bundle exec gem …`, `uv run twine …`: the words of the tool that really runs, else null. */
-function ranBy(words) {
-  const said = words.slice(0, 2).join(' ');
-  if (/^(?:\S*[\\/])?(?:python[\d.]*|py)(?:\.exe)? -m$/i.test(said) || /^(?:bundle exec|(?:uv|poetry|pipx) run|bun x)$/.test(said)) return words.slice(2);
-  return words[0] === 'uvx' ? words.slice(1) : null;
+/** `python -m twine …`, `bundle exec gem …`, `uv run twine …`: how many words come before the tool that really runs. */
+function ranBy(words, at) {
+  const said = words.slice(at, at + 2).join(' ');
+  if (/^(?:\S*[\\/])?(?:python[\d.]*|py)(?:\.exe)? -m$/i.test(said) || /^(?:bundle exec|(?:uv|poetry|pipx) run|bun x)$/.test(said)) return 2;
+  return words[at] === 'uvx' ? 1 : 0;
 }
 function publisherEffects(words) {
-  const at = words.findIndex((w) => !LEADS.test(w));
-  const inner = at < 0 ? null : ranBy(words.slice(at));
-  if (inner) return publisherEffects(inner);
-  if (at < 0 || !PUBLISHER.test(words[at])) return [];
+  let at = 0; // a loop: launchers can be stacked thousands deep
+  for (let skip = 1; skip; at += skip) {
+    while (at < words.length && LEADS.test(words[at])) at += 1;
+    skip = ranBy(words, at);
+  }
+  if (!PUBLISHER.test(words[at] ?? '')) return [];
   const [sub, ...rest] = afterOptions(words.slice(at + 1).filter((w, i) => i > 0 || !w.startsWith('+')), PUBLISHER_VALUED); // cargo +stable
-  const name = words[at].replace(/^.*[\\/]/, '').replace(/\.\w+$/, '').toLowerCase();
+  const name = words[at].replace(/^.*[\\/]/, '').replace(/@.*$/, '').replace(/\.\w+$/, '').toLowerCase();
   if (name === 'gem' || name === 'twine') return sub === (name === 'gem' ? 'push' : 'upload') && rest[0] !== '-h' ? ['publish'] : [];
   if (name === 'lerna' && sub === 'version') return rest[0] === '-h' || rest.includes('--no-git-tag-version') ? [] : ['commit', 'tag', ...(rest.includes('--no-push') ? [] : ['push'])];
   // `-h` right after the verb is the help page; cargo also takes it, `-n` and `--list` (only names the files) further on.
@@ -367,8 +369,8 @@ function commitsByItself(sub, words) {
   const own = words.filter((w, i) => !MERGE_VALUED.test(words[i - 1] ?? ''));
   if (own.some((w) => /^--(?:abort|quit|skip|show-current-patch.*)$/.test(w))) return false;
   if (sub === 'am') return true;
+  if (sub !== 'merge') return (own.filter((w) => /^--(?:no-)?commit$/.test(w) || (/^-[a-zA-Z]+$/.test(w) && w.includes('n'))).pop() ?? '--commit') === '--commit';
   const last = (re) => own.filter((w) => re.test(w)).pop() ?? '';
-  if (sub !== 'merge') return !/^-|^--no-c/.test(last(/^(?:-[a-zA-Z]*n[a-zA-Z]*|--no-commit|--commit)$/).replace(/^--commit$/, ''));
   return last(/^--(?:no-)?commit$/) !== '--no-commit' && last(/^--(?:no-)?squash$/) !== '--squash' && last(/^--(?:ff|no-ff|ff-only)$/) !== '--ff-only';
 }
 const EDIT_VALUED = /^(?:-[nFtR]|--(?:notes|notes-file|title|tag|target|repo|discussion-category))$/;
@@ -377,12 +379,13 @@ const undrafts = (words) => words.some((w, i) => /^--draft=(?:false|f|0)$/i.test
 
 // A listing or a dry run changes nothing; `sh -c "…"` and `eval` run their argument.
 export function commandEffects(command, depth = 0) {
+  try { return readEffects(command, depth); } catch { return [...EFFECTS]; } // unread, so it may do any of them: a standing ban still refuses it
+}
+const LAUNCH_LIMIT = 100;
+function readEffects(command, depth) {
   const out = new Set();
-  let commands;
-  try { commands = shellCommands(String(command ?? '')); } catch (error) {
-    if (!(error instanceof TooNested)) throw error;
-    return [...EFFECTS]; // unread, so it may do any of them: a standing ban still refuses it
-  }
+  const commands = shellCommands(String(command ?? ''));
+  let launched = 0;
   for (const words of commands) {
     const first = words.find((w) => !/^\w+=/.test(w)) ?? '';
     if (SAYS.test(first) || asksFirst(words)) continue;
@@ -395,7 +398,7 @@ export function commandEffects(command, depth = 0) {
     if (at > 0 && /^-/.test(words[at - 1]) && TOOL.test(words[at + 1] ?? '')) at += 1; // `sudo -u git git push`
     if (words.some((w) => /^--(?:dry-run|help)$/.test(w))) continue;
     if (at < 0) { for (const e of publisherEffects(words)) out.add(e); continue; }
-    const tool = words[at].replace(/^.*[\\/]/, '').replace(/\.(?:exe|cmd|bat)$/i, '').replace(/^\$\{?([a-z]+).*$/i, '$1').toLowerCase();
+    const tool = words[at].replace(/^.*[\\/]/, '').replace(/@.*$/, '').replace(/\.(?:exe|cmd|bat)$/i, '').replace(/^\$\{?([a-z]+).*$/i, '$1').toLowerCase();
     if (tool === 'git') {
       const [sub, ...rest] = afterOptions(words.slice(at + 1), GIT_VALUED);
       if (rest[0] === '-h') continue; // the help page
@@ -416,8 +419,15 @@ export function commandEffects(command, depth = 0) {
         if (rest.slice(2, rest.length - run.length).some((w) => /^-[A-Za-z]*n/.test(w))) continue; // -n: only says what it would run
         rest = run;
       }
-      // `yarn lerna publish`, `pnpm exec lerna publish`: the package's own lerna
-      const bin = /^(?:exec|dlx|x|run)$/.test(rest[0] ?? '') ? afterOptions(rest.slice(1), NPM_VALUED) : rest;
+      // `yarn exec npm publish`, `npm exec -c "npm publish"`: what it launches is a command of its own, read later in this loop
+      if (/^(?:exec|dlx|x)$/.test(rest[0] ?? '')) {
+        if ((launched += 1) > LAUNCH_LIMIT) throw new TooNested();
+        const run = afterOptions(rest.slice(1), NPM_VALUED);
+        if (/\s/.test(run[0] ?? '')) { if (depth < 3) for (const e of commandEffects(run[0], depth + 1)) out.add(e); } else if (run.length) commands.push(run);
+        continue;
+      }
+      // `yarn lerna publish`, `yarn run lerna publish`: the package's own lerna
+      const bin = rest[0] === 'run' ? afterOptions(rest.slice(1), NPM_VALUED) : rest;
       if (/^lerna(?:@.*)?$/.test(bin[0] ?? '')) { for (const e of publisherEffects(['lerna', ...bin.slice(1)])) out.add(e); continue; }
       if (rest[0] === 'npm') rest = afterOptions(rest.slice(1), NPM_VALUED);
       if (rest[0] === 'publish' && rest[1] !== '-h' && !(/^p?npm$/.test(tool) && rehearses(rest))) out.add('publish');
