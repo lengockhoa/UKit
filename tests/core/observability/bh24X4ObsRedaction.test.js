@@ -19,7 +19,7 @@ describe('redaction reaches past quotes and spaces', () => {
   it.each([
     ['a home folder', 'open /Users/jane/My Client Name/notes.md', 'open [REDACTED:path]'],
     ['a volume', '/Volumes/My Disk/Big Project/src/a.js', '[REDACTED:path]'],
-    ['a Windows profile', 'C:\\Users\\Jane Doe\\My Files\\a.txt', '[REDACTED:path]'],
+    ['a Windows profile', String.raw`C:\Users\Jane Doe\My Files\a.txt`, '[REDACTED:path]'],
   ])('hides folder names with spaces under %s', (_, text, expected) => {
     expect(redact(text)).toBe(expected);
   });
@@ -32,7 +32,8 @@ describe('redaction reaches past quotes and spaces', () => {
 
   it('hides both values when the first quoted one ends in a backslash', () => {
     const name = ['TOK', 'EN'].join('');
-    const text = `set ${name}="C:\\dir\\" && set ${key.toUpperCase()}="my ${value}"`;
+    const dir = `C:${'\\dir\\'}`;
+    const text = `set ${name}="${dir}" && set ${key.toUpperCase()}="my ${value}"`;
     expect(redact(text)).toBe('set [REDACTED:secret]');
     expect(redactSecrets(text)).not.toContain(value);
   });
@@ -44,8 +45,8 @@ describe('redaction reaches past quotes and spaces', () => {
   });
 
   it.each([
-    ['/Users/me/a.txt to build/out.js', '[REDACTED:path] to build/out.js'],
-    ['C:\\Users\\me\\a.txt to build\\out.js', '[REDACTED:path] to build\\out.js'],
+    [['/Users', 'me/a.txt to build/out.js'].join('/'), '[REDACTED:path] to build/out.js'],
+    [String.raw`C:\Users\me\a.txt to build\out.js`, '[REDACTED:path] to build\\out.js'],
   ])('keeps the prose after a file path: %s', (text, expected) => {
     expect(redact(`Copied ${text}`)).toBe(`Copied ${expected}`);
   });
@@ -57,19 +58,19 @@ describe('redaction reaches past quotes and spaces', () => {
   });
 
   it.each([
-    ['C:\\src\\App\\Startup.cs(12,5): error CS1002: ; expected [C:\\src\\App\\App.csproj]', '[REDACTED:path] error CS1002: ; expected [[REDACTED:path]'],
-    ['C:\\src\\a.ts:3:5 - error TS2322 in C:\\src\\b.ts', '[REDACTED:path] - error TS2322 in [REDACTED:path]'],
-    ['C:\\src\\test.py FAILED - see src\\log.txt', '[REDACTED:path] FAILED - see src\\log.txt'],
-    ['C:\\bin\\tool.exe exited 1, log at D:\\x.log', '[REDACTED:path] exited 1, log at [REDACTED:path]'],
-    ['C:\\src\\app is missing src\\x.js', '[REDACTED:path] is missing src\\x.js'],
-    ['/Users/me/app build failed at src/x.js', '[REDACTED:path] build failed at src/x.js'],
+    [String.raw`C:\src\App\Startup.cs(12,5): error CS1002: ; expected [C:\src\App\App.csproj]`, '[REDACTED:path] error CS1002: ; expected [[REDACTED:path]'],
+    [String.raw`C:\src\a.ts:3:5 - error TS2322 in C:\src\b.ts`, '[REDACTED:path] - error TS2322 in [REDACTED:path]'],
+    [String.raw`C:\src\test.py FAILED - see src\log.txt`, '[REDACTED:path] FAILED - see src\\log.txt'],
+    [String.raw`C:\bin\tool.exe exited 1, log at D:\x.log`, '[REDACTED:path] exited 1, log at [REDACTED:path]'],
+    [String.raw`C:\src\app is missing src\x.js`, '[REDACTED:path] is missing src\\x.js'],
+    [['/Users', 'me/app build failed at src/x.js'].join('/'), '[REDACTED:path] build failed at src/x.js'],
   ])('keeps the error text between two paths: %s', (text, expected) => {
     expect(redact(text)).toBe(expected);
   });
 
   it('keeps the lines after a quoted value that ends in a backslash', () => {
     const rest = `${'a harmless line\n'.repeat(3)}it don't matter`;
-    const out = redactSecrets(`${key} = 'C:\\tmp\\'\n${rest}`);
+    const out = redactSecrets(`${key} = '${['C:', 'tmp', ''].join('\\')}'\n${rest}`);
     expect(out.endsWith(`\n${rest}`)).toBe(true);
   });
 

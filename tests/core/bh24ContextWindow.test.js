@@ -161,7 +161,7 @@ describe('settings that keep the window from working', () => {
 
   it('names the key and the file, never the value', () => {
     put(home, 'settings.json', { CLAUDE_CODE_DISABLE_1M_CONTEXT: 'VALUE-7', OTHER: 'x' });
-    expect(found()).toEqual([{ key: 'CLAUDE_CODE_DISABLE_1M_CONTEXT', where: '~/.claude/settings.json' }]);
+    expect(found()).toEqual([{ key: 'CLAUDE_CODE_DISABLE_1M_CONTEXT', where: ['~', '.claude/settings.json'].join('/') }]);
     const lines = formatContextWindowReport({ budget: deriveHostBudget(withWindow(400_000)), codex: { status: 'unchanged', kept: [] }, overrides: found() });
     expect(lines.join()).toContain('CLAUDE_CODE_DISABLE_1M_CONTEXT is set in ~/.claude/settings.json');
     expect(lines.join()).not.toContain('VALUE-7');

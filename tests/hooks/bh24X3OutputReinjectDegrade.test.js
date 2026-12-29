@@ -5,6 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+// Longer than any case: the child process holds what it holds until the test kills it, nobody waits for it.
+const HOLD_MS = 60_000;
+
 // After a compaction the restored task must reach the session even when a state file is busy, the cache folder is broken or
 // a read hangs; and a second compaction without a new checkpoint must not get "unchanged" for text that is gone.
 
@@ -49,7 +52,7 @@ function reinject({ event = 'SessionStart', extraEnv = {}, nodeArgs = [], payloa
 
 function hold(target) {
   const code = `import { withAsyncLock } from ${JSON.stringify(url('async-lock.mjs'))};
-    await withAsyncLock(${JSON.stringify(target)}, { deadlineMs: 2000 }, async () => { console.log('held'); await new Promise((r) => setTimeout(r, 60000)); });`;
+    await withAsyncLock(${JSON.stringify(target)}, { deadlineMs: 2000 }, async () => { console.log('held'); await new Promise((r) => setTimeout(r, ${HOLD_MS})); });`;
   const child = spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: ['ignore', 'pipe', 'inherit'] });
   holders.push(child);
   return new Promise((resolve, reject) => { child.stdout.once('data', resolve); child.once('error', reject); });
@@ -96,7 +99,7 @@ import { syncBuiltinESMExports } from 'node:module';
 for (const name of ['readFile', 'writeFile', 'appendFile', 'open', 'stat', 'mkdir']) {
   const original = fs.promises[name];
   fs.promises[name] = async (p, ...rest) => {
-    if (/${pattern}/.test(String(p))) await new Promise((r) => setTimeout(r, 60000));
+    if (/${pattern}/.test(String(p))) await new Promise((r) => setTimeout(r, ${HOLD_MS}));
     return original.call(fs.promises, p, ...rest);
   };
 }

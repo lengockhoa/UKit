@@ -5,6 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+// Longer than any case: the child process holds what it holds until the test kills it, nobody waits for it.
+const HOLD_MS = 60_000;
+
 // A restore must never answer without the task, its restrictions and a standing owner STOP.
 
 const RUNTIME = path.resolve('template_project/.claude/ukit/runtime');
@@ -72,7 +75,7 @@ describe('ukit mission restore (Codex)', () => {
   it('another process holds the mission', async () => {
     const target = path.join(project, '.ukit/storage/mission', active().activeMissionId, 'mission');
     holder = spawn(process.execPath, ['--input-type=module', '-e', `import { withAsyncLock } from ${JSON.stringify(url('async-lock.mjs'))};
-      await withAsyncLock(${JSON.stringify(target)}, { deadlineMs: 2000 }, async () => { console.log('held'); await new Promise((r) => setTimeout(r, 60000)); });`], { stdio: ['ignore', 'pipe', 'inherit'] });
+      await withAsyncLock(${JSON.stringify(target)}, { deadlineMs: 2000 }, async () => { console.log('held'); await new Promise((r) => setTimeout(r, ${HOLD_MS})); });`], { stdio: ['ignore', 'pipe', 'inherit'] });
     await new Promise((resolve, reject) => { holder.stdout.once('data', resolve); holder.once('error', reject); });
     expectTask(cli());
   }, 60_000);

@@ -26,7 +26,7 @@ describe('commandEffects: publishers other than npm, and git tag as a listing', 
   it('the same words as a value, or taken back, stop nothing', () => {
     expect(wrong(['git commit -m -h', 'git commit -m --dry-run=true'], 'commit')).toEqual([]);
     expect(wrong(['bun publish --tag -h', 'npm publish --dry-run=true --no-dry-run', 'npm publish --dry-run=false', 'npm publish -- --dry-run=true',
-      'npm publish --tag --dry-run=true', 'yarn publish --dry-run=true', '~/.cargo/bin/uv publish -n', 'git commit -h; npm publish'], 'publish')).toEqual([]);
+      'npm publish --tag --dry-run=true', 'yarn publish --dry-run=true', ['~', '.cargo/bin/uv publish -n'].join('/'), 'git commit -h; npm publish'], 'publish')).toEqual([]);
   });
   it('a tool behind such a word is still read', () => {
     expect(wrong(['docker exec bun git push'], 'push')).toEqual([]);
