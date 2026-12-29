@@ -67,6 +67,16 @@ function unpackedDocx(dir, body, parts = {}) {
 const run = (text) => `<w:r><w:t xml:space="preserve">${text}</w:t></w:r>`;
 
 describe('docx document.py', () => {
+  it('marks a new paragraph copied from one with Word 2023 run properties', () => {
+    const dir = workdir();
+    const out = py(dir, `
+from scripts.document import DocxXMLEditor
+print(DocxXMLEditor.suggest_paragraph('<w:p><w:pPr><w:rPr><w14:ligatures w14:val="standardContextual"/></w:rPr></w:pPr><w:r><w:t>New item</w:t></w:r></w:p>'))
+`);
+    expect(out).toContain('<w14:ligatures w14:val="standardContextual"/></w:rPr></w:pPr><w:ins><w:r>');
+    expect(out).not.toContain('xmlns');
+  });
+
   it('deletes a paragraph with a hyperlink without putting the link inside w:del', () => {
     const dir = workdir();
     unpackedDocx(dir, `<w:p>${run('See ')}<w:hyperlink w:anchor="top">${run('the appendix')}</w:hyperlink><w:fldSimple w:instr="PAGE">${run('7')}</w:fldSimple>${run(' here.')}</w:p>`);
