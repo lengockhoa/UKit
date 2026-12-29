@@ -46,6 +46,14 @@ describe('rounds between compactions', () => {
     const edited = lines.flatMap((l, i) => (i === 6 ? [l, reply(END - 34 * MIN, 100_000, 'Edit')] : [l]));
     expect((await report(edited)).delegatedShare).toBe(0);
   });
+  it('what a helper agent can save is given as an upper bound', async () => {
+    // Four compactions, one owner message with ten commands in a row before each.
+    const cycle = (m) => [reply(END - m * MIN, 60_000), prompt(END - m * MIN + 1), ...Array.from({ length: 10 }, (_, k) => reply(END - (m - 1) * MIN + k * 1_000, 70_000 + k * 10_000)), boundary(END - (m - 5) * MIN)];
+    const r = await report([...[40, 30, 20, 10].flatMap(cycle), reply(END - 4 * MIN, 60_000)]);
+    expect(text(r)).toMatch(/^2\. .*Expected: at most about .* rounds per compaction, if it is done every time/m);
+    expect(text(r)).toContain('Together with option 2, done every time: ');
+    expect(text(r, 'vi')).toMatch(/^2\. .*Dự kiến nhiều nhất khoảng .*nếu lần nào cũng giao/m);
+  });
   it('no expected rounds for an option whose effect was not measured', async () => {
     const lines = text(await report(session({ end: END, rounds: 1, chars: 3_000 })));
     expect(lines).toMatch(/^1\. .*cut\.$/m);

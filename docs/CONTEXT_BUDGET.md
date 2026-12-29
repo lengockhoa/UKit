@@ -71,8 +71,14 @@ measured, what fills the context is characters of text (pictures are not counted
   for each option the rounds to expect: (trigger - baseline) / (mean growth of a round x what the option leaves). It says
   when an option alone stays under 5 and which window would reach 5 and 10. Two of its shares are estimates from real
   sessions of 2026-12: 2.2 characters per token of command output, and 0.7 of the long output really cut (JSON, failed
-  commands and second looks stay whole). Runs of 8 or more requests that only read or run commands count as work for a
-  helper agent, which leaves 2,000 tokens.
+  commands and second looks stay whole). Runs of 8 or more requests in a row that only read or run commands and add
+  8,000 tokens or more count as work for a subagent, which leaves 2,000 tokens. An edit, a command that changes files or
+  history, a delegation and a new owner message end a run; waiting for a background job does not count. This share is an
+  upper bound: the work will not go to a subagent every time.
+- **Advice during the work:** the same definition (`.claude/ukit/runtime/read-runs.mjs`) gives the main agent one line
+  per run, at the request that reaches both numbers, on Claude Code and omp. There the size is the results' characters
+  divided by 2.2. It blocks nothing and is silent in subagents and after an owner message that wants no agents.
+  `tokenPipeline.delegationAdvice: false` turns it off. Codex has no hooks and keeps the guidance in `AGENTS.md`.
 - **On demand:** `ukit status --compact [--session <id|file>] [--vi|--en]`, newest session of the project by default.
 - **Language:** `language.delivery` in `.ukit/storage/config.json` (Vietnamese unless set to another language, then English).
 - **"At least N":** the part of the file that was read does not reach back a full hour.

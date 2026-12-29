@@ -13,6 +13,7 @@ import { HOST_WINDOW_SLOPE, MAX_WINDOW, SHIPPED_WINDOW, withoutShippedPins } fro
 import { stripAnsi } from './failure-lines.mjs';
 import { cwdInProject, listRollouts } from './mission/codex-rollout.mjs';
 import { resolveLanguagePolicy } from './mission/language.mjs';
+import { callKind, CHARACTERS_PER_TOKEN, createRun, RUN_REQUESTS } from './read-runs.mjs';
 
 const MIN = 60_000;
 export const WINDOW_MS = 60 * MIN;
@@ -28,11 +29,7 @@ const GOAL_MIN = 5;
 // The limit option 1 suggests, in characters. Claude Code and omp have UKit's limit of 8,000 already
 // (tokenPipeline.maxResultCharacters); Codex has no hooks, so there it is the host's own, 3,000 tokens.
 const RESULT_LIMIT = { claude: 4_000, omp: 4_000, codex: 6_600 };
-const CHARACTERS_PER_TOKEN = 2.2; // command output in real sessions of 2026-12 (code and Vietnamese text)
 const CUT_SHARE = 0.7; // of long output in those sessions; JSON, failed commands and second looks stay whole
-const LONG_RUN = 8; // requests in a row that only read or run commands are worth a helper agent, which answers in about HELPER_REPLY tokens
-const HELPER_REPLY = 2_000;
-const RUN_KINDS = new Set(['commands', 'reads', 'searches']);
 const WINDOW_STEP = 50_000;
 const REPEAT_MS = WINDOW_MS;
 const REPEAT_WORSE_MS = 15 * MIN;
@@ -67,7 +64,7 @@ const median = (list) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
-/** One session-file record -> [{kind:'compact'|'usage'|'call'|'in', ...}], for Claude Code, omp and Codex. */
+/** One session-file record -> [{kind:'compact'|'usage'|'call'|'in', ...}], for Claude Code, omp and Codex. `run` is all that is kept of what a call does. */
 export function readRecord(rec) {
   const p = rec?.payload;
   switch (rec?.type) {
@@ -82,7 +79,7 @@ export function readRecord(rec) {
       const u = rec.message?.usage;
       const out = u ? [{ kind: 'usage', host: 'claude', tokens: num((u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0)) }] : [];
       for (const c of Array.isArray(rec.message?.content) ? rec.message.content : []) {
-        if (c?.type === 'tool_use') out.push({ kind: 'call', id: c.id, name: c.name, chars: jsonLen(c.input) });
+        if (c?.type === 'tool_use') out.push({ kind: 'call', id: c.id, name: c.name, chars: jsonLen(c.input), run: callKind(c.name, c.input) });
         else if (c?.type === 'text') out.push({ kind: 'in', what: 'own', chars: len(c.text) });
       }
       return out;
@@ -110,7 +107,7 @@ export function readRecord(rec) {
       const u = m.usage;
       const out = u ? [{ kind: 'usage', host: 'omp', tokens: num((u.input || 0) + (u.cacheRead || 0) + (u.cacheWrite || 0)) }] : [];
       for (const c of Array.isArray(m.content) ? m.content : []) {
-        if (c?.type === 'toolCall') out.push({ kind: 'call', id: c.id, name: c.name, chars: jsonLen(c.arguments) });
+        if (c?.type === 'toolCall') out.push({ kind: 'call', id: c.id, name: c.name, chars: jsonLen(c.arguments), run: callKind(c.name, c.arguments) });
         else if (c?.type === 'text') out.push({ kind: 'in', what: 'own', chars: len(c.text) });
       }
       return out;
@@ -120,7 +117,7 @@ export function readRecord(rec) {
     case 'event_msg': return p?.type === 'token_count' && p.info?.last_token_usage
       ? [{ kind: 'usage', host: 'codex', tokens: num(p.info.last_token_usage.input_tokens) }] : [];
     case 'response_item': {
-      if (p?.type === 'function_call' || p?.type === 'custom_tool_call') return [{ kind: 'call', id: p.call_id, name: p.name, chars: jsonLen(p.arguments ?? p.input) }];
+      if (p?.type === 'function_call' || p?.type === 'custom_tool_call') return [{ kind: 'call', id: p.call_id, name: p.name, chars: jsonLen(p.arguments ?? p.input), run: callKind(p.name, p.arguments ?? p.input) }];
       if (p?.type === 'function_call_output' || p?.type === 'custom_tool_call_output') return [{ kind: 'in', id: p.call_id, chars: typeof p.output === 'string' ? p.output.length : textLen(p.output?.content ?? p.output) }];
       if (p?.type === 'message') return [{ kind: 'in', what: p.role === 'assistant' ? 'own' : (p.role === 'user' ? sender(p.content) : 'other'), chars: textLen(p.content) }];
       return [];
@@ -133,14 +130,20 @@ export function readRecord(rec) {
 export function createCollector() {
   const names = new Map();
   const cycle = (at) => ({ at, base: null, peak: null, flow: {}, tools: {}, rounds: 0 });
-  // rounds: how much each one grew the context. saved and delegated: tokens of that growth the options would avoid.
+  // rounds: how much each one grew the context. saved and delegated: tokens of that growth the options would avoid;
+  // delegated is an upper bound, as if every long run went to a subagent from its first request on.
   const state = { host: null, firstTs: null, lastTs: null, skipped: 0, compactions: [], cycles: [cycle(null)], prompts: 0, rounds: [], saved: 0, delegated: 0 };
   let cur = state.cycles[0];
   let size = null; // of the last request in this cycle
-  let run = { requests: 0, at: null, grew: 0 };
-  const endRun = () => {
-    if (run.requests >= LONG_RUN) state.delegated += Math.max(0, run.grew - HELPER_REPLY);
-    run = { requests: 0, at: null, grew: 0 };
+  // The request that is running: what its calls are, and the run it belongs to.
+  const run = createRun();
+  let request = 0;
+  let calls = null; // 'read' | 'end' | null
+  const endRun = () => { state.delegated += run.end(); };
+  const finishRequest = (grew) => {
+    if (calls === 'read') run.add(request, grew);
+    request += 1;
+    calls = null;
   };
   const startRound = () => {
     endRun();
@@ -174,6 +177,7 @@ export function createCollector() {
           if (state.compactions.at(-1)?.at === ts) continue; // the same record copied into a resumed session
           state.compactions.push({ at: ts, auto: e.auto, pre: e.pre ?? cur.peak, ms: e.ms });
           cur.end = ts;
+          finishRequest(0); // what it added went into the compaction
           cur = cycle(ts);
           state.cycles.push(cur);
           size = null;
@@ -181,17 +185,15 @@ export function createCollector() {
           if (e.tokens == null) continue; // error replies carry zeros
           cur.base ??= e.tokens;
           cur.peak = Math.max(cur.peak ?? 0, e.tokens);
+          // The same number is the same request, written once per part.
+          if (size != null && e.tokens !== size) finishRequest(Math.max(0, e.tokens - size));
           if (size != null && e.tokens > size) {
             if (!state.rounds.length) state.rounds.push(0); // the end of a round that began before the part read
             state.rounds[state.rounds.length - 1] += e.tokens - size;
-            run.grew += e.tokens - size;
           }
           size = e.tokens;
         } else if (e.kind === 'call') {
-          if (RUN_KINDS.has(TOOL_KIND.get(String(e.name).toLowerCase()))) {
-            if (run.at !== size) run.requests += 1; // several calls of one request count once
-            run.at = size;
-          } else endRun();
+          if (e.run === 'end') { endRun(); calls = 'end'; } else if (e.run === 'read') calls ??= 'read';
           if (names.size > 5_000) names.clear();
           names.set(e.id, String(e.name ?? ''));
           flow('own', e.chars);
@@ -370,8 +372,9 @@ const TEXT = {
     noRounds: '- Số vòng giữa hai lần nén: chưa đo được.',
     perRound: (mid, mean) => `- Mỗi vòng thêm vào ngữ cảnh: thường khoảng ${mid} token, trung bình ${mean} token.`,
     expected: (x, enough) => ` Dự kiến khoảng ${x} vòng mỗi lần nén${enough ? '' : `, riêng cách này chưa đạt ${GOAL_MIN}`}.`,
+    expectedAtMost: (x, enough) => ` Dự kiến nhiều nhất khoảng ${x} vòng mỗi lần nén, nếu lần nào cũng giao${enough ? '' : `; riêng cách này chưa đạt ${GOAL_MIN}`}.`,
     needed: (least, goal) => `Nếu chỉ nới cửa sổ: ${least ? `muốn ${GOAL_MIN} vòng cần khoảng ${least} token` : `không cửa sổ nào tới 1.000.000 token đạt được ${GOAL_MIN} vòng`}${goal ? `, ${GOAL} vòng cần khoảng ${goal}` : (least ? `, ${GOAL} vòng thì tới 1.000.000 cũng chưa đủ` : '')}.`,
-    neededDelegated: (least, goal) => `Nếu làm cả cách 2: ${least ? `${GOAL_MIN} vòng cần khoảng ${least} token` : `${GOAL_MIN} vòng thì tới 1.000.000 token cũng chưa đủ`}${goal ? `, ${GOAL} vòng cần khoảng ${goal}` : (least ? `, ${GOAL} vòng thì tới 1.000.000 cũng chưa đủ` : '')}.`,
+    neededDelegated: (least, goal) => `Nếu làm cả cách 2 và lần nào cũng giao: ${least ? `${GOAL_MIN} vòng cần khoảng ${least} token` : `${GOAL_MIN} vòng thì tới 1.000.000 token cũng chưa đủ`}${goal ? `, ${GOAL} vòng cần khoảng ${goal}` : (least ? `, ${GOAL} vòng thì tới 1.000.000 cũng chưa đủ` : '')}.`,
     overridden: (key, where) => `Lưu ý: ${key} đang được đặt trong ${where}, nên cửa sổ đặt ở cách 4 có thể không có tác dụng. UKit không sửa chỗ đó.`,
     time: (m, p) => `- Thời gian: riêng việc nén mất ${m} phút, bằng ${p}% thời gian đó.`,
     noTime: '- Thời gian nén: chưa đo được (công cụ này không ghi lại).',
@@ -394,7 +397,7 @@ const TEXT = {
     window: (raw, shown) => `4. Nới cửa sổ lên ${shown} token: đặt compact.contextWindowTokens thành ${raw} trong .ukit/storage/config.json rồi chạy ukit install. Đổi lại: mỗi lượt gửi nhiều token hơn, và model phải thật sự nhận được cửa sổ đó.`,
     why: {
       output: (r, pct) => `Đề xuất: cách 1, vì bớt được khoảng ${pct(r.savedShare)}% lượng tăng của ngữ cảnh mà không đổi cách làm việc.`,
-      delegate: (r, pct, kinds) => (r.delegatedShare >= 0.15 ? `Đề xuất: cách 2, vì các chuỗi từ ${LONG_RUN} lần đọc và chạy lệnh liền nhau tạo ra khoảng ${pct(r.delegatedShare)}% lượng tăng của ngữ cảnh.` : `Đề xuất: cách 2, vì ${kinds[r.inflow[0].name]} chiếm nhiều nhất (${pct(r.inflow[0].share)}%).`),
+      delegate: (r, pct, kinds) => (r.delegatedShare >= 0.15 ? `Đề xuất: cách 2, vì các chuỗi từ ${RUN_REQUESTS} lần đọc và chạy lệnh liền nhau tạo ra khoảng ${pct(r.delegatedShare)}% lượng tăng của ngữ cảnh (mức bớt được nhiều nhất, vì không phải lần nào cũng giao).` : `Đề xuất: cách 2, vì ${kinds[r.inflow[0].name]} chiếm nhiều nhất (${pct(r.inflow[0].share)}%).`),
       split: (r, pct) => (r.highBaseline ? `Đề xuất: cách 3, vì vừa nén xong ngữ cảnh đã đầy ${pct(r.baselineShare)}%.` : 'Đề xuất: cách 3, vì ngữ cảnh đầy do chính cuộc làm việc dài, không do một loại kết quả nào.'),
       window: () => 'Chưa đề xuất được: chưa đủ số đo để biết nguyên nhân.',
     },
@@ -413,8 +416,9 @@ const TEXT = {
     noRounds: '- Rounds between compactions: not measured.',
     perRound: (mid, mean) => `- Each round adds to the context: typically about ${mid} tokens, ${mean} on average.`,
     expected: (x, enough) => ` Expected: about ${x} rounds per compaction${enough ? '' : `; this alone does not reach ${GOAL_MIN}`}.`,
+    expectedAtMost: (x, enough) => ` Expected: at most about ${x} rounds per compaction, if it is done every time${enough ? '' : `; this alone does not reach ${GOAL_MIN}`}.`,
     needed: (least, goal) => `With a larger window alone: ${least ? `${GOAL_MIN} rounds need about ${least} tokens` : `no window up to 1,000,000 tokens reaches ${GOAL_MIN} rounds`}${goal ? `, ${GOAL} need about ${goal}` : (least ? `, and even 1,000,000 is not enough for ${GOAL}` : '')}.`,
-    neededDelegated: (least, goal) => `Together with option 2: ${least ? `${GOAL_MIN} rounds need about ${least} tokens` : `even 1,000,000 tokens are not enough for ${GOAL_MIN} rounds`}${goal ? `, ${GOAL} need about ${goal}` : (least ? `, and even 1,000,000 is not enough for ${GOAL}` : '')}.`,
+    neededDelegated: (least, goal) => `Together with option 2, done every time: ${least ? `${GOAL_MIN} rounds need about ${least} tokens` : `even 1,000,000 tokens are not enough for ${GOAL_MIN} rounds`}${goal ? `, ${GOAL} need about ${goal}` : (least ? `, and even 1,000,000 is not enough for ${GOAL}` : '')}.`,
     overridden: (key, where) => `Note: ${key} is set in ${where}, so the window of option 4 may have no effect. UKit does not change that place.`,
     time: (m, p) => `- Time: compacting alone took ${m} minutes, ${p}% of that period.`,
     noTime: '- Time spent compacting: not measured (this tool does not record it).',
@@ -437,7 +441,7 @@ const TEXT = {
     window: (raw, shown) => `4. Enlarge the window to ${shown} tokens: set compact.contextWindowTokens to ${raw} in .ukit/storage/config.json and run ukit install. Trade-off: each request sends more tokens, and your model must really accept that window.`,
     why: {
       output: (r, pct) => `Recommended: option 1, because it removes about ${pct(r.savedShare)}% of what the context grows by, without changing how you work.`,
-      delegate: (r, pct, kinds) => (r.delegatedShare >= 0.15 ? `Recommended: option 2, because runs of ${LONG_RUN} or more reads and commands in a row make about ${pct(r.delegatedShare)}% of what the context grows by.` : `Recommended: option 2, because ${kinds[r.inflow[0].name]} take${r.inflow[0].name === 'commands' ? 's' : ''} the most room (${pct(r.inflow[0].share)}%).`),
+      delegate: (r, pct, kinds) => (r.delegatedShare >= 0.15 ? `Recommended: option 2, because runs of ${RUN_REQUESTS} or more reads and commands in a row make about ${pct(r.delegatedShare)}% of what the context grows by (the most it can save: it will not be done every time).` : `Recommended: option 2, because ${kinds[r.inflow[0].name]} take${r.inflow[0].name === 'commands' ? 's' : ''} the most room (${pct(r.inflow[0].share)}%).`),
       split: (r, pct) => (r.highBaseline ? `Recommended: option 3, because the context is already ${pct(r.baselineShare)}% full right after a compaction.` : 'Recommended: option 3, because the long conversation itself fills the context, not one kind of result.'),
       window: () => 'No recommendation yet: there are not enough measurements to know the cause.',
     },
@@ -465,7 +469,7 @@ export function formatReport(r, { lang = 'vi', full = false } = {}) {
   const minutes = (ms) => (ms < 10 * MIN ? (Math.max(ms, MIN / 10) / MIN).toLocaleString(t.locale, { maximumFractionDigits: 1 }) : n(ms / MIN));
   const host = r.host || 'claude';
   const count = (v) => v.toLocaleString(t.locale, { maximumFractionDigits: v < 10 ? 1 : 0 });
-  const expected = (v) => (v == null ? '' : t.expected(count(v), v >= GOAL_MIN));
+  const expected = (v, say = t.expected) => (v == null ? '' : say(count(v), v >= GOAL_MIN));
   const upTo = (v) => (v <= MAX_WINDOW ? n(v) : null);
   const lines = [
     t.title(r),
@@ -482,7 +486,7 @@ export function formatReport(r, { lang = 'vi', full = false } = {}) {
     ...lines,
     t.choose,
     t.output(t.outputHow[host], r.savedShare > 0 ? pct(r.savedShare) : null) + expected(r.expected.output),
-    t.delegate + expected(r.expected.delegate),
+    t.delegate + expected(r.expected.delegate, t.expectedAtMost),
     t.split + expected(r.expected.split),
     ...(r.proposed == null ? [] : [t.window(r.proposed, n(r.proposed)) + expected(r.expected.window)]),
     ...(r.windowFor ? [
