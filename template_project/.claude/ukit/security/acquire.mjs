@@ -116,7 +116,10 @@ export async function acquireTool(id, { toolsDir = defaultToolsDir(), platform =
     fs.mkdirSync(path.dirname(finalDir), { recursive: true });
     // another run may install the same version at the same time: a verified install already in place is as good as ours
     const place = () => { try { fs.renameSync(stage, finalDir); return true; } catch (e) { if (installed(finalDir, binName, pin.version, sha)) return true; if (e.code === 'ENOENT') throw e; return false; } };
-    if (!place()) { fs.rmSync(finalDir, { recursive: true, force: true }); if (!place()) return fail('acquire-failed', `cannot replace ${finalDir}`); }
+    // a damaged install is renamed into our work folder: removing it in place fails while another run is replacing it too
+    let placed = place();
+    for (let n = 0; !placed && n < 5; n++) { try { fs.renameSync(finalDir, path.join(work, `old-${n}`)); } catch { /* another run moved it first */ } placed = place(); }
+    if (!placed) return fail('acquire-failed', `cannot replace ${finalDir}`);
     return { ok: true, path: path.join(finalDir, binName), version: pin.version };
   } catch (e) { return fail('acquire-failed', String(e?.message || e).slice(0, 200)); }
   finally { cleanup(); }

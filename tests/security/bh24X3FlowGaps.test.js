@@ -1,4 +1,4 @@
-import { it, expect, beforeEach, afterEach } from 'vitest';
+import { it, expect, beforeEach, afterEach, vi } from 'vitest';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -50,6 +50,7 @@ it('says which files the secret scan did not read in full', async () => {
   expect((await secrets('long.js', longLine())).warnings).toEqual(['1 file(s) have lines over 500 characters, checked only in part: long.js']);
   expect((await secrets('big.js', '// filler\n'.repeat(120000))).warnings).toEqual(['1 file(s) over 1 MiB were not read by the builtin checks: big.js']);
   expect((await secrets('ok.js', 'const a = 1;\n')).warnings).toEqual([]);
+  expect((await secrets('README.md', longLine())).warnings).toEqual([]);
 });
 
 it('shows the gap in the first scan, in a scan answered from the cache and in an incident report', async () => {
@@ -80,7 +81,15 @@ it('installs a tool once when several runs download it together, and replaces a 
     together = 1;
     expect((await install()).ok).toBe(true);
     expect(fs.readFileSync(all[0].path)).toEqual(body);
+    // a run that is replacing the same damaged folder makes a removal in place fail
+    const finalDir = path.dirname(all[0].path); const { rmSync } = fs;
+    vi.spyOn(fs, 'rmSync').mockImplementation((p, o) => { if (p === finalDir) throw Object.assign(new Error('ENOTEMPTY'), { code: 'ENOTEMPTY' }); return rmSync(p, o); });
+    fs.writeFileSync(all[0].path, 'damaged');
+    expect((await install()).ok).toBe(true);
+    expect(fs.readFileSync(all[0].path)).toEqual(body);
+    expect(fs.readdirSync(path.join(root, 'tools'))).toEqual(['demo']);
   } finally {
+    vi.restoreAllMocks();
     if (before === undefined) delete process.env.UKIT_SECURITY_TEST_BASEURL; else process.env.UKIT_SECURITY_TEST_BASEURL = before;
     await new Promise((ok) => { server.close(ok); server.closeAllConnections?.(); });
   }

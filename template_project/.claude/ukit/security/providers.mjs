@@ -53,6 +53,8 @@ const PLACEHOLDER = /(example|changeme|your[_-]|xxxx|placeholder|dummy|<[^>]+>|\
 const NOT_SECRET_VALUE = /^(?:https?:\/\/[^\s@?#]+|[a-z]+(?:\.[a-z]+)+|(?:npm|github|gitlab|workspace|file|link):\S+)$/i;
 // A webhook URL is itself the credential: a random path segment counts unless the name says the value is an address.
 const SECRET_URL = (name, value) => /^https?:/i.test(value) && !/(?:ur[il]|endpoint|link|href|host|issuer)$/i.test(name) && value.split('/').slice(3).some((s) => /^(?=.*\d)(?=.*[a-z])[a-z0-9_]{16,}$/i.test(s) || /^(?=.*\d)(?=.*[a-z])(?=.*[A-Z])[\w-]{16,}$/.test(s) || /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(s));
+// Long lines are normal in text and data files, so only code and config files get the "checked only in part" warning.
+const PROSE = /(?:\.(?:md|mdx|markdown|rst|adoc|txt|csv|tsv|log)|(?:^|\/)(?:readme|licen[cs]e|changelog|notice|authors))$/i;
 const builtinSecrets = {
   id: 'builtin-secrets', label: 'UKit builtin secrets', caps: ['secrets'], license: 'MIT', maintained: true, network: 'none', defaultEnabled: true, depth: 'quick', builtin: true,
   async version() { return 'builtin-1'; },
@@ -63,7 +65,7 @@ const builtinSecrets = {
       if (/^\.env(\.[\w-]+)?$/.test(base) && !/\.(example|sample|template|dist)$/.test(base)) out.push(raw('builtin-secrets', { ruleId: 'env-file-committed', category: 'DAT-HARDCODED-SECRET', title: 'Environment file present in project tree', severity: 'medium', confidence: 'medium', file: rel, line: 1, cwe: ['CWE-798'], message: 'dotenv file may hold credentials; check it is untracked' }));
       const lines = text.split('\n'); const seen = new Set();
       for (let i = 0; i < lines.length; i++) {
-        const l = lines[i]; if (l.length > 500) long.add(rel); if (l.length > 2000) continue;
+        const l = lines[i]; if (l.length > 500 && !PROSE.test(rel)) long.add(rel); if (l.length > 2000) continue;
         let hit = false;
         for (const { label, re } of TOKEN_PATTERNS) {
           const rx = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`);
