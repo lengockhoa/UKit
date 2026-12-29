@@ -69,16 +69,15 @@ describe('.omp/config.yml owner comments and uninstall after an edit', () => {
     expect(left).not.toMatch(/compaction|approvalMode|unic-|Preserved by UKit/);
   });
 
-  it('a comment added between two installs survives uninstall', async () => {
+  it.each([1, 2])('install, edit, %i more install, uninstall keeps the edit and nothing of UKit', async (again) => {
     const w = await world({ [OMP]: SMALL });
     expect(w.ukit('install')).toBe(0);
     await append(w.root, OMP, '# new-mark\nownerAdded: E-1\n');
-    expect(w.ukit('install')).toBe(0);
-    expect(w.ukit('install')).toBe(0);
+    for (let i = 0; i < again; i += 1) expect(w.ukit('install')).toBe(0);
     expect(w.ukit('uninstall')).toBe(0);
     const left = await w.read(OMP);
-    expect(left).toContain('# new-mark');
-    expect(left).toContain('ownerAdded: E-1');
+    for (const mark of [...MARKS, '# new-mark', 'ownerAdded: E-1']) expect(left).toContain(mark);
+    expect(left).not.toMatch(/compaction|approvalMode|unic-|patterns:|backend:|Preserved by UKit/);
   });
 
   it('an entry added to a file UKit created is all that stays', async () => {
