@@ -356,13 +356,35 @@ const OPENING_BAN = new RegExp('((?:^|[.;:,(\\n]|\\b(?:nhung|va|roi|thi|ma|chu|x
   + `(?:(?:tam\\s+)?(?:dung|ngung)\\s+(?:(?:co(?:\\s+ma)?|ngay|viec|ngay viec|lai viec|voi|(?:de\\s+(?:agent|ai|no|em|may)\\s+)?tu(?:\\s+(?:y|dong))?|de\\s+(?:agent|ai|no|em|may))\\s+)?(?=${RELEASE_VERB})|chua\\s+duoc\\s+(?=${RELEASE_VERB}(?!\\s+tren\\b))|(?:phien\\s+)?ban nay\\s+chua\\s+duoc\\s+(?=${RELEASE_VERB}\\s+(?:nhe|nha)\\b)`
   + '|(?:(?:please|just)\\s+)?(?:stop|no|pause|halt|cease|hold off(?: on)?)\\s+(?:(?:any|all|the)\\s+)?(?:publishing|releasing|(?<=no )releases|publications?)\\b(?=\\s*(?:$|[.;,!\\n]|(?:for|until|now|today|yet|please|to npm|anything)\\b)))', 'g');
 const ORDERED_AFTER_ALL = new RegExp(`[,.;]\\s*(?:(?:thi|nen|hay|gio)\\s+)*${RELEASE_VERB}(?:\\s+[^\\s,.;]+){0,4}?\\s+(?:di|ngay|luon|now)\\b|\\broi\\s+(?:(?:thi|hay)\\s+)*${RELEASE_VERB}(?:\\s+[^\\s,.;]+){0,4}?\\s+(?:di|ngay|luon)\\b`);
+// Where the last order of a line starts, -1 without one.
+function lastOrderIn(line) {
+  const every = new RegExp(ORDERED_AFTER_ALL.source, 'g');
+  let last = -1;
+  for (let found = every.exec(line); found; found = every.exec(line)) { last = found.index; every.lastIndex = last + 1; }
+  return last;
+}
 function openingBans(text) {
+  // A pasted line can hold thousands of openings, so what follows and what precedes them is read once, not per opening.
+  const positions = (pattern) => [...text.matchAll(pattern)].map((m) => m.index);
+  const stops = positions(/[.;\n?]/g);
+  const breaks = positions(/[.;\n]/g);
+  const conditions = positions(/\b(?:neu|if|truong hop)\b/g);
+  let stop = 0; let past = 0; let condition = 0;
+  let lineEnd = -1; let lastOrder = -1;
   return text.replace(OPENING_BAN, (all, lead, offset) => {
-    const rest = /^[^\n]*/.exec(text.slice(offset + all.length))[0];
-    const sentence = /^[^.;\n]*/.exec(rest)[0];
-    const said = /[^.;\n]*$/.exec(text.slice(0, offset + 1))[0];
+    const end = offset + all.length;
+    while (stop < stops.length && stops[stop] < end) stop += 1;
+    while (past < breaks.length && breaks[past] < offset) past += 1;
+    while (condition < conditions.length && conditions[condition] < offset) condition += 1;
+    if (end > lineEnd) {
+      const newline = text.indexOf('\n', end);
+      lineEnd = newline < 0 ? text.length : newline;
+      const found = lastOrderIn(text.slice(end, lineEnd));
+      lastOrder = found < 0 ? -1 : end + found;
+    }
     // a question, an order that follows it, "nếu test hỏng, dừng phát hành": none of them forbids the release now
-    if (/\?/.test(sentence) || ORDERED_AFTER_ALL.test(rest) || (/^,/.test(lead) && /\b(?:neu|if|truong hop)\b/.test(said))) return all;
+    const sentenceStart = past ? breaks[past - 1] + 1 : 0;
+    if (text[stops[stop]] === '?' || lastOrder >= end || (/^,/.test(lead) && condition > 0 && conditions[condition - 1] >= sentenceStart)) return all;
     return `${lead}${/(?:ing|releases|publications?)$/.test(all) ? 'do not publish' : 'khong '}`;
   });
 }

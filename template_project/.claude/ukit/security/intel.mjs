@@ -272,8 +272,28 @@ function affectedMatchesComponent(c, aff) {
   if (ae.toLowerCase() !== ce.toLowerCase() && !(ce === 'runtime' && ae.toLowerCase() === 'generic')) return false;
   return normName(c.ecosystem, p.name) === normName(c.ecosystem, c.name) && distroOk(c, p.ecosystem);
 }
+// Releases that are not named by their number: openSUSE `Leap 15.5`, SUSE `Linux Enterprise Module for Basesystem 15 SP5`,
+// Ubuntu `Pro:18.04:LTS`. This only adds matches to the number comparison below. 'check': the service pack decides it.
+function namedRelease(f, distro) {
+  const d = distro.toLowerCase();
+  if (f[0] === 'Ubuntu') return f[1] === 'Pro' && /^\d/.test(f[2] ?? '') && `${d.replace(/^ubuntu-/, '')}.`.startsWith(`${f[2]}.`);
+  if (f[0] === 'openSUSE') {
+    const leap = /^Leap (\d+\.\d+)$/.exec(f[1]);
+    return Boolean(leap) && d.replace(/^(?:opensuse-)?(?:leap-)?/, '') === leap[1];
+  }
+  if (f[0] !== 'SUSE') return false;
+  const named = /^Linux Enterprise (.+?) (\d+)(?: SP(\d+))?(-(?:LTSS|ESPOS)\b.*)?$/.exec(f[1]);
+  const at = /^(?:(?:sles_sap|sles|sled|sle|suse)-)?(\d+)(?:(?:\.|-?sp)(\d+))?$/.exec(d);
+  if (!named || !at || named[2] !== at[1]) return false;
+  const module = named[3] === undefined && named[1].startsWith('Module ');
+  if (at[2] === undefined) return named[3] === undefined && !named[4] ? true : 'check';
+  if ((module && named[2] === '12') || (named[3] ?? '0') === at[2]) return true;
+  // a module named without a service pack may mean the first release only (SLE 15)
+  return module ? 'check' : false;
+}
 function distroOk(c, advEco) {
   const f = String(advEco ?? '').split(':'); if (!f[1] || !c.distro) return true;
+  const named = namedRelease(f, String(c.distro)); if (named) return named;
   // `Red Hat:enterprise_linux:9::baseos` names a product before the release. Only the RHEL ones are an OS release;
   // an extended-support stream (`rhel_eus:9.2`) counts only for a system that states that minor release.
   const redHat = f[0] === 'Red Hat'; const stream = redHat && /^rhel_(?:eus|aus|tus|e4s)$/.test(f[1]);
@@ -290,11 +310,12 @@ export function matchInventory(inventory, advisories, opts = {}) {
       if (!c?.version || c.range || !c.purl) continue;
       const comp = { ...c, distro: c.distro ?? parsePurl(c.purl)?.distro };
       for (const a of merged) {
-        let hit = null; let unsure = null; let likely = false; const fixed = []; const maybeFixed = [];
+        let hit = null; let unsure = null; let likely = false; let pack = false; const fixed = []; const maybeFixed = [];
         for (const aff of arr(a.affected)) {
-          if (!affectedMatchesComponent(comp, aff)) continue;
+          const fit = affectedMatchesComponent(comp, aff); if (!fit) continue;
           const ev = evalAffected(comp.version, aff, c.ecosystem === 'runtime' ? 'runtime' : aff.package?.ecosystem ?? c.ecosystem);
-          if (ev?.affected) { hit = aff; fixed.push(...ev.fixed); } else if (ev?.check) { unsure = aff; likely ||= ev.likely; maybeFixed.push(...ev.fixed); }
+          if (fit === 'check') { if (ev?.affected || ev?.check) { unsure = aff; pack = true; maybeFixed.push(...ev.fixed); } }
+          else if (ev?.affected) { hit = aff; fixed.push(...ev.fixed); } else if (ev?.check) { unsure = aff; likely ||= ev.likely; maybeFixed.push(...ev.fixed); }
         }
         if (!hit && !unsure) continue;
         const fixedIn = uniq(hit ? fixed : maybeFixed); const eco = (hit ?? unsure).package?.ecosystem ?? c.ecosystem;
@@ -304,12 +325,12 @@ export function matchInventory(inventory, advisories, opts = {}) {
         let sev = a.severity ?? 'medium'; if (kevKnown && (sev === 'low' || sev === 'medium')) sev = 'high';
         out.push({
           providerId: 'intel', ruleId: a.id, category: a.kind === 'eol' ? 'SUP-EOL' : kevKnown ? 'SUP-KEV' : 'SUP-VULN-DEPS',
-          title: `${hit ? '' : 'Check the rpm epoch: '}${a.summary || `${a.id} affects ${c.name}`}`.slice(0, 200), severity: a.withdrawn ? 'info' : hit || likely ? sev : 'low', confidence: !hit ? 'low' : c.versionKind === 'declared' ? 'medium' : 'high',
+          title: `${hit ? '' : pack ? 'Check the service pack: ' : 'Check the rpm epoch: '}${a.summary || `${a.id} affects ${c.name}`}`.slice(0, 200), severity: a.withdrawn ? 'info' : hit || likely || (pack && kevKnown) ? sev : 'low', confidence: !hit ? 'low' : c.versionKind === 'declared' ? 'medium' : 'high',
           file: c.source, cwe: [], cve: a.cve, ghsa: a.ghsa, aliases: a.aliases, kev: kevKnown, kevDateAdded: kevInfo ?? null, epss,
           package: { ecosystem: c.ecosystem, name: c.name, version: c.version, fixedIn }, component: c.component, purl: c.purl, versionKind: c.versionKind, ...(c.priorVersion ? { fingerprintVersion: c.priorVersion } : {}),
           withdrawn: a.withdrawn, disputed: a.disputed, advisoryModified: a.modified, advisoryKind: a.kind, advisoryEcosystem: eco,
           ...smallestFixed(c.ecosystem === 'runtime' ? 'runtime' : eco, c.version, fixedIn),
-          message: `${c.name}@${c.version} ${hit ? 'is within an affected range of' : 'states no rpm epoch, so it may or may not be affected by'} ${a.id}${fixedIn.length ? `; fixed in ${fixedIn.join(', ')}` : ''}`.slice(0, 400),
+          message: `${c.name}@${c.version} ${hit ? 'is within an affected range of' : pack ? 'may or may not, depending on the service pack, be affected by' : 'states no rpm epoch, so it may or may not be affected by'} ${a.id}${fixedIn.length ? `; fixed in ${fixedIn.join(', ')}` : ''}`.slice(0, 400),
         });
       }
     }
