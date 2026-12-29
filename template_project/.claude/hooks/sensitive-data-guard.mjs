@@ -261,6 +261,8 @@ async function evaluate({ rawInput, projectRoot, env }) {
     'base64', 'od', 'hexdump', 'bat', 'grep', 'egrep', 'fgrep', 'rg', 'awk', 'sed',
     // Other plain content printers: they echo the file just like cat does.
     'nl', 'tac', 'rev', 'sort', 'cut', 'uniq', 'fold', 'paste', 'column', 'diff', 'comm',
+    // Homebrew installs the GNU tools under a `g` name
+    'zgrep', 'gcat', 'ghead', 'gtail', 'ggrep', 'gsed', 'gawk', 'gbase64', 'gnl', 'gtac', 'gsort', 'gcut', 'guniq', 'gfold', 'gpaste', 'god', 'gcomm',
   ]);
 
   // W2-D03: token normalisation must mirror what the shell does to a word
@@ -673,7 +675,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
   // -e/-f/--regexp/--file supplied it), never a file. `grep -v "^./\.env"`
   // reads stdin. `-f FILE` / `--file=FILE` does read FILE, so it stays
   // classified like any file operand.
-  const PATTERN_VERBS = new Set(['grep', 'egrep', 'fgrep', 'rg', 'zgrep']);
+  const PATTERN_VERBS = new Set(['grep', 'egrep', 'fgrep', 'rg', 'zgrep', 'ggrep']);
   const PATTERN_FLAG_OPERANDS = new Set([
     '-A', '-B', '-C', '-m', '-d', '-D', '-g', '-t', '-T', '-M', '-j',
     '--include', '--exclude', '--exclude-dir', '--glob', '--type', '--type-not',
@@ -901,6 +903,365 @@ async function evaluate({ rawInput, projectRoot, env }) {
     const nextHead = cleanPathToken(next[0]).replace(/^.*\//, '');
     if (!PATTERN_VERBS.has(nextHead)) return false;
     return isCountOnlyGrep(next, 0);
+  };
+
+  // The scan below reads a command the way it is written. The shell reads it after joining `\`-newline,
+  // dropping comments, opening groups and filling in variables, and it runs text that is piped or fed to
+  // another shell. `shellReadings` returns those further texts; each is scanned as well as the original, so
+  // it can add a finding and never remove one. Every step is one pass over the text.
+  const PLAIN_RUN = /[^\\'"`$<>(){}#;|&\s]+/y;
+  const BLANK_RUN = /[^\S\n]+/y;
+  const GROUP_OPEN = /(?:\{|coproc)(?=\s)/y;
+  const GROUP_CLOSE = /\}(?=[\s;|&)]|$)/y;
+  const FUNCTION_HEAD = /(?:function[^\S\n]+[\w:.-]+(?:[^\S\n]*\([^\S\n]*\))?|[\w:.-]+[^\S\n]*\([^\S\n]*\))/y;
+  const KEYWORD = /(?:if|then|else|elif|while|until|do|time|!)(?=\s)/y;
+  const LIST_END = /[^\S\n]*(?:[|&;<>)\n]|$)/y;
+  const stickyMatch = (re, src, at) => { re.lastIndex = at; return re.exec(src)?.[0] ?? null; };
+  const ANSI_C = { n: '\n', t: '\t', r: '\r', a: '', b: '', e: '', E: '', f: '\f', v: '\v' };
+  const decodeAnsiC = (text) => text.replace(/\\(?:x([0-9a-fA-F]{1,2})|u([0-9a-fA-F]{1,4})|U([0-9a-fA-F]{1,6})|([0-7]{1,3})|([\s\S]))/g,
+    (whole, hex, u4, u8, octal, ch) => (ch !== undefined ? ANSI_C[ch] ?? ch
+      : String.fromCodePoint(Math.min(0x10ffff, parseInt(hex ?? u4 ?? u8 ?? octal, octal === undefined ? 16 : 8)))));
+  // Simple commands in order: { text, sep, docs: heredoc bodies, procs: `<(…)` / `>(…)` bodies }
+  const parseShell = (src) => {
+    const list = [];
+    const pending = [];
+    const groups = [];
+    let cur = { text: '', sep: '', docs: [], procs: [] };
+    let start = true; // a command word is expected here
+    let wordStart = true;
+    const push = (sep) => { cur.sep = sep; list.push(cur); cur = { text: '', sep: '', docs: [], procs: [] }; start = true; wordStart = true; };
+    let i = 0;
+    const take = (end) => { cur.text += src.slice(i, end); i = end; start = false; wordStart = false; };
+    while (i < src.length) {
+      const ch = src[i];
+      if (ch === '\\') {
+        if (src[i + 1] === '\n') { i += 2; continue; }
+        take(Math.min(i + 2, src.length));
+        continue;
+      }
+      if (ch === '\n') {
+        // `a |` goes on in the next line
+        if (cur.text.trim() || !/^(\||&&|\|\|)$/.test(list.at(-1)?.sep ?? '')) push('\n');
+        i += 1;
+        while (pending.length) {
+          const doc = pending.shift();
+          const from = i;
+          let end = src.length;
+          for (;;) {
+            if (i >= src.length) break;
+            const nl = src.indexOf('\n', i);
+            const lineEnd = nl === -1 ? src.length : nl;
+            const line = src.slice(i, lineEnd);
+            const at = i;
+            i = nl === -1 ? src.length : nl + 1;
+            if ((doc.stripTabs ? line.replace(/^\t+/, '') : line) === doc.delim) { end = at; break; }
+          }
+          const body = src.slice(from, end);
+          doc.owner.docs.push(doc.quoted ? body : body.replace(/\\([$`\\])/g, '$1'));
+        }
+        continue;
+      }
+      const blank = stickyMatch(BLANK_RUN, src, i);
+      if (blank) { cur.text += blank; i += blank.length; wordStart = true; continue; }
+      if (ch === '#' && wordStart) { const nl = src.indexOf('\n', i); i = nl === -1 ? src.length : nl; continue; }
+      if (start && wordStart) {
+        const dropped = stickyMatch(GROUP_OPEN, src, i) ?? stickyMatch(FUNCTION_HEAD, src, i);
+        if (dropped) { i += dropped.length; continue; }
+        const closed = stickyMatch(GROUP_CLOSE, src, i);
+        if (closed) { i += 1; continue; }
+        const keyword = stickyMatch(KEYWORD, src, i);
+        if (keyword) { cur.text += keyword; i += keyword.length; continue; }
+      }
+      if (ch === "'") { const e = src.indexOf("'", i + 1); take(e === -1 ? src.length : e + 1); continue; }
+      if (ch === '"') {
+        let j = i + 1;
+        while (j < src.length && src[j] !== '"') {
+          if (src[j] === '\\') j += 2;
+          else if (src[j] === '$' && src[j + 1] === '(') j = skipBalancedSubst(src, j);
+          else if (src[j] === '`') { const e = src.indexOf('`', j + 1); j = e === -1 ? src.length : e + 1; }
+          else j += 1;
+        }
+        const end = Math.min(j + 1, src.length);
+        cur.text += src.slice(i, end).replace(/\\([\s\S])/g, (pair, c) => (c === '\n' ? '' : pair));
+        i = end; start = false; wordStart = false;
+        continue;
+      }
+      if (ch === '`') { const e = src.indexOf('`', i + 1); take(e === -1 ? src.length : e + 1); continue; }
+      if (ch === '$') {
+        if (src[i + 1] === "'") {
+          let j = i + 2;
+          while (j < src.length && src[j] !== "'") j += src[j] === '\\' ? 2 : 1;
+          cur.text += `'${decodeAnsiC(src.slice(i + 2, j)).replace(/'/g, "'\\''")}'`;
+          i = Math.min(j + 1, src.length); start = false; wordStart = false;
+          continue;
+        }
+        if (src[i + 1] === '"') { i += 1; continue; }
+        take(src[i + 1] === '(' ? skipBalancedSubst(src, i) : src[i + 1] === '{' ? i + 2 : i + 1);
+        continue;
+      }
+      if (ch === '<' || ch === '>') {
+        if (src[i + 1] === '(') {
+          const end = skipBalancedSubst(src, i);
+          cur.procs.push(src.slice(i + 2, src[end - 1] === ')' ? end - 1 : end));
+          take(end);
+          continue;
+        }
+        if (ch === '<' && src[i + 1] === '<' && src[i + 2] !== '<') {
+          let j = i + 2;
+          const stripTabs = src[j] === '-';
+          if (stripTabs) j += 1;
+          while (src[j] === ' ' || src[j] === '\t') j += 1;
+          const from = j;
+          while (j < src.length && !/[\s;&|<>()]/.test(src[j])) {
+            const q = src[j];
+            if (q === "'" || q === '"') { const e = src.indexOf(q, j + 1); j = e === -1 ? src.length : e + 1; } else j += q === '\\' ? 2 : 1;
+          }
+          const word = src.slice(from, j);
+          if (word) pending.push({ owner: cur, delim: stripQuotes(word), quoted: /["'\\]/.test(word), stripTabs });
+          cur.text += ' '; i = j; wordStart = true;
+          continue;
+        }
+        const op = stickyMatch(/<<<|<>|<&|>>|>\||>&|<|>/y, src, i);
+        take(i + op.length);
+        wordStart = true;
+        continue;
+      }
+      if (ch === '(') {
+        // a group where a command is expected, otherwise part of a word (`a=(x y)`, `[[ x =~ (a|b) ]]`)
+        groups.push(start && wordStart);
+        if (groups.at(-1)) { i += 1; continue; }
+        take(i + 1);
+        continue;
+      }
+      if (ch === ')') {
+        const group = groups.length ? groups.pop() : true;
+        if (!group) { take(i + 1); continue; }
+        // `)` before a command ends a case label
+        i += 1;
+        if (stickyMatch(LIST_END, src, i) === null) push(';');
+        else { cur.text += ' '; start = false; wordStart = true; }
+        continue;
+      }
+      if (ch === ';') { push(';'); i += src[i + 1] === ';' ? 2 : 1; continue; }
+      if (ch === '|') { const two = src[i + 1] === '|'; push(two ? '||' : '|'); i += two || src[i + 1] === '&' ? 2 : 1; continue; }
+      if (ch === '&') {
+        if (src[i + 1] === '&') { push('&&'); i += 2; continue; }
+        if (src[i - 1] !== '>' && src[i - 1] !== '<' && src[i + 1] !== '>') { push('&'); i += 1; continue; }
+      }
+      const run = stickyMatch(PLAIN_RUN, src, i);
+      take(i + (run ? run.length : 1));
+    }
+    push('');
+    return list;
+  };
+
+  const VARIABLE = /\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*|\d+)(?::?[-=]([^{}$`"'\n]{0,300}))?\})/y;
+  // `$F`, `${F}` and `${F:-x}` replaced by the literal text assigned earlier. Substitutions are skipped
+  // unless `deep`; the caller scans their bodies on their own. `room` bounds what one command can grow by.
+  const room = { left: 0 };
+  const fillVariables = (text, vars, deep = false) => {
+    if (!text.includes('$')) return text;
+    let out = '';
+    let quoted = false;
+    let from = 0;
+    let i = 0;
+    while (i < text.length) {
+      const ch = text[i];
+      if (ch === '\\') { i += 2; continue; }
+      if (ch === '"') { quoted = !quoted; i += 1; continue; }
+      if (ch === "'" && !quoted) { const e = text.indexOf("'", i + 1); i = e === -1 ? text.length : e + 1; continue; }
+      if (ch === '`' && !deep) { const e = text.indexOf('`', i + 1); i = e === -1 ? text.length : e + 1; continue; }
+      if (ch !== '$') { i += 1; continue; }
+      if (text[i + 1] === '(' && !deep) { i = skipBalancedSubst(text, i); continue; }
+      VARIABLE.lastIndex = i;
+      const m = VARIABLE.exec(text);
+      const value = m && (vars.get(m[1] ?? m[2]) ?? m[3]);
+      if (!value || value.length > room.left) { i += m ? m[0].length : 1; continue; }
+      room.left -= value.length;
+      out += text.slice(from, i) + (quoted ? value.replace(/["\\$`]/g, '\\$&') : value.replace(/\n/g, ' ').replace(/["'\\$`|&;<>()#!]/g, '\\$&'));
+      i += m[0].length;
+      from = i;
+    }
+    return from ? out + text.slice(from) : text;
+  };
+  const SHELL_KEYWORDS = new Set(['do', 'then', 'else', 'elif', 'if', 'while', 'until', '!', 'time']);
+  const wordsOf = (text) => splitRedirects(text).words;
+  // Remember `F=…`, `export F=…`; forget a name whose new value the text does not show.
+  const trackAssignments = (text, vars) => {
+    if (!/=|\b(?:for|select|read|unset)\b/.test(text)) return;
+    let words = wordsOf(text);
+    while (words.length && SHELL_KEYWORDS.has(words[0])) words = words.slice(1);
+    const head = words[0];
+    if (/^(for|select|read|unset)$/.test(head ?? '')) {
+      for (const w of words.slice(1)) { if (w === 'in') break; vars.delete(stripQuotes(w)); }
+      return;
+    }
+    if (/^(export|local|readonly|declare|typeset)$/.test(head ?? '')) words = words.slice(1).filter((w) => !w.startsWith('-'));
+    else if (!words.every((w) => /^[A-Za-z_]\w*\+?=/.test(w))) return;
+    for (const w of words) {
+      const m = /^([A-Za-z_]\w*)(\+?)=([\s\S]*)$/.exec(w);
+      if (!m) continue;
+      const value = m[2] || m[3].startsWith('(') || m[3].length > 4096 ? '' : removeSubstSpans(stripQuotes(m[3]));
+      if (value && (vars.size < 256 || vars.has(m[1]))) vars.set(m[1], value);
+      else vars.delete(m[1]);
+    }
+  };
+
+  const RUN_PREFIX_VALUE = /^(-[ugpCDhrtn]|-u|-S|--(user|group|prompt|unset|chdir|adjustment|signal|kill-after))$/;
+  const STDIN_SHELLS = /^(bash|sh|zsh|dash|ksh)$/;
+  // What a command does with its standard input: 'shell' runs it, 'python' / 'node' runs it as code.
+  const stdinRunner = (words, depth = 0) => {
+    const w = words.map(stripQuotes);
+    const base = (word) => String(word ?? '').replace(/^.*[/\\]/, '').replace(/\.exe$/i, '');
+    let k = 0;
+    for (;;) {
+      if (/^[A-Za-z_]\w*=/.test(w[k] ?? '') || SHELL_KEYWORDS.has(w[k])) { k += 1; continue; }
+      if (!/^(sudo|doas|env|command|nohup|exec|nice|stdbuf|builtin|timeout|gtimeout)$/.test(base(w[k]))) break;
+      const timed = /timeout$/.test(base(w[k]));
+      k += 1;
+      while (w[k]?.startsWith('-')) k += RUN_PREFIX_VALUE.test(w[k]) ? 2 : 1;
+      if (timed) k += 1;
+    }
+    const name = base(w[k]);
+    const args = w.slice(k + 1);
+    if (STDIN_SHELLS.test(name)) {
+      for (let a = 0; a < args.length; a += 1) {
+        const arg = args[a];
+        if (arg === '-' || arg === '/dev/stdin' || /^-[a-zA-Z]*s[a-zA-Z]*$/.test(arg)) return 'shell';
+        if (!/^[-+]/.test(arg)) return null;
+        if (/^-[A-Za-z]*[cn][A-Za-z]*$/.test(arg)) return null;
+        if (/^([-+][A-Za-z]*[oO]|--(rcfile|init-file))$/.test(arg)) a += 1;
+      }
+      return 'shell';
+    }
+    if (/^(python[\d.]*|py|node|nodejs)$/.test(name)) {
+      const kind = /^py/.test(name) ? 'python' : 'node';
+      const takesValue = kind === 'python' ? /^-[WX]$/ : /^(-r|-C|--(require|import|loader|conditions))$/;
+      const other = kind === 'python' ? /^-[A-Za-z]*[cmVh]/ : /^(-[epcvh]+|--(eval|print|check|test|version|help))$/;
+      for (let a = 0; a < args.length; a += 1) {
+        if (args[a] === '-') return kind;
+        if (!args[a].startsWith('-') || other.test(args[a])) return null;
+        if (takesValue.test(args[a])) a += 1;
+      }
+      return kind;
+    }
+    if (depth > 3) return null;
+    if (name === 'ssh') {
+      let a = 0;
+      while (args[a]?.startsWith('-')) a += /^-[A-Za-z]*[bcDEeFIiJLlmOopQRSWw]$/.test(args[a]) ? 2 : 1;
+      const remote = args.slice(a + 1);
+      return remote.length ? stdinRunner(splitShellWords(remote.join(' ')), depth + 1) : args[a] === undefined ? null : 'shell';
+    }
+    if (/^(docker|podman|nerdctl|kubectl)$/.test(name) && args.some((a) => a === 'exec' || a === 'run')) {
+      const at = args.findIndex((a) => STDIN_SHELLS.test(base(a)));
+      return at === -1 ? null : stdinRunner(args.slice(at), depth + 1);
+    }
+    return null;
+  };
+  // The text a command writes, when the command line shows it: echo, printf, `cat <<EOF`.
+  const printedText = (command) => {
+    const words = wordsOf(command.text).map(stripQuotes);
+    while (words.length && SHELL_KEYWORDS.has(words[0])) words.shift();
+    const lines = (text) => text.replace(/\\n/g, '\n').replace(/\\t/g, '\t');
+    if (words[0] === 'echo') {
+      let k = 1;
+      while (/^-[neE]+$/.test(words[k] ?? '')) k += 1;
+      return lines(words.slice(k).join(' '));
+    }
+    if (words[0] === 'printf') {
+      const values = words.slice(words[1] === '--' ? 3 : 2);
+      const filled = lines(words[words[1] === '--' ? 2 : 1] ?? '').replace(/%[-\d.]*[sbq]/g, () => values.shift() ?? '');
+      return [filled, ...values].join('\n');
+    }
+    if (words[0] === 'cat' && command.docs.length && words.slice(1).every((w) => w === '-')) return command.docs.at(-1);
+    return null;
+  };
+  // Names of secret files a command hands to the next one: `find -name .env`, `echo .env`, `ls .env`
+  const listedSecrets = (words) => {
+    const plain = words.map(stripQuotes);
+    const secret = (name) => /^[\w.*?@[\]/~-]{1,300}$/.test(name) && (classifySecretFile(name) || expandedSecret(name));
+    if (plain[0] === 'find' || plain[0] === 'gfind') {
+      if (plain.includes('-prune')) return [];
+      return plain.filter((w, k) => /^-i?(name|path|wholename)$/.test(plain[k - 1] ?? '')
+        && !/^(!|-not)$/.test(plain[k - 2] ?? '')).map((w) => w.split('/').pop()).filter(secret);
+    }
+    if (/^(echo|printf|ls)$/.test(plain[0] ?? '')) return plain.slice(1).flatMap((w) => w.split(/\s|\\n|\\0/)).filter(secret);
+    return [];
+  };
+
+  // texts that already are such a reading: reading them again finds nothing new
+  const settled = new Set();
+  const shellReadings = (command) => {
+    const texts = new Set();
+    const codes = [];
+    if (settled.has(command) || !/[\\(){}$#<|]|\bcoproc\b|-exec|-ok/.test(command)) return { texts, codes };
+    const vars = new Map();
+    room.left = 65536;
+    const list = parseShell(command);
+    const feed = (runner, text) => {
+      if (!runner || !text) return;
+      if (runner === 'shell') texts.add(text);
+      else codes.push({ runner, text });
+    };
+    let whole = '';
+    list.forEach((item, at) => {
+      for (const body of vars.size && item.text.includes('$(') ? extractSubstBodies(item.text) : []) {
+        const filled = fillVariables(body, vars, true);
+        // `$(<file)` prints the file
+        if (filled !== body) texts.add(/^\s*</.test(filled) ? `cat ${filled}` : filled);
+      }
+      item.text = fillVariables(item.text, vars);
+      trackAssignments(item.text, vars);
+      // `<.env cat`: the redirect may come before the verb
+      if (/^\s*\d*[<>]/.test(item.text) && !item.procs.length) {
+        const { words, inputs } = splitRedirects(item.text);
+        if (words.length) item.text = [...words, ...inputs.map((f) => `< ${f}`)].join(' ');
+      }
+      whole += item.text + item.sep;
+      const before = at > 0 && list[at - 1].sep === '|' ? list[at - 1] : null;
+      if (!before && !item.docs.length && !item.procs.length && !/-exec|-ok/.test(item.text)) return;
+      const words = wordsOf(item.text);
+      const runner = before || item.docs.length || item.procs.length ? stdinRunner(words) : null;
+      feed(runner, item.docs.at(-1));
+      if (before && runner) feed(runner, printedText(before));
+      const sourced = /^\s*(?:source|\.|(?:sudo\s+)?(?:\S*\/)?(?:bash|sh|zsh|ksh|dash))\s/.test(item.text);
+      for (const body of item.procs) {
+        // `source <(grep -v '^#' .env)` runs what is printed and shows nothing
+        if (sourced) for (const inner of parseShell(fillVariables(body, vars, true))) feed('shell', printedText(inner));
+        else texts.add(fillVariables(body, vars, true));
+      }
+      if (before && words.some((w) => /^(?:\S*\/)?xargs$/.test(w))) {
+        const names = listedSecrets(wordsOf(before.text));
+        if (names.length) texts.add([...words, ...names.slice(0, 20)].join(' '));
+      }
+      const names = /-exec|-ok/.test(item.text) ? listedSecrets(words) : [];
+      if (names.length) {
+        let run = null;
+        for (const w of words) {
+          if (run && /^(\\;|';'|";"|\+)$/.test(w)) { texts.add(run.join(' ').replaceAll('{}', names[0])); run = null; }
+          else if (run) run.push(w);
+          else if (/^-(exec|ok)(dir)?$/.test(w)) run = [];
+        }
+      }
+    });
+    whole = whole.trim();
+    if (whole !== command.trim()) { texts.add(whole); settled.add(whole); }
+    return { texts, codes };
+  };
+  // Code text only: `s.replace("open('.env')", x)` names the call inside a string.
+  const codeReads = (code, runner) => {
+    const strings = runner === 'python' ? /'''[\s\S]*?(?:'''|$)|"""[\s\S]*?(?:"""|$)|'(?:\\[\s\S]|[^'\\\n])*'?|"(?:\\[\s\S]|[^"\\\n])*"?|#[^\n]*/g
+      : /'(?:\\[\s\S]|[^'\\\n])*'?|"(?:\\[\s\S]|[^"\\\n])*"?|`(?:\\[\s\S]|[^`\\])*`?|\/\/[^\n]*/g;
+    const spans = [...code.matchAll(strings)].map((m) => [m.index, m.index + m[0].length]);
+    const files = [];
+    for (const read of CODE_READS) {
+      let s = 0;
+      for (const m of code.matchAll(read)) {
+        while (s < spans.length && spans[s][1] <= m.index) s += 1;
+        if (!(spans[s] && spans[s][0] <= m.index)) files.push(m[2]);
+      }
+    }
+    return files;
   };
 
   // One text is reached by several routes (a substitution body, then the same
@@ -1133,7 +1494,10 @@ async function evaluate({ rawInput, projectRoot, env }) {
       const effectiveHead = cleanPathToken(tokens[headIdx] ?? '');
       const headBase = effectiveHead.replace(/^.*\//, '');
 
-      if (DUMP_VERBS.has(headBase)) {
+      // `sed -i` rewrites the file and prints nothing
+      const inPlaceSed = /^g?sed$/.test(headBase) && !/\/dev\//.test(segment)
+        && tokens.slice(headIdx + 1).some((t) => /^(-[nErsuz]*i|--in-place)/.test(unquote(t)));
+      if (DUMP_VERBS.has(headBase) && !inPlaceSed) {
         const isPatternVerb = PATTERN_VERBS.has(headBase);
         const patternIdx = isPatternVerb ? patternOperandIndex(tokens, headIdx) : -1;
         const regexpIdx = isPatternVerb ? regexpOperandIndexes(tokens, headIdx) : new Set();
@@ -1177,6 +1541,21 @@ async function evaluate({ rawInput, projectRoot, env }) {
           .find(isSettingsFile);
         const filter = settings && args.map(stripQuotes).find((a) => jqPullsSecret(a) || jqDumpsEnv(a));
         if (filter) found.push({ label: 'jq path reads a credential field of a settings file', value: filter, isPath: true });
+      }
+      // filters that print what they are fed or the files they name
+      const printed = /^(tee|tr|gtr|mapfile|readarray)$/.test(headBase) ? redirects.inputs : [];
+      if (headBase === 'dd') printed.push(...args.map(unquote).filter((a) => a.startsWith('if=')).map((a) => a.slice(3)), ...redirects.inputs);
+      if (/^(perl|ruby)[\d.]*$/.test(headBase)) {
+        const flags = args.map(unquote);
+        // `-ne` / `-pe` loops over its files; -i writes them back instead
+        if (flags.some((a) => /^-[A-Za-z0-9]*[np]/.test(a)) && !flags.some((a) => /^-[A-Za-z0-9]*i/.test(a))) {
+          printed.push(...flags.filter((a, k) => !a.startsWith('-') && !/^-[A-Za-z0-9]*[eE]$/.test(flags[k - 1] ?? '')), ...redirects.inputs);
+        }
+      }
+      for (const token of printed) {
+        const cleaned = cleanPathToken(token);
+        const kind = classifySecretFile(cleaned);
+        if (kind && !pathAllowed(cleaned)) found.push({ label: `${headBase} reads ${kind}`, value: cleaned, isPath: true });
       }
       const codeFlag = /^(python[\d.]*|py)$/.test(headBase) ? /^-[A-Za-z]*c$/
         : /^(node|nodejs)$/.test(headBase) ? /^(-[ep]{1,2}|--eval|--print)$/ : null;
@@ -1298,6 +1677,22 @@ async function evaluate({ rawInput, projectRoot, env }) {
       }
       if (/https?:\/\/[^\s/@'"]+:[^\s/@'"]+@/.test(segment)) {
         found.push({ label: 'URL with embedded credentials (user:pass@host)', value: segment });
+      }
+    }
+    if (depth < MAX_SUBST_DEPTH) {
+      const { texts, codes } = shellReadings(command);
+      const known = new Set(found.filter((f) => !f.isPath).map((f) => f.label));
+      for (const text of texts) {
+        if (text === command) continue;
+        // the same non-path finding in a second reading would carry another text, so an allowlisted value
+        // would no longer match
+        for (const finding of scanBashShapes(text, depth + 1)) if (finding.isPath || !known.has(finding.label)) found.push(finding);
+      }
+      for (const { runner, text } of codes) {
+        for (const file of codeReads(text, runner)) {
+          const kind = classifySecretFile(file);
+          if (kind && !pathAllowed(file)) found.push({ label: `${runner} code reads ${kind}`, value: file, isPath: true });
+        }
       }
     }
     // A protected file reachable through two routes (substitution body token
