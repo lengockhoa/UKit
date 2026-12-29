@@ -676,12 +676,23 @@ export const GRAPH_EVENT_KINDS = new Set(['req.add', 'req.update', 'task.add', '
 export async function persistGraph(graph, { projectRoot, missionId, expectGraphSeq } = {}) {
   try {
     let events = 0; let spooled = 0;
+    const since = graph.state.lastSeq; const sinceId = graph.state.lastId;
     const r = await appendEvents(projectRoot, missionId, graph.drainEvents().map((ev) => ({ kind: ev.kind, dedupeKey: ev.dedupeKey, data: ev.data })),
       Number.isFinite(expectGraphSeq) ? { expectGraphSeq, conflictKinds: GRAPH_EVENT_KINDS } : {});
     if (r.conflict) return { ok: false, conflict: true, events: 0, spooled: 0 };
     for (const e of r.events) events += 1;
-    noteLast(graph, r.events);
     spooled += r.spooled || 0;
+    // Nothing reached the journal: a snapshot would hold events that are not in it (the drain may number them differently or
+    // drop them), and the next load would build on that. The drained entries reach the graph from the journal.
+    if (!r.ok) return { ok: spooled > 0, events: 0, spooled };
+    // Without expectGraphSeq another session may have written graph events since this graph was loaded. Saving this view
+    // as the snapshot would move the anchor past them and lose them for good: snapshot the journal's own order instead.
+    let view = graph;
+    if (!Number.isFinite(expectGraphSeq) && r.events.length) {
+      const ours = new Set(r.events.map((e) => e.id));
+      if (readEventsSince(projectRoot, missionId, since, sinceId).some((e) => GRAPH_EVENT_KINDS.has(e.kind) && !ours.has(e.id))) view = await loadGraph({ projectRoot, missionId });
+    }
+    if (view === graph) noteLast(graph, r.events);
     const closed = graph.closedItems();
     const base = path.join(missionDir(projectRoot, missionId), 'graph-archive');
     for (const kind of ['reqs', 'tasks', 'acs']) {
@@ -691,8 +702,8 @@ export async function persistGraph(graph, { projectRoot, missionId, expectGraphS
         appendJsonlSync(base, { kind, item });
       }
     }
-    writeSnapshot(projectRoot, missionId, graph.snapshot());
-    fs.writeFileSync(path.join(missionDir(projectRoot, missionId), 'bindings.json'), JSON.stringify(graph.exportBindings()));
+    writeSnapshot(projectRoot, missionId, view.snapshot());
+    fs.writeFileSync(path.join(missionDir(projectRoot, missionId), 'bindings.json'), JSON.stringify(view.exportBindings()));
     return { ok: true, events, spooled };
   } catch (e) { return { ok: false, error: String(e?.message || e) }; }
 }

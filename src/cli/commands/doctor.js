@@ -669,7 +669,7 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
       remedy: INSTALL_REPAIR,
     },
     {
-      label: 'Claude settings SessionStart order (project-important.sh first)',
+      label: 'Claude settings SessionStart order (project-important first)',
       passed: piWiring.claude.settingsWired,
       failed: !piWiring.claude.settingsWired,
       remediationClass: 'install-repairable',
@@ -701,7 +701,7 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
   }
   if (piWiring.omp.installed) {
     projectChecks.push({
-      label: 'omp bridge session_start order (project-important.sh first)',
+      label: 'omp bridge session_start order (project-important first)',
       passed: piWiring.omp.wired,
       failed: !piWiring.omp.wired,
       remediationClass: 'install-repairable',

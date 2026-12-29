@@ -243,9 +243,10 @@ describe.concurrent('hook wrappers — no unbounded stdin materialization', () =
 
   // TASK-041: the PROJECT_IMPORTANT mandate hook is on the session-critical path,
   // so it follows the same bounded-staging convention as the other wrappers.
-  it('project-important.sh stages stdin through the bounded helper', () => {
+  it('project-important.sh never reads stdin, so no producer can hold it open', () => {
     const source = fs.readFileSync(PROJECT_IMPORTANT_HOOK, 'utf8');
-    expect(source).toMatch(/ukit_stage_hook_input/);
+    expect(source).toMatch(/node "\$SCRIPT" <\/dev\/null/);
+    expect(source).not.toMatch(/\bcat\b|\bhead\b|\bread\b -/);
   });
 
   it('32 MiB payload through project-important.sh completes fast and fails open', async () => {

@@ -782,7 +782,7 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       const agentRule = payload.hook_event_name === 'PreToolUse' ? agentPermissionRule(projectRoot, managedSettings) : 'ask';
       const plan = !wr.blocked && l?.tier ? planModelApplication({ engine, tier: l.tier, fromTier, requestedTier: l.requestedTier, explicitModel: model, permissionMode: str(payload.permission_mode), permissionRule: agentRule, batch: Boolean(batch) || parts.length !== 1 }) : null;
       const effortPlan = wr.blocked ? null : planEffortApplication({ engine, effort: l?.effort, callerEffort: str(p.effort || input.effort), subagentType: str(input.subagent_type), hostVersion: engine === 'claude' && l?.effort === 'high' ? claudeHostVersion(payload) : '', permissionMode: str(payload.permission_mode), permissionRule: agentRule, batch: Boolean(batch) || parts.length !== 1 });
-      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, hostProc, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), criticalFreeMb: resolveCriticalFreeMb(cfg), memoryProbe: availableMemory, files: dFiles, worktree: launchDir(payload), hostLimit, isolated: isolatedWorktreeOf({ projectRoot, sessionKey, cwd: launchDir(payload) }) || (dFiles.length ? namedWorktreeOf({ projectRoot, sessionKey, text: it.text }) : null), parentAgent: str(payload.agent_id) || null, capBound, userOwnedDirty: userDirtyFiles(projectRoot, dFiles), pathProblems: declaredPathProblems(projectRoot, dFiles), resources: {}, director: resolveDirectorBinding(cfg), modelApplied: plan, effortApplied: effortPlan, modelFrom: await modelOrigin({ projectRoot, engine, agent: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : '', explicit: model, plan, config: cfg }), nativeGoal: nativeGoalProbe(engine, payload), invalidConfig: badConfig.length ? badConfig : null, packet: assignmentPacket({ supplied: { anchors: p.ukit_anchors || input.ukit_anchors, playbook: p.ukit_playbook || input.ukit_playbook, proof: p.ukit_proof || input.ukit_proof }, derived }), ...bound });
+      res = await dispatchStart({ recordIfBusy: payload.hook_event_name === 'PreToolUse', projectRoot, missionId, sessionKey, engine, hostProc, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), criticalFreeMb: resolveCriticalFreeMb(cfg), memoryProbe: availableMemory, files: dFiles, worktree: launchDir(payload), hostLimit, isolated: isolatedWorktreeOf({ projectRoot, sessionKey, cwd: launchDir(payload) }) || (dFiles.length ? namedWorktreeOf({ projectRoot, sessionKey, text: it.text }) : null), parentAgent: str(payload.agent_id) || null, capBound, userOwnedDirty: userDirtyFiles(projectRoot, dFiles), pathProblems: declaredPathProblems(projectRoot, dFiles), resources: {}, director: resolveDirectorBinding(cfg), modelApplied: plan, effortApplied: effortPlan, modelFrom: await modelOrigin({ projectRoot, engine, agent: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : '', explicit: model, plan, config: cfg }), nativeGoal: nativeGoalProbe(engine, payload), invalidConfig: badConfig.length ? badConfig : null, packet: assignmentPacket({ supplied: { anchors: p.ukit_anchors || input.ukit_anchors, playbook: p.ukit_playbook || input.ukit_playbook, proof: p.ukit_proof || input.ukit_proof }, derived }), ...bound });
       if (res?.ok && res.pathProblems?.length) {
         const msg = `[paths] declared write target(s) outside the project or escaping it through a symlink: ${res.pathProblems.map((x) => `${x.file} (${x.problem})`).join(', ')}. They are not owned by this worker's project scope; confirm them with the owner before writing.`;
         advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${msg}` : msg };
@@ -1019,7 +1019,9 @@ export function worktreeClaimStep({ projectRoot, payload, config } = {}) {
   } catch { return null; }
 }
 
-export async function bashJobStep({ projectRoot, payload, config } = {}) {
+// The omp process this hook runs under; `given` is what a caller (or a test) already knows.
+const ompHost = (given) => (given !== undefined ? given : agentHostProcess());
+export async function bashJobStep({ projectRoot, payload, config, hostProc } = {}) {
   try {
     if (!isBackgroundBashResult(payload)) return { ok: true, skipped: true };
     if (!missionEnabled(config ?? readConfig(projectRoot))) return { ok: true, skipped: true };
@@ -1028,14 +1030,14 @@ export async function bashJobStep({ projectRoot, payload, config } = {}) {
     if (omp && OMP_END[omp.state]) {
       const missionId = existingMissionId(projectRoot, sessionKey);
       if (!missionId) return { ok: true, skipped: 'no-mission' };
-      return await jobEnd({ projectRoot, missionId, sessionKey, taskId: omp.jobId, status: OMP_END[omp.state] });
+      return await jobEnd({ projectRoot, missionId, sessionKey, taskId: omp.jobId, status: OMP_END[omp.state], hostNotice: true, hostProc: ompHost(hostProc) });
     }
     const taskId = (omp?.state === 'running' ? omp.jobId : null) || backgroundTaskId(payload.tool_response ?? payload.tool_result);
     if (!taskId) return { ok: true, skipped: 'no-task-id' };
     const missionId = existingMissionId(projectRoot, sessionKey);
     if (!missionId) return { ok: true, skipped: 'no-mission' };
     const engine = ['omp', 'codex'].includes(payload.ukit_harness) ? payload.ukit_harness : 'claude';
-    return await jobStart({ projectRoot, missionId, sessionKey, engine, taskId, toolUseId: payload.tool_use_id || payload.toolUseId || '', command: payload.tool_input?.command || '' });
+    return await jobStart({ projectRoot, missionId, sessionKey, engine, taskId, toolUseId: payload.tool_use_id || payload.toolUseId || '', command: payload.tool_input?.command || '', hostProc: engine === 'omp' ? ompHost(hostProc) : null });
   } catch { return { ok: false }; }
 }
 // V5-08 (observed live, omp 18.20.0): a background job's completion reaches extensions only as a `message_end` event whose
@@ -1047,7 +1049,7 @@ export function ompNoticeJobs(payload) {
     && typeof j.status === 'string' && OMP_END[j.status.toLowerCase()])
     .map((j) => ({ jobId: j.jobId, status: OMP_END[j.status.toLowerCase()] }));
 }
-export async function ompJobNoticeStep({ projectRoot, payload, config } = {}) {
+export async function ompJobNoticeStep({ projectRoot, payload, config, hostProc } = {}) {
   try {
     const jobs = ompNoticeJobs(payload);
     if (!jobs.length) return { ok: true, skipped: 'no-terminal-job' };
@@ -1056,7 +1058,8 @@ export async function ompJobNoticeStep({ projectRoot, payload, config } = {}) {
     const missionId = existingMissionId(projectRoot, sessionKey);
     if (!missionId) return { ok: true, skipped: 'no-mission' };
     const results = [];
-    for (const j of jobs) results.push(await jobEnd({ projectRoot, missionId, sessionKey, taskId: j.jobId, status: j.status }));
+    const current = ompHost(hostProc);
+    for (const j of jobs) results.push(await jobEnd({ projectRoot, missionId, sessionKey, taskId: j.jobId, status: j.status, hostNotice: true, hostProc: current }));
     return { ok: results.every((r) => r?.ok !== false), results };
   } catch { return { ok: false }; }
 }

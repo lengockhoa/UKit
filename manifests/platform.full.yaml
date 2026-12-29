@@ -1387,6 +1387,7 @@ items:
       - hook-security-batch-guard-module
       - hook-auto-prune-bash
       - hook-project-important
+      - hook-project-important-module
       - hook-project-important-subagent
     # Env block is post-merged by applyGatewayResilienceEnv (TASK-011) to add managed
     # gateway-resilience defaults without clobbering user values, so the diff ignores
@@ -1848,6 +1849,19 @@ items:
     type: hook
     sourceTemplate: .claude/hooks/project-important.sh
     targetPath: .claude/hooks/project-important.sh
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  # SessionStart in-proc step: needs no bash, so the owner rules reach the model on every platform.
+  - id: hook-project-important-module
+    type: hook
+    sourceTemplate: .claude/hooks/project-important.mjs
+    targetPath: .claude/hooks/project-important.mjs
     requires:
       - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup

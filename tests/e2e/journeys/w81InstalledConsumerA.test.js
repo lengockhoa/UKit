@@ -20,7 +20,7 @@ describe('caller resolution and artifact version of the installed consumer', { t
   it('free capacity does not launch ineligible heavy jobs: the installed PreToolUse Agent chain ends in mission-capture and enforces heavyJobCap', () => {
     const c = consumer();
     const agentGroup = c.settings.hooks.PreToolUse.find((m) => m.matcher && m.matcher !== '.*' && new RegExp(`^(?:${m.matcher})$`).test('Agent'));
-    expect(agentGroup.hooks[0].command).toMatch(/hook-chain-runner\.mjs" --emit-verdict - .*mission-capture\.mjs":8$/);
+    expect(agentGroup.hooks[0].command).toMatch(/hook-chain-runner\.mjs" --emit-verdict - .*mission-capture\.mjs:8"; exit \$LastExitCode$/);
     expect(JSON.parse(fs.readFileSync(path.join(c.root, '.ukit/storage/config.json'), 'utf8')).version).toBe(PKG_VERSION);
     c.prompt('Add a CSV export to src/report.js.');
     expect(c.agent('h1', 'run the full test suite').deny).toBeNull();

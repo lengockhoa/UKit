@@ -159,7 +159,13 @@ export const hostOwned = (name) => /^(?:claude|codex|omp|com\.|systemd-|snap|\.|
 export function recordNamed(sid, targets, env = process.env) {
   if (!targets.length) return;
   const root = ensureRoot(sid, env); if (!root) return;
-  fs.appendFileSync(path.join(root, NAMED), targets.map((p) => `${JSON.stringify({ p, at: Date.now() })}\n`).join(''), { mode: 0o600 });
+  const fd = fs.openSync(path.join(root, NAMED), 'a+', 0o600);
+  try {
+    // A crash can leave the last line unterminated: end it, or the first new path is glued to it and lost.
+    const { size } = fs.fstatSync(fd); const last = Buffer.alloc(1);
+    const torn = size > 0 && fs.readSync(fd, last, 0, 1, size - 1) === 1 && last[0] !== 10;
+    fs.writeSync(fd, `${torn ? '\n' : ''}${targets.map((p) => `${JSON.stringify({ p, at: Date.now() })}\n`).join('')}`);
+  } finally { fs.closeSync(fd); }
 }
 
 /** Newest change anywhere in the tree (ctime too: unpacked archives carry old mtimes). Stops as soon as it is recent. */

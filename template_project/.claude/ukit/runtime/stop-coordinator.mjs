@@ -2880,7 +2880,7 @@ export async function markRunCursorPaused(runRoot) {
   } catch {
     return { ok: false, reason: 'no-run-md' };
   }
-  if (/^Paused:[ \t]*yes\b/im.test(text)) return { ok: true, already: true };
+  if ((await import('./handoff-intent.mjs')).PAUSED_YES_LINE.test(text)) return { ok: true, already: true };
   const next = /^Paused:/im.test(text)
     ? text.replace(/^Paused:.*$/im, 'Paused: yes')
     : `${text.replace(/\s*$/, '\n')}Paused: yes\n`;
@@ -3632,7 +3632,8 @@ export async function runStopCoordinator({
     try {
       const cursorText = await fs.readFile(path.join(runRoot, 'docs/AI_HANDOFF/RUN.md'), 'utf8');
       const phase = /^Phase:[ \t]*(\S+)/im.exec(cursorText)?.[1]?.toLowerCase();
-      if (phase === 'done' && !/^Paused:\s*yes\b/im.test(cursorText)) {
+      const { PAUSED_YES_LINE } = await import('./handoff-intent.mjs');
+      if (phase === 'done' && !PAUSED_YES_LINE.test(cursorText)) {
         ownership = { status: 'NOT_OWNED', reason: 'terminal run cursor (Phase: done)' };
       }
     } catch { /* unreadable cursor keeps the strict UNKNOWN lane */ }

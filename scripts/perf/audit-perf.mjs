@@ -426,7 +426,7 @@ function describeGroups(settings) {
         tools: group.matcher ? group.matcher.split('|') : null,
         scripts: (group.hooks || []).map((hook) => ({
           command: hook.command,
-          script: String(hook.command || '').replace(/.*\//, '').replace(/"/g, ''),
+          script: String(hook.command || '').replace(/\s*;\s*exit \$LastExitCode$/, '').replace(/.*\//, '').replace(/"/g, ''),
           timeout: hook.timeout,
         })),
       });
@@ -697,7 +697,7 @@ function buildFindings(context) {
   }
 
   // 3. project-important.sh tail (SPEC §2.2).
-  const pi = perHook.get('project-important.sh');
+  const pi = perHook.get('project-important.mjs') ?? perHook.get('project-important.sh');
   if (pi && pi.p95 !== null) {
     const piClusters = records.filter((record) => record.hookCounts
       && record.hookCounts['project-important.sh']);

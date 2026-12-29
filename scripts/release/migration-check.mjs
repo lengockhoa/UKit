@@ -165,7 +165,7 @@ async function main([pred, tgzArg]) {
     check('settings-json-valid', Boolean(settings?.hooks));
     const missing = [];
     for (const g of Object.values(settings?.hooks ?? {}).flat()) for (const h of g.hooks ?? []) {
-      for (const m of String(h.command ?? '').matchAll(/(?:\$CLAUDE_PROJECT_DIR|"\$CLAUDE_PROJECT_DIR")\/?"?(\.claude\/[^\s"']+)/g)) if (!fs.existsSync(p(m[1]))) missing.push(m[1]);
+      for (const m of String(h.command ?? '').matchAll(/"?\$\{?CLAUDE_PROJECT_DIR\}?"?\/?"?(\.claude\/[^\s"':;]+)/g)) if (!fs.existsSync(p(m[1]))) missing.push(m[1]);
     }
     check('settings-hooks-reference-existing-files', settings && missing.length === 0, missing.slice(0, 5).join(','));
     // CLAUDE.md is merge-managed (UKit sections may refresh): owner section must survive; afterwards it must be stable.

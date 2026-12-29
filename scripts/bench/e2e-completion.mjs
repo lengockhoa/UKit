@@ -39,7 +39,7 @@ const chain = (payload, scripts) => run('node', [runner, '--emit-verdict', '-', 
 function editChain() {
   const s = JSON.parse(fs.readFileSync(path.join(root, '.claude', 'settings.json'), 'utf8'));
   const e = s.hooks.PreToolUse.find((x) => x.matcher === 'Edit|Write');
-  return e.hooks[0].command.replaceAll('$CLAUDE_PROJECT_DIR', root).replaceAll('"', '');
+  return e.hooks[0].command.replace(/;\s*exit \$LastExitCode$/, '').replace(/\$\{?CLAUDE_PROJECT_DIR\}?/g, () => root).replaceAll('"', '');
 }
 const editCmd = editChain();
 const scriptsOf = (cmd) => cmd.split(/\s+/).filter((t) => /\.(mjs|sh)(:\d+)?$/.test(t)).filter((t) => !t.endsWith('hook-chain-runner.mjs'));

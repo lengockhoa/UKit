@@ -363,6 +363,58 @@ function spawnUnavailableWarning(scriptName, cause) {
   return `UKit WARNING: hook ${scriptName} could not be launched (${cause}) and was SKIPPED — ${gateText}. ${SPAWN_UNAVAILABLE_FIX}\n`;
 }
 
+// Session start on a win32 machine without bash: every step still warns on stderr, but the context text owns
+// stdout, so the user saw nothing. One short message per session says what is off and how to fix it.
+const NO_BASH_NOTICE = 'UKit: bash was not found, so the skill and vision routers, context-window guard, after-edit checks, task watchdog, Stop completion gate, compaction and handoff restore, bash output pruning and session memory are off (PROJECT_IMPORTANT.md and the command safety blocks still work). '
+  + `${SPAWN_UNAVAILABLE_FIX} Then restart the session.`;
+const NO_BASH_MARKER_LIMIT = 20;
+
+// SessionStart fires again on resume and compact: remember which sessions were told. Any fault means "tell".
+function noBashNoticeDue(projectRoot, sessionId) {
+  if (!sessionId) return true;
+  const marker = path.join(projectRoot, '.ukit', 'storage', 'cache', 'no-bash-notice.json');
+  let told = [];
+  try { told = JSON.parse(fs.readFileSync(marker, 'utf8')); } catch { /* first time */ }
+  if (!Array.isArray(told)) told = [];
+  if (told.includes(sessionId)) return false;
+  try {
+    fs.mkdirSync(path.dirname(marker), { recursive: true });
+    fs.writeFileSync(marker, JSON.stringify([...told, sessionId].slice(-NO_BASH_MARKER_LIMIT)));
+  } catch { /* told again next time */ }
+  return true;
+}
+
+// Claude Code shows `systemMessage` only when stdout is one JSON document, so the plain context moves into
+// additionalContext byte for byte; a step's own one-line JSON message or context is folded in. The owner-rules
+// step is never read as JSON: every line of it is the owner's text, whatever it looks like.
+const OWNER_TEXT_STEPS = new Set(['project-important.mjs', 'project-important.sh']);
+
+function withSystemMessage(results, message) {
+  const messages = [];
+  const contexts = [];
+  for (const { scriptName, stdout } of results) {
+    if (!stdout) continue;
+    const plain = [];
+    for (const line of OWNER_TEXT_STEPS.has(scriptName) ? [stdout] : stdout.split('\n')) {
+      let doc = null;
+      if (!OWNER_TEXT_STEPS.has(scriptName) && line.startsWith('{')) { try { doc = JSON.parse(line); } catch { doc = null; } }
+      const hso = doc?.hookSpecificOutput;
+      const foldable = doc && Object.keys(doc).every((k) => k === 'systemMessage' || k === 'hookSpecificOutput')
+        && (!hso || Object.keys(hso).every((k) => k === 'hookEventName' || k === 'additionalContext'));
+      if (!foldable) { plain.push(line); continue; }
+      if (doc.systemMessage) messages.push(doc.systemMessage);
+      if (hso?.additionalContext) plain.push(hso.additionalContext);
+    }
+    const text = plain.join('\n').replace(/\n+$/, '');
+    if (text) contexts.push(text);
+  }
+  const additionalContext = contexts.join('\n');
+  return `${JSON.stringify({
+    systemMessage: [...messages, message].join('\n'),
+    ...(additionalContext ? { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext } } : {}),
+  })}\n`;
+}
+
 async function runModuleStep({ scriptPath, payload, payloadText, projectRoot, env, deadlineMs }) {
   const controller = new AbortController();
   let timer;
@@ -415,6 +467,23 @@ async function runModuleStep({ scriptPath, payload, payloadText, projectRoot, en
   } finally {
     clearTimeout(timer);
   }
+}
+
+// The two steps left out would speak for bash: allow the command, or rewrite what it printed.
+const BASH_ONLY_STEPS = new Set(['auto-allow-bash.mjs', 'compress-output.mjs']);
+
+async function asShellPayload(payloadText, scriptPaths) {
+  let payload;
+  try { payload = JSON.parse(payloadText); } catch { return { payloadText, scriptPaths }; }
+  if (payload?.tool_name !== 'PowerShell') return { payloadText, scriptPaths };
+  let read;
+  try {
+    read = (await import('./shell-tools.mjs')).shellPayload(payload);
+  } catch {
+    // without the reader the guards still judge the command text itself
+    read = { ...payload, tool_name: 'Bash', ukit_shell: 'PowerShell' };
+  }
+  return { payloadText: JSON.stringify(read), scriptPaths: scriptPaths.filter((p) => !BASH_ONLY_STEPS.has(path.basename(parseScriptArg(p).scriptPath))) };
 }
 
 async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortCircuit = false, stdinStageMs = null } = {}) {
@@ -752,7 +821,7 @@ try {
   // timed-out advisory hook never blocks the call.
   const emitVerdict = argv[0] === '--emit-verdict';
   if (emitVerdict) argv = argv.slice(1);
-  const [payloadArg = '{}', ...scriptPaths] = argv;
+  let [payloadArg = '{}', ...scriptPaths] = argv;
   // Only PreToolUse refusals feed the breaker (a Stop/PostToolUse "block" is not a retry loop
   // of the same tool call). Never throws; returns '' when off / under threshold.
   const breakerAdvice = (reason) => {
@@ -838,6 +907,8 @@ try {
       await flushAndExit(0);
     }
   }
+  // PowerShell is judged and recorded as what it does: see shell-tools.mjs.
+  if (payloadText.includes('"PowerShell"')) ({ payloadText, scriptPaths } = await asShellPayload(payloadText, scriptPaths));
   const chain = await run(payloadText, scriptPaths, {
     chainMarker: !emitVerdict,
     // B1: only the --emit-verdict contract short-circuits on a decision; the
@@ -1041,13 +1112,22 @@ try {
         else process.stderr.write(breakerAdvice(`${last.scriptName} blocked (exit 2) with no reason`));
         process.exitCode = 2;
       } else {
-        process.stdout.write(capPromptOutput(coalesceJsonStdout(`${contextStdout}${last.stdout || ''}`), payloadText, scriptPaths[0]));
+        const out = coalesceJsonStdout(`${contextStdout}${last.stdout || ''}`);
+        let payload = null;
+        if (warnings) { try { payload = JSON.parse(payloadText || '{}'); } catch { payload = null; } }
+        const atStart = payload?.hook_event_name === 'SessionStart' && (last.code === 0 || !lastIsFailClosed);
+        if (atStart) {
+          const root = path.resolve(path.dirname(parseScriptArg(scriptPaths[0]).scriptPath), '../..');
+          process.stdout.write(noBashNoticeDue(root, payload.session_id) ? withSystemMessage(chain.results, NO_BASH_NOTICE) : out);
+        } else {
+          process.stdout.write(capPromptOutput(out, payloadText, scriptPaths[0]));
+        }
         // A spawn-unavailable `last` carries only the warning already written above.
         if (last.stderr && last.failureKind !== 'spawn-unavailable') process.stderr.write(last.stderr);
         process.exitCode = last.code === 0 ? 0 : (lastIsFailClosed ? 2 : 0);
         // FR-005(c): exiting 0 with an otherwise empty stdout — surface the warning
         // to the host as a systemMessage. Plain context stdout is left untouched.
-        if (warnings && process.exitCode === 0 && !contextStdout && !last.stdout) {
+        if (!atStart && warnings && process.exitCode === 0 && !contextStdout && !last.stdout) {
           process.stdout.write(JSON.stringify({ systemMessage: warnings.trimEnd() }));
         }
       }

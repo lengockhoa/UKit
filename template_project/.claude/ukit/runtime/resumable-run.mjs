@@ -797,13 +797,23 @@ function snapshotDeclaredSuccessors(fileCell) {
   return [...new Set(list.split(',').map((x) => x.trim().toLowerCase()))];
 }
 
+// `\|` is a literal pipe inside a markdown cell, not a column break. A row that has its 8 columns only when every pipe
+// separates (a cell ending in a backslash, such as `C:\|`) is read that way. Exported for the other row readers.
+export function rowCells(row, columns = 8) {
+  const cut = (by) => row.split(by).slice(1, -1).map((c) => c.trim());
+  const cells = cut(/(?<!\\)\|/);
+  if (cells.length === columns) return cells;
+  const plain = cut('|');
+  return plain.length === columns ? plain : cells;
+}
+
 function parseArchiveSnapshotStatuses(text) {
   const map = new Map();
   const successors = new Map();
   for (const line of String(text).split('\n')) {
     const row = line.trim();
     if (!/^\|\s*TASK-/i.test(row)) continue;
-    const cells = row.split('|').slice(1, -1).map((c) => c.trim());
+    const cells = rowCells(row);
     if (!row.startsWith('|') || !row.endsWith('|') || cells.length !== 8) return null;
     const key = cells[0].toLowerCase();
     if (map.has(key)) return null;
@@ -1323,7 +1333,7 @@ function indexRows(text) {
   for (const line of String(text).split('\n')) {
     const row = line.trim();
     if (!/^\|\s*TASK-/i.test(row)) continue;
-    const cells = row.split('|').slice(1, -1).map((c) => c.trim()); // keep empty cells: columns must not shift
+    const cells = rowCells(row); // keep empty cells: columns must not shift
     rows.set(String(cells[0]).toUpperCase(), { cells, status: String(cells[4] || '').toLowerCase() });
   }
   return rows;
@@ -1365,7 +1375,7 @@ export async function archiveCycleSnapshot(projectRoot, cycle) {
   try {
     const priorText = await fs.readFile(snapPath, 'utf8');
     const taskRows = priorText.split('\n').map((line) => line.trim()).filter((line) => /^\|\s*TASK-/i.test(line));
-    if (taskRows.length === 0 || taskRows.some((row) => !row.endsWith('|') || row.split('|').slice(1, -1).length !== 8)) {
+    if (taskRows.length === 0 || taskRows.some((row) => !row.endsWith('|') || rowCells(row).length !== 8)) {
       return { ok: false, reason: 'prior-snapshot-malformed' };
     }
     prior = indexRows(priorText);
@@ -1395,6 +1405,8 @@ export async function archiveCycleSnapshot(projectRoot, cycle) {
   const merged = new Map();
   for (const id of [...ids].sort()) {
     const row = prior.get(id) || live.get(id);
+    // A row of any other width would be written into a snapshot that no later read accepts.
+    if (row && row.cells.length !== 8) return { ok: false, reason: 'index-row-malformed', task: id };
     if (row) merged.set(id, row);
   }
   const header = '# Archived INDEX snapshot (cycle ' + nn + ')\n\n'

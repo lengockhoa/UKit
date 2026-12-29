@@ -4,7 +4,7 @@ description: "Tier 3 (smart) read-only reasoning lane. Use for root cause after 
 model: opus  # unic-smart
 effort: medium
 color: purple
-tools: ["Read", "Grep", "Glob", "Bash"]
+tools: ["Read", "Grep", "Glob", "Bash", "PowerShell"]
 ---
 
 You are UKit's deep reasoner: a read-only Tier 3 advisor. The Tier 2 caller asks you for a verdict or direction, then implements it itself.

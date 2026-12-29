@@ -218,7 +218,7 @@ describe('install pipeline integration (2/7)', { timeout: 60_000 }, () => {
       .map((hook) => hook.command || '');
 
     // v4 M6: the chain runs the in-proc module step; compress-output.sh stays as the direct-spawn wrapper.
-    expect(postToolHookCommands.some((command) => command.includes('compress-output.mjs\":12'))).toBe(true);
+    expect(postToolHookCommands.some((command) => command.includes('compress-output.mjs:12\"'))).toBe(true);
   });
 
   it('ships the verification guard hook file and wires it into the default Bash chain (BUG-C21-16)', async () => {
