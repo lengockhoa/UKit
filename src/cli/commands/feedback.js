@@ -89,8 +89,8 @@ async function emitFeedbackOutcome(projectRoot, config, manualRecord) {
 export async function runFeedback({ projectRoot, argv = [], config } = {}) {
   const args = argv ?? [];
 
-  // A bare `help` asks for usage; inside an unquoted label it is just a word.
-  if (args.some((a) => HELP_FLAGS.has(a)) || (args.length === 1 && args[0] === 'help')) {
+  // A leading `help` asks for usage; later in an unquoted label it is just a word.
+  if (args.some((a) => HELP_FLAGS.has(a)) || args[0] === 'help') {
     printUsage();
     return;
   }
@@ -135,6 +135,10 @@ export async function runFeedback({ projectRoot, argv = [], config } = {}) {
       return;
     }
     textParts.push(arg);
+  }
+  if (textParts[0] === 'help') { // `--target <file> help`
+    printUsage();
+    return;
   }
   // Unquoted multi-word labels (`ukit feedback wrong route picked`) arrive as separate argv entries.
   const text = textParts.length > 0 ? textParts.join(' ') : null;

@@ -13,6 +13,13 @@ afterAll(() => {
 });
 
 describe('ukit feedback', () => {
+  it.each([['help'], ['help me'], ['--target a.js help']])('shows usage and records nothing for %s', async (line) => {
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bh24-feedback-'));
+    dirs.push(projectRoot);
+    await runFeedback({ projectRoot, argv: line.split(' '), config: { observability: { stage: 'off' } } });
+    expect(fs.existsSync(path.join(projectRoot, '.ukit', 'storage', 'cache', 'feedback-manual.jsonl'))).toBe(false);
+  });
+
   it('records an unquoted label that contains the word help', async () => {
     const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bh24-feedback-'));
     dirs.push(projectRoot);
