@@ -43,7 +43,7 @@ describe('a wrapped or env-prefixed JavaScript runner is still JavaScript only',
 });
 
 describe('a script that may run more than JavaScript keeps the related test', () => {
-  it.each(['pytest', 'vitest run && pytest', 'jest-py run', 'mocha-all.sh', 'jest | tee x', 'pnpm -r test', 'make test'])('%s', async (script) => {
+  it.each(['pytest', 'vitest run && pytest', 'jest-py run', 'mocha-all.sh', 'jest | tee x', 'make test'])('%s', async (script) => {
     await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ scripts: { test: script } }));
     const plan = await deriveVerificationPlan({
       rootDir: root,
@@ -51,5 +51,21 @@ describe('a script that may run more than JavaScript keeps the related test', ()
       contextResult: { primaryTargets: [], relatedTests: ['backend/tests/test_app.py'] },
     });
     expect(plan.commands.join('\n')).toContain('backend/tests/test_app.py');
+  });
+});
+
+describe('a test script that runs other packages is run whole', () => {
+  it.each(['yarn workspace web test', 'pnpm --filter web test', 'pnpm -r test', 'npm test --workspaces', 'lerna run test', 'cd packages/web && jest', 'npm --prefix packages/web test'])('%s', async (script) => {
+    await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ scripts: { test: script } }));
+    const file = 'packages/web/src/a.test.js';
+    const plan = await deriveVerificationPlan({ rootDir: root, uvePlan: null, contextResult: { primaryTargets: [], relatedTests: [file] } });
+    expect(plan.commands).toEqual(['npm test']);
+    expect(plan.notes.join('\n')).toContain(file);
+  });
+
+  it('keeps the file for a flag of the runner itself', async () => {
+    await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ scripts: { test: 'yarn jest -w 2' } }));
+    const plan = await deriveVerificationPlan({ rootDir: root, uvePlan: null, contextResult: { primaryTargets: [], relatedTests: ['src/a.test.js'] } });
+    expect(plan.commands).toEqual(['npm test -- src/a.test.js']);
   });
 });

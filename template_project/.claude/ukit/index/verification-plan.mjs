@@ -110,6 +110,20 @@ function scriptKind(script, scripts, seen = new Set(['test'])) {
   if (kinds.includes('other')) return 'other';
   return kinds.includes('js') ? 'js' : 'none';
 }
+// A script that runs the tests of another package (workspaces, another folder) reads a file path from that folder, not
+// from the project root. Unsure counts as yes: the whole script is run then, and no file is appended to it.
+const OTHER_FOLDER_FLAG = /^(?:-r|-w|-F|-C|--recursive|--workspaces?(?:=.*)?|--filter(?:=.*)?|--prefix(?:=.*)?|--cwd(?:=.*)?|--dir(?:=.*)?|workspaces?)$/;
+function runsElsewhere(script, scripts, seen = new Set(['test'])) {
+  return shellCommands(script).some((words) => {
+    const runner = words.findIndex((w) => /(?:^|\/)(?:vitest|jest|mocha|ava)$/.test(w));
+    const own = runner < 0 ? words : words.slice(0, runner); // flags after a runner are the runner's
+    if (own.some((w) => /^(?:cd|pushd|lerna|turbo|nx)$/.test(w))) return true;
+    const pm = own.findIndex((w) => /^(?:npm|pnpm|yarn|bun)$/.test(w));
+    if (pm < 0) return false;
+    if (own.slice(pm + 1).some((w) => OTHER_FOLDER_FLAG.test(w))) return true;
+    return own.slice(pm + 1).some((w) => Object.hasOwn(scripts, w) && !seen.has(w) && runsElsewhere(String(scripts[w]), scripts, new Set([...seen, w])));
+  });
+}
 const OTHER_LANGUAGE_TEST = /\.(?:py|go|rs|rb|java|kt|php|swift|cs|dart|exs?)$/i;
 const TRACKED_VERIFICATION_FILES = [
   'package.json',
@@ -195,6 +209,8 @@ export async function deriveVerificationPlan({
       ]);
     const jsOnly = scriptKind(String(scripts.test ?? ''), scripts) === 'js';
     const runsUnderScript = (testFile) => !(jsOnly && OTHER_LANGUAGE_TEST.test(testFile));
+    const delegated = runsElsewhere(String(scripts.test ?? ''), scripts);
+    const testCommand = (testFile) => buildScriptCommand(packageManager, 'test', delegated ? [] : [testFile]);
     const commands = [];
     const fallbackCommands = [];
     const reasons = [];
@@ -228,7 +244,7 @@ export async function deriveVerificationPlan({
         reasons.push('relatedTests');
         if (scripts.test) {
           for (const testFile of relatedTests.filter(runsUnderScript).slice(0, 2)) {
-            commands.push(buildScriptCommand(packageManager, 'test', [testFile]));
+            commands.push(testCommand(testFile));
           }
         } else {
           notes.push(`Run related tests first: ${relatedTests.slice(0, 2).join(', ')}`);
@@ -239,9 +255,11 @@ export async function deriveVerificationPlan({
         mode = relatedTests.length > 0 ? mode : 'impact-tests-first';
         reasons.push('impactTests');
         for (const testFile of impactTests.filter(runsUnderScript).slice(0, 2)) {
-          commands.push(buildScriptCommand(packageManager, 'test', [testFile]));
+          commands.push(testCommand(testFile));
         }
       }
+
+      if (delegated && commands.length > 0) notes.push(`The test script runs other folders, so it is run whole; related tests: ${unique([...relatedTests, ...impactTests]).slice(0, 2).join(', ')}`);
 
       const others = unique([...relatedTests, ...impactTests]).filter((testFile) => !runsUnderScript(testFile));
       if (others.length > 0) notes.push(`Run related tests with their own runner: ${others.slice(0, 2).join(', ')}`);
