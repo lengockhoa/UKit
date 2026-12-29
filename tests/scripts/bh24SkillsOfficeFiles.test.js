@@ -45,15 +45,27 @@ describe('office scripts on a password-protected file', () => {
   });
 });
 
+const run = (script, args) => spawnSync(cachedTestPythonSite().python, ['-I', '-B', '-c', RUN, path.dirname(stub), path.join(SKILLS, script), ...args], {
+  cwd: dir,
+  encoding: 'utf8',
+  timeout: 60_000,
+  env: { ...process.env, HOME: dir, USERPROFILE: dir },
+});
+
+// A package holding one part, written without pack.py so that bad parts get through.
+function zipPart(name, xml) {
+  fs.writeFileSync(path.join(dir, `${name}.xml`), xml);
+  const res = spawnSync(cachedTestPythonSite().python, ['-I', '-c',
+    'import sys,zipfile; zipfile.ZipFile(sys.argv[1], "w").write(sys.argv[2], "sheet1.xml")', `${name}.xlsx`, `${name}.xml`], { cwd: dir, encoding: 'utf8' });
+  expect(res.status, res.stderr).toBe(0);
+  return `${name}.xlsx`;
+}
+
 describe('office scripts on a very large part', () => {
+  const rows = '<row/>'.repeat(1_800_000);
+
   it('unpacks and packs it byte for byte instead of building a DOM', () => {
-    const run = (script, args) => spawnSync(cachedTestPythonSite().python, ['-I', '-B', '-c', RUN, path.dirname(stub), path.join(SKILLS, script), ...args], {
-      cwd: dir,
-      encoding: 'utf8',
-      timeout: 60_000,
-      env: { ...process.env, HOME: dir, USERPROFILE: dir },
-    });
-    const sheet = `<sheetData>${'<row/>'.repeat(1_800_000)}<!--kept--></sheetData>`;
+    const sheet = `<sheetData>${rows}<!--kept--></sheetData>`;
     fs.mkdirSync(path.join(dir, 'in'));
     fs.writeFileSync(path.join(dir, 'in', 'sheet1.xml'), sheet);
     const packed = run('_shared/ooxml/scripts/pack.py', ['in', 'big.xlsx', '--force']);
@@ -62,5 +74,47 @@ describe('office scripts on a very large part', () => {
     expect(unpacked.status, unpacked.stderr).toBe(0);
     expect(unpacked.stdout).toContain('Not reformatted');
     expect(fs.readFileSync(path.join(dir, 'out', 'sheet1.xml'), 'utf8')).toBe(sheet);
+  });
+
+  // The stand-in defusedxml refuses nothing, so these refusals are the scripts' own.
+  it.each([
+    ['entity', `<!DOCTYPE r [<!ENTITY a "b">]><r>&a;${rows}</r>`, 'declares the XML entity'],
+    ['malformed', `<r>${rows}`, 'not well-formed'],
+  ])('refuses a large %s part in unpack.py and pack.py', (name, xml, message) => {
+    const unpacked = run('_shared/ooxml/scripts/unpack.py', [zipPart(name, xml), `${name}-out`]);
+    expect(unpacked.status).toBe(1);
+    expect(unpacked.stderr).toContain(message);
+    const packed = run('_shared/ooxml/scripts/pack.py', [`${name}-out`, `${name}-packed.xlsx`, '--force']);
+    expect(packed.status).toBe(1);
+    expect(packed.stderr).toContain(message);
+    expect(fs.existsSync(path.join(dir, `${name}-packed.xlsx`))).toBe(false);
+  });
+
+  it('keeps the original bytes of a part that only indentation takes over the limit', () => {
+    const sheet = `${'<a>'.repeat(40)}${'<b/>'.repeat(150_000)}${'</a>'.repeat(40)}`;
+    const unpacked = run('_shared/ooxml/scripts/unpack.py', [zipPart('deep', sheet), 'deep-out']);
+    expect(unpacked.status, unpacked.stderr).toBe(0);
+    expect(unpacked.stdout).toContain('edit it with a script');
+    expect(fs.readFileSync(path.join(dir, 'deep-out', 'sheet1.xml'), 'utf8')).toBe(sheet);
+  });
+
+  it('rewrites a large hand-edited part that holds UTF-8 under an ascii declaration', () => {
+    fs.mkdirSync(path.join(dir, 'edited'));
+    fs.writeFileSync(path.join(dir, 'edited', 'sheet1.xml'), `<?xml version="1.0" encoding="ascii"?><r><t>Việt</t>${'<row/>'.repeat(10)}<t>${'x'.repeat(11_000_000)}</t></r>`);
+    const packed = run('_shared/ooxml/scripts/pack.py', ['edited', 'edited.xlsx', '--force']);
+    expect(packed.status, packed.stderr).toBe(0);
+    const unpacked = run('_shared/ooxml/scripts/unpack.py', ['edited.xlsx', 'edited-out']);
+    expect(unpacked.status, unpacked.stderr).toBe(0);
+    expect(fs.readFileSync(path.join(dir, 'edited-out', 'sheet1.xml'), 'utf8')).toContain('<t>Việt</t>');
+  });
+});
+
+describe('validate.py without defusedxml', () => {
+  it('imports pack.py and still names the password', () => {
+    const res = run('_shared/ooxml/scripts/validate.py', ['.', '--original', 'locked.pptx']);
+    const alone = spawnSync(cachedTestPythonSite().python, ['-I', '-B', '-c', 'import sys; sys.path.insert(0, sys.argv[1]); import pack',
+      path.join(SKILLS, '_shared/ooxml/scripts')], { cwd: dir, encoding: 'utf8', timeout: 60_000 });
+    expect(alone.status, alone.stderr).toBe(0);
+    expect(res.stderr + res.stdout).toContain('password protected');
   });
 });

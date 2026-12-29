@@ -11,9 +11,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import defusedxml.minidom
 import zipfile
 from pathlib import Path
+from xml.parsers import expat
 
 
 TEXT_ELEMENTS = {"t", "delText", "instrText", "delInstrText"}
@@ -199,10 +199,37 @@ def serialize(dom, encoding, indent=""):
     return text.encode(encoding, "xmlcharrefreplace")
 
 
+def check_large_part(xml_file):
+    """Stream a part too large for a DOM, refusing entity declarations and bad XML.
+
+    Returns True when it only reads as UTF-8 against its declaration (hand-edited),
+    so it still has to go through the DOM to be rewritten.
+    """
+    name = Path(xml_file).name
+
+    def refuse(entity, *_):
+        raise ValueError(f"{name} declares the XML entity {entity!r}: not accepted")
+
+    error = None
+    for encoding in (None, "utf-8"):
+        parser = expat.ParserCreate(encoding)
+        parser.EntityDeclHandler = parser.UnparsedEntityDeclHandler = refuse
+        try:
+            with open(xml_file, "rb") as f:
+                parser.ParseFile(f)
+            return encoding is not None
+        except expat.ExpatError as e:
+            error = error or e
+    raise ValueError(f"{name} is not well-formed XML: {error}")
+
+
 def condense_xml(xml_file):
     """Strip unnecessary whitespace and remove comments."""
-    if Path(xml_file).stat().st_size > LARGE_PART:
+    if Path(xml_file).stat().st_size > LARGE_PART and not check_large_part(xml_file):
         return
+    # Imported here so that validate.py, which imports this module, can do without it
+    import defusedxml.minidom
+
     # UTF-8 first: a hand-edited part may declare something else and hold UTF-8.
     # Otherwise bytes, so the parser honours the declared encoding (UTF-16 is legal).
     with open(xml_file, "rb") as f:

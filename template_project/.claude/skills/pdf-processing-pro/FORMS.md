@@ -340,24 +340,57 @@ Flattening makes form fields non-editable, embedding values permanently:
 ### Flatten with pypdf
 
 ```python
-from pypdf import PdfReader, PdfWriter
+from pypdf import PdfWriter
+from pypdf.generic import ContentStream, DictionaryObject, NameObject
 
-reader = PdfReader("filled.pdf")
-writer = PdfWriter()
+writer = PdfWriter(clone_from="filled.pdf")
 
-writer.append(reader)
-
-# Draw each value into its page, then remove the editable fields
-values = {name: field["/V"] for name, field in reader.get_fields().items() if "/V" in field}
+# Paint each widget's own appearance (what a viewer shows) into its page, then remove
+# the widgets. A value saved without an appearance stream is not painted.
 for page in writer.pages:
-    if "/Annots" in page:
-        writer.update_page_form_field_values(page, values, auto_regenerate=False, flatten=True)
+    paint = []
+    for ref in page["/Annots"] if "/Annots" in page else []:
+        widget = ref.get_object()
+        if widget.get("/Subtype") != "/Widget" or widget.get("/F", 0) & (2 | 32):
+            continue  # not a form field, or hidden / no-view
+        if "/AP" not in widget or "/N" not in widget["/AP"]:
+            continue
+        look = widget["/AP"]["/N"]
+        if "/BBox" not in look:  # checkbox or radio button: one picture per state
+            state = widget.get("/AS", "/Off")
+            if state not in look:
+                continue
+            look = look[state]
+        look[NameObject("/Subtype")] = NameObject("/Form")
+
+        # Fit the picture's box (after its own /Matrix) onto the widget's rectangle
+        a, b, c, d, e, f = look["/Matrix"] if "/Matrix" in look else (1, 0, 0, 1, 0, 0)
+        x0, y0, x1, y1 = look["/BBox"]
+        xs = [a * x + c * y + e for x in (x0, x1) for y in (y0, y1)]
+        ys = [b * x + d * y + f for x in (x0, x1) for y in (y0, y1)]
+        left, right = sorted(widget["/Rect"][0::2])
+        bottom, top = sorted(widget["/Rect"][1::2])
+        sx = (right - left) / ((max(xs) - min(xs)) or 1)
+        sy = (top - bottom) / ((max(ys) - min(ys)) or 1)
+
+        if "/Resources" not in page:
+            page[NameObject("/Resources")] = DictionaryObject()
+        resources = page["/Resources"]
+        if "/XObject" not in resources:
+            resources[NameObject("/XObject")] = DictionaryObject()
+        name = f"/Flat{look.indirect_reference.idnum}"  # unique, even if pages share resources
+        resources["/XObject"][NameObject(name)] = look.indirect_reference
+        paint.append(f"q {sx} 0 0 {sy} {left - min(xs) * sx} {bottom - min(ys) * sy} cm {name} Do Q")
+
+    if paint:
+        old = page.get_contents()
+        content = ContentStream(None, writer)
+        content.set_data(b"q\n" + (old.get_data() if old is not None else b"") + b"\nQ\n" + "\n".join(paint).encode())
+        page.replace_contents(content)
+
 writer.remove_annotations(subtypes="/Widget")
 writer.root_object.pop("/AcroForm", None)  # or the form still lists the removed fields
-
-# Save flattened PDF
-with open("flattened.pdf", "wb") as output:
-    writer.write(output)
+writer.write("flattened.pdf")
 ```
 
 ## Error handling patterns
