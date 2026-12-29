@@ -11,7 +11,12 @@ beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bh24-meta-')); }
 afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
 describe('meta.json behind the event log', () => {
-  it('a session mid-mutation keeps the requirement the killed writer recorded, and no seq is reused', async () => {
+  const list = Array.from({ length: 150 }, (_, i) => `${i + 1}. Add pagination number ${i} to the audit table of module ${i}.`).join('\n');
+  it.each([
+    ['a small batch', 'Add pagination to the audit table.', false],
+    ['a batch longer than the read window', list, false],
+    ['a batch after a rotation', 'Add pagination to the audit table.', true],
+  ])('a session mid-mutation keeps the requirement of a killed writer and reuses no seq: %s', async (_, killed, rotated) => {
     const { missionId } = ensureMission({ projectRoot: dir, sessionKey: 's' });
     const ctx = { projectRoot: dir, missionId };
     const meta = path.join(missionDir(dir, missionId), 'meta.json');
@@ -22,8 +27,10 @@ describe('meta.json behind the event log', () => {
       if (once) {
         once = false;
         const other = await loadGraph(ctx);
-        order(other, 'P-2', 'Add pagination to the audit table.');
+        order(other, 'P-2', killed);
         const before = fs.readFileSync(meta);
+        const events = path.join(missionDir(dir, missionId), 'events');
+        if (rotated) fs.renameSync(`${events}.jsonl`, `${events}.0000.jsonl`);
         await appendEvents(dir, missionId, other.drainEvents().map((e) => ({ kind: e.kind, dedupeKey: e.dedupeKey, data: e.data })));
         fs.writeFileSync(meta, before);
       }

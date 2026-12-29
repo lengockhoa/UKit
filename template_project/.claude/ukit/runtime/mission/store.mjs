@@ -366,28 +366,39 @@ function eventId(kind, dedupeKey) {
 
 // A crash between the event append and the meta.json write leaves meta one batch behind the log: the next event would
 // reuse a seq, and a graph save would not see the batch (meta.seq is its conflict check). Meta is caught up only from
-// lines that follow the last event it knows; the usual case stops at the last line.
+// lines that follow the last event it knows. The usual case ends at the last line of a 64 KiB window; a longer batch, or a
+// rotation in between, is found in the whole live segment and then in the one before it.
 function readMeta(dir) {
   const meta = readJson(path.join(dir, 'meta.json'), { seq: 0, ring: [] });
   const known = meta.ring?.at(-1);
   if (!known) return meta;
-  try {
-    const fd = fs.openSync(path.join(dir, 'events.jsonl'), 'r');
-    let tail;
-    try {
-      const { size } = fs.fstatSync(fd); tail = Buffer.alloc(Math.min(size, 64 * 1024));
-      fs.readSync(fd, tail, 0, tail.length, size - tail.length);
-    } finally { fs.closeSync(fd); }
-    const lines = tail.toString('utf8').split('\n'); const after = [];
+  const after = [];
+  // Newest line first; true once the last known event is reached.
+  const reached = (text) => {
+    const lines = text.split('\n');
     for (let i = lines.length - 1; i >= 0; i -= 1) {
       let e; try { e = JSON.parse(lines[i]); } catch { continue; }
-      if (e?.id === known && e.seq === meta.seq) {
-        for (const x of after) { meta.seq = Math.max(meta.seq, x.seq); meta.ring.push(x.id); }
-        break;
-      }
-      if (Number.isFinite(e?.seq)) after.unshift(e);
+      if (e?.id === known && e.seq === meta.seq) return true;
+      if (Number.isSafeInteger(e?.seq) && typeof e.id === 'string') after.push(e);
     }
-  } catch { /* no live segment: meta stands */ }
+    return false;
+  };
+  const base = path.join(dir, 'events');
+  try {
+    let found = false;
+    let whole = false;
+    try {
+      const fd = fs.openSync(`${base}.jsonl`, 'r');
+      try {
+        const { size } = fs.fstatSync(fd); const tail = Buffer.alloc(Math.min(size, 64 * 1024));
+        fs.readSync(fd, tail, 0, tail.length, size - tail.length);
+        found = reached(tail.toString('utf8')); whole = tail.length === size;
+      } finally { fs.closeSync(fd); }
+      if (!found && !whole) { after.length = 0; found = reached(fs.readFileSync(`${base}.jsonl`, 'utf8')); }
+    } catch (e) { if (e?.code !== 'ENOENT') throw e; }
+    if (!found) { const previous = segmentFiles(base).filter((f) => f !== `${base}.jsonl`).at(-1); found = Boolean(previous) && reached(fs.readFileSync(previous, 'utf8')); }
+    if (found) for (const x of after.reverse()) { meta.seq = Math.max(meta.seq, x.seq); meta.ring.push(x.id); }
+  } catch { /* unreadable segment: meta stands */ }
   return meta;
 }
 
