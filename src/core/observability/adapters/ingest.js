@@ -148,6 +148,23 @@ function offsetAfterTail(buf, tail) {
   return 0;
 }
 
+function parses(buf, from, end, parseLine) {
+  try {
+    const text = buf.subarray(from, end).toString('utf8').trim();
+    return parseLine(from === 0 && text.startsWith(UTF8_BOM) ? text.slice(1) : text) != null;
+  } catch {
+    return false;
+  }
+}
+
+// A last line that was still being written is counted and passed like any dead line, and `tornFrom` remembers where it
+// began: once the file grows it is read again if it is now a row, or still has no line end.
+function resumeTorn(buf, offset, tornFrom, parseLine) {
+  if (!Number.isInteger(tornFrom) || tornFrom < 0 || tornFrom >= offset || buf.length <= offset) return offset;
+  const nl = buf.indexOf(LF, tornFrom);
+  return nl === -1 || parses(buf, tornFrom, nl, parseLine) ? tornFrom : offset;
+}
+
 /**
  * Consume an append-only JSONL file from its stored byte cursor.
  * `rowFn(line)` adapts+emits one parsed row and updates `cov` itself;
@@ -173,6 +190,8 @@ async function consumeJsonlFile(filePath, cursorEntry, cov, rowFn, expired, pars
       if (tail.partial) return tail;
     }
     offset = older ? 0 : offsetAfterTail(buf, cursorEntry.tail);
+  } else if (offset > 0) {
+    offset = resumeTorn(buf, offset, cursorEntry.tornFrom, parseLine);
   }
   if (offset === buf.length) {
     // No new bytes. A rewrite that kept only lines already read still moves the cursor to its new place.
@@ -188,6 +207,7 @@ async function consumeLines(buf, offset, cov, rowFn, expired, parseLine, done = 
   const lines = splitLines(buf, offset);
   let consumed = offset;
   let partial = false;
+  let tornFrom = null;
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
     if (expired()) {
@@ -207,8 +227,10 @@ async function consumeLines(buf, offset, cov, rowFn, expired, parseLine, done = 
       }
       if (parsed === undefined) {
         cov.read -= 1; // parseLine asked to skip silently (e.g. TSV header)
-      } else if (parsed === null) cov.rejected += 1;
-      else if (await rowFn(parsed, { buf, at: line.offset, skip: line.offset === offset ? done : 0 }) === 'skipped') {
+      } else if (parsed === null) {
+        cov.rejected += 1;
+        if (line.next === buf.length && buf[buf.length - 1] !== LF) tornFrom = line.offset;
+      } else if (await rowFn(parsed, { buf, at: line.offset, skip: line.offset === offset ? done : 0 }) === 'skipped') {
         cov.read -= 1;
         cov.skipped += lines.length - i;
         partial = true;
@@ -219,7 +241,12 @@ async function consumeLines(buf, offset, cov, rowFn, expired, parseLine, done = 
     // them; only a rowFn('skipped') stop leaves the cursor behind.
     consumed = line.next;
   }
-  return { partial, entry: { ...cursorAt(buf, consumed), ...(done > 0 && consumed === offset ? { done } : {}) } };
+  const entry = { ...cursorAt(buf, consumed), ...(done > 0 && consumed === offset ? { done } : {}) };
+  if (tornFrom !== null) {
+    const tail = tailAt(buf, tornFrom);
+    Object.assign(entry, { tornFrom }, tail ? { tail } : {});
+  }
+  return { partial, entry };
 }
 
 function cursorAt(buf, offset) {
