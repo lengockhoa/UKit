@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:d3ecc433e1d2cd601253bdfed37b023ca29b2fda775152b4cbc7d882720be43e';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:a8e48a30088f80e3d1e6937e6e650444b7fbfdfc6809945044690e1e8a2eead9';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -55,7 +55,7 @@ function analyzeTaskIntentUncached({ promptText = '', targetFile = '', taskInsta
     if (execution) description = false;
     else if (/\b(?:examples?|cases|inputs?|reproductions?|history|historical|observed|expected|distinguish|compare|checklist|findings)\b[^\n]*:\s*$/.test(label)) description = true;
     else if (!bullet && label && !/:\s*$/.test(label)) description = false;
-    const parts = [...rawLine.replace(/\r/g, ' ').matchAll(/.+?(?:[;\n]|\.(?=\s|$)|(?=\s*(?:,\s*)?(?:but|then|however|nhưng|sau đó)\s+(?:(?:now|please|run)\s+)*(?:implement|fix|repair|modify|edit|apply|restart|deploy|publish|git|sửa)\b)|$)/gi)];
+    const parts = [...rawLine.replace(/\r/g, ' ').matchAll(/.+?(?:[;\n]|\.(?=\s|$)|(?=(?<!\s)\s*(?:,\s*)?(?:but|then|however|nhưng|sau đó)\s+(?:(?:now|please|run)\s+)*(?:implement|fix|repair|modify|edit|apply|restart|deploy|publish|git|sửa)\b)|$)/gi)];
     for (const part of parts) {
       const raw = rawLine.slice(part.index, part.index + part[0].length);
       const text = foldIntent(raw);
@@ -145,7 +145,7 @@ function analyzeTaskIntentUncached({ promptText = '', targetFile = '', taskInsta
       ['source', /\b(?:implement|fix|repair|modify|edit|sua|refactor|apply)\b/],
       ['verification', /\b(?:verify|test|rerun|confirm|validate)\b/],
     ].filter(([, pattern]) => pattern.test(text)).map(([category]) => category);
-    const sourceTarget = span.raw.match(/\b((?:[\w.-]+\/)+[\w.-]+\.[cm]?[jt]sx?)\b/)?.[1];
+    const sourceTarget = span.raw.match(/(?<![\w.-])[.-]*\b((?:[\w.-]+\/)+[\w.-]+\.[cm]?[jt]sx?)\b/)?.[1];
     return categories.map(category => {
       const permittedBySemantic = category === 'publication' ? semantic.publication === true
         : category === 'git' || category === 'runtime' ? Boolean(semantic.operationGoal)
@@ -241,6 +241,21 @@ const scopeMemo = new Map();
 const POSTFIX_BAN = /(?<!\b(?:why|whether|if|when|vi sao|tai sao|neu)\s+(?:the\s+)?)\b(?:npm\s+)?(?:publish|publishing|publication|release|phat hanh|xuat ban)(?:\s+(?:(?:len|to)\s+)?npm)?\s+(?:(?:is|are|remains?)\s+(?:(?:still|currently|now|strictly)\s+)?(?:banned|disallowed|off[- ]limits)\b|(?:(?:hien|van|con|dang|tuyet doi)\s+)*(?:(?:(?:la|thi)\s+)?bi|la|thi)\s+cam\b(?!\s+on\b))|(?<!\b(?:why|whether|if|when|says?|said|that)\s+)\b(?:publishing|releasing)\s+(?:is|remains)\s+(?:(?:still|currently|now|strictly)\s+)?(?:forbidden|prohibited|not allowed)\b(?!\s+on\b)/g;
 // "release is on hold", "publish must wait", "abort the release": a whole clause that puts the release off.
 const HELD_RELEASE = /((?:^|[.;,\n])[ \t]*(?:(?:please|ok|so|but|and|then|now)[ \t]+)*)(?:(?:the[ \t]+|this[ \t]+)?(?:npm[ \t]+)?(?:publish|publishing|release)[ \t]+(?:(?:must|has[ \t]+to|should|can)[ \t]+wait|waits|(?:is|stays|remains)[ \t]+(?:(?:still|now|currently)[ \t]+)?(?:on[ \t]+hold|paused|cancell?ed|postponed|frozen|suspended|blocked|delayed|called[ \t]+off))(?:[ \t]+for[ \t]+(?:me|now|today|my[ \t]+(?:ok|approval|go[- ]ahead)))?|(?:hold|pause|abort|cancel|postpone|suspend|freeze|delay)[ \t]+(?:the[ \t]+|this[ \t]+)?(?:npm[ \t]+)?(?:publish|publishing|release)(?:[ \t]+(?:for[ \t]+now|today))?)(?=[ \t]*(?:$|[.;,!\n]))/g;
+// "publish it after I approve", "publish later", "publish sau khi anh duyệt": the owner's own yes or another day comes
+// first. A condition on the work ("after the tests pass", "sau khi test xanh") stays an order.
+const DEFERRED_RELEASE = new RegExp('((?:^|[.;,\\n]|\\b(?:and|then|but|roi|va|nhung|thi)\\b)[ \\t]*(?:(?:please|ok|so|just|then|hay|cu|you can)[ \\t]+)*)'
+  + '(?:(?:npm[ \\t]+)?(?:publish|release|ship)|phat hanh|xuat ban|day(?=[ \\t]+len[ \\t]+npm\\b))'
+  + '(?:[ \\t]+(?:it|this|that|the (?:package|release|new version)|(?:len|to) npm|npm|ban (?:nay|moi)|v?\\d[\\w.-]*))*'
+  + '(?:(?:[ \\t]*,)?[ \\t]*(?:(?:but|and)[ \\t]+)?(?:(?:only[ \\t]+)?(?:after|once|when|whenever|if)[ \\t]+i(?:\'ve| have)?[ \\t]+(?:(?!(?:am|have)\\b)\\w+ly[ \\t]+)?(?:approv\\w*|say|said|tell|ok\\w*|review\\w*|confirm\\w*|agree\\w*|give|sign\\w*)\\b[^.;,\\n]*'
+  + '|(?:only[ \\t]+)?(?:with|after)[ \\t]+my[ \\t]+(?:approval|ok|okay|permission|review|sign-?off|go-?ahead)\\b'
+  + '|(?:after[ \\t]+asking|ask|check[ \\t]+with|(?:after[ \\t]+)?checking[ \\t]+with)[ \\t]+me(?:[ \\t]+first)?\\b|wait[ \\t]+for[ \\t]+me\\b'
+  + '|(?:sau[ \\t]+khi|khi(?:[ \\t]+nao)?)[ \\t]+(?:anh|toi|minh)[ \\t]+(?:duyet|ok|dong y|bao|noi|cho phep|xac nhan)\\b[^.;,\\n]*'
+  + '|(?:(?:later(?![ \\t]+(?:today|tonight|this))|tomorrow(?:[ \\t]+(?:morning|afternoon))?|next[ \\t]+(?:week|month|sprint)|on[ \\t]+(?:mon|tues|wednes|thurs|fri|satur|sun)day'
+  + '|(?:de[ \\t]+)?sau(?:[ \\t]+(?:nhe|nha|di|nay))?|de[ \\t]+mai|thi[ \\t]+thoi|not[ \\t]+(?:yet|now))(?=[ \\t]*(?:$|[.;,!?)\\n])))))', 'g');
+// "leave publishing to me", "để anh tự publish": the owner keeps that step.
+const OWNER_KEEPS_RELEASE = /\b(?:(?:leave|keep)\s+(?:the\s+)?(?:npm\s+)?(?:publish|publishing|release)(?:\s+(?:step|part))?\s+(?:to|for)\s+(?:me|us)\b|i(?:'ll| will)\s+(?:do\s+(?:the\s+)?(?:npm\s+)?publish(?:ing)?|publish(?:\s+it)?)\s+myself\b|publishing\s+is\s+on\s+me\b|(?:npm\s+)?publish(?:ing)?\s+is\s+off\s+the\s+table\b|refrain\s+from\s+(?:npm\s+)?publishing\b|(?:don't|do not)\s+bother\s+publishing\b|skip\s+npm(?=\s*(?:$|[.;,!\n]))|(?<=(?:^|[.;,!\n])\s*(?:thoi\s+|cu\s+)?)khoi\s+(?:can\s+)?(?:npm\s+)?(?:publish|release|phat hanh)\b|de\s+(?:anh|toi|minh)\s+tu\s+(?:npm\s+)?(?:publish|release)\b|(?:anh|toi)\s+(?:se\s+)?tu\s+(?:npm\s+)?publish\b|(?:npm\s+)?publish(?:\s+thi)?\s+de\s+(?:anh|toi|minh)\s+(?:tu\s+)?lam\b)/g;
+// "publish it. Wait, not yet.", "publish it, actually no, don't": the order is taken back at the end of the prompt.
+const RELEASE_TAKEN_BACK = /(\b(?:publish|release)\b[^\n]{0,80}?)(?:[.,;!?…]|\s-)[ \t]*(?:(?:actually|wait|no|never ?mind|scratch that)[ \t,.!-]+)*(?:don't|do not|not yet)[ \t.!]*$/;
 // "publish it; if CI is red, cancel the release" is an order with a condition.
 const holdBack = (all, lead, ...args) => (/(?:^_|[.;:,\n]|\s(?:but|and|nhung|va)\s)\s*(?:(?:but|and|only|nhung|va)\s+)*(?:if|when|whenever|unless|once|in case|should|neu|khi)\s[^.;\n]*$/.test(`_${args.at(-1).slice(Math.max(0, args.at(-2) + lead.length - 200), args.at(-2) + lead.length)}`) ? all : `${lead}do not publish`);
 const BAN_LIFTED = /\b(?:npm\s+)?(?:publish|release|phat hanh|xuat ban)\s+(?:khong|het|chua)\s+(?:con\s+|he\s+)?bi\s+cam\b/g;
@@ -286,7 +301,7 @@ const dropIdle = (text) => text.replace(IDLE_NEGATION, (all, ...args) => {
 // "release without the changelog update": how to publish, not whether to.
 const PUBLISH_MANNER = /((?:^|[.;,\n]|\band\b)[ \t]*(?:(?:please|just|now|then)\s+)*(?:npm\s+)?(?:publish|release)\b[^.;,\n]{0,60}?)\s+(?:with no|without)\b(?![^.;,\n]*\b(?:publish\w*|releas\w*|npm|not|forbidden|prohibit\w*|authorization|approval|permission|consent|owner|banned|disallowed|my (?:\w+ )?(?:ok|okay|go-?ahead|sign-?off|say-?so|word|review))\b)[^.;,\n]*/g;
 // A trailing Vietnamese question particle ("publish lên npm chưa?", "release được không?") is not a ban.
-const VI_ASKS = /\s+(?:(?:duoc\s+|hay\s+)?(?:khong|chua|chu)(?=\s*\?)|duoc\s+(?:khong|chua)(?=\s*[.!]?$))|^((?:.*\s)?da\s.*)\s+chua(?=\s*[.!]?$)/;
+const VI_ASKS = /(?<!\s)\s+(?:(?:duoc\s+|hay\s+)?(?:khong|chua|chu)(?=\s*\?)|duoc\s+(?:khong|chua)(?=\s*[.!]?$))|^((?:.*\s)?da\s.*(?<!\s))\s+chua(?=\s*[.!]?$)/;
 // "bản trước chưa phát hành" says how an earlier version stands; it forbids nothing.
 const UNRELEASED_STATUS = /^(?:cac |nhung )?(?:ban|phien ban|version|goi)(?: (?!nay\b)\S+){1,3}? (?:van |con )?chua (?:duoc )?(?:npm )?(?:publish|release|phat hanh|xuat ban)$/;
 // "đừng commit rồi publish": one ban over both git and npm, unlike "không sửa config rồi phát hành".
@@ -335,7 +350,7 @@ function publicationScopeUncached(promptText = '') {
     .replace(/^([ \t]*(?:(?:[-*+•]|\d+[.)])[ \t]*)?)(?:(?:hay|vui long|xin)\s+)+/gm, '$1')
     .replace(/\bout of scope\s*:[^.;\n]*/g, 'review')
     
-    .replace(/^[^]*$/, dropIdle).replace(PUBLISH_MANNER, '$1').replace(BAN_LIFTED, 'review').replace(POSTFIX_BAN, 'do not publish').replace(HELD_RELEASE, holdBack).replace(PLAIN_BAN, '$1do not ')
+    .replace(/^[^]*$/, dropIdle).replace(PUBLISH_MANNER, '$1').replace(BAN_LIFTED, 'review').replace(POSTFIX_BAN, 'do not publish').replace(HELD_RELEASE, holdBack).replace(DEFERRED_RELEASE, holdBack).replace(OWNER_KEEPS_RELEASE, 'do not publish').replace(RELEASE_TAKEN_BACK, 'do not $1. do not publish').replace(PLAIN_BAN, '$1do not ')
     .replace(/(?:^|(?<=[.;\n]))\s*(?:to\s+[^.;\n]{0,80},\s*you can\s+|(?:the\s+)?reviewer\s+suggested\s*:)\s*[^.;\n]*(?=[.;\n]|$)/g, '');
   plain = openingBans(plain);
   let section = null;
