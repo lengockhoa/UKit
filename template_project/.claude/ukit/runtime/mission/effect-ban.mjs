@@ -11,6 +11,8 @@
 // A sentence that only narrows the effect ("until the tests pass", "to main", "without asking", "không cần publish") is no
 // prohibition. Words are compared with their Vietnamese marks: "đừng", "dùng" and "đúng" fold to one word. Only words that fold to
 // nothing else ("cam publish", "khong push", "commit di") are read without them.
+import { codeRuns } from './code-runs.mjs';
+
 const EFFECT_WORDS = [
   ['publish', String.raw`(?:npm\s+)?publish(?:ing|es)?|phát\s+hành|xuất\s+bản|phat\s+hanh|xuat\s+ban|releas(?:e|es|ing)|ship(?:ping)?`],
   ['commit', String.raw`(?:git\s+)?commit(?:s|ting)?`],
@@ -289,6 +291,8 @@ function shellCommands(text, depth = 0) {
         const body = last[0] > i + 1 ? text.slice(i + 1, last[0] - 1) : '';
         i = last[1];
         if (all.slice(line0).some(readsScript)) inner_(body);
+        const fed = all.slice(line0).map(interpreter).find((found) => found?.stdin);
+        if (fed) all.push([CODE, fed.python ? 'py' : 'js', body]);
       }
       line0 = all.length;
     } else if (/[;|&()`]/.test(ch)) end();
@@ -299,6 +303,25 @@ function shellCommands(text, depth = 0) {
   return all;
 }
 const HEREDOC = /^<<-?\s*(?:'([^'\n]*)'|"([^"\n]*)"|\\?([\w.-]+))/;
+const CODE = '\0code'; // [CODE, language, text]: a here-document an interpreter reads as its program
+const INTERPRETER = /(?:^|[\\/])(?:(python[\d.]*|py)|node(?:js)?|bun)(?:\.exe)?$/i;
+/** `node -e code`, `python3 -c code`, or an interpreter that reads its program from what comes in (`python3 - <<EOF`). */
+function interpreter(words) {
+  const at = words.findIndex((w) => INTERPRETER.test(w));
+  if (at < 0 || SAYS.test(words[0])) return null;
+  const python = Boolean(INTERPRETER.exec(words[at])[1]);
+  const flag = python ? /^-[bBdEIOqsSuvx]*c$/ : /^(?:-e|-p|-pe|--eval|--print)$/;
+  for (let i = at + 1; i < words.length; i += 1) {
+    const [, name, joined] = /^(--[\w-]+)=([\s\S]*)$/.exec(words[i]) ?? [null, words[i]];
+    if (flag.test(name)) return { python, code: joined ?? words[i + 1] ?? '' };
+    if (name === '-m') return null;
+    if (name === '-') break;
+    if (/^\d*[<>]/.test(name)) continue;
+    if (!name.startsWith('-')) return null; // a script file: what follows is its own
+    if (/^(?:-r|--require|--import|-W|-X)$/.test(name)) i += 1;
+  }
+  return { python, stdin: true };
+}
 // Windows names the same programs `bash.exe`, `git.exe`, `npm.cmd`.
 const SHELL = /(?:^|[\\/])(?:ba|z|da|k)?sh(?:\.exe)?$/i;
 const SAYS = /^(?:echo|printf|cat|grep|rg|ag|sed|awk|less|head|tail|man|which|type|ls)$/;
@@ -405,6 +428,10 @@ function readEffects(command, depth) {
     const first = words.find((w) => !/^\w+=/.test(w)) ?? '';
     if (SAYS.test(first) || asksFirst(words)) continue;
     const given = words.indexOf('<<<');
+    const found = words[0] === CODE ? { python: words[1] === 'py', code: words[2] }
+      : given > 0 && interpreter(words.slice(0, given))?.stdin ? { ...interpreter(words.slice(0, given)), code: words[given + 1] } : interpreter(words);
+    if (depth < 3 && found?.code) for (const run of codeRuns(found.code, found.python)) for (const e of commandEffects(run, depth + 1)) out.add(e);
+    if (words[0] === CODE) continue;
     if (depth < 3 && given > 0 && readsScript(words.slice(0, given))) { for (const e of commandEffects(words[given + 1], depth + 1)) out.add(e); continue; }
     const script = words.findIndex((w) => SHELL.test(w)) >= 0 ? words[words.findIndex((w, i) => i > 0 && /^-\w*c$/.test(w)) + 1] : null;
     if (depth < 3 && script && SHELL.test(words.slice(0, words.indexOf(script)).find((w) => SHELL.test(w)) ?? '')) { for (const e of commandEffects(script, depth + 1)) out.add(e); continue; }

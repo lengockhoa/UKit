@@ -24,3 +24,30 @@ describe('what a launcher runs is read for a do-not-push/publish order', () => {
     ], '')).toEqual([]);
   });
 });
+
+describe('the commands that interpreter code runs are read too', () => {
+  it('reads -e, -c, eval, exec and a here-document program', () => {
+    expect(wrong([
+      `node -e "require('child_process').execSync('npm publish')"`,
+      `python3 -c "import subprocess; subprocess.run(['npm','publish'])"`,
+    ], 'publish')).toEqual([]);
+    expect(wrong([
+      `node -e "const q=/'/; require('child_process').execSync('git push')"`,
+      `node -e "eval(\"require('child_process').execSync('git push')\")"`,
+      `node -pe "require('child_process').execFileSync('git', ['push'])"`,
+      `node <<'JS'\nrequire('child_process').execSync('git push')\nJS`,
+      `python3 -c "import os; q=fr'x'; os.system('git push')"`,
+      `python3 -c "exec('import os; os.system(\'git push\')')"`,
+      `python3 - <<'PY'\nimport os\nos.system(f"git push {remote}")\nPY`,
+    ], 'push')).toEqual([]);
+  });
+
+  it('allows code that only names the command', () => {
+    expect(wrong([
+      `python3 -c "print('npm publish')"`, `python3 -c 'print(f"run git push later")'`, `node -e "console.log('git push')"`,
+      `node -e "// execSync('git push')\n1"`, `node -e "/execSync('git push')/.exec(s)"`,
+      `python3 - <<'PY'\nprint(f"os.system('git push')")\nPY`, `cat > x.py <<'EOF'\nimport os\nos.system('git push')\nEOF`,
+      `node build.js -e "require('child_process').execSync('git push')"`,
+    ], '')).toEqual([]);
+  });
+});
