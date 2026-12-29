@@ -156,4 +156,34 @@ describe('.omp/config.yml owner comments and uninstall after an edit', () => {
     expect(w.ukit('uninstall')).toBe(0);
     expect(await w.read(OMP)).toBe('');
   });
+
+  it('an edited, reordered or repeated item in an owner list is written back as the owner has it', async () => {
+    const w = await world({ [OMP]: 'args:\n  - "-p"\n  - 80\n  - "-q"\n  - 81\norder: [c, a, b]\ntwice: [a, b]\n' });
+    expect(w.ukit('install')).toBe(0);
+    const edited = (await w.read(OMP))
+      .replace(/- 80$/m, '- 81')
+      .replace(/- c\n( *)- a$/m, '- a\n$1- c')
+      .replace(/^( *)- b\n(?![\s\S]*- b$)/m, '$1- b\n$1- a\n');
+    await write(w.root, OMP, edited);
+    expect(w.ukit('uninstall')).toBe(0);
+    expect(await w.read(OMP)).toBe('args:\n  - -p\n  - 81\n  - -q\n  - 81\norder:\n  - a\n  - c\n  - b\ntwice:\n  - a\n  - b\n  - a\n');
+  });
+
+  it('a file cut down to an owner comment keeps it through a reinstall and uninstall', async () => {
+    const w = await world({ [OMP]: '# mine\ntheme: dark\n' });
+    expect(w.ukit('install')).toBe(0);
+    await write(w.root, OMP, '# mine\n');
+    expect(w.ukit('install')).toBe(0);
+    expect(w.ukit('uninstall')).toBe(0);
+    expect(await w.read(OMP)).toBe('# mine\n');
+  });
+
+  it('keys reading as the same name, added after install, leave the file untouched on reinstall', async () => {
+    const w = await world({ [OMP]: 'theme: dark\n' });
+    expect(w.ukit('install')).toBe(0);
+    await append(w.root, OMP, '1: a\n"1": b\n');
+    const edited = await w.read(OMP);
+    expect(w.ukit('install')).toBe(0);
+    expect(await w.read(OMP)).toBe(edited);
+  });
 });

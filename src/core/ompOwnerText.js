@@ -50,7 +50,7 @@ export function keepOwnerComments(existingText, mergedText, ownership, renderedT
   // Without a record of what UKit wrote, its old comments cannot be told from the owner's: keep only the block then.
   const header = commentsOf(renderedText)[0];
   const unknown = ownership?.legacyStub || (!ownership && header !== undefined && commentsOf(rest).includes(header));
-  const known = new Set([...commentsOf(mergedText), ...commentsOf(ownership?.installedText), BEGIN, END]);
+  const known = new Set([...commentsOf(mergedText), ...commentsOf(splitBlock(ownership?.installedText).rest), BEGIN, END]);
   const added = unknown ? [] : commentsOf(rest).filter((comment) => !known.has(comment));
   const all = [...new Set([...kept, ...added])];
   return all.length === 0 ? mergedText : [BEGIN, ...all, END, unBom(mergedText)].join('\n');
@@ -73,9 +73,9 @@ function ownerData(inst, now, orig, shipped) {
       const child = ownerData(inst[key], now[key], base, ukits ? shipped[key] : {});
       if (Object.keys(child).length > 0 || (owned && isObject(orig[key]))) out.set(key, child);
       else if (!owned) out.delete(key);
-    } else if (Array.isArray(inst[key]) && Array.isArray(now[key])) {
+    } else if (ukits && Array.isArray(inst[key]) && Array.isArray(now[key])) {
       const before = owned && Array.isArray(orig[key]) ? orig[key] : [];
-      const theirs = ukits && Array.isArray(shipped[key]) ? shipped[key] : [];
+      const theirs = Array.isArray(shipped[key]) ? shipped[key] : [];
       const isUkits = (item) => theirs.some((s) => same(s, item) || (isObject(s) && isObject(item) && s.match === item.match));
       const list = [
         ...before.filter((item) => !(has(inst[key], item) && !has(now[key], item))),
@@ -127,7 +127,7 @@ function patch(doc, map, value, before, source, now = {}) {
 }
 
 // Keys that are lists or maps, or that read as the same name (`1` and `"1"`), cannot be compared as data.
-function namedKeys(text) {
+export function namedKeys(text) {
   let fine = true;
   visit(parseDocument(text), {
     Map(_, map) {
