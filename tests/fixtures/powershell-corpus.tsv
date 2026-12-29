@@ -141,3 +141,11 @@ allow	everyday-2	& .\scripts\dev.ps1 -Port 3000
 allow	everyday-2	.\node_modules\.bin\vite.cmd build
 allow	everyday-2	Start-Process "http://localhost:3000"
 allow	everyday-2	Stop-Process -Id 4242
+deny	secret	Get-ChildItem .env | % { Remove-Item $_.FullName }
+defer	delete	Get-ChildItem .git -Recurse | ForEach-Object { Remove-Item $_.FullName }
+defer	delete	robocopy C:\empty . /MIR
+defer	delete	cmd /c ^rd /s /q .git
+allow	everyday-2	Get-ChildItem . -Filter *.tmp -Recurse | % { Remove-Item $_.FullName }
+allow	everyday-2	Get-ChildItem . -Exclude .git | % { Remove-Item $_.FullName }
+allow	everyday-2	robocopy src dist /MIR
+allow	everyday-2	robocopy src . /MIR /L
