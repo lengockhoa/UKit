@@ -148,7 +148,18 @@ const GENERIC_ANCHOR_PATTERNS = [
   /^\s*FAIL(?:ED)?\s+/i,
   /^\s*AssertionError:/i,
 ];
+// Run totals that carry no `Tests:` label or `=` rule; without them a summary shows no verdict.
+const RUN_TOTAL_PATTERNS = [
+  /^\s*\d+ (?:passed|failed|skipped|deselected|xfailed|xpassed|errors?|warnings?)\b.* in [\d.]+s\b/i, // pytest -q
+  /^\s*(?:Ran \d+ tests? in |OK(?: \([^)]*\))?$|FAILED \()/, // python unittest
+  /^\s*(?:ok|FAIL)\s+\S+\s+(?:\(cached\)|[\d.]+s\b)/, // go test
+  /^\s*(?:ℹ|#) (?:tests|pass|fail) \d+\s*$/, // node:test
+  /^\s*\d+ (?:passing|failing|pending)\b/, // mocha
+  /^\s*test result: /, // cargo
+  /^\s*Found \d+ errors?\b/, // tsc
+];
 const GENERIC_TAIL_PATTERNS = [
+  ...RUN_TOTAL_PATTERNS,
   /^\s*(Test Files|Tests|Duration|Start at)\b/i,
   /^\s*=+ .* in [0-9.]+s =+\s*$/i,
   /^\s*short test summary info\b/i,
@@ -1212,7 +1223,13 @@ function selectCandidateLines(lines, profile = null) {
   const failureFirst = [...failures, ...anchors];
 
   return {
-    anchorLines: uniqueLines([...failureFirst, ...tail]).slice(0, 6),
+    // Six anchors are guaranteed; run totals are kept even when failures fill all six.
+    anchorLines: uniqueLines([
+      ...uniqueLines([...failureFirst, ...tail]).slice(0, 6),
+      // Read from the raw lines: a total that also looks "important" never reaches `tail`.
+      ...lines.map((line) => String(line ?? '').trim())
+        .filter((line) => matchesAnyPattern(line, RUN_TOTAL_PATTERNS)).slice(-4),
+    ]),
     candidateLines: uniqueLines([...important, ...tail, ...fallback]),
   };
 }
