@@ -615,9 +615,11 @@ function noteLast(g, events) {
 }
 
 // Older runtimes linked requirements without a cap and left a graph.json of ~190 MB, which takes several times a restore
-// hook's deadline to parse. A restore checks the size first and answers from the last checkpoint and the ledger instead;
-// the next graph write reads it once and leaves it small.
-export const OVERSIZED_GRAPH_BYTES = 32 * 1024 * 1024;
+// hook's deadline to parse. A restore checks the size first and, above this limit, answers from the last checkpoint and the
+// ledger instead; a later graph write reads it and leaves it small. Measured on a loaded 10-core Mac (load ~35), real hook,
+// 3 s deadline: full read within it in 28 of 28 runs at 17-34 MB (slowest 2.6 s), over it in 2 of 14 at 42 MB, 5 of 14 at
+// 50 MB and 13 of 14 at 101 MB. The full read is the more correct answer, so the limit is not set lower.
+export const OVERSIZED_GRAPH_BYTES = 40 * 1024 * 1024;
 export function graphOversized(projectRoot, missionId) {
   try { return fs.statSync(path.join(missionDir(projectRoot, missionId), 'graph.json')).size > OVERSIZED_GRAPH_BYTES; } catch { return false; }
 }

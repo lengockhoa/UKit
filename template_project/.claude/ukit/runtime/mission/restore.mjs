@@ -58,6 +58,34 @@ const stoppedJobLines = (jobs) => jobs.filter((x) => x.stillAlive || x.mayStillR
   ? `- STILL ALIVE after owner STOP: job ${j.taskId} pid ${j.pid} — kill it (UKit cannot) then \`ukit mission job end ${j.taskId} killed\``
   : `- MAY STILL RUN after owner STOP: job ${j.taskId} pid ${j.pid} (UKit cannot tell whether that pid is still this job) — check what it is; if it is the job, kill it, then \`ukit mission job end ${j.taskId} killed\``));
 
+// What a restore can still say when graph.json is too large to read in time: the last checkpoint and the ledger. Older runtimes
+// capped the checkpoint's lists without keeping their length (40 tasks, 20 restrictions), so a full list reads "or more".
+function oversizedLines({ cp, prompts, plan, nextAction }) {
+  const L = [];
+  const count = (list, cap) => `${list.length}${list.length >= cap ? ' or more' : ''}`;
+  const open = cp?.pending || [];
+  const active = open.find((t) => t.id === cp?.activeTaskId);
+  const ids = cp?.activeReqIds || [];
+  const reqCount = cp?.activeReqCount ?? count(ids, 60);
+  L.push(`TASK GRAPH NOT READ (graph.json too large to read in time; a later prompt, maybe not the next one, rewrites it small). Tasks below are ${cp ? `from checkpoint #${cp.seq}` : 'unknown: no checkpoint'}; later owner prompts override them`);
+  // Next step and open work lead, so a small size cap still keeps them.
+  // With a plan only the plan's own step counts: the checkpoint's may be older than a milestone that is done since.
+  if (!plan) L.push(`NEXT: ${clip(nextAction, 200)}${cp ? ` (as of checkpoint #${cp.seq}; check it is not already done)` : ''}`);
+  if (active) L.push(`ACTIVE TASK ${active.id} [${active.status}]: ${clip(active.title, 160)}`);
+  if (open.length) L.push(`PENDING (${count(open, 40)} open tasks${cp.activeTaskId ? `, active ${cp.activeTaskId}` : ''}):`);
+  const rest = open.filter((t) => t !== active);
+  for (const t of rest.slice(0, 10)) L.push(`- ${t.id} ${t.status}: ${clip(t.title, 100)}`);
+  if (rest.length > 10) L.push(`- +${rest.length - 10} more (use recall)`);
+  if (cp) L.push(`NOT INCLUDED, read before relying on them: texts of ${reqCount} active requirements (ukit mission detail <R-id>${ids.length ? `; ${ids.slice(0, 12).join(' ')}${ids.length > 12 ? ` +${ids.length - 12} more` : ''}` : ''}) and the acceptance criteria${cp.activeTaskId ? ` of the active task (ukit mission detail ${cp.activeTaskId})` : ''}`);
+  const asked = prompts.filter((p) => p.origin === 'user');
+  if (asked.length) L.push(`LATEST OWNER REQUESTS${asked.length > 5 ? ` (last 5 of ${asked.length}; earlier: ukit mission raw <P-id>)` : ''}:`);
+  for (const p of asked.slice(-5)) L.push(`- ${p.promptId}: ${clip(p.text, 240)}`);
+  const limits = cp?.restrictions || [];
+  if (limits.length) L.push(`RESTRICTIONS (${count(limits, 20)}${limits.length > 12 ? ', showing 12; the others: ukit mission recall "<query>"' : ''}):`);
+  for (const r of limits.slice(0, 12)) L.push(`RESTRICTION ${r.id} (${r.promptId}): ${clip(r.text, 140)}`);
+  return L;
+}
+
 export async function renderRestore({ projectRoot, missionId, sessionKey = 'default', git = {}, maxChars = 6000 } = {}) {
   try {
     maintainMissionLocked(projectRoot, missionId); // stat-only unless a pre-cap segment is oversized
@@ -75,19 +103,6 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     if (mism.length) L.push(`RECONCILE BEFORE MUTATING: ${mism.join('; ')}. Re-verify state (git status, task ownership) before any write.`);
     L.push(`[mission ${missionId}] objective ${b.objective.promptId || '?'}: ${clip(b.objective.text, 240)}`);
     L.push(`repo ${git.branch || cp?.git?.branch || '?'}@${short(git.head || cp?.git?.head) || '?'}${git.dirty ? ' dirty' : ''} | checkpoint ${cp ? `#${cp.seq} (${cp.trigger})` : 'none'} | graph rev ${big ? cp?.graphRev ?? '?' : g.state.rev}`);
-    if (big) {
-      L.push(`TASK GRAPH NOT READ (graph.json is too large to read in time; the next prompt rebuilds it). Tasks below are ${cp ? `from checkpoint #${cp.seq}` : 'unknown: no checkpoint'}; later owner prompts override them. Full state: ukit mission status`);
-      const recent = prompts.filter((p) => p.origin === 'user').slice(-5);
-      if (recent.length) L.push('LATEST OWNER REQUESTS:');
-      for (const p of recent) L.push(`- ${p.promptId}: ${clip(p.text, 240)}`);
-      // Open work, limits and the next step go here, ahead of the long goal and plan sections the size cap may cut.
-      const open = cp?.pending || [];
-      if (open.length) L.push(`PENDING (${open.length} open tasks${cp.activeTaskId ? `, active ${cp.activeTaskId}` : ''}):`);
-      for (const t of [...open.filter((x) => x.id === cp.activeTaskId), ...open.filter((x) => x.id !== cp.activeTaskId)].slice(0, 10)) L.push(`- ${t.id} ${t.status}: ${clip(t.title, 100)}`);
-      if (open.length > 10) L.push(`- +${open.length - 10} more (use recall)`);
-      for (const r of (cp?.restrictions || []).slice(0, 8)) L.push(`RESTRICTION ${r.id} (${r.promptId}): ${clip(r.text, 140)}`);
-      L.push(`NEXT: ${clip(working.nextAction, 200)}`);
-    }
     // V5-01: the exact recovery condition of a material graph failure is named, never silently absorbed.
     if (g.recovery) L.push(`RECOVERY ${g.recovery.condition}: ${g.recovery.file} unreadable; task graph ${g.recovery.fallback} (${g.recovery.events ?? 0} journal event(s) replayed); the next graph write rewrites it`);
 
@@ -96,11 +111,14 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
       L.push('OWNER STOP / BLOCKERS (context refresh does not re-authorize):');
       if (standingStop) L.push(`- owner STOP in ${standingStop.promptId}: wait for a new owner prompt`);
       for (const bl of b.stop.blockers.slice(0, 8)) L.push(`- ${bl.taskId} blocked [${bl.code}]: ${clip(bl.reason, 120)}`);
+      if (big && b.stop.blockers.length > 8) L.push(`- +${b.stop.blockers.length - 8} more blocked (ukit mission status)`);
     }
 
     // Durable plan (only when one was set): derived from plan events; precedes task detail so it survives the cap.
     const plan = readPlan(projectRoot, missionId);
     if (plan) L.push(renderPlan(plan, 900));
+    // Open work and limits go here, ahead of the long goal section the size cap may cut; every list says what it leaves out.
+    if (big) L.push(...oversizedLines({ cp, prompts, plan, nextAction: working.nextAction }));
     // V5-09 #225: only a GENUINE outstanding approval is listed - a release-grant still missing for the current candidate's version.
     // A granted one is consumed, one bound to a superseded candidate is re-asked once for the new candidate, a stopped or already
     // published version needs none. The grant is never inferred or self-issued here.
@@ -173,7 +191,10 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
       for (const t of pend) L.push(`- ${t.id} ${t.status}: ${clip(t.title, 100)}`);
       if (b.pending.length > pend.length + (task ? 1 : 0)) L.push(`- +${b.pending.length - pend.length - (task ? 1 : 0)} more (use recall)`);
       for (const f of b.failures.slice(-5)) L.push(`- FAILURE ${f.id}: ${clip(f.text, 120)}`);
-    } else if (big) for (const f of b.failures.slice(-5)) L.push(`- FAILURE ${f.id}: ${clip(f.text, 120)}`);
+    } else if (big && b.failures.length) {
+      L.push(`FAILURES (${b.failures.length}${b.failures.length > 5 ? ', showing the last 5' : ''}):`);
+      for (const f of b.failures.slice(-5)) L.push(`- FAILURE ${f.id}: ${clip(f.text, 120)}`);
+    }
     // V5-01 (183/303): required material still missing keeps its source prompt, so a new session knows the exact dependency.
     for (const m of masterBindings(projectRoot, missionId, prompts).slice(-3)) L.push(`MASTER ${m.file} (${m.promptId}, sha256 ${m.sha256.slice(0, 12)}): ${m.state === 'bound' ? 'unchanged since capture' : m.state === 'changed' ? `CHANGED since capture; admit it first: ukit mission capture --master ${m.file}` : `file is gone; the admitted text is kept (ukit mission raw ${m.promptId})`}`);
     for (const m of listMaterials(projectRoot, missionId).filter((x) => x.status === 'missing').slice(0, 5)) L.push(`MISSING MATERIAL ${m.ref} (referenced by ${m.promptId}): place it in the project root; the next capture ingests it into this task`);
