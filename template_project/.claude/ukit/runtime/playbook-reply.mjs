@@ -80,16 +80,22 @@ export function parseReplyContract(raw) {
 const hasAnchor = (low, a) => { for (let i = low.indexOf(a); i !== -1; i = low.indexOf(a, i + 1)) { if (i === 0 || !/\p{L}/u.test(low[i - 1])) return true; } return false; };
 const missingOf = (fields, low) => fields.filter((f) => !f.anchors.some((a) => hasAnchor(low, a))).map((f) => f.label);
 
+// The anchors are English words, so a reply written in Vietnamese, Chinese, ... cannot be judged by them.
+const nonEnglish = (text) => {
+  const letters = text.normalize('NFC').match(/\p{L}/gu) || [];
+  return letters.length > 0 && letters.filter((c) => c > '\x7f').length / letters.length > 0.08;
+};
+const verdictOf = (missing, text) => (missing.length && nonEnglish(text) ? { ok: true, missing: [], checked: false } : { ok: missing.length === 0, missing, checked: true });
+
 export function checkReply(contract, text) {
   if (!contract?.ok) return { ok: true, missing: [], checked: false };
   const low = String(text ?? '').toLowerCase();
   if (contract.alternatives) {
     const scored = contract.alternatives.map((a) => ({ a, missing: missingOf(a.fields, low) }));
     const best = scored.reduce((x, y) => (y.missing.length < x.missing.length ? y : x));
-    return { ok: best.missing.length === 0, missing: best.missing, checked: true };
+    return verdictOf(best.missing, low);
   }
-  const missing = missingOf(contract.fields, low);
-  return { ok: missing.length === 0, missing, checked: true };
+  return verdictOf(missingOf(contract.fields, low), low);
 }
 
 export function auditPlaybook(raw, fileName = '') {
