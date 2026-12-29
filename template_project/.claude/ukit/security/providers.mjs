@@ -342,7 +342,11 @@ const semgrep = {
   parse(text, ctx) {
     const j = json(text, ctx); if (!j) return [];
     // a run that could not load its rules answers with errors and no results: that is not a clean result
-    if (!arr(j.results).length && arr(j.errors).some((e) => e?.level === 'error')) ctx?.warn?.('unexpected-shape');
+    // one file timing out or not parsing is not that, as long as other files were scanned
+    const errors = arr(j.errors).filter((e) => e?.level === 'error');
+    const perFile = (e) => e.path && /^(Timeout|Out of memory|Too many matches|Syntax error|Lexical error|PartialParsing|Fixpoint timeout)/i.test(String([e.type].flat(2)[0]));
+    const partial = errors.every(perFile) && arr(j.paths?.scanned).length > new Set(errors.map((e) => e.path)).size;
+    if (!arr(j.results).length && errors.length && !partial) ctx?.warn?.('unexpected-shape');
     return arr(j.results).map((r) => raw('semgrep', { ruleId: r.check_id, category: null, title: r.extra?.message || r.check_id, severity: sev(r.extra?.severity), confidence: sev(r.extra?.metadata?.confidence) === 'high' ? 'high' : 'medium', file: safeRel(ctx.root, r.path), line: r.start?.line, endLine: r.end?.line, cwe: cweList(arr(r.extra?.metadata?.cwe).concat(r.extra?.metadata?.cwe)), message: r.extra?.message, ruleset: 'semgrep' }));
   },
 };

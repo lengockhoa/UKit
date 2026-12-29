@@ -44,6 +44,16 @@ describe('security scan report states', () => {
     const r = await runProvider(semgrep, { root: tmp, bins: { semgrep: bin }, semgrepConfig: '.semgrep.yml' });
     expect(r.status).toBe('failed');
   });
+
+  it('keeps a semgrep run completed when only one of the scanned files timed out', () => {
+    const semgrep = Object.values(PROVIDERS).find((p) => p.id === 'semgrep');
+    const warned = [];
+    const run = (scanned) => semgrep.parse(JSON.stringify({ errors: [{ level: 'error', type: 'Timeout', path: 'a.js' }], results: [], paths: { scanned } }), { root: os.tmpdir(), warn: (w) => warned.push(w) });
+    run(['a.js', 'b.js']);
+    expect(warned).toEqual([]);
+    run(['a.js']);
+    expect(warned).toEqual(['unexpected-shape']);
+  });
 });
 
 describe('cut-off imported reports', () => {
