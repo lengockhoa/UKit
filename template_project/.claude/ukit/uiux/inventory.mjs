@@ -39,6 +39,22 @@ const ownLevel = (s) => { let d = 0; let out = ''; for (const ch of blankLiteral
 const membersOf = (body) => uniq([...ownLevel(body).matchAll(MEMBER_NAME)].map((m) => m[1]));
 const unionValues = (src, prop) => { const m = new RegExp(`\\b${prop}\\??\\s*:\\s*((?:\\|?\\s*['"][\\w-]+['"]\\s*)+)`).exec(src); return m ? [...m[1].matchAll(/['"]([\w-]+)['"]/g)].map((x) => x[1]) : []; };
 
+// `forwardRef<Ref, Props>(` reads like `forwardRef(`: type arguments may nest and hold `=>`.
+function dropTypeArguments(src) {
+  const code = maskLiterals(src);
+  let out = ''; let from = 0;
+  for (const m of code.matchAll(/\b(?:forwardRef|memo)\s*</g)) {
+    const open = m.index + m[0].length - 1;
+    if (open < from) continue;
+    let depth = 0;
+    for (let k = open; k < code.length; k++) {
+      if (code[k] === '<') depth++;
+      else if (code[k] === '>' && code[k - 1] !== '=' && --depth === 0) { out += src.slice(from, open); from = k + 1; break; }
+    }
+  }
+  return out + src.slice(from);
+}
+
 function extractProps(src, framework, name) {
   let props = [];
   if (framework === 'vue') {
@@ -56,7 +72,7 @@ function extractProps(src, framework, name) {
   } else {
     const iface = new RegExp(`(?:interface|type)\\s+(?:${name}Props|Props)\\b[^{=]*=?\\s*\\{`).exec(src);
     if (iface) props = membersOf(balanced(src, iface.index + iface[0].length - 1));
-    if (!props.length) { const d = /(?:function\s+[A-Z]\w*|const\s+[A-Z]\w*\s*=\s*(?:React\.)?(?:memo\(|forwardRef\(|\())\s*(?:<[^>]*>)?\(?\s*\{/.exec(src); if (d) props = keysOfObj(balanced(src, d.index + d[0].length - 1)); }
+    if (!props.length) { const code = dropTypeArguments(src); const d = /(?:function\s+[A-Z]\w*|const\s+[A-Z]\w*\s*=\s*(?:(?:(?:React\.)?(?:memo|forwardRef)\(\s*)+|\())\s*(?:<[^>]*>)?\(?\s*\{/.exec(code); if (d) props = keysOfObj(balanced(code, d.index + d[0].length - 1)); }
   }
   return uniq(props);
 }

@@ -43,6 +43,16 @@ describe('uiux helpers', () => {
   });
 
   it.each([
+    'React.forwardRef<HTMLButtonElement, ButtonProps>(({ variant, size }, ref) => null)',
+    'forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(({ variant, size }, ref) => null)',
+    'forwardRef<HTMLButtonElement, { onPick: (v: string) => void }>(({ variant, size }, ref) => null)',
+    'memo(forwardRef<HTMLButtonElement, P>(({ variant, size }, ref) => null))',
+    'memo<P>(({ variant, size }) => null)',
+  ])('reads the props of a wrapped component: %s', (wrapped) => {
+    expect(analyzeFile(`const Btn = ${wrapped}`, 'react', 'Btn').props).toEqual(['variant', 'size']);
+  });
+
+  it.each([
     ['vue', 'defineProps<{ tên: string; size: string }>()'],
     ['vue', 'defineProps({ tên: String, size: String })'],
     ['svelte', 'export let tên; export let size;'],
