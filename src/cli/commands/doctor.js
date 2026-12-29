@@ -946,8 +946,10 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
   {
     const recipe = await inspectVerificationRecipe({ projectRoot, homeDir });
     console.log('[UKit] Verification-map checks (advisory — does not affect exit code):');
-    const sev = recipe.status === 'warn' ? ' (warning)' : '';
-    console.log(`[UKit]   ${ok(recipe.status === 'ok')}  ${recipe.label}${sev}`);
+    // Most projects have no such scripts: that is a fact about the project, not a fault to repair.
+    const optional = recipe.reason === 'absent-harness';
+    const sev = recipe.status === 'warn' && !optional ? ' (warning)' : '';
+    console.log(`[UKit]   ${optional ? '-' : ok(recipe.status === 'ok')}  ${recipe.label}${sev}`);
     if (recipe.detail) console.log(`[UKit]      detail: ${recipe.detail}`);
     for (const entry of recipe.missing ?? []) {
       console.log(`[UKit]      missing: ${entry.artifactClass} → package.json script '${entry.script}'`);
@@ -956,8 +958,8 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
     if (recipe.remedy && recipe.status === 'warn') {
       console.log(`[UKit]      remedy: ${recipe.remedy}`);
     }
-    if (recipe.status === 'warn' && recipe.reason === 'absent-harness') {
-      console.log('[UKit]      remedy: add the named script(s) to package.json, or rely on the fallback receipt attestation — no substitute command is fabricated.');
+    if (optional) {
+      console.log('[UKit]      optional: nothing to fix. Without the script UKit accepts the fallback receipt above; a script with that name is used when you add one.');
     }
   }
   if (runtimeConfigInspection.errors.length > 0) {
