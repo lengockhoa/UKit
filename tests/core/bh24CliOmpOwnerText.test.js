@@ -224,6 +224,9 @@ describe('bash rules of the owner after an install that rewrote one of them', ()
     ['an unrelated edit brings the rule back as it was', rule('mine', 'prompt'), (rules, doc) => doc.set('ownerKey', 1), ['mine=prompt']],
     ['a changed rule keeps the change', rule('mine', 'prompt'), (rules) => rules.items[at(rules, 'mine')].set('approval', 'deny'), ['mine=deny']],
     ['a removed rule stays removed', rule('mine', 'prompt') + rule('keep', 'deny'), (rules) => rules.items.splice(at(rules, 'mine'), 1), ['keep=deny']],
+    ['the first of two rules with one match can go', rule('mine', 'prompt') + rule('mine', 'deny'), (rules) => rules.items.splice(at(rules, 'mine'), 1), ['mine=deny']],
+    ['two equal rules come back as two', rule('mine', 'prompt') + rule('mine', 'prompt'), (rules, doc) => doc.set('ownerKey', 1), ['mine=prompt', 'mine=prompt']],
+    ['a rule put between two others stays there', rule('alpha', 'deny') + rule('beta', 'deny'), (rules, doc) => rules.items.splice(at(rules, 'beta'), 0, doc.createNode({ match: 'new', approval: 'deny' })), ['alpha=deny', 'new=deny', 'beta=deny']],
     ['a new order stays', rule('alpha', 'deny') + rule('beta', 'deny'), (rules) => {
       const [a, b] = [at(rules, 'alpha'), at(rules, 'beta')];
       [rules.items[a], rules.items[b]] = [rules.items[b], rules.items[a]];
