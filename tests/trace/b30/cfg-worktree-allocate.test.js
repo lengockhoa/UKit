@@ -82,7 +82,7 @@ const WORKTREE_SITE_FILES = [
 const WORKTREE_KEY_SITES = [
   { file: 'template_project/.claude/ukit/runtime/resumable-run.mjs', lines: [254, 696] }, // configPath indirection reads
   { file: 'template_project/.claude/ukit/runtime/token-utils.mjs', lines: [40] }, // configPath descriptor binding
-  { file: 'template_project/.claude/ukit/runtime/stop-coordinator.mjs', lines: [890, 3071, 3328] }, // behind resumable-run:1508 dynamic import
+  { file: 'template_project/.claude/ukit/runtime/stop-coordinator.mjs', lines: [893, 3074, 3331] }, // behind resumable-run:1508 dynamic import
 ];
 const expectWorktreeKeySites = (sites) => {
   for (const k of WORKTREE_KEY_SITES) {

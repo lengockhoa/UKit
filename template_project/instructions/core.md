@@ -13,7 +13,7 @@
 
 ## Execution Contract (mandatory)
 <!-- RULE: EXEC-01 -->
-- Implement/apply/fix: continue until the actual edit is made or a real blocker — never stop after read-only steps (inspection).
+- Implement/apply/fix: continue until the actual edit is made or a real blocker. Never stop after read-only steps (inspection).
 <!-- RULES: EXEC-03 EXEC-02 -->
 - Routed states (`pull-indexed-context`, `continuation required`): treat it as an internal continuation step, not a stopping point; finish the named milestone first.
 - **No "done"/"applied"/"fixed" after Read/Grep/analysis alone** — needs concrete Edit/Write evidence this turn, plus verification when risky.
@@ -47,7 +47,7 @@
 <!-- RULE: SKILL-01 -->
 - On every non-trivial task — and again after the first relevant tool calls — **auto-activate the matching skill immediately**; users never name skills. Match prompt wording and tool/file evidence.
 <!-- RULES: SKILL-02 SKILL-03 -->
-- Smallest effective set (1-2 skills); upgrade as evidence sharpens. Prefer routed context/verification over broad reading; reuse route memory in `.claude/ukit/skill-router-state.json`.
+- Smallest effective set (1-2 skills); upgrade as evidence sharpens. Prefer routed context/verification over broad reading; reuse route memory (`previous-context`/`recent-output` first) in `.claude/ukit/skill-router-state.json`.
 
 ### Common skill triggers
 - review/audit/diff → `code-review` · bug/error/crash → `debugging-toolkit` · test/coverage → `testing-quality` · docs/README/`docs/` → `docs-quality` (`.claude/skills/docs-quality/SKILL.md`) · open-ended/continue → `next-step` · wrap-up/`docs/STATUS.md` → `update-status` · auth/security/risky, `/ukit:security` scan/audit/CVE/"bảo mật"/"bị hack" → `discover-security` (scan → fix safe batch → verify; never edits protected core or claims production PASS) · stale workspace/cleanup → `repo-maintenance` · UI/screen/component/form/table/style/"đẹp hơn" → `uiux` (`/ukit:uiux`) · built/minified/.asar artifact or "how does this app really work" → `technical-intelligence` · whole-project docs, export for another AI, doc snapshots/drift → `project-intelligence`

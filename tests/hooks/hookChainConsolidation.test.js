@@ -213,7 +213,11 @@ describe('settings.json consolidation', () => {
       for (const group of groups) {
         const cmds = (group.hooks || []).map((h) => h.command || '');
         const runnerCmds = cmds.filter((c) => c.includes('hook-chain-runner.mjs'));
-        expect(runnerCmds.length, `${event}/${group.matcher}`).toBe(1);
+        // SessionStart keeps the owner-rules mandate in its own entry: the host caps the
+        // output of each entry on its own (commit 88f30f02b), so it has two runner calls.
+        const expected = event === 'SessionStart' ? 2 : 1;
+        expect(runnerCmds.length, `${event}/${group.matcher}`).toBe(expected);
+        expect(cmds.length, `${event}/${group.matcher}`).toBe(expected);
         // No bare .sh spawns left in the group.
         const bareSh = cmds.filter((c) => /\.sh"?$/.test(c.trim()) && !c.includes('hook-chain-runner'));
         expect(bareSh, `${event}/${group.matcher}`).toEqual([]);
