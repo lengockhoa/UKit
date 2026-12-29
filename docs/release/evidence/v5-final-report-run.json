@@ -1,9 +1,9 @@
 {
  "kind": "ukit-v5-final-report-run",
- "candidate": "abf2ce5260cf339ec22f2137acf4852fcbd004d4",
- "githubRun": 52480454784,
- "startedAt": "2026-12-29T08:20:07.280Z",
- "endedAt": "2026-12-29T08:48:52.861Z",
+ "candidate": "504621a89c36c0ecd48edd12e6400a791f2c13cc",
+ "githubRun": 52516928041,
+ "startedAt": "2026-12-29T12:06:46.187Z",
+ "endedAt": "2026-12-29T12:49:16.955Z",
  "platform": "GitHub Actions (darwin arm64 và linux x64, Node v22.24.0)",
  "passed": 2560,
  "failed": 0,
@@ -120,7 +120,7 @@
    "file": "tests/hooks/solReviewIntegration.test.js",
    "passed": 11,
    "failed": 0,
-   "sha256": "e8bf8ee393d3137720f6db131545d13eedd3321fa8d5bb696ecad683559ec324"
+   "sha256": "45de41873f1e2cda2b600a1d3d4e455923c539fc90078146a38c1028d2a75351"
   },
   {
    "file": "tests/hooks/w108SolAdvisorProvenance.test.js",
@@ -504,7 +504,7 @@
    "file": "tests/mission/w94SolIntakeJourney.test.js",
    "passed": 5,
    "failed": 0,
-   "sha256": "e4a6931c36e6b10f250a5bd80f414a9ff8b1f7fc6ab8c8d7857edb85932ad8f9"
+   "sha256": "4f90cb9fab31e1c5d4c03bfbb8d018f9118479ab77d8bb7b7a9925fc1fe01633"
   },
   {
    "file": "tests/mission/w97ObligationInventory.test.js",
@@ -786,13 +786,13 @@
    "file": "tests/trace/b48/l3-dispatch-live.test.js",
    "passed": 29,
    "failed": 0,
-   "sha256": "f7d05b94d1a96b47f929c0612465f12431c0d2e4e203449d0430ef8ad8a87e7c"
+   "sha256": "24714ce480784e287253dcac87ae95d126831d01b5cae2ece50d77d7c83e9520"
   },
   {
    "file": "tests/trace/b48/l3-first-dispatch-live.test.js",
    "passed": 30,
    "failed": 0,
-   "sha256": "56ae234376e706f4df5f242c9492ed4c0f6df7b022cd3aa503d0e745f3af1c7a"
+   "sha256": "39838b50c5c385ea3244ab9155a5219843690ca05070ba4be06fcf99cd9400db"
   },
   {
    "file": "tests/trace/b48/l3-installed-dispatch-guidance.test.js",
@@ -1092,7 +1092,7 @@
    "file": "tests/trace/b48/l5-consolidation.test.js",
    "passed": 8,
    "failed": 0,
-   "sha256": "746a0c409ca0ae26899046359e711cefdd963d382942eec61d4e8155ebb9007c"
+   "sha256": "918970e10bd807f3fa56c9136b14523c2cc143bb1a04f93361b1ec8b50985f73"
   },
   {
    "file": "tests/trace/b48/l5-gates-retained.test.js",
@@ -1152,7 +1152,7 @@
    "file": "tests/trace/b48/l5-removals.test.js",
    "passed": 6,
    "failed": 0,
-   "sha256": "c5a8dc2c1e079e784276e6f1bf8232fa6424ba15f08b18358c2e2f2d10373f02"
+   "sha256": "ca6bd09b9869eeee757aefdde293c39aa2c0d65c3e14155de1986224d62dcd39"
   },
   {
    "file": "tests/trace/b48/l5-small-change.test.js",
