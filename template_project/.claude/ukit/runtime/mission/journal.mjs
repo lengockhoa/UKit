@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { redactText } from './redact.mjs';
 import {
-  appendEvent, appendJsonlSync, claimPromptId, ensureMission, missionDir, readJsonl, repairTornTail,
+  appendEvent, appendJsonlSync, claimPromptId, ensureMission, missionDir, readJsonl, repairTornTail, withMissionLock,
 } from './store.mjs';
 
 export const PROMPT_TEXT_CAP = 32 * 1024;
@@ -65,8 +65,10 @@ export async function recordPrompt(input = {}) {
       ...(typeof input.masterFile === 'string' && input.masterFile ? { masterFile: input.masterFile.split(path.sep).join('/') } : {}),
     };
     const base = path.join(missionDir(projectRoot, mid), 'journal');
-    repairTornTail(base);
-    if (!appendJsonlSync(base, prompt)) return { ok: false, reason: 'write' };
+    // The cut is a read, then a truncate: without the lock it removes a prompt another process appends in between.
+    const locked = await withMissionLock(projectRoot, mid, () => { repairTornTail(base); return appendJsonlSync(base, prompt); });
+    // No lock in time: append without cutting (the append starts its own line).
+    if (!(locked.ok ? locked.value : appendJsonlSync(base, prompt))) return { ok: false, reason: 'write' };
     const ev = await appendEvent(projectRoot, mid, {
       kind: 'prompt', dedupeKey: promptId, sessionKey, engine, ref: { promptId },
       data: { origin: prompt.origin, textSha256: prompt.textSha256 },

@@ -2,8 +2,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { appendJsonlSync, readJsonl } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
+import { appendJsonlSync, ensureMission, missionDir, readJsonl, withMissionLock } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { appendDispatchRecord, dispatchRecordPath, readDispatchRecords } from '../../template_project/.claude/ukit/runtime/dispatch-record.mjs';
+import { listPrompts, recordPrompt } from '../../template_project/.claude/ukit/runtime/mission/journal.mjs';
 import { recordNamed } from '../../template_project/.claude/ukit/runtime/tmp-clean.mjs';
 
 // A crash in the middle of an append leaves a last line with no newline. The next record must not be glued to it.
@@ -41,5 +42,18 @@ describe('append after a torn last line', () => {
     recordNamed('sid-torn', ['/x/n3'], env);
     const paths = fs.readFileSync(file, 'utf8').split('\n').flatMap((l) => { try { return [JSON.parse(l).p]; } catch { return []; } });
     expect(paths).toEqual(['/x/n1', '/x/n3']);
+  });
+
+  // The cut is a read, then a truncate: a writer without the lock would remove what the lock holder appends in between.
+  it('the prompts journal is not cut while another writer holds the mission', async () => {
+    const { missionId } = ensureMission({ projectRoot: dir, sessionKey: 's' });
+    const record = (text) => recordPrompt({ projectRoot: dir, missionId, sessionKey: 's', text });
+    await record('Add a CSV export.');
+    const file = path.join(missionDir(dir, missionId), 'journal.jsonl');
+    fs.appendFileSync(file, '{"promptId":"P-9","text":"half wri');
+    const held = await withMissionLock(dir, missionId, () => record('Add an audit log.'));
+    expect(held.value.ok).toBe(true);
+    expect(fs.readFileSync(file, 'utf8')).toContain('half wri');
+    expect(listPrompts(dir, missionId).map((p) => p.text)).toEqual(['Add a CSV export.', 'Add an audit log.']);
   });
 });
