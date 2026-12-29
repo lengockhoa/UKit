@@ -210,7 +210,7 @@ export async function mineCoChange(rootDir, { maxCommits = CO_MAX_COMMITS, signa
   const root = path.resolve(rootDir ?? '.');
   const head = await gitHead(root, { signal });
   if (!head) return null;
-  const log = await git(root, ['-c', 'core.quotePath=false', 'log', '--relative', '--no-renames', '--name-only', '--format=@@%H', '-n', String(maxCommits)], { signal, timeoutMs });
+  const log = await git(root, ['-c', 'core.quotePath=false', 'log', '--no-renames', '--name-only', '--format=@@%H', '--relative', '-n', String(maxCommits)], { signal, timeoutMs });
   if (log === null) return null;
   return { head, commits: parseCoChangeLog(log).map((c) => c.files) };
 }

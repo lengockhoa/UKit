@@ -6421,7 +6421,7 @@ function sourcePathParts(sourceFilePath) {
   return { base, parentDir, stem, cased, asFile: `/${stem}.`, asDir: `/${stem}/` };
 }
 
-const MIN_UNBOUNDED_NAME = 6;
+const MIN_UNBOUNDED_NAME = 5;
 
 function languageFamily(filePath) {
   const ext = path.extname(filePath).toLowerCase();
