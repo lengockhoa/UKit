@@ -395,6 +395,13 @@ export async function evaluateStopWatchdog({ projectRoot, now = Date.now(), conf
         fresh.hardBlocks = {};
       }
       if (cycleTag !== null) fresh.cycle = cycleTag;
+      // A task that left in_progress (review, blocked, done) gets a fresh clock if it comes back.
+      const running = new Set(tasks.map((task) => task.id));
+      for (const id of Object.keys(fresh.firstSeen)) {
+        if (running.has(id)) continue;
+        delete fresh.firstSeen[id];
+        delete fresh.hardBlocks[id];
+      }
       for (const task of tasks) {
         try {
           ensureFirstSeen(fresh, task.id, now);
