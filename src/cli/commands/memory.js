@@ -607,11 +607,17 @@ async function writeTextAtomic(filePath, text) {
   // leave the old text in the target and turn the link into a separate copy.
   const target = await fs.realpath(filePath).catch(async () => {
     const link = await fs.readlink(filePath).catch(() => null);
-    return link ? path.resolve(path.dirname(filePath), link) : filePath;
+    if (!link) return filePath;
+    // A relative link counts from where its folder really is: `docs` may be a link too.
+    const dir = await fs.realpath(path.dirname(filePath)).catch(() => path.dirname(filePath));
+    return path.resolve(dir, link);
   });
   await fs.mkdir(path.dirname(target), { recursive: true });
+  // The rename replaces the file, so carry its permissions over to the new one.
+  const mode = await fs.stat(target).then((st) => st.mode & 0o7777, () => null);
   const tmp = `${target}.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`;
   await fs.writeFile(tmp, text);
+  if (mode !== null) await fs.chmod(tmp, mode);
   await fs.rename(tmp, target);
 }
 

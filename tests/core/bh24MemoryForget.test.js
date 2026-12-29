@@ -96,4 +96,23 @@ describe('forgotten and purged rules', () => {
     expect((await fs.lstat(link)).isSymbolicLink()).toBe(true);
     expect(await fs.readFile(target, 'utf8')).not.toContain(TEXT);
   });
+
+  it.skipIf(process.platform === 'win32')('keeps the file mode and follows a relative link from a linked docs folder', async () => {
+    const shared = path.join(root, 'shared', 'docs');
+    const target = path.join(root, 'shared', 'memory.md');
+    await fs.mkdir(shared, { recursive: true });
+    await fs.symlink(shared, path.join(root, 'docs'));
+    // Dangling on purpose: the first promote has to create the target.
+    await fs.symlink('../memory.md', path.join(shared, 'MEMORY.md'));
+    await approvedRule();
+    expect(await fs.readFile(target, 'utf8')).toContain(TEXT);
+
+    await fs.chmod(target, 0o600);
+    await run(['propose', 'The narwhal queue drains every night']);
+    const next = (await loadRecords(root, { homeDir: home })).find((record) => record.text.includes('narwhal'));
+    await run(['approve', next.meta.id]);
+    await run(['promote']);
+    expect(await fs.readFile(target, 'utf8')).toContain('narwhal');
+    expect((await fs.stat(target)).mode & 0o777).toBe(0o600);
+  });
 });
