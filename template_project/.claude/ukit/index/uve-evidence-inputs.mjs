@@ -178,7 +178,11 @@ export function externalInputs(root, testFile, closure, { hasher, packages = new
   if (isJvmFile(testFile)) refuse('the classes a JVM test uses are not indexed');
   const scan = new Set(closure);
   // Python and Rust imports are module paths the index does not turn into file edges: every source file of the language counts.
-  if (lang === 'py' || lang === 'rs') for (const f of hasher.list()) if (langOf(f) === lang) { scan.add(f); out.sources[f] = hasher.file(f); }
+  if (lang === 'py' || lang === 'rs') {
+    const ignored = hasher.ignored?.() ?? [];
+    if (hasher.ignored?.() === null) refuse('too many git-ignored files to compare');
+    for (const f of [...hasher.list(), ...ignored]) if (langOf(f) === lang) { scan.add(f); out.sources[f] = hasher.file(f); }
+  }
   const env = new Set(); const states = new Map();
   for (const f of [...scan].sort()) {
     if (OPAQUE_RE.test(f)) refuse(`${f} is a component file whose own imports are not indexed`);

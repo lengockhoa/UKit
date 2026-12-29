@@ -22,7 +22,7 @@ import { isJvmFile } from './lib/batch-kit.mjs';
 import { SPAWN_SPECS, acquireOwnerLock, isTestPath, releaseLock } from './lib/impact.mjs';
 import { CONFIG_COPY_RE, GENERATED_RE, projectFiles } from './uve-candidate.mjs';
 import { commonInputs, declaredNeeds, declaredRelations, evidenceContracts, externalInputs, externalStateOf, factsIn, inPaths, isRunnerInput, needsOf, once, readsFiles, RELATION_KINDS } from './uve-evidence-inputs.mjs';
-import { FACT_RULES, hasNonLiteralLoad } from './lib/file-facts.mjs';
+import { FACT_RULES, hasNonLiteralLoad, langOf } from './lib/file-facts.mjs';
 import { packageNameOf, readJson, readText, realOf, sha256, toPosix, writeAtomic } from './lib/kit.mjs';
 import { KEY_KINDS, canonical, computation, digestOf, keyOf, keyed, kindOf, nodeId, sayKey } from './uve-keys.mjs';
 export { canonical, sha256 };
@@ -409,6 +409,20 @@ export function computedRunnerFiles(configs, textOf) {
 
 // ---------------------------------------------------------------- hashing / evidence keys
 
+// Files git ignores (generated modules): an import finds them, no change list names them. Installed dependencies and
+// build output are left out. null: too much to compare, so nothing is skipped or reused.
+function ignoredFiles(root, keep, under = '.', max = 20000) {
+  const out = []; let seen = 0;
+  const walk = (rel) => {
+    if (/(^|\/)(node_modules|site-packages|__pycache__|target|\.[^/]+)\/$/.test(rel) || fs.existsSync(path.join(root, rel, 'pyvenv.cfg'))) return true;
+    let entries = []; try { entries = fs.readdirSync(path.join(root, rel), { withFileTypes: true }); } catch { return true; }
+    return entries.every((e) => (++seen > max ? false : e.isDirectory() ? walk(`${rel}${e.name}/`) : (add(`${rel}${e.name}`), true)));
+  };
+  const add = (f) => { if (keep.test(f)) out.push(f); };
+  for (const f of git(root, ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '--', under]) ?? []) { if (!f.endsWith('/')) add(f); else if (!walk(f)) return null; }
+  return out.sort();
+}
+
 export function createHasher(root) {
   const memo = new Map();
   const file = (rel) => {
@@ -436,7 +450,9 @@ export function createHasher(root) {
   const text = (rel) => { if (!texts.has(rel)) texts.set(rel, readText(path.join(root, rel))); return texts.get(rel); };
   let files = null;
   const list = () => (files ??= projectFiles(root));
-  return { root, file, dir, tree, text, list };
+  let unseen;
+  const ignored = () => (unseen === undefined ? (unseen = ignoredFiles(root, /\.(py|rs)$/)) : unseen);
+  return { root, file, dir, tree, text, list, ignored };
 }
 
 export function sharedInputs(root, hasher, runner = {}) {
@@ -657,14 +673,61 @@ function readEnvironments(root, shared) {
   const body = text.slice(cut + 1); if (!integrityValid({ environments: sha256(body), integrity: text.slice(0, cut) })) return null;
   try { const kept = JSON.parse(body); return kept.policy === (shared.common?.policy ?? null) ? kept : null; } catch { return null; }
 }
+// Where a linked (npm link, workspace) package really is, from the project root; null: an ordinary installed one.
+function linkedTo(root, spec) {
+  if (isBuiltin(spec)) return null;
+  try {
+    const real = fs.realpathSync(path.join(root, 'node_modules', packageNameOf(spec)));
+    return real.split(path.sep).includes('node_modules') ? null : toPosix(path.relative(fs.realpathSync(root), real));
+  } catch { return null; }
+}
+// What git may not report of the linked packages behind `specs` and the ones they depend on. null: one is outside the project.
+function linkedIgnored(root, specs) {
+  const files = []; const seen = new Set();
+  for (const queue = [...specs]; queue.length;) {
+    const dir = linkedTo(root, queue.pop());
+    if (dir === null || seen.has(dir)) continue;
+    seen.add(dir);
+    const ignored = dir === '..' || dir.startsWith('../') || path.isAbsolute(dir) ? null : ignoredFiles(root, /./, dir || '.');
+    if (!ignored) return null;
+    files.push(...ignored);
+    const pkg = readJson(path.join(root, dir, 'package.json')) ?? {};
+    queue.push(...Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies, ...pkg.optionalDependencies }));
+  }
+  return files;
+}
+/**
+ * test -> digest of what it loads and git may report no change of: files of its import graph the index does not list
+ * (git-ignored generated modules), ignored files of linked packages and, for Python and Rust whose imports are no file
+ * edges, every ignored source. null: unknowable, so the test is not skipped.
+ */
+function unlistedOf(root, graph, hasher, tests) {
+  followImports(graph, tests);
+  return (test) => {
+    const closure = forwardClosure(graph, test); const lang = langOf(test);
+    const ignored = lang === 'py' || lang === 'rs' ? hasher.ignored() : [];
+    if (!closure || !ignored) return null;
+    const files = new Set(ignored.filter((f) => langOf(f) === lang));
+    const specs = new Set();
+    for (const n of closure) {
+      for (const spec of graph.packages.get(n) ?? []) specs.add(spec);
+      for (const f of [n, ...(graph.reader(n)?.reads ?? [])]) if (!graph.known.has(f)) files.add(f);
+    }
+    const names = [...specs].sort();
+    const linked = once(hasher, nodeId('linked', ...names.map((s) => keyOf('package', s))), () => linkedIgnored(root, names));
+    if (!linked) return null;
+    for (const f of linked) files.add(f);
+    return digestOf([...files].sort().map((f) => [f, hasher.file(f) ?? 'absent']));
+  };
+}
 /** (test) => the recorded environment of its last pass is the present one. `names`: variables that count for every test now. */
-function sameEnvironment(root, shared, names) {
+function sameEnvironment(root, shared, names, unlisted) {
   const kept = readEnvironments(root, shared); const secret = readIntegrityKey(); if (!kept || !secret) return () => false;
   const now = kept.groups.map((g) => names.every((n) => n in g.env) && Object.entries(g.env).every(([n, v]) => keyedValue(secret, n, root) === v));
-  return (f) => { const g = Object.hasOwn(kept.tests, f) ? kept.tests[f] : -1; return now[g] === true && kept.groups[g].contract === contractOf(shared, f); };
+  return (f) => { const g = Object.hasOwn(kept.tests, f) ? kept.tests[f] : -1; return now[g] === true && kept.groups[g].contract === contractOf(shared, f) && typeof kept.groups[g].unlisted === 'string' && kept.groups[g].unlisted === unlisted(f); };
 }
 /** Notes `envs` (test -> environment; none: its old note goes). False: it could not be stored, and no state may be called verified. */
-function keepEnvironments(root, shared, envs) {
+function keepEnvironments(root, shared, envs, unlisted) {
   const dir = latestDir(root); if (!envs.size) return true; if (!stateDirSafe(root, dir)) return false;
   let lock = null;
   try {
@@ -672,7 +735,7 @@ function keepEnvironments(root, shared, envs) {
     const had = readEnvironments(root, shared); const groups = []; const ids = new Map(); const tests = {};
     const put = (f, g) => { const k = canonical(g); if (!ids.has(k)) ids.set(k, groups.push(g) - 1); tests[f] = ids.get(k); };
     for (const [f, g] of Object.entries(had?.tests ?? {})) if (!envs.has(f)) put(f, had.groups[g]);
-    for (const [f, env] of envs) if (env) put(f, { contract: contractOf(shared, f), env });
+    for (const [f, env] of envs) if (env) put(f, { contract: contractOf(shared, f), unlisted: unlisted(f), env });
     const body = JSON.stringify({ policy: shared.common?.policy ?? null, groups, tests });
     writeAtomic(environmentsPath(root), `${integrityOf({ environments: sha256(body) })}\n${body}`); return true;
   } catch { return false; } finally { if (lock) releaseLock(lock.lp, lock.body); }
@@ -682,7 +745,7 @@ export function recordEnvironment(root, files, { runner = {}, index = loadIndex(
   if (!files.length) return true; if (!index.ok) return false;
   const graph = buildGraph(root, index); const hasher = createHasher(root); const shared = sharedInputs(root, hasher, runner); try { ensureIntegrityKey(); } catch { return false; }
   followImports(graph, files); const envs = new Map(files.map((f) => [f, evidenceFingerprint(f, graph, hasher, shared).env]));
-  return keepEnvironments(root, shared, envs) && [...envs.values()].every(Boolean); // a test without a fingerprint costs only itself
+  return keepEnvironments(root, shared, envs, unlistedOf(root, graph, hasher, files)) && [...envs.values()].every(Boolean); // a test without a fingerprint costs only itself
 }
 
 /** Why a test has no reusable evidence: the inputs that changed since its last recorded pass, or what is wrong with the evidence. */
@@ -1142,7 +1205,7 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
     Object.defineProperty(plan, 'asked', { value: { tests: answer.asked.length, shardsRead: r.value?.shardsRead ?? null }, configurable: true, enumerable: false });
     cost.cachingMs += performance.now() - t0;
     if (!r.ok) return null;
-    environmentSame ??= sameEnvironment(root, shared, [DOTENV, ...Object.keys(shared.envValues ?? {}), ...(hasher.runner ??= runnerInputs(planGraph, hasher)).env]);
+    environmentSame ??= sameEnvironment(root, shared, [DOTENV, ...Object.keys(shared.envValues ?? {}), ...(hasher.runner ??= runnerInputs(planGraph, hasher)).env], unlistedOf(root, planGraph, hasher, universe.filter((f) => indexed.has(f))));
     const rows = new Map(universe.map((f) => [f, { class: 'unaffected', why: 'proven' }]));
     for (const [i, f] of answer.asked.entries()) {
       const row = r.value.tests[i]; const print = prints.get(f);
@@ -1158,7 +1221,7 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   // Tests the change does not reach. Only the native impact op may prove one unaffected.
   const outside = (f, row, why) => {
     if (row.class === 'cached') return hit(row, why);
-    if (row.class === 'unaffected' && !environmentSame(f)) return { status: 'required', reasons: ['environment-changed', 'no pass of it is recorded with the present values of the environment variables it reads', why], jsHint: 'unaffected', ...(row.print ? { key: row.print.key } : {}) };
+    if (row.class === 'unaffected' && !environmentSame(f)) return { status: 'required', reasons: ['environment-changed', 'no pass of it is recorded with the present environment variables and git-ignored files it loads', why], jsHint: 'unaffected', ...(row.print ? { key: row.print.key } : {}) };
     if (row.class === 'unaffected') return { status: 'unaffected', reasons: [`native-impact proven unaffected (producer ${auth.producerVersion ?? 'unknown'})`, why], jsHint: 'unaffected', evidence: `nothing it depends on differs from checkpoint revision ${impact?.state?.graphRevision ?? 'unknown'}, stored after a complete passing run` };
     return { status: 'required', reasons: [auth.why === 'native-unavailable' ? 'native-unavailable' : 'uncertain', row.why === 'not-proven' ? 'not proven unaffected by native-impact' : (auth.detail ?? 'native impact cannot prove it'), why], jsHint: 'unaffected', ...(row.print ? { key: row.print.key } : {}) };
   };
@@ -1609,7 +1672,7 @@ export function recordEvidence(root, plan, summary, passedFiles, { runner = {}, 
     passes.push({ f, fr, key, parts, reason, env });
   }
   // No new checkpoint with the environment of an older one.
-  if (!keepEnvironments(root, shared, new Map(passes.filter((p) => p.env).map((p) => [p.f, p.env])))) invalidated.push(...passes.splice(0).map((p) => p.f));
+  if (!keepEnvironments(root, shared, new Map(passes.filter((p) => p.env).map((p) => [p.f, p.env])), unlistedOf(root, graph, hasher, passedFiles))) invalidated.push(...passes.splice(0).map((p) => p.f));
   for (const { f, fr, key, parts, reason } of passes) {
     if (reason) continue; // a pass that proves nothing about the next run is not evidence
     try {
@@ -1673,6 +1736,7 @@ export function renderPlan(plan, selection = null, { explain = null } = {}) {
   if (selection) {
     L.push(`Gate: ${selection.gateReason}`);
     L.push(selection.gateOpen ? `Skipping ${selection.skipped.length} proven-unaffected test(s)` : `Gate closed: running the full set; would have skipped ${selection.wouldSkip.length} unaffected test(s)`);
+    if (selection.gateOpen && selection.skipped.length) L.push('Limit of that proof: installed packages are compared by version only. After a hand edit in node_modules or a virtualenv with no lockfile change, run the full set.');
   }
   if (plan.mandatory?.promoted.length) L.push(`Mandatory by project policy: ${plan.mandatory.promoted.length} test(s) added`);
   for (const g of plan.mandatory?.unmatched ?? []) L.push(`Warning: mandatory pattern "${g}" matches no test`);
