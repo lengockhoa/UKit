@@ -2,8 +2,8 @@
 // background tasks, auto-kill only deterministic hangs, and emit an ACTION directive.
 //
 // Suspects (one `ps`, bounded 300 ms):
-//   (a) self-matching wait loops: shell `-c` with until/while + `pgrep -f` (never ends,
-//       the pattern matches the loop's own command line). Auto-killed when owned by the
+//   (a) self-matching wait loops: shell `-c` with until/while + `pgrep -f` whose pattern
+//       matches the loop's own command line (never ends). Auto-killed when owned by the
 //       current user and older than staleMinutes (config shellWatch.autoKillSelfMatchingLoops).
 //   (b) agent-launched shells older than staleMinutes running a loop/wait
 //       (while/until/tail -f/sleep): Claude Code marker `.claude/shell-snapshots/snapshot-`,
@@ -92,6 +92,18 @@ const LOOP_RE = /\b(?:while|until)\b|\btail\s+-[A-Za-z]*f|\bsleep\s+\d/;
 const SELF_MATCH_RE = /\bpgrep\s+(?:-\w*f\w*|--full)\b/;
 const RUNNER_RE = /\b(?:vitest|jest|mocha)\b/;
 
+// Only a pattern that provably matches the loop's own command line is a certain hang: `[s]erver`, `^node`,
+// a variable, or a result filtered by `grep -v` leave a wait that can end, so those are never killed.
+const PGREP_PATTERN_RE = /\bpgrep\s+(?:-[A-Za-z0-9]+\s+|--full\s+|--\s+)*("[^"]*"|'[^']*'|[^\s;|&()<>"']+)([^;&\n]*)/g;
+function matchesItself(cmd) {
+  return [...cmd.matchAll(PGREP_PATTERN_RE)].some(([call, raw, rest]) => {
+    if (!SELF_MATCH_RE.test(call) || /\|\s*grep\s+(?:-\S+\s+)*-\w*v/.test(rest)) return false;
+    const pattern = raw.replace(/^(["'])(.*)\1$/, '$2');
+    if (!pattern || /[$`]/.test(pattern)) return false;
+    try { return new RegExp(pattern).test(cmd); } catch { return false; }
+  });
+}
+
 function excluded(row, selfSet, uid) {
   if (selfSet.has(row.pid)) return true;
   if (uid !== null && row.uid !== uid) return true;
@@ -139,7 +151,7 @@ export function classifyShells(rows, { staleMinutes, uid = null, selfPid = proce
     const cmd = row.command;
     const isShell = SHELL_C_RE.test(cmd) || cmd.includes(SNAPSHOT_MARKER);
     const old = row.ageMin >= staleMinutes;
-    if (isShell && /\b(?:until|while)\b/.test(cmd) && SELF_MATCH_RE.test(cmd)) {
+    if (isShell && /\b(?:until|while)\b/.test(cmd) && matchesItself(cmd)) {
       out.push({ kind: 'shell', pid: row.pid, ageMin: row.ageMin, text: brief(cmd), deterministic: old });
     } else if (isShell && old && LOOP_RE.test(cmd) && (cmd.includes(SNAPSHOT_MARKER) || row.ppid === 1)) {
       out.push({ kind: 'shell', pid: row.pid, ageMin: row.ageMin, text: brief(cmd), deterministic: false });
