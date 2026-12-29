@@ -158,8 +158,10 @@ function rotate(base) {
     const target = `${base}.${String(i).padStart(4, '0')}.jsonl`;
     try { fs.linkSync(live, target); fs.unlinkSync(live); return; } catch (e) {
       if (e.code === 'EEXIST') continue;
-      // No hard links here (exFAT, FAT, some network mounts): rename, still never over an existing segment.
-      try { if (!fs.existsSync(target)) fs.renameSync(live, target); } catch { /* retried on the next append */ }
+      // No hard links here (exFAT, FAT, some network mounts): take the name with an exclusive create, then rename over our
+      // own empty file, so two writers can never put their segments under one name.
+      try { fs.closeSync(fs.openSync(target, 'wx')); } catch (claim) { if (claim.code === 'EEXIST') continue; return; }
+      try { fs.renameSync(live, target); } catch { try { fs.unlinkSync(target); } catch { /* an empty segment reads as nothing */ } }
       return;
     }
   }
