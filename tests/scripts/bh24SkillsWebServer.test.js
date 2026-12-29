@@ -63,4 +63,24 @@ describe('webapp-testing with_server.py', () => {
     expect(await exited).toBe(143);
     expect(await until(async () => !(await listening(port)))).toBe(true);
   }, 60_000);
+
+  it('refuses a port that an older server still holds', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bh24-server-'));
+    dirs.push(dir);
+    const stale = net.createServer((socket) => socket.destroy());
+    await new Promise((resolve) => stale.listen(0, 'localhost', resolve));
+    const { port } = stale.address();
+
+    // spawn, not spawnSync: this process has to keep accepting connections
+    const child = spawn(cachedTestPythonSite().python, ['-I', '-B', path.join(SKILLS, 'webapp-testing/scripts/with_server.py'),
+      '--server', 'echo up > server.started', '--port', String(port), '--', 'sh', '-c', 'echo up > command.started'],
+    { cwd: dir, stdio: 'ignore', env: { ...process.env, HOME: dir, USERPROFILE: dir } });
+    leftovers.push(child.pid);
+    const code = await new Promise((resolve) => child.on('exit', resolve));
+    stale.close();
+
+    expect(code).toBe(1);
+    expect(fs.existsSync(path.join(dir, 'server.started'))).toBe(false);
+    expect(fs.existsSync(path.join(dir, 'command.started'))).toBe(false);
+  }, 60_000);
 });

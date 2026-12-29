@@ -35,6 +35,14 @@ def is_server_ready(port, timeout=30):
     return False
 
 
+def port_in_use(port):
+    try:
+        with socket.create_connection(('localhost', port), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
 def _terminate_group(process):
     """SIGTERM the whole process group on POSIX; fall back to terminate()."""
     if os.name == 'posix':
@@ -88,6 +96,14 @@ def main():
     servers = []
     for cmd, port in zip(args.servers, args.ports):
         servers.append({'cmd': cmd, 'port': port})
+
+    # A server left over on a port would pass the readiness check in place of
+    # the new one. Checked before anything starts: one server may open several.
+    busy = [str(port) for port in args.ports if port_in_use(port)]
+    if busy:
+        print(f"Error: port {', '.join(busy)} is already in use. Stop that process, "
+              "or run the command directly if it is the server you want to test.")
+        sys.exit(1)
 
     server_processes = []
 
