@@ -40,6 +40,7 @@ describe('long pasted prompts', () => {
     ['blanks', `publish${' '.repeat(100000)}x`],
     ['version numbers', `publish v${'1.'.repeat(50000)}`],
     ['dots', 'a.'.repeat(60000)],
+    ['slashes', 'a/'.repeat(60000)],
   ])('are classified without backtracking: %s', (_name, prompt) => {
     const started = Date.now();
     analyzeTaskIntent({ promptText: prompt });

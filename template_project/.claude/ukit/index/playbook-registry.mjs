@@ -171,7 +171,7 @@ const REFERENCE_TARGET_RE = /(?:\b(?:like|same\s+as|similar\s+to|based\s+on|mode
 // Clone ask: duplicate a named surface ("clone the Customer page", "nhân bản
 // trang này", "copy the login screen"). A bare "clone the repo" (git) and a
 // bare "copy" without a surface noun stay unmatched.
-const CLONE_INTENT_RE = /(?:\b(?:clone|duplicate|copy)\s+(?:the\s+|this\s+|that\s+|our\s+|my\s+)?(?:existing\s+)?[\w-]{0,32}\s?(?:page|screen|module|component|feature|view|flow|form)\b)|(?<![A-Za-z0-9_])(?:nhân\s+bản|nhan\s+ban|sao\s+chép|sao\s+chep)(?![A-Za-z0-9_])/i;
+const CLONE_INTENT_RE = /(?:\b(?:clone|duplicate|copy)\s+(?:the\s+|this\s+|that\s+|our\s+|my\s+)?(?:existing\s+)?[\w-]{0,32}\s?(?:page|screen|module|component|feature|view|flow|form)\b)|(?<![A-Za-z0-9_])(?<!(?:nút|nut|button|icon|lệnh|lenh|chức\s+năng|chuc\s+nang|tính\s+năng|tinh\s+nang)\s+)(?:nhân\s+bản|nhan\s+ban|sao\s+chép|sao\s+chep)(?![A-Za-z0-9_])/i;
 // Exact-copy / parity ask (owner 2026-12-11: "y chang QAS", "giống hệt", "identical", QAS->PRD):
 // the target must equal the source with nothing missed, so the route asks for a full source
 // inventory up front. Counts as a clone ask; a plain "làm giống trang X" stays a reference ask.

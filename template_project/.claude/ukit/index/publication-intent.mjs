@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:c301af680016e637173f398da524d2f082f839d1836453bfa2a8eb1e39be8b0a';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:d9ba227e60b1e997274ffdd5e9f2663c6265005753b734284cc4b59701053349';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -40,6 +40,16 @@ export function analyzeTaskIntent({ promptText = '', targetFile = '', taskInstan
   return memoCloned(analyzeMemo, JSON.stringify([String(promptText), targetFile, taskInstanceId, sessionId]),
     () => analyzeTaskIntentUncached({ promptText, targetFile, taskInstanceId, sessionId }));
 }
+// Token by token: one pattern over the whole clause retried every "/" of a long slash run.
+function sourcePathIn(text) {
+  for (const [token] of text.matchAll(/[\w./-]+/g)) {
+    if (!token.includes('/') || !/\.[cm]?[jt]sx?\b/.test(token)) continue;
+    const found = token.match(/\b((?:[\w.-]+\/)+[\w.-]+\.[cm]?[jt]sx?)\b/)?.[1];
+    if (found) return found;
+  }
+  return undefined;
+}
+
 function analyzeTaskIntentUncached({ promptText = '', targetFile = '', taskInstanceId = null, sessionId = null } = {}) {
   const original = String(promptText);
   const spans = [];
@@ -145,7 +155,7 @@ function analyzeTaskIntentUncached({ promptText = '', targetFile = '', taskInsta
       ['source', /\b(?:implement|fix|repair|modify|edit|sua|refactor|apply)\b/],
       ['verification', /\b(?:verify|test|rerun|confirm|validate)\b/],
     ].filter(([, pattern]) => pattern.test(text)).map(([category]) => category);
-    const sourceTarget = span.raw.match(/(?<![\w.-])[.-]*\b((?:[\w.-]+\/)+[\w.-]+\.[cm]?[jt]sx?)\b/)?.[1];
+    const sourceTarget = sourcePathIn(span.raw);
     return categories.map(category => {
       const permittedBySemantic = category === 'publication' ? semantic.publication === true
         : category === 'git' || category === 'runtime' ? Boolean(semantic.operationGoal)
