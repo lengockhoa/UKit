@@ -78,6 +78,7 @@ describe('main file of a package', () => {
     ['a line comment', "// old: module.exports = require('./impl')"],
     ['a doc comment', "/**\n * module.exports = require('./impl')\n */"],
     ['a block comment', "/* export * from './impl' */"],
+    ['a line comment after a brace and a division', "const r = {} / 2; // module.exports = require('./impl')"],
   ])('is not fooled by a re-export inside %s', async (_label, comment) => {
     const files = (names) => ({ 'package.json': '{}', 'index.js': `${comment}\n${cjs(names)}` });
     const before = await recon(files('keep, gone'));
