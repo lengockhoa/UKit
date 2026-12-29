@@ -797,9 +797,14 @@ function snapshotDeclaredSuccessors(fileCell) {
   return [...new Set(list.split(',').map((x) => x.trim().toLowerCase()))];
 }
 
-// `\|` is a literal pipe inside a markdown cell, not a column break.
-function rowCells(row) {
-  return row.split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim());
+// `\|` is a literal pipe inside a markdown cell, not a column break. A row that has its 8 columns only when every pipe
+// separates (a cell ending in a backslash, such as `C:\|`) is read that way. Exported for the other row readers.
+export function rowCells(row, columns = 8) {
+  const cut = (by) => row.split(by).slice(1, -1).map((c) => c.trim());
+  const cells = cut(/(?<!\\)\|/);
+  if (cells.length === columns) return cells;
+  const plain = cut('|');
+  return plain.length === columns ? plain : cells;
 }
 
 function parseArchiveSnapshotStatuses(text) {

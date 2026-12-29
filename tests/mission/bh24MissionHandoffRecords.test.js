@@ -28,6 +28,13 @@ describe('archive-cycle only writes snapshots it can read again', () => {
     expect(archiveSnapshotTaskTerminal(snapshot(), 'TASK-001')).toBe(true);
   });
 
+  it('accepts a row whose cell ends in a backslash', async () => {
+    write('INDEX.md', `${HEAD}| TASK-001 | dir C:\\| P1 | S | done | - | - | x |\n`);
+    write('ARCHIVE/cycle-01/TASK-001.md', '# T\n- Status: ready\n');
+    expect((await archiveCycleSnapshot(root, 1)).ok).toBe(true);
+    expect((await archiveCycleSnapshot(root, 1)).ok).toBe(true);
+  });
+
   it('refuses a row with a column too many before writing anything', async () => {
     write('INDEX.md', `${HEAD}| TASK-001 | a | b | P1 | S | done | - | - | x |\n`);
     expect(await archiveCycleSnapshot(root, 1)).toEqual({ ok: false, reason: 'index-row-malformed', task: 'TASK-001' });
