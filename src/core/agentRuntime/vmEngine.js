@@ -493,6 +493,21 @@ export function createVmEngine({
     return { nodeId, node, matched };
   }
 
+  /** One continuation is consumed once, so each attempt of a node needs its own. */
+  async function armContinuation(inst, nodeId, node, attempt = 1) {
+    const suffix = attempt > 1 ? `:${attempt}` : '';
+    const rec = await registerContinuation(dir, {
+      continuationId: `cont-${inst.planInstanceId}-${nodeId}${suffix}`,
+      planVersion: inst.planVersion,
+      nodeId,
+      operationId: opId(inst.planInstanceId, nodeId),
+      afterSeq: 0,
+      selector: node.selector,
+      consumptionKey: `${inst.planInstanceId}:${nodeId}${suffix}`,
+    });
+    inst.continuations[nodeId] = rec.continuationId;
+  }
+
   /** Apply the deterministic per-node transition table for a consumed event. */
   async function applyOutcome(inst, nodeId, node, outcome, event, { suppressStart = false } = {}) {
     const rec = inst.nodes[nodeId];
@@ -553,6 +568,11 @@ export function createVmEngine({
       const policy = { maxAttempts: node.retry?.maxAttempts ?? 1 };
       const retry = validateRetry(cls, rec.attempt + 1, policy);
       if (retry.ok) {
+        // the first attempt consumed the node's continuation; without a new
+        // one the retry's outcome is refused as a duplicate
+        if (inst.continuations[nodeId] != null) {
+          await armContinuation(inst, nodeId, node, rec.attempt + 1);
+        }
         setNodeState(inst, nodeId, 'retry_pending');
         await appendTransition(inst, nodeId, 'retry_pending');
         setNodeState(inst, nodeId, 'running');
@@ -615,16 +635,7 @@ export function createVmEngine({
     // 1) cursor + continuations registered BEFORE any node activation
     for (const [id, node] of nodes) {
       if (node.selector) {
-        const rec = await registerContinuation(dir, {
-          continuationId: `cont-${planInstanceId}-${id}`,
-          planVersion: plan.planVersion,
-          nodeId: id,
-          operationId: opId(planInstanceId, id),
-          afterSeq: 0,
-          selector: node.selector,
-          consumptionKey: `${planInstanceId}:${id}`,
-        });
-        inst.continuations[id] = rec.continuationId;
+        await armContinuation(inst, id, node);
       }
     }
     await persist(inst);

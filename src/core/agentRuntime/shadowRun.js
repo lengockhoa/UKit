@@ -588,6 +588,9 @@ export async function runLivePlan(planId, opts = {}) {
         // Deliver preflight/launch failures for nodes still 'running'.
         for (const [nodeId, code] of launchErrors) {
           if (snapshot.nodes[nodeId]?.state === 'running' && !inFlight.has(nodeId)) {
+            // Drop the entry before delivering: a retry launches inside
+            // deliver() and records its own outcome under the same nodeId.
+            launchErrors.delete(nodeId);
             // eslint-disable-next-line no-await-in-loop
             const res = await engine.deliver(
               liveOutcomeEvent(pi, nodeId, plan.nodes.get(nodeId), seqFor(nodeId), 'failed', observed(), code),
@@ -599,7 +602,6 @@ export async function runLivePlan(planId, opts = {}) {
             for (const t of res.transitions ?? []) {
               transitions.push({ node: t.node, to: t.to, ...(t.branch !== undefined ? { branch: t.branch } : {}) });
             }
-            launchErrors.delete(nodeId);
             acted = true;
             break; // re-snapshot after each delivered event (shadow parity)
           }
@@ -610,6 +612,7 @@ export async function runLivePlan(planId, opts = {}) {
         for (const [nodeId, handle] of inFlight) {
           const opState = handle?.currentState;
           if (opState === 'completed' || opState === 'failed' || opState === 'cancelled') {
+            inFlight.delete(nodeId); // before deliver(), same reason as above
             // eslint-disable-next-line no-await-in-loop
             const res = await engine.deliver(
               liveOutcomeEvent(pi, nodeId, plan.nodes.get(nodeId), seqFor(nodeId), opState, observed()),
@@ -621,7 +624,6 @@ export async function runLivePlan(planId, opts = {}) {
             for (const t of res.transitions ?? []) {
               transitions.push({ node: t.node, to: t.to, ...(t.branch !== undefined ? { branch: t.branch } : {}) });
             }
-            inFlight.delete(nodeId);
             acted = true;
             break;
           }
