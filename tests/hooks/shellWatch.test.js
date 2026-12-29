@@ -15,7 +15,7 @@ afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
 const run = (rows, extra = {}) => runShellWatch({
   projectRoot: root, config: {}, readPs: async () => rows.join('\n'), uid: UID, selfPid: 999999,
-  readCwds: async (pids) => new Map(pids.map((p) => [p, root])), taskDirs: [], useCache: false, killer: () => {}, ...extra,
+  readCwds: async (pids) => new Map(pids.map((p) => [p, root])), taskDirs: [], useCache: false, killer: () => {}, platform: 'linux', ...extra,
 });
 const LOOP = 'zsh -c source /Users/x/.claude/shell-snapshots/snapshot-zsh-1.sh && eval \'until ! pgrep -f "vitest run"; do sleep 5; done\'';
 

@@ -3,8 +3,12 @@
 //
 // Suspects (one `ps`, bounded 300 ms):
 //   (a) self-matching wait loops: shell `-c` with until/while + `pgrep -f` whose pattern
-//       matches the loop's own command line (never ends). Auto-killed when owned by the
-//       current user and older than staleMinutes (config shellWatch.autoKillSelfMatchingLoops).
+//       matches the loop's own command line. Auto-killed only when the hang is provable, the loop
+//       is owned by the current user and older than staleMinutes (config shellWatch.autoKillSelfMatchingLoops).
+//       Linux pgrep sees its own shell, so one such loop never ends. macOS pgrep skips its own
+//       ancestors (unless -a): one loop ends by itself and is only reported; two loops that match
+//       each other, with no ordinary process matching either, never end: one of them is killed.
+//       Waits for a process to appear, and patterns JavaScript cannot judge, are reported only.
 //   (b) agent-launched shells older than staleMinutes running a loop/wait
 //       (while/until/tail -f/sleep): Claude Code marker `.claude/shell-snapshots/snapshot-`,
 //       or a generic `sh|bash|zsh -c` loop whose parent is PID 1 (orphaned). Codex and omp
@@ -94,14 +98,52 @@ const RUNNER_RE = /\b(?:vitest|jest|mocha)\b/;
 
 // Only a pattern that provably matches the loop's own command line is a certain hang: `[s]erver`, `^node`,
 // a variable, or a result filtered by `grep -v` leave a wait that can end, so those are never killed.
+// So do `while ! pgrep` / `until pgrep` / `pgrep && break` (they end on the first match), `-x` (whole line),
+// and `\b`-style or `[[:class:]]` syntax, which pgrep and JavaScript read differently.
 const PGREP_PATTERN_RE = /\bpgrep\s+(?:-[uUgGPstdF]\s+(?:"[^"]*"|\$\([^)]*\)|[^\s;|&"']+)\s+|-[A-Za-z0-9]+\s+|--full\s+|--\s+)*("[^"]*"|'[^']*'|[^\s;|&()<>"']+)([^;&\n]*)/g;
-function matchesItself(cmd) {
-  return [...cmd.matchAll(PGREP_PATTERN_RE)].some(([call, raw, rest]) => {
-    if (!SELF_MATCH_RE.test(call) || /\|\s*grep\s+(?:-\S+\s+)*-\w*v/.test(rest)) return false;
+const APPEARS_BEFORE_RE = /(?:\bwhile\s+!|\buntil)\s+(?:\S*\/)?$|(?:\bwhile\s+(?:\[\[?|test)\s+-z|\buntil\s+(?:\[\[?|test)\s+-n)\s+"?\$\(\s*$/;
+const BREAKS_ON_MATCH_RE = /^(?:[^;&|\n]|\d?>&\d?|&>)*&&\s*(?:break|exit)\b/;
+const IF_BREAKS_RE = /^(?:[^;&|\n]|\d?>&\d?|&>)*[;\n]\s*then\s+(?:break|exit)\b/;
+/** The pgrep calls of `cmd` that keep waiting as long as they find the loop's own command line. */
+function selfWaits(cmd, platform) {
+  return [...cmd.matchAll(PGREP_PATTERN_RE)].flatMap((m) => {
+    const [call, raw, rest] = m;
+    if (!SELF_MATCH_RE.test(call) || /\|\s*grep\s+(?:-\S+\s+)*-\w*v/.test(rest)) return [];
     const pattern = raw.replace(/^(["'])(.*)\1$/, '$2');
-    if (!pattern || /[$`]/.test(pattern)) return false;
-    try { return new RegExp(pattern).test(cmd); } catch { return false; }
+    if (!pattern || /[$`]|\\[A-Za-z0-9<>']|\[[:.=][a-z]/.test(pattern)) return [];
+    const flags = call.slice(0, call.length - rest.length - raw.length);
+    if (/\s-\w*x/.test(flags) || (platform === 'darwin' && /--full\b/.test(flags))) return []; // macOS pgrep has no --full
+    const before = cmd.slice(0, m.index);
+    const after = cmd.slice(m.index + call.length - rest.length);
+    if (APPEARS_BEFORE_RE.test(before) || BREAKS_ON_MATCH_RE.test(after) || (/\bif\s+(?:\S*\/)?$/.test(before) && IF_BREAKS_RE.test(after))) return [];
+    try {
+      const re = new RegExp(pattern, /\s-\w*i/.test(flags) ? 'i' : '');
+      return re.test(cmd) ? [{ re, seesAncestors: /\s-\w*a/.test(flags) }] : [];
+    } catch { return []; }
   });
+}
+
+/**
+ * Pids of the self-matching loops that can never end. `loops` holds { row, calls, killable }.
+ * macOS: a loop needs a partner it sees and that sees it; one kill per pair releases the other.
+ */
+function provenHangs(loops, rows, byPid, platform) {
+  if (platform !== 'darwin') return new Set(loops.map((l) => l.row.pid));
+  // a forked subshell shows its parent's command line: the same loop, not a second one
+  const copy = (r) => {
+    for (let p = byPid.get(r.ppid), n = 0; p && n < 64; p = byPid.get(p.ppid), n += 1) if (p.command === r.command) return true;
+    return false;
+  };
+  const roots = loops.filter((l) => !copy(l.row));
+  const waiting = new Set(loops.map((l) => l.row.pid));
+  const others = rows.filter((r) => !waiting.has(r.pid) && !copy(r) && !/^(?:\S*\/)?pgrep\s/.test(r.command));
+  const free = roots.filter((l) => !others.some((r) => l.calls.some((c) => c.re.test(r.command))));
+  const sees = (a, b) => a.calls.some((c) => c.re.test(b.row.command));
+  const hung = new Set(roots.filter((l) => l.calls.some((c) => c.seesAncestors)).map((l) => l.row.pid));
+  for (const a of free) {
+    if (a.killable && free.some((b) => b !== a && !hung.has(b.row.pid) && sees(a, b) && sees(b, a))) hung.add(a.row.pid);
+  }
+  return hung;
 }
 
 function excluded(row, selfSet, uid) {
@@ -141,18 +183,25 @@ function ownedByOtherLiveHost(row, byPid, selfSet) {
 }
 
 /** Pure classification of ps rows -> [{ kind, pid, ageMin, text, deterministic }]. */
-export function classifyShells(rows, { staleMinutes, uid = null, selfPid = process.pid }) {
+export function classifyShells(rows, { staleMinutes, uid = null, selfPid = process.pid, platform = process.platform }) {
   const selfSet = selfTree(rows, selfPid);
   const byPid = new Map(rows.map((r) => [r.pid, r]));
   const out = [];
+  const isShellCommand = (cmd) => SHELL_C_RE.test(cmd) || cmd.includes(SNAPSHOT_MARKER);
+  const killable = (row) => !excluded(row, selfSet, uid) && !ownedByOtherLiveHost(row, byPid, selfSet); // another live session's shell: skip, never kill
+  // another user's or session's loop is never killed, but it can be the other half of a deadlock
+  const loops = rows.filter((r) => !selfSet.has(r.pid) && isShellCommand(r.command) && /\b(?:until|while)\b/.test(r.command))
+    .map((row) => ({ row, calls: selfWaits(row.command, platform), killable: killable(row) }))
+    .filter((l) => l.calls.length);
+  const waits = new Set(loops.map((l) => l.row.pid));
+  const hung = provenHangs(loops, rows, byPid, platform);
   for (const row of rows) {
-    if (excluded(row, selfSet, uid)) continue;
-    if (ownedByOtherLiveHost(row, byPid, selfSet)) continue; // another live session's shell: skip, never kill
+    if (!killable(row)) continue;
     const cmd = row.command;
-    const isShell = SHELL_C_RE.test(cmd) || cmd.includes(SNAPSHOT_MARKER);
+    const isShell = isShellCommand(cmd);
     const old = row.ageMin >= staleMinutes;
-    if (isShell && /\b(?:until|while)\b/.test(cmd) && matchesItself(cmd)) {
-      out.push({ kind: 'shell', pid: row.pid, ageMin: row.ageMin, text: brief(cmd), deterministic: old });
+    if (waits.has(row.pid) && (old || hung.has(row.pid))) {
+      out.push({ kind: 'shell', pid: row.pid, ageMin: row.ageMin, text: brief(cmd), deterministic: old && hung.has(row.pid) });
     } else if (isShell && old && LOOP_RE.test(cmd) && (cmd.includes(SNAPSHOT_MARKER) || row.ppid === 1 || SELF_MATCH_RE.test(cmd))) { // an unproven pgrep -f wait is still reported
       out.push({ kind: 'shell', pid: row.pid, ageMin: row.ageMin, text: brief(cmd), deterministic: false });
     } else if (old && row.ppid === 1 && RUNNER_RE.test(cmd) && !isShell) {
@@ -307,7 +356,7 @@ export async function runShellWatch({
     const deadline = Date.now() + 250;
     const psText = await readPs();
     if (typeof psText !== 'string') return '';
-    const suspects = await ownSuspects(classifyShells(parsePs(psText), { staleMinutes: cfg.staleMinutes, uid, selfPid }), projectRoot, readCwds);
+    const suspects = await ownSuspects(classifyShells(parsePs(psText), { staleMinutes: cfg.staleMinutes, uid, selfPid, platform }), projectRoot, readCwds);
     const killed = [];
     const pending = [];
     for (const s of suspects) {

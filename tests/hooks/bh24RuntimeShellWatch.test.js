@@ -5,8 +5,9 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const { classifyShells } = await import(pathToFileURL(path.resolve('template_project/.claude/ukit/runtime/shell-watch.mjs')).href);
-const kills = (command) => classifyShells([{ pid: 500, ppid: 1, uid: 501, ageMin: 90, command }], { staleMinutes: 20, uid: 501, selfPid: 999999 })
-  .map((s) => s.deterministic);
+const classify = (rows, platform = 'linux') => classifyShells(rows, { staleMinutes: 20, uid: 501, selfPid: 999999, platform });
+const row = (pid, command, ppid = 1) => ({ pid, ppid, uid: 501, ageMin: 90, command });
+const kills = (command, platform) => classify([row(500, command)], platform).map((s) => s.deterministic);
 
 describe('self-matching pgrep -f loops', () => {
   it.each([
@@ -29,12 +30,48 @@ describe('self-matching pgrep -f loops', () => {
     'bash -c P=worker; while pgrep -f "$P" >/dev/null; do sleep 30; done',
     'bash -c while pgrep -f "[n]ode server.js" >/dev/null; do sleep 30; done',
   ])('an unproven pgrep -f wait with a live parent is still reported: %s', (command) => {
-    const found = classifyShells([{ pid: 500, ppid: 777, uid: 501, ageMin: 90, command }], { staleMinutes: 20, uid: 501, selfPid: 999999 });
+    const found = classify([row(500, command, 777)]);
     expect(found.map((s) => s.deterministic)).toEqual([false]);
   });
 
   it('reads the value of a pgrep option as a value, not as the pattern', () => {
     expect(kills('bash -c while pgrep -f -u 501 "vitest run" >/dev/null; do sleep 5; done')).toEqual([true]);
     expect(kills('bash -c while pgrep -f -u 501 "[n]ode server.js" >/dev/null; do sleep 5; done')).toEqual([false]);
+  });
+});
+
+describe('waits that end on their own are reported, never killed', () => {
+  it.each([
+    'bash -c while ! pgrep -f "vitest run"; do sleep 5; done',
+    'bash -c until pgrep -f "vitest run"; do sleep 5; done',
+    'bash -c while [ -z "$(pgrep -f \'vitest\')" ]; do sleep 5; done',
+    'bash -c while true; do pgrep -f "vitest" && break; sleep 5; done',
+    'bash -c while :; do if pgrep -f "vitest" >/dev/null 2>&1; then break; fi; sleep 5; done',
+    'bash -c while pgrep -f "vitest run\\b"; do sleep 5; done',
+    'bash -c while pgrep -fx "vitest"; do sleep 5; done',
+  ])('%s', (command) => {
+    expect(kills(command)).toEqual([false]);
+  });
+});
+
+describe('macOS pgrep skips its own ancestors', () => {
+  const loop = 'bash -c while pgrep -f "vitest run" >/dev/null; do sleep 5; done';
+  const verdicts = (rows) => classify(rows, 'darwin').map((s) => [s.pid, s.deterministic]);
+
+  it('reports a single loop and kills it where pgrep counts ancestors', () => {
+    expect(verdicts([row(500, loop)])).toEqual([[500, false]]);
+    expect(kills('bash -c while pgrep -af "vitest run"; do sleep 5; done', 'darwin')).toEqual([true]);
+  });
+
+  it('kills one of two loops that hold each other', () => {
+    expect(verdicts([row(500, loop), row(600, loop)])).toEqual([[500, true], [600, false]]);
+  });
+
+  it('kills nothing while an ordinary process still matches', () => {
+    expect(verdicts([row(400, 'node node_modules/.bin/vitest run', 7), row(500, loop), row(600, loop)])).toEqual([[500, false], [600, false]]);
+  });
+
+  it('counts a forked subshell as the same loop', () => {
+    expect(verdicts([row(500, loop), row(501, loop, 500)])).toEqual([[500, false], [501, false]]);
   });
 });
