@@ -1,4 +1,4 @@
-// The Bash result limit through the real compression hook, for Claude Code and omp (13 cases, integration).
+// The Bash result limit through the real compression hook, for Claude Code and omp (15 cases, integration).
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -37,6 +37,13 @@ describe('Claude Code', () => {
     expect(await claude("sed -n '2,400p' src/a.js", big.slice(40))).toBe('');
   });
 
+  it('parallel calls each keep their note, so no second look is cut again', async () => {
+    const outputs = Array.from({ length: 12 }, (_, i) => `// file ${i}\n${big}`);
+    const first = await Promise.all(outputs.map((text, i) => claude(`cat src/f${i}.js`, text)));
+    expect(first.every(Boolean)).toBe(true);
+    for (const [i, text] of outputs.entries()) expect(await claude(`cat src/f${i}.js`, text)).toBe('');
+  });
+
   it('a cut in one session does not free the same output in another', async () => {
     await claude('cat src/a.js', big);
     expect(await claude('cat src/a.js', big, {}, { session_id: 'other' })).not.toBe('');
@@ -69,7 +76,7 @@ describe('Claude Code', () => {
 
 describe('omp', () => {
   // The bridge builds the payload; the real compression answers it.
-  const throughBridge = async (details, extraText = '') => {
+  const throughBridge = async (details, extraText = '', before = '') => {
     const pi = {
       logger: { warn() {} },
       sendMessage() {},
@@ -87,7 +94,7 @@ describe('omp', () => {
     };
     return runToolResult(pi, {
       toolName: 'bash', toolCallId: 't', sessionId: 's', input: { command: 'cat src/a.js' },
-      content: [{ type: 'text', text: big + extraText }], details, isError: false,
+      content: [{ type: 'text', text: before + big + extraText }], details, isError: false,
     }, { projectRoot: root, context: {} });
   };
 
@@ -98,6 +105,11 @@ describe('omp', () => {
     expect(out.content[0].text).toContain('[UKit cut ');
     expect(out.content[0].text.length).toBeLessThanOrEqual(8000);
     expect(out.details).toBe(details);
+  });
+
+  it('keeps the blank line and the indent an output starts with', async () => {
+    const out = await throughBridge({ exitCode: 0 }, '', '\n    indented first line\n');
+    expect(out.content[0].text.startsWith('\n    indented first line\nconst line0')).toBe(true);
   });
 
   it('leaves an output omp has shortened itself', async () => {

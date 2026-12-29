@@ -1,4 +1,4 @@
-// The limit for one Bash result that is otherwise kept word for word (25 cases, unit).
+// The limit for one Bash result that is otherwise kept word for word (27 cases, unit).
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -35,14 +35,34 @@ describe('cut text', () => {
   });
 
   it('names the files of a patch, not the word error in its code', () => {
-    const out = boundText(text(500, { 1: 'diff --git a/a b/a', 250: 'diff --git a/b b/b', 251: 'Error: in the code' }), 8000, '/x.log');
+    const out = boundText(text(500, { 1: 'diff --git a/a b/a', 250: 'diff --git a/b b/b', 251: '+Error: in the code', 260: 'npm error code ELIFECYCLE' }), 8000, '/x.log');
     expect(out).toContain('250: diff --git a/b b/b');
+    expect(out).toContain('260: npm error code ELIFECYCLE');
     expect(out).not.toContain('Error: in the code');
+    expect(out).toContain('Above the cut it breaks off in: a/a b/a. Below the cut it goes on in: a/b b/b]');
   });
 
   it('counts error lines beyond the first twelve', () => {
     const errors = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [200 + i, `Error: number ${i}`]));
     expect(boundText(text(500, errors), 8000, '/x.log')).toContain('first 12 of 30');
+  });
+
+  it('names or counts every error line that the list pushes out of the end part', () => {
+    const lines = Array.from({ length: 26 }, (_, i) => [475 + i, `Error: ${'e'.repeat(150)} ${i}`]);
+    const out = boundText(text(500, Object.fromEntries(lines)), 8000, '/x.log');
+    const [, to] = out.match(/sed -n '\d+,(\d+)p'/);
+    const cut = lines.filter(([line]) => line <= to).length;
+    const listed = out.match(/^\d+: Error: /gm).length;
+    expect(cut).toBeGreaterThan(0);
+    expect(listed === cut || out.includes(`first ${listed} of ${cut}:`)).toBe(true);
+    expect(out.length).toBeLessThanOrEqual(8000);
+  });
+
+  it('cuts one JSON record per line only between records', () => {
+    const records = Array.from({ length: 400 }, (_, i) => JSON.stringify({ i, text: 'some value of a record' }));
+    const out = boundText(`${records.join('\n')}\n`, 8000, '/x.log').split('\n').filter((line) => line.startsWith('{'));
+    expect(out.length).toBeLessThan(400);
+    expect(out.every((line) => records.includes(line))).toBe(true);
   });
 
   it('quotes a path with a blank', () => {

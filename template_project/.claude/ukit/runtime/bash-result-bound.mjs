@@ -5,6 +5,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { withAsyncLock } from './async-lock.mjs';
+import { failureLineTest } from './failure-lines.mjs';
+
 export const DEFAULT_MAX_RESULT_CHARACTERS = 8000;
 export const MIN_MAX_RESULT_CHARACTERS = 2000;
 // Fetching the rest costs a call, so a cut must be worth one.
@@ -14,10 +17,13 @@ const HOST_PREVIEW_CHARACTERS = 30_000;
 const HEAD_SHARE = 0.6;
 const MAX_KEPT_LINES = 12;
 const MAX_KEPT_LINE_CHARACTERS = 200;
+const KEPT_SHARE = 0.3;
 const STATE_ENTRIES = 60;
+const STATE_LOCK_WAIT_MS = 1500;
 
-const FAILURE_RE = /^\s*(?:\S+:\s*)?(?:error|fatal|panic|fail(?:ed|ure)?|FAIL|✗|✘|×|not ok)\b[\s:[(]|^[\w.]*(?:Error|Exception)(?: \[\w+\])?: \S|: (?:fatal )?error(?: [A-Z]+\d+)?: |^npm ERR!|^Traceback \(/;
 const PATCH_FILE_RE = /^diff --(?:git|cc|combined) /;
+// Hunk text and the headers of a patch; anything else in it is another command's output.
+const PATCH_TEXT_RE = /^(?:[ +\-@\\]|index |(?:old|new|deleted) |(?:rename|copy|similarity|dissimilarity) |Binary |commit |$)/;
 const HOST_CUT_RE = /<persisted-output>|\[raw output: artifact:\/\/|\bRead artifact:\/\/|\[…\d+B elided…\]|\.\.\. \[\d+ (?:lines|characters) truncated\] \.\.\./;
 const FILE_RE = /(?:[\w@%+~.()[\]-]*\/)*[\w@%+~()[\]-][\w@%+~.()[\]-]*\.[A-Za-z]\w{0,9}\b/g;
 const RANGE_READ_RE = /(?:^|[\s;&|(])(?:sed\s+(?:-[a-zA-Z]+\s+)*['"]?\d|(?:head|tail)\s+-|awk\s[^|;]*\bNR\b)/;
@@ -51,24 +57,42 @@ export function boundText(text, limit, storedPath) {
   while (tail > head && tailSize + lines[tail - 1].length + 1 <= room - headSize) { tailSize += lines[tail - 1].length + 1; tail -= 1; }
 
   // In a patch the lines worth naming are the files; its text is code that may well say "error".
-  const wanted = lines.some((line) => PATCH_FILE_RE.test(line)) ? PATCH_FILE_RE : FAILURE_RE;
-  const found = [];
-  for (let at = head; at < tail; at += 1) if (wanted.test(lines[at])) found.push(at);
-  const kept = found.slice(0, MAX_KEPT_LINES).map((at) => {
-    const line = lines[at].trimEnd();
-    return `${at + 1}: ${line.length > MAX_KEPT_LINE_CHARACTERS ? `${line.slice(0, MAX_KEPT_LINE_CHARACTERS)}…` : line}`;
-  });
-  // Room for them comes out of the end part.
-  let keptSize = kept.reduce((sum, line) => sum + line.length + 1, 0);
-  while (keptSize > 0 && tail < lines.length) { keptSize -= lines[tail].length + 1; tail += 1; }
+  const isPatch = lines.some((line) => PATCH_FILE_RE.test(line));
+  const reportsFailure = failureLineTest(lines);
+  const wanted = isPatch
+    ? (line) => PATCH_FILE_RE.test(line) || (!PATCH_TEXT_RE.test(line) && reportsFailure(line))
+    : reportsFailure;
+  const wantedAt = [];
+  for (let at = head; at < lines.length; at += 1) if (wanted(lines[at])) wantedAt.push(at);
+  // Room for the list comes out of the end part, which can put more of these lines into the cut.
+  let kept = [];
+  let found = 0;
+  for (let from = tail; ;) {
+    found = wantedAt.filter((at) => at < tail).length;
+    kept = [];
+    let size = 0;
+    for (const at of wantedAt.slice(0, Math.min(found, MAX_KEPT_LINES))) {
+      const line = lines[at].trimEnd();
+      const named = `${at + 1}: ${line.length > MAX_KEPT_LINE_CHARACTERS ? `${line.slice(0, MAX_KEPT_LINE_CHARACTERS)}…` : line}`;
+      if (kept.length && size + named.length + 1 > room * KEPT_SHARE) break;
+      kept.push(named);
+      size += named.length + 1;
+    }
+    let next = from;
+    while (size > 0 && next < lines.length) { size -= lines[next].length + 1; next += 1; }
+    if (next <= tail) break;
+    tail = next;
+  }
 
   const cutSize = lines.slice(head, tail).reduce((sum, line) => sum + line.length + 1, 0);
   if (head === 0 || cutSize < MIN_CUT_CHARACTERS) return null;
-  const name = wanted === PATCH_FILE_RE ? 'Files that start in the cut part' : 'Error lines in the cut part';
+  const fileBefore = (end) => lines.slice(0, end).findLast((line) => PATCH_FILE_RE.test(line))?.replace(PATCH_FILE_RE, '').slice(0, MAX_KEPT_LINE_CHARACTERS);
+  const name = isPatch ? 'Files that start and error lines in the cut part' : 'Error lines in the cut part';
   const marker = [
     `[UKit cut ${tail - head} lines here (${cutSize} characters): lines ${head + 1}-${tail} of ${lines.length}. The whole output is in ${storedPath}`,
     `To read the cut part: sed -n '${head + 1},${tail}p' ${quote(storedPath)}]`,
-    ...(kept.length ? [`[${name}${found.length > kept.length ? `, first ${kept.length} of ${found.length}` : ''}:`, ...kept, ']'] : []),
+    ...(isPatch ? [`[The patch is incomplete here. Above the cut it breaks off in: ${fileBefore(head) ?? 'the text before the first file'}. Below the cut it goes on in: ${fileBefore(tail) ?? 'the text before the first file'}]`] : []),
+    ...(kept.length ? [`[${name}${found > kept.length ? `, first ${kept.length} of ${found}` : ''}:`, ...kept, ']'] : []),
   ];
   return [...lines.slice(0, head), ...marker, ...lines.slice(tail)].join('\n');
 }
@@ -111,8 +135,7 @@ export async function boundBashResult(payload, { command, stdout, exitCode, harn
   const hash = crypto.createHash('sha256').update(stdout).digest('hex').slice(0, 20);
   const owner = `${payload.session_id ?? ''}/${payload.agent_id ?? ''}`;
   const statePath = path.join(cacheRoot, 'bounded-results.json');
-  const cuts = await readState(statePath);
-  if (isFollowUp(command, hash, cuts.filter((cut) => cut.owner === owner))) return '';
+  if (isFollowUp(command, hash, (await readState(statePath)).filter((cut) => cut.owner === owner))) return '';
 
   const storedPath = path.resolve(projectRoot, cacheRoot, 'tee', `result-${hash}.log`);
   const bounded = boundText(stdout, limit, storedPath.replaceAll('\\', '/'));
@@ -121,8 +144,12 @@ export async function boundBashResult(payload, { command, stdout, exitCode, harn
   if (await fs.readFile(storedPath, 'utf8').catch(() => null) !== stdout) return '';
   // Without this record a second look would be cut again, so no record means no cut.
   const files = filesInCommand(command).slice(0, 40).filter((file) => redact(file) === file);
-  const next = [...cuts, { owner, hash, files }].slice(-STATE_ENTRIES);
-  if (!await store(statePath, JSON.stringify({ cuts: next }))) return '';
+  // Locked: parallel calls would overwrite each other's record.
+  const noted = await withAsyncLock(statePath, { deadlineMs: STATE_LOCK_WAIT_MS }, async () => {
+    const next = [...await readState(statePath), { owner, hash, files }].slice(-STATE_ENTRIES);
+    return store(statePath, JSON.stringify({ cuts: next }));
+  }).catch(() => null);
+  if (!noted?.ok || !noted.value) return '';
   if (!claude) return bounded;
   return JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', updatedToolOutput: { ...response, stdout: bounded } } });
 }
