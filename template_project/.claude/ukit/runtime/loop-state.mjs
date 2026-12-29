@@ -9,7 +9,7 @@ const MAX_SESSIONS = 20;
 const MAX_CAUSES = 20;
 const cache = (root, name) => path.join(root, '.ukit', 'storage', 'cache', name);
 const sha = (t) => crypto.createHash('sha1').update(String(t)).digest('hex').slice(0, 16);
-const readJson = async (f, d) => { try { const v = JSON.parse(await fs.readFile(f, 'utf8')); return v && typeof v === 'object' ? v : d; } catch { return d; } };
+const readJson = async (f, d) => { try { const v = JSON.parse((await fs.readFile(f, 'utf8')).replace(/^\uFEFF/, '')); return v && typeof v === 'object' ? v : d; } catch { return d; } };
 async function writeJson(f, v) {
   await fs.mkdir(path.dirname(f), { recursive: true });
   const tmp = `${f}.${process.pid}.${Date.now()}.tmp`;

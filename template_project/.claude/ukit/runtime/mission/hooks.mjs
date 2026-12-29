@@ -61,7 +61,7 @@ export function missionEnabled(config) {
 }
 
 function readConfig(projectRoot) {
-  try { return JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')); } catch { return null; }
+  try { return JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8').replace(/^\uFEFF/, '')); } catch { return null; }
 }
 
 // Route settings a dispatch would have to ignore: an existing but unparseable config.json, or invalid route keys.
@@ -69,7 +69,7 @@ function routeConfigProblems(projectRoot, config) {
   if (config) return dispatchConfigProblems(config);
   let raw;
   try { raw = fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'); } catch { return []; }
-  try { JSON.parse(raw); return []; } catch { return ['.ukit/storage/config.json is not valid JSON']; }
+  try { JSON.parse(raw.replace(/^\uFEFF/, '')); return []; } catch { return ['.ukit/storage/config.json is not valid JSON']; }
 }
 
 function existingMissionId(projectRoot, sessionKey) {

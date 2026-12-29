@@ -255,7 +255,7 @@ export function suggestCoreCandidates(root, { maxDepth = 4, maxEntries = 20000 }
   };
   walk(root, '', 0);
   try {
-    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8').replace(/^\uFEFF/, ''));
     const entries = new Set();
     if (typeof pkg.main === 'string') entries.add(pkg.main);
     const ex = (v) => { if (typeof v === 'string') entries.add(v); else if (v && typeof v === 'object') Object.values(v).forEach(ex); };

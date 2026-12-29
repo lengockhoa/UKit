@@ -1036,7 +1036,7 @@ export function destinationFromProject(projectRoot, { registry = true } = {}) {
   const root = path.resolve(projectRoot || process.cwd());
   let packageName = null;
   try {
-    packageName = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))?.name ?? null;
+    packageName = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8').replace(/^\uFEFF/, ''))?.name ?? null;
   } catch { /* no readable package.json: registry specs cannot be formed */ }
   return {
     cwd: root,

@@ -700,7 +700,7 @@ export async function loadEmitConfig(projectRoot) {
       path.join(projectRoot, '.ukit', 'storage', 'config.json'),
       'utf8',
     );
-    const parsed = JSON.parse(raw);
+    const parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
     return isPlainObject(parsed) ? parsed : null;
   } catch {
     return null;

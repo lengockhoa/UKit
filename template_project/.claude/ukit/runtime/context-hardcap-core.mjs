@@ -12,7 +12,7 @@ const GATED_TOOLS = new Set(['Edit', 'Write', 'Bash', 'NotebookEdit', 'MultiEdit
 const COOLDOWN_MS = 10 * 60 * 1000;
 // Every fs access is async: a sync read on a stalled mount would park the loop and the deadline could never fire.
 async function readJsonSafe(filePath, fallback = null) {
-  try { return JSON.parse(await fsp.readFile(filePath, 'utf8')); } catch { return fallback; }
+  try { return JSON.parse((await fsp.readFile(filePath, 'utf8')).replace(/^\uFEFF/, '')); } catch { return fallback; }
 }
 // Canonical form of a path's folders (nearest existing one); the last name is never followed, so a link to a file
 // elsewhere cannot turn that path into a persist target.

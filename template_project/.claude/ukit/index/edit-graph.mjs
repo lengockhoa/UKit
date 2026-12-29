@@ -229,7 +229,7 @@ function cleanPair(raw) {
 
 async function readHints(root, readFile) {
   try {
-    const cfg = JSON.parse(String(await readFile(path.join(root, '.ukit', 'storage', 'config.json'))));
+    const cfg = JSON.parse(String(await readFile(path.join(root, '.ukit', 'storage', 'config.json'))).replace(/^\uFEFF/, ''));
     const h = cfg?.memory?.editHints ?? {};
     return {
       mirrors: Array.isArray(h.mirrors) ? h.mirrors : [],

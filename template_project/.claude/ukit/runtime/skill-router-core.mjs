@@ -290,7 +290,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
 
   async function readJson(filePath, fallback = null) {
     try {
-      return JSON.parse(await fsp.readFile(filePath, 'utf8'));
+      return JSON.parse((await fsp.readFile(filePath, 'utf8')).replace(/^\uFEFF/, ''));
     } catch {
       return fallback;
     }
@@ -1486,7 +1486,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       const packageJsonPath = path.join(projectRoot, 'package.json');
       const raw = await fsp.readFile(packageJsonPath, 'utf8');
       const stat = await fsp.stat(packageJsonPath);
-      pkg = JSON.parse(raw);
+      pkg = JSON.parse(raw.replace(/^\uFEFF/, ''));
       entries.push({
         filePath: 'package.json',
         size: stat.size,
@@ -5207,7 +5207,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
 
   let techIntelAutoRoute = true;
   try {
-    const cfg = JSON.parse(await fs.promises.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'));
+    const cfg = JSON.parse((await fs.promises.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')).replace(/^\uFEFF/, ''));
     techIntelAutoRoute = cfg?.techIntel?.autoRoute !== false;
   } catch { /* default on */ }
   const catalog = (await loadRouteCatalog(projectRoot)).filter((entry) => !entry.requiresConfig || techIntelAutoRoute);

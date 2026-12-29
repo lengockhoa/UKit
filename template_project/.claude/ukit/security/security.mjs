@@ -125,7 +125,7 @@ function counters(root, files) {
 const SEMANTIC = Object.freeze({ provider: 'semantic-review', native: 'independent' });
 /** Evidence-binding identity: project (realpath+package name), task (flag/env), artifact (image digests). */
 function bindIds(ctx, inv) {
-  let name = ''; try { name = JSON.parse(fs.readFileSync(path.join(ctx.root, 'package.json'), 'utf8')).name ?? ''; } catch { /* none */ }
+  let name = ''; try { name = JSON.parse(fs.readFileSync(path.join(ctx.root, 'package.json'), 'utf8').replace(/^\uFEFF/, '')).name ?? ''; } catch { /* none */ }
   const dg = arr(inv?.components).map((c) => c.digest).filter(Boolean).sort();
   return { projectId: sha(`${fs.realpathSync(ctx.root)}\0${name}`).slice(0, 16), taskId: String(ctx.flags.task ?? ctx.env.UKIT_TASK_ID ?? '') || null, artifactId: dg.length ? sha(dg.join('\n')).slice(0, 16) : null };
 }

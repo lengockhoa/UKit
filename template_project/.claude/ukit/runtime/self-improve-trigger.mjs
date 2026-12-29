@@ -28,7 +28,7 @@ export const MIN_INTERVAL_MS = 10 * 60 * 1000;
 
 function readJson(filePath) {
   try {
-    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    return JSON.parse(fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''));
   } catch {
     return null;
   }

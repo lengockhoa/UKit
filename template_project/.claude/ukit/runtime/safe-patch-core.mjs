@@ -56,7 +56,7 @@ export async function readRuntimeSafePatchConfig(projectRoot) {
   const configPath = path.join(projectRoot, '.ukit', 'storage', 'config.json');
   try {
     const raw = await fs.readFile(configPath, 'utf8');
-    const config = JSON.parse(raw);
+    const config = JSON.parse(raw.replace(/^\uFEFF/, ''));
     return { ...DEFAULT_SAFE_PATCH_CONFIG, ...(config.safePatch && typeof config.safePatch === 'object' ? config.safePatch : {}) };
   } catch {
     return { ...DEFAULT_SAFE_PATCH_CONFIG };

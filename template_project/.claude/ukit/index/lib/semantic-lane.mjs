@@ -47,7 +47,7 @@ export const DEFAULT_DECISION_BASE = 'https://openai.unicjsc.com/v1';
 function readGatewayFile(env) {
   const home = str(env.HOME) || str(env.USERPROFILE);
   if (!home) return {};
-  try { return JSON.parse(readFileSync(path.join(home, '.ukit', 'storage', 'gatewayDecision.json'), 'utf8')) ?? {}; } catch { return {}; }
+  try { return JSON.parse(readFileSync(path.join(home, '.ukit', 'storage', 'gatewayDecision.json'), 'utf8').replace(/^\uFEFF/, '')) ?? {}; } catch { return {}; }
 }
 // Field from env first, then gatewayDecision.json (also accepts the UKIT_ENBEDDING_* misspelling).
 const val = (v) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : str(v));

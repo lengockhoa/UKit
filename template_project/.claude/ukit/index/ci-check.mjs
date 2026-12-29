@@ -419,7 +419,7 @@ export function localPreflight({ root, deps, ctx }) {
   const lock = deps.git(['cat-file', '-e', `${ctx.sha}:yarn.lock`]);
   if (fs.existsSync(path.join(root, 'package.json'))) add('tracked:yarn.lock', lock.code === 0, 'yarn.lock missing from remote commit (frozen-lockfile install fails)');
   let scripts = {};
-  try { scripts = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).scripts || {}; } catch { /* no package.json */ }
+  try { scripts = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8').replace(/^\uFEFF/, '')).scripts || {}; } catch { /* no package.json */ }
   const hasPkg = fs.existsSync(path.join(root, 'package.json'));
   if (!hasPkg) add('local-checks', true, 'SKIPPED: no package.json at the project root, docs/registry checks not run');
   if (hasPkg && scripts['docs:render:check']) { const r = deps.run('yarn', ['docs:render:check']); add('docs:render:check', r.code === 0, r.code === 0 ? '' : (r.stdout + r.stderr).trim().split('\n').slice(-8).join('\n')); }

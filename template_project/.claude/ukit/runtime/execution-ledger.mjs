@@ -1093,7 +1093,7 @@ function skippedAbsentScript(command, cwd) {
   const script = viaRun ? second : (pm === 'npm' && (first === 't' || first === 'tst') ? 'test' : first);
   if (!script || script.startsWith('-')) return false;
   try {
-    const scripts = JSON.parse(fsSync.readFileSync(path.join(cwd, 'package.json'), 'utf8'))?.scripts;
+    const scripts = JSON.parse(fsSync.readFileSync(path.join(cwd, 'package.json'), 'utf8').replace(/^\uFEFF/, ''))?.scripts;
     return !Object.hasOwn(scripts || {}, script);
   } catch { return false; }
 }
@@ -2178,7 +2178,7 @@ export function projectDeclaresTestCommand(cwd) {
   const pkgRaw = read('package.json');
   if (pkgRaw) {
     try {
-      const scripts = JSON.parse(pkgRaw)?.scripts || {};
+      const scripts = JSON.parse(pkgRaw.replace(/^\uFEFF/, ''))?.scripts || {};
       found = Object.entries(scripts).some(([name, body]) => /^test(?::|$)/.test(name) && !NPM_DEFAULT_TEST.test(String(body)));
     } catch { found = true; } // unreadable manifest: stay strict
   }
@@ -5547,7 +5547,7 @@ function releasePublicationMissing(state, ledger, cwd) {
     && !conditionalRepairOrdersPublish(state, ledger, cwd)) return null;
   if (nativeDeployContract(state) && (!hasNpmTarget(cwd) || !promptOrdersNpmPublish(state))) return null; // operation-verification owns the native deploy proof
   let pkg = null;
-  try { pkg = JSON.parse(fsSync.readFileSync(path.join(cwd || process.cwd(), 'package.json'), 'utf8')); } catch { return 'release-publication'; }
+  try { pkg = JSON.parse(fsSync.readFileSync(path.join(cwd || process.cwd(), 'package.json'), 'utf8').replace(/^\uFEFF/, '')); } catch { return 'release-publication'; }
   if (!pkg?.name || !pkg?.version) return 'release-publication';
   const release = Object.values(ledger?.operationBank || {}).filter((entry) => entry && typeof entry === 'object');
   const view = release.map((entry) => entry.state).filter((proof) => proof?.operation?.domain === 'release'

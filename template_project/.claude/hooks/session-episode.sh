@@ -28,7 +28,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 require("fs").promises.readFile(process.argv[1], "utf8")
   .then((raw) => {
     try {
-      const config = JSON.parse(raw);
+      const config = JSON.parse(raw.replace(/^\uFEFF/, ""));
       process.stdout.write(config?.learning?.episodes?.autoWrite === true ? "1" : "0");
     } catch {
       process.stdout.write("0");
@@ -109,7 +109,7 @@ const projectRoot = process.argv[3];
 // deadline above could never fire.
 async function readJson(filePath) {
   try {
-    return JSON.parse(await fsp.readFile(filePath, "utf8"));
+    return JSON.parse((await fsp.readFile(filePath, "utf8")).replace(/^\uFEFF/, ""));
   } catch {
     return null;
   }

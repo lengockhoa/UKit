@@ -235,9 +235,9 @@ export function checkWrite(root, target) {
 }
 
 function loadBaseline(root, id) { return readJson(path.join(baseDir(root, id), 'snapshot.json')); }
-function nonDeps(text) { try { const j = JSON.parse(text); for (const k of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) delete j[k]; return j; } catch { return null; } }
+function nonDeps(text) { try { const j = JSON.parse(text.replace(/^\uFEFF/, '')); for (const k of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) delete j[k]; return j; } catch { return null; } }
 function depNames(text) {
-  try { const j = JSON.parse(text); const o = {}; for (const k of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) Object.assign(o, Object.fromEntries(Object.entries(j[k] || {}).map(([n, v]) => [`${k}:${n}`, v]))); return o; } catch { return null; }
+  try { const j = JSON.parse(text.replace(/^\uFEFF/, '')); const o = {}; for (const k of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) Object.assign(o, Object.fromEntries(Object.entries(j[k] || {}).map(([n, v]) => [`${k}:${n}`, v]))); return o; } catch { return null; }
 }
 
 // npm lockfile: direct packages may move only per an approved op; nothing may be removed or gain install scripts.
