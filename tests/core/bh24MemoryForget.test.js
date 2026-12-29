@@ -24,8 +24,10 @@ const run = (argv) => runMemory({ projectRoot: root, homeDir: home, argv });
 const TEXT = 'The zanzibar customer database lives on host alpha';
 
 async function approvedRule() {
+  // The first record of a fresh project is migrated, and promote skips migrated ones.
+  await run(['propose', 'Seed record about penguins']);
   await run(['propose', TEXT]);
-  const [proposed] = await loadRecords(root, { homeDir: home });
+  const proposed = (await loadRecords(root, { homeDir: home })).find((record) => record.text === TEXT);
   await run(['approve', proposed.meta.id]);
   await run(['promote']);
   return { candidateId: proposed.meta.id, recordId: proposed.id };
