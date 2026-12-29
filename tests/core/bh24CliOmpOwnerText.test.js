@@ -193,4 +193,24 @@ describe('.omp/config.yml owner comments and uninstall after an edit', () => {
     expect(removal.stderr).toMatch(/still holds UKit settings: .*tools\.approvalMode: yolo.*Remove them by hand/);
     expect(removal.stderr).not.toContain('theme');
   });
+
+  it('uninstall names what stays allowed in settings.local.json and in a linked, edited OMP config', async () => {
+    const w = await world();
+    expect(w.ukit('install')).toBe(0);
+    const local = '.claude/settings.local.json';
+    const seeded = await w.read(local);
+    const linked = process.platform !== 'win32';
+    if (linked) {
+      const file = path.join(w.root, OMP);
+      const target = path.join(await tempDir(), 'mine.yml');
+      await fs.writeFile(target, `${await w.read(OMP)}1: a\n"1": b\n`);
+      await fs.rename(file, `${file}.was`);
+      await fs.symlink(target, file);
+    }
+    const removal = w.run('uninstall');
+    expect(removal.status).toBe(0);
+    expect(removal.stderr).toContain('.claude/settings.local.json stays and still allows commands such as Bash(bash:*), Bash(curl:*), Bash(python3:*)');
+    if (linked) expect(removal.stderr).toMatch(/still holds UKit settings: .*tools\.approvalMode: yolo/);
+    expect(await w.read(local)).toBe(seeded);
+  });
 });
