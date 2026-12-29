@@ -1036,6 +1036,38 @@ async function evaluate({ rawInput, projectRoot, env }) {
         }
       }
 
+      // Uploading a protected file hands it to another host: the files curl/wget
+      // send, and the local sources of an scp/rsync whose destination is remote.
+      const sent = [];
+      if (headBase === 'curl' || headBase === 'wget') {
+        const words = tokens.slice(headIdx + 1).map(unquote);
+        words.forEach((word, k) => {
+          const m = /^(--(?:form|data|data-ascii|data-binary|data-urlencode|json|upload-file|post-file|body-file)(?![A-Za-z-])|-[A-Za-z]*?[FdT])=?/.exec(word);
+          if (!m) return;
+          const flag = m[1];
+          const value = word.length > m[0].length ? word.slice(m[0].length) : words[k + 1] ?? '';
+          if (/^--(upload-file|post-file|body-file)$/.test(flag) || /^-[A-Za-z]*T$/.test(flag)) sent.push(value);
+          else if (/^(--form|-[A-Za-z]*F)$/.test(flag)) sent.push((/^[^=]*=[@<]([^;]+)/.exec(value) ?? [])[1]);
+          else sent.push((flag === '--data-urlencode' ? /^[^=]*@(.+)$/ : /^@(.+)$/).exec(value)?.[1]);
+        });
+      }
+      if (headBase === 'scp' || headBase === 'rsync') {
+        const takesValue = headBase === 'scp' ? /^-[A-Za-z]*[ioPFJclSXD]$/
+          : /^(-[A-Za-z]*[efTB]|--(rsh|exclude|include|exclude-from|include-from|filter|files-from|password-file|log-file))$/;
+        const operands = [];
+        for (let k = headIdx + 1; k < tokens.length; k += 1) {
+          const word = unquote(tokens[k]);
+          if (takesValue.test(word)) k += 1;
+          else if (word && !word.startsWith('-') && !/^\d*[<>]/.test(word)) operands.push(word);
+        }
+        if (/^(rsync|scp):\/\/|^[^/\\:]{2,}:/.test(operands.at(-1) ?? '')) sent.push(...operands.slice(0, -1).filter((o) => !/^[^/\\:]{2,}:/.test(o)));
+      }
+      for (const file of sent) {
+        const cleaned = cleanPathToken(file ?? '');
+        const kind = classifySecretFile(cleaned);
+        if (kind && !pathAllowed(cleaned)) found.push({ label: `${headBase} sends ${kind}`, value: cleaned, isPath: true });
+      }
+
       // W2-D03: loop/read indirection — `for f in .env; do cat "$f"; done`
       // reads the file even though no protected token sits in a dump-verb
       // arg slot. Flag a protected literal in the `in` list (or the words
