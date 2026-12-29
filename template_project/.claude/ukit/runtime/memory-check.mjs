@@ -64,11 +64,10 @@ export function findNearDuplicate(text, candidates, tokenize, threshold = NEAR_D
   const ids = loneIds(text);
   let best = null;
   for (const c of candidates) {
-    if (loneIds(c?.text) !== ids) continue;
     const b = new Set(tokenize(String(c?.text ?? '')));
     if (b.size < NEAR_DUP_MIN_TOKENS) continue;
     const similarity = jaccard(a, b);
-    if (similarity >= threshold && (!best || similarity > best.similarity)) best = { id: c.id, similarity };
+    if (similarity >= threshold && (!best || similarity > best.similarity) && loneIds(c.text) === ids) best = { id: c.id, similarity };
   }
   return best;
 }
