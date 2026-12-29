@@ -3,7 +3,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { analyzeFile } from '../../template_project/.claude/ukit/uiux/inventory.mjs';
+import { analyzeFile, buildInventory, invCachePath } from '../../template_project/.claude/ukit/uiux/inventory.mjs';
 import { auditInPage } from '../../template_project/.claude/ukit/uiux/audit-script.mjs';
 import { initDesignMemory, memoryPath } from '../../template_project/.claude/ukit/uiux/memory.mjs';
 
@@ -19,6 +19,20 @@ describe('uiux helpers', () => {
   it('keeps later props after a bracket inside a string literal type', () => {
     const src = "type Props = { sep?: ')' ; open: `(` ; label: string /* ( */; size: 'sm' | 'lg' };";
     expect(analyzeFile(src, 'react', 'Sep').props).toEqual(['sep', 'open', 'label', 'size']);
+  });
+
+  it('reads a file again when the cached inventory was written by an older version', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bh24-uiux-'));
+    dirs.push(root);
+    fs.mkdirSync(path.join(root, 'src', 'components'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'src', 'components', 'Card.tsx'), 'type Props = { title: string };');
+    const ctx = { componentDirs: [{ path: 'src/components' }] };
+    buildInventory(root, ctx);
+    const cached = JSON.parse(fs.readFileSync(invCachePath(root), 'utf8'));
+    delete cached.version; // the shape older releases wrote
+    cached.components[0].props = ['stale'];
+    fs.writeFileSync(invCachePath(root), JSON.stringify(cached));
+    expect(buildInventory(root, ctx).components[0].props).toEqual(['title']);
   });
 
   it('reads a slot declared as a method in defineSlots', () => {

@@ -9,6 +9,8 @@ const SRC_EXT = /\.(vue|svelte|tsx|jsx|ts|js|mjs|astro|html|mdx?)$/;
 const NATIVE_TAGS = new Set('address article aside audio button canvas code data details dialog embed footer form header image img input label legend link main map menu meter nav object option output progress search section select slot source summary table template textarea time title video'.split(' '));
 const PATTERN_RE = /(AppShell|Layout|Sidebar|PageHeader|Breadcrumb|ResourceList|DataTable|FilterBar|Toolbar|MasterDetail|Wizard|Timeline|EmptyState|ConfirmDialog|SettingsSection|FormPage|SearchBar|ChatWorkspace|DocumentWorkspace)/;
 const VARIANT_PROPS = new Set(['variant', 'size', 'color', 'intent', 'tone']);
+// Bump when the facts read from a file change: cached entries are reused while the file is unchanged.
+const CACHE_VERSION = 2;
 export const invCachePath = (root) => path.join(root, '.ukit', 'storage', 'uiux', 'inventory.json');
 
 const readBounded = (f) => { try { const fd = fs.openSync(f, 'r'); const b = Buffer.alloc(MAX_READ); const n = fs.readSync(fd, b, 0, MAX_READ, 0); fs.closeSync(fd); return b.toString('utf8', 0, n); } catch { return ''; } };
@@ -95,6 +97,7 @@ function kindOf(rel, name, dirKind) {
 export function buildInventory(root, ctx = {}, { refresh = false } = {}) {
   const cp = invCachePath(root);
   let cache = null; if (!refresh) try { cache = JSON.parse(fs.readFileSync(cp, 'utf8')); } catch { /* none */ }
+  if (cache?.version !== CACHE_VERSION) cache = null;
   const old = new Map((cache?.components ?? []).map((c) => [c.path, c]));
   const dirs = (ctx.componentDirs ?? []).map((d) => [d.path, null]);
   const extra = ['layouts', 'composables', 'hooks'];
@@ -120,7 +123,7 @@ export function buildInventory(root, ctx = {}, { refresh = false } = {}) {
     }
   }
   const inv = { components, indexed: components.length, cache: cache && !refresh ? (parsed ? 'partial' : 'hit') : refresh ? 'refresh' : 'miss', reused, parsed };
-  try { fs.mkdirSync(path.dirname(cp), { recursive: true }); fs.writeFileSync(cp, `${JSON.stringify({ at: new Date().toISOString(), components }, null, 1)}\n`); } catch { /* best-effort */ }
+  try { fs.mkdirSync(path.dirname(cp), { recursive: true }); fs.writeFileSync(cp, `${JSON.stringify({ version: CACHE_VERSION, at: new Date().toISOString(), components }, null, 1)}\n`); } catch { /* best-effort */ }
   return inv;
 }
 
