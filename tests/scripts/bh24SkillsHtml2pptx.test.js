@@ -22,6 +22,7 @@ function el(tagName, children = [], style = {}) {
     getBoundingClientRect: () => ({ left: 10, top: 10, width: 200, height: 20 }),
     querySelectorAll: (sel) => all().filter((c) => sel === '*' || c.tagName === sel.toUpperCase()),
     querySelector: () => null,
+    getAttribute: (name) => node.attributes?.[name] ?? null,
   };
   for (const c of node.childNodes) c.parentElement = node;
   return node;
@@ -65,6 +66,33 @@ describe('html2pptx.js text', () => {
   it('keeps a leading minus sign or asterisk in a list item', async () => {
     const [items] = await convert(list('UL', '-5% churn', '*.log files', '- dash bullet'));
     expect(items.map((r) => r.text)).toEqual(['-5% churn', '*.log files', 'dash bullet']);
+  });
+
+  it('starts an ordered list where the HTML says and keeps its numbering style', async () => {
+    const ol = list('OL', 'Five', 'Nine', 'Ten');
+    ol.attributes = { start: '5' };
+    ol.childNodes[1].attributes = { value: '9' };
+    for (const li of ol.childNodes) li.style = { listStyleType: 'lower-alpha' };
+    const [items] = await convert(ol);
+    expect(items.map((r) => r.options.bullet.numberStartAt)).toEqual([5, 9, 9]);
+    expect(items.map((r) => r.options.bullet.style)).toEqual(['alphaLcPeriod', 'alphaLcPeriod', 'alphaLcPeriod']);
+  });
+
+  it('does not number a list whose numbers are turned off', async () => {
+    const ol = list('OL', '1. typed by hand');
+    ol.childNodes[0].style = { listStyleType: 'none' };
+    const [items] = await convert(ol);
+    expect(items[0].options.bullet.type).toBeUndefined();
+  });
+
+  it('removes a typed marker that is a run of its own', async () => {
+    const [items] = await convert(el('UL', [el('LI', [el('B', ['-']), ' item'])]));
+    expect(items.map((r) => r.text)).toEqual(['item']);
+  });
+
+  it('keeps the line breaks of white-space: break-spaces', async () => {
+    const calls = await convert(el('P', ['one\ntwo'], { whiteSpace: 'break-spaces' }));
+    expect(calls).toEqual(['one\ntwo']);
   });
 
   it('does not turn source line wrapping into line breaks', async () => {

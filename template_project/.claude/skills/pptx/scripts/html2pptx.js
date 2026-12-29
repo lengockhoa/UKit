@@ -758,14 +758,38 @@ async function extractSlideData(page) {
         const marginLeft = ulPaddingLeftPt * 0.5;
         const textIndent = ulPaddingLeftPt * 0.5;
 
+        // PowerPoint counts on from `numberStartAt` as long as consecutive items carry the same one.
+        const starts = new Map();
+        const NUMBER_STYLES = { 'lower-alpha': 'alphaLcPeriod', 'lower-latin': 'alphaLcPeriod', 'upper-alpha': 'alphaUcPeriod', 'upper-latin': 'alphaUcPeriod', 'lower-roman': 'romanLcPeriod', 'upper-roman': 'romanUcPeriod' };
+
         liElements.forEach((li, idx) => {
           const isLast = idx === liElements.length - 1;
           const runs = parseInlineFormatting(li, { breakLine: false });
           // Clean manual bullets from first run
           if (runs.length > 0) {
-            runs[0].text = runs[0].text.replace(/^(?:[•▪▸]\s*|[-*]\s+)/, '');
-            const ordered = li.parentElement?.tagName === 'OL';
-            runs[0].options.bullet = { indent: textIndent, ...(ordered && { type: 'number' }) };
+            // The marker may be a run of its own (`<b>-</b> item`), so it is matched on the whole text.
+            let marker = runs.map((run) => run.text).join('').match(/^(?:[•▪▸]\s*|[-*]\s+)/)?.[0].length ?? 0;
+            for (const run of runs) {
+              const cut = Math.min(marker, run.text.length);
+              run.text = run.text.slice(cut);
+              marker -= cut;
+            }
+            while (runs.length > 1 && !runs[0].text) runs.shift();
+
+            const list = li.parentElement;
+            const listStyle = window.getComputedStyle(li).listStyleType;
+            const value = parseInt(li.getAttribute?.('value'), 10);
+            if (value >= 1) starts.set(list, value);
+            else if (!starts.has(list)) starts.set(list, parseInt(list?.getAttribute?.('start'), 10));
+            const start = starts.get(list);
+            // `list-style: none` shows no number, so a typed "1." is not numbered a second time.
+            const ordered = list?.tagName === 'OL' && listStyle !== 'none';
+            runs[0].options.bullet = {
+              indent: textIndent,
+              ...(ordered && { type: 'number' }),
+              ...(ordered && start >= 1 && { numberStartAt: start }),
+              ...(ordered && NUMBER_STYLES[listStyle] && { style: NUMBER_STYLES[listStyle] })
+            };
           }
           // Set breakLine on last run
           if (runs.length > 0 && !isLast) {
@@ -810,7 +834,7 @@ async function extractSlideData(page) {
       const rect = el.getBoundingClientRect();
       // The HTML source wraps lines; on the slide only a preserved white-space keeps them.
       const source = el.textContent.trim();
-      const text = window.getComputedStyle(el).whiteSpace?.startsWith('pre') ? source : source.replace(/[ \t\r\n\f]+/g, ' ');
+      const text = window.getComputedStyle(el).whiteSpace?.match(/^(?:pre|break-spaces)/) ? source : source.replace(/[ \t\r\n\f]+/g, ' ');
       if (rect.width === 0 || rect.height === 0 || !text) return;
 
       // Validate: Check for manual bullet symbols in text elements (not in lists)
