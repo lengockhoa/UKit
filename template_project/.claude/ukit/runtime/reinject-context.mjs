@@ -36,6 +36,7 @@ try {
   planRequiredEvidence = null;
 }
 import { resolveRecordFreshness } from './memory-freshness.mjs';
+import { resetEpoch, startsEpoch } from './epoch-once.mjs';
 import { resolveMemoryStage } from './memory-flags.mjs';
 import { recallForHook, redactRecallDocs, renderMarkdownDoc } from './memory-recall.mjs';
 import { withValidity, staleSuffix } from './memory-validity.mjs';
@@ -274,6 +275,8 @@ async function main() {
     }
   })();
   const hookEvent = typeof hookPayload.hook_event_name === 'string' ? hookPayload.hook_event_name : '';
+  // A new context epoch (compaction, /clear, new session; not resume): once-per-epoch text is given in full again.
+  if (startsEpoch(hookEvent, hookPayload.source)) resetEpoch(projectRoot, hookPayload.session_id ?? hookPayload.sessionId);
   const keepReady = (text) => { ready = text && `${text}\n${SHORTENED_NOTE}`; };
   // Settings that cannot be read in time count as unset: the mission step falls back to its defaults.
   const missionOptions = async (onReady) => ({ onReady, config: (await within(configRead, OPTIONAL_READ_MS)) ?? {}, room: CONTEXT_ROOM - 1 });

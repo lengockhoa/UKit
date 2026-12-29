@@ -603,7 +603,18 @@ function planRequiredEvidence(plan, routeSummary = {}) {
           ? await registry.readPlaybookBody(summary.playbookFile)
           : null;
         if (body) {
+          // Once per context epoch of this session: the full text stays in context until compaction, /clear or a new
+          // session; later prompts name it. Unreadable state, no session id or a changed file => full text again.
+          const sessionKey = payload.session_id ?? payload.sessionId;
+          const givenId = `playbook:${summary.playbookId}`;
+          let epoch = null;
+          try { epoch = await import(new URL('./epoch-once.mjs', import.meta.url).href); } catch { epoch = null; }
+          if (epoch?.wasGiven(projectRoot, sessionKey, givenId, body)) {
+            process.stdout.write(`[ukit-skill-router] Playbook: ${summary.playbookId} — its full text is already in this context: apply it again from step 1 (todos with skip:/n/a: reasons, end with its Reply contract). If you no longer see it, Read ${summary.playbookFile}.\n`);
+            return;
+          }
           process.stdout.write(`[ukit-skill-router] Playbook: ${summary.playbookId} — copy its numbered steps verbatim as your first todos; a step you skip stays with "skip: <reason>", a step that does not apply stays with "n/a: <reason>"; end with its Reply contract. If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\n<ukit-playbook id="${summary.playbookId}">\n${body}\n</ukit-playbook>\n`);
+          epoch?.markGiven(projectRoot, sessionKey, givenId, body);
           await writeProjectPlaybookNote(summary.playbookId);
           return;
         }
