@@ -34,4 +34,11 @@ describe('references to paths with a space', () => {
     expect(kinds).not.toContain('evidence');
     expect(kinds).not.toContain('reference-broken');
   });
+
+  test.each([
+    'src/a.js or b.js:1', './run a.js:1', 'src/app.js và util.js:1', 'src/ chứa tệp app.js:1', 'scripts/x.js --file app.js:3',
+  ])('are not read from the folder alone for `%s`', (text) => {
+    const root = project({ 'src/a.js': 'a\n', 'src/app.js': 'a\n', 'scripts/x.js': 'a\n' });
+    expect(extractRefs(`\`${text}\``, { root })).toEqual([]);
+  });
 });

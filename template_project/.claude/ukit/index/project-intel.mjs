@@ -440,10 +440,15 @@ function emitFrontmatter(meta) {
 // The path class covers framework file names (`[slug]/page.tsx`, `(group)/`, `+page.svelte`, `posts.$id.tsx`) and non-ASCII.
 const REF_RE = /`([\p{L}\p{M}\p{N}_@./()\[\]+$~-]+(?: +[\p{L}\p{M}\p{N}_@./()\[\]+$~-]+)*\.[A-Za-z0-9]+):(\d+)(?:-(\d+))?(?:\s+[—-]+\s+([A-Za-z_$][\w$.#:]*)(?:\(\))?)?`/gu;
 // A backticked path with a space can also be a command (`node scripts/x.js:1`): it is a reference only when
-// the workspace knows it (the file, its folder, or a change since the snapshot).
+// the workspace knows it (the file, its folder, or a change since the snapshot). Its folder alone says nothing about
+// `a.js or b.js` or `tool --file b.js`, where one part is already a path or a flag.
+const readsAsProse = (file) => {
+  const parts = file.split(/ +/);
+  return parts.some((p) => p.startsWith('-')) || parts.slice(0, -1).some((p) => /\.[A-Za-z0-9]+$|\/$/.test(p));
+};
 export function extractRefs(body, { root = null, known = null } = {}) {
   const isPath = (file) => !file.includes(' ') || known?.has(file) || Boolean(root && insideRoot(root, file)
-    && (fs.existsSync(path.join(root, file)) || (file.includes('/') && fs.existsSync(path.join(root, path.dirname(file))))));
+    && (fs.existsSync(path.join(root, file)) || (file.includes('/') && path.dirname(file) !== '.' && !readsAsProse(file) && fs.existsSync(path.join(root, path.dirname(file))))));
   return [...body.matchAll(REF_RE)].filter((m) => isPath(m[1]))
     .map((m) => ({ raw: m[0], file: m[1], start: Number(m[2]), end: Number(m[3] || m[2]), symbol: m[4] || null }));
 }
