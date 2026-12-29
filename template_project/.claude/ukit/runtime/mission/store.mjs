@@ -453,7 +453,8 @@ export function appendEventsLocked(projectRoot, mid, inputs) {
 }
 
 // Read-modify-write under its own short lock (never the mission lock), so two spooling processes cannot overwrite each
-// other. A lock that cannot be had still spools. One wait per held lock: after a timeout, later events of this process
+// other. A lock that cannot be had still spools, into a file of its own: rewriting the shared one unlocked loses the
+// entries of the other writers. One wait per held lock: after a timeout, later events of this process
 // try once and spool, until the lock is had again (a batch of events must not wait 500 ms each).
 const heldSpools = new Set();
 async function spool(projectRoot, mid, input) {
@@ -461,7 +462,21 @@ async function spool(projectRoot, mid, input) {
   try { fs.mkdirSync(path.dirname(file), { recursive: true }); } catch { return false; }
   const r = await withAsyncLock(file, { deadlineMs: heldSpools.has(file) ? 0 : 500 }, () => writeSpool(file, input)).catch(() => null);
   if (r?.ok) heldSpools.delete(file); else if (r?.reason === 'busy') heldSpools.add(file);
-  return r?.ok ? r.value : writeSpool(file, input);
+  return r?.ok ? r.value : spoolAlone(file, input);
+}
+
+let aloneCount = 0;
+function spoolAlone(file, input) {
+  try {
+    const dir = path.dirname(file);
+    const name = `pending.draining-${Date.now()}-${process.pid}-${String(++aloneCount).padStart(6, '0')}.jsonl`;
+    const tmpFile = `${file}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmpFile, `${JSON.stringify({ ...input, spooledAt: Date.now() })}\n`);
+    fs.renameSync(tmpFile, path.join(dir, name));
+    // The same cap as the shared spool, oldest dropped.
+    for (const old of fs.readdirSync(dir).filter((n) => ALONE_SPOOL.test(n)).sort().slice(0, -SPOOL_CAP)) fs.rmSync(path.join(dir, old), { force: true });
+    return true;
+  } catch { return false; }
 }
 
 function writeSpool(file, input) {
@@ -547,7 +562,8 @@ export async function appendEvents(projectRoot, mid, inputs, { deadlineMs = 600,
 // spool() writes without the lock, so the drain claims pending.jsonl by renaming it under the lock (an atomic move):
 // an entry spooled after the rename starts a fresh pending.jsonl instead of being deleted unread. A claimed file left
 // by a crashed drain is applied on the next drain (the dedupe ring drops repeats).
-const CLAIMED_SPOOL = /^pending\.draining-\d+-\d+\.jsonl$/;
+const CLAIMED_SPOOL = /^pending\.draining-\d+-\d+(-\d+)?\.jsonl$/;
+const ALONE_SPOOL = /^pending\.draining-\d+-\d+-\d+\.jsonl$/;
 const STALE_SPOOL_TMP = /^pending\.jsonl\.\d+\.\d+\.tmp$/;
 export async function drainSpool(projectRoot, mid, { deadlineMs = 600 } = {}) {
   try {
@@ -557,17 +573,23 @@ export async function drainSpool(projectRoot, mid, { deadlineMs = 600 } = {}) {
     if (!fs.existsSync(file) && !leftover().length) return 0;
     const r = await withMissionLock(projectRoot, mid, async () => {
       const claim = () => { if (fs.existsSync(file)) fs.renameSync(file, path.join(dir, `pending.draining-${Date.now()}-${process.pid}.jsonl`)); };
-      await withAsyncLock(file, { deadlineMs: 500 }, claim); // busy: a writer is mid-spool, the next drain takes it
-      let n = 0;
-      for (const name of leftover().sort()) {
-        const p = path.join(dir, name);
-        for (const l of fs.readFileSync(p, 'utf8').split('\n')) {
+      // Busy: a writer is mid-spool. Claim all the same, so its older entries are not applied after newer ones; the
+      // entries it writes back are dropped as repeats.
+      if (!(await withAsyncLock(file, { deadlineMs: 500 }, claim)).ok) claim();
+      const names = leftover().sort();
+      const items = [];
+      for (const name of names) {
+        let raw = ''; try { raw = fs.readFileSync(path.join(dir, name), 'utf8'); } catch { continue; } // capped away
+        for (const l of raw.split('\n')) {
           if (!l) continue;
-          let it = null; try { it = JSON.parse(l); } catch { /* torn line */ }
-          if (it && applyEventLocked(projectRoot, mid, it).ok) n += 1;
+          try { const it = JSON.parse(l); if (it) items.push(it); } catch { /* torn line */ }
         }
-        fs.unlinkSync(p);
       }
+      // Oldest first across all files (stable), so an older STOP is never applied after a newer resume.
+      items.sort((a, b) => (a.spooledAt || 0) - (b.spooledAt || 0));
+      let n = 0;
+      for (const it of items) if (applyEventLocked(projectRoot, mid, it).ok) n += 1;
+      for (const name of names) fs.rmSync(path.join(dir, name), { force: true });
       // A spool that crashed between write and rename leaves pending.jsonl.<pid>.<ms>.tmp behind; a live writer
       // renames within milliseconds, so only temp files older than a minute are removed.
       for (const name of fs.readdirSync(dir).filter((x) => STALE_SPOOL_TMP.test(x))) {

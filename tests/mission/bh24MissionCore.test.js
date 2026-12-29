@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import fs from 'node:fs';
 import path from 'node:path';
 import { cleanRoots, setup } from './_wp3-helpers.js';
 import { bashJobStep, captureStep, dispatchStep, ompJobNoticeStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
@@ -56,6 +57,24 @@ describe('spool', () => {
     await drainSpool(c.projectRoot, c.missionId);
     expect(readEvents(c.projectRoot, c.missionId).filter((e) => e.kind === 'goal.work')).toHaveLength(40);
   }, 10000);
+
+  it('never rewrites the shared spool file while its lock is held', async () => {
+    const c = await setup();
+    const spoolFile = path.join(missionDir(c.projectRoot, c.missionId), 'pending.jsonl');
+    await whileLocked(c, () => withAsyncLock(spoolFile, { deadlineMs: 2000 }, () => appendEvent(c.projectRoot, c.missionId, { kind: 'goal.work', dedupeKey: 'alone', data: {} }, { deadlineMs: 0 })));
+    expect(fs.existsSync(spoolFile)).toBe(false);
+    expect(await drainSpool(c.projectRoot, c.missionId)).toBe(1);
+  });
+
+  it('applies spooled entries oldest first, whichever file holds them', async () => {
+    const c = await setup();
+    const dir = missionDir(c.projectRoot, c.missionId);
+    const entry = (key, spooledAt) => `${JSON.stringify({ kind: 'goal.work', dedupeKey: key, data: { key }, spooledAt })}\n`;
+    fs.writeFileSync(path.join(dir, 'pending.draining-1-1-000001.jsonl'), entry('newer', 2000));
+    fs.writeFileSync(path.join(dir, 'pending.jsonl'), entry('older', 1000));
+    await drainSpool(c.projectRoot, c.missionId);
+    expect(readEvents(c.projectRoot, c.missionId).filter((e) => e.kind === 'goal.work').map((e) => e.data.key)).toEqual(['older', 'newer']);
+  });
 });
 
 describe('reconcile of an unreceipted publish', () => {
