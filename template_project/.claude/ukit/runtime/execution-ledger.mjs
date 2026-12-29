@@ -5693,6 +5693,9 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   const operationStatus = operationCompletionPolicy(scopedContract(state, effectiveLedger),
     null, withGitAuthority(effectiveLedger, cwd));
   const operationalTask = operationStatus !== null;
+  // Git verbs with native proof, for the mission gate: "fix X, then commit" is not an unchecked second order.
+  const provenGit = operationStatus?.complete ? contractOperationGoals(scopedContract(state, effectiveLedger))
+    .filter((goal) => goal.domain === 'git-integrity').flatMap((goal) => goal.requiredTargets ?? []) : [];
   const missingEvidence = evidence.filter((item) => !evidenceSatisfied(item, effectiveLedger, state, { cwd }));
   if (operationalTask && !operationStatus.complete && !missingEvidence.includes('operation-verification')) missingEvidence.push('operation-verification');
   // A READ_ONLY request's deliverable is the reply: it may be answered from Markdown, logs or
@@ -5780,7 +5783,7 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
     // Silent success: the route is present and every required evidence is satisfied. Marked
     // `complete` so the CLI dispatch recognizes it BEFORE the loud final else — otherwise a
     // bare loud else would turn a clean stop into user-visible noise.
-    return { continue: false, notify: false, complete: true, missingEvidence: [], ...(operationalTask ? { gateRelease: 'native-operation-verified', operationProof: operationStatus.operationProof } : writeEvidenceTier(effectiveLedger)) };
+    return { continue: false, notify: false, complete: true, missingEvidence: [], ...(operationalTask ? { gateRelease: 'native-operation-verified', operationProof: operationStatus.operationProof } : writeEvidenceTier(effectiveLedger)), ...(provenGit.length ? { provenGit } : {}) };
   }
 
   const released = routeSummary.executionContract?.taskKind
@@ -6670,7 +6673,9 @@ async function runEvaluateStop() {
     if (result.playbookAdvisory) {
       emit({ systemMessage: advisory ? `${result.playbookAdvisory} ${advisory}` : result.playbookAdvisory });
     } else if (result.gateRelease === 'native-operation-verified') {
-      emit({ gateRelease: result.gateRelease }); // read by the stop coordinator only; no user message
+      emit({ gateRelease: result.gateRelease, ...(result.provenGit ? { provenGit: result.provenGit } : {}) }); // read by the stop coordinator only; no user message
+    } else if (result.provenGit) {
+      emit({ provenGit: result.provenGit });
     } else if (advisory) emit({});
     return; // silent success: route present, all evidence satisfied
   }

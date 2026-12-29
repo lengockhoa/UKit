@@ -253,7 +253,8 @@ export function normalizeEvaluatorStdout(stdout) {
   // A message-less non-completion release (the finite handback was already delivered) is never a pass.
   if (parsed && parsed.outcome === 'blocked' && parsed.complete === false) return { kind: 'none', outcome: 'blocked', complete: false };
   // A silent pass on native operation proof: the mission gate needs to know, the user sees nothing.
-  return { kind: 'complete', ...(parsed?.gateRelease === 'native-operation-verified' ? { gateRelease: parsed.gateRelease } : {}) };
+  return { kind: 'complete', ...(parsed?.gateRelease === 'native-operation-verified' ? { gateRelease: parsed.gateRelease } : {}),
+    ...(Array.isArray(parsed?.provenGit) ? { provenGit: parsed.provenGit } : {}) };
 }
 
 // ─── Ordered decision merge (pure) ────────────────────────────────────────
@@ -379,6 +380,7 @@ export function coordinateStopDecisions({ completion = null, watchdog = null, ha
     ...(completion?.outcome === 'waiting' && completion?.waitingOn ? { waitingOn: completion.waitingOn } : {}),
     // R8-3: the completion gate's read-only release reason reaches the mission gate (like waitingOn).
     ...(typeof completion?.gateRelease === 'string' ? { gateRelease: completion.gateRelease } : {}),
+    ...(completion?.provenGit ? { provenGit: completion.provenGit } : {}),
   };
 }
 
@@ -3342,11 +3344,12 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     // question or only asks for a report) asked for an answer, not a change: advise, never block or count against the loop-breaker.
     const readOnlyRelease = typeof merged.gateRelease === 'string' && /no-mutation|planning-only/.test(merged.gateRelease);
     let questionTurn = false;
-    let foreign = new Set(); let oneOrder = () => false; let askedNow = null;
+    let foreign = new Set(); let oneOrder = () => false; let askedNow = null; let beyondGit = (text) => text;
     try {
       const prompts = (await import('./mission/journal.mjs')).listPrompts(projectRoot, mid, { origin: 'user' });
       const cm = await import('./mission/classify.mjs');
       oneOrder = cm.restsOnOneOrder;
+      beyondGit = cm.beyondProvenGit;
       const scope = cm.otherSessionReqs({ prompts, reqs: g.state.reqs, sid });
       foreign = scope.foreign;
       const lastUser = (scope.ownPrompts.length ? scope.ownPrompts : prompts).slice(-1)[0];
@@ -3377,8 +3380,11 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     // A git/scheduled-job order has no test to run: the completion gate's native proof of it closes it the same way, but
     // only the order of this prompt; earlier items, claimed done or not, still need their own evidence.
     const operated = merged.gateRelease === 'native-operation-verified' && !hasPlan && open.length > 0 && open.every((r) => r.promptId === askedNow);
-    if (operated) receipt = { ts: now, wrote: now, closing: true, ref: `operation:${askedNow}` };
-    const single = Boolean(receipt?.closing) && !hasPlan && open.length <= 4 && open.every((r) => (r.ts || 0) <= receipt.wrote) && oneOrder(open.map((r) => r.text));
+    const beyond = open.map((r) => beyondGit(r.text, merged.provenGit)); const rest = beyond.filter(Boolean);
+    // What is left of an order after its proven git steps ("fix it", "rebase") is not proven by git: it needs its test.
+    const gitPlus = rest.length > 0 && beyond.some((t, i) => t !== open[i].text);
+    if (operated && !gitPlus) receipt = { ts: now, wrote: now, closing: true, ref: `operation:${askedNow}` };
+    const single = Boolean(receipt?.closing) && !hasPlan && open.length <= 4 && open.every((r) => (r.ts || 0) <= receipt.wrote) && (rest.length ? oneOrder(rest) : operated);
     if (receipt) {
       let head = null;
       try { head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: projectRoot, encoding: 'utf8', timeout: 700 }).stdout?.trim() || null; } catch { /* no git */ }

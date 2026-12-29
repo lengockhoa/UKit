@@ -348,6 +348,18 @@ function severalChanges(text) {
   }
   return false;
 }
+const GIT_TAIL = '(?: (?:it|them|this|that|(?:the )?changes|code|luon|nhe|nha|di|giup|(?:to|len) (?:origin|remote|main|master|git|github)(?: (?:main|master))?))*';
+/** The order without the closing git steps a receipt has already proven; '' when nothing else was ordered. */
+export function beyondProvenGit(text, verbs) {
+  const known = (verbs ?? []).filter((v) => /^(?:commit|push|tag)$/.test(v));
+  if (!known.length) return text;
+  const git = `(?:git )?(?:${known.join('|')})${GIT_TAIL}`;
+  const step = new RegExp(`(?:\\s*,)?(?:\\s+(?:and then|and|then|roi|va)\\s+|\\s*[&+]+\\s*)${git}$`);
+  let rest = foldText(String(text ?? '')).trim().replace(/[.!\s]+$/, '');
+  while (step.test(rest)) rest = rest.replace(step, '');
+  return new RegExp(`^(?:(?:please|hay|giup|gio|now) )*${git}$`).test(rest) ? '' : rest;
+}
+
 /** Whether everything a mission still asks for is one short order with its explanations: then one passing check of it is enough. */
 export function restsOnOneOrder(texts) {
   const list = (texts ?? []).map((t) => foldText(String(t ?? '')).trim().replace(/^[-*]\s+|[.!\s]+$/g, ''));
