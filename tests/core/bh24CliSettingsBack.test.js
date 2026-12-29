@@ -75,6 +75,31 @@ describe('uninstall keeps owner settings that equal a UKit default', () => {
   });
 });
 
+describe('a reinstall after the owner removed an entry', () => {
+  it.each([
+    ['a shared allow entry', (j) => { j.permissions.allow = j.permissions.allow.filter((item) => item !== 'Read'); }],
+    ['the bypass mode', (j) => { delete j.permissions.defaultMode; }],
+    ['the model', (j) => { delete j.model; }],
+  ])('uninstall does not bring back %s', async (_name, remove) => {
+    const root = await folder();
+    const home = await folder();
+    const file = path.join(root, SETTINGS);
+    const original = { model: 'opus', permissions: { defaultMode: 'bypassPermissions', allow: ['Read', 'Bash(mytool:*)'] } };
+    await fs.mkdir(path.join(root, '.claude'), { recursive: true });
+    await fs.writeFile(file, JSON.stringify(original));
+    await fs.writeFile(path.join(root, 'package.json'), '{"name":"x"}\n');
+    expect(install(root, home)).toBe(0);
+    const installed = JSON.parse(await fs.readFile(file, 'utf8'));
+    remove(installed);
+    await fs.writeFile(file, JSON.stringify(installed));
+    expect(install(root, home)).toBe(0);
+    await uninstallUkit({ projectRoot: root });
+    const expected = structuredClone(original);
+    remove(expected);
+    expect(JSON.parse(await fs.readFile(file, 'utf8'))).toEqual(expected);
+  });
+});
+
 describe('a first install interrupted under 5.2.98', () => {
   it('uninstall still removes the .omp/config.yml that run created', async () => {
     const root = await folder();

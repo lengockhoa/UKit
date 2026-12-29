@@ -381,6 +381,22 @@ export function settingsRecordOf(existingContent, templateRender) {
   return { ...format, shared };
 }
 
+// Before a later install merges: what the owner has taken out since is no longer theirs to get back.
+// `content` is the file on disk, null when it is gone.
+export function settingsRecordStill(format, content) {
+  if (!format?.shared) return format;
+  const current = content === null ? {} : parseSettingsJson(content);
+  if (!current) return format;
+  const prune = (order, value) => order && order.flatMap(([key, child]) => (isPlainObject(value) && Object.hasOwn(value, key)
+    ? [[key, prune(child, value[key])]] : []));
+  const keyOrder = prune(format.keyOrder, current);
+  const shared = Object.fromEntries(Object.entries(format.shared).map(([name, list]) => [name, list.filter((entry) => (name === 'env'
+    ? Object.hasOwn(current.env ?? {}, entry)
+    : Array.isArray(current.permissions?.[name]) && current.permissions[name].includes(entry[1])))]));
+  // An emptied record must not read as "the file was {} before UKit".
+  return { ...format, keyOrder: keyOrder?.length || format.keyOrder?.length === 0 ? keyOrder : null, shared };
+}
+
 function writeInFormat(value, { bom, eol, finalNewline, indent, keyOrder }) {
   const newline = eol === '\r\n' ? '\r\n' : '\n';
   const text = JSON.stringify(inKeyOrder(value, keyOrder), null, indent).replace(/\n/g, newline);

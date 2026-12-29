@@ -8,7 +8,7 @@ import { detectProjectContext } from '../context/detectProjectContext.js';
 import { detectProviders } from '../context/detectProviders.js';
 import { buildTemplateVariables } from '../render/buildVariables.js';
 import { buildInstallPlan } from './buildPlan.js';
-import { diffInstallPlan, ompRecordWasWritten, SETTINGS_DEFAULTS_MIGRATION_ID, settingsRecordOf } from './diffPlan.js';
+import { diffInstallPlan, ompRecordWasWritten, SETTINGS_DEFAULTS_MIGRATION_ID, settingsFormatOf, settingsRecordOf, settingsRecordStill } from './diffPlan.js';
 import { tightenOwnCopies } from './copyModes.js';
 import { OWNER_BACKUP_SUFFIX, applyDiffResults, pruneOldBackups } from './applyPlan.js';
 import { summarizeDiff, toDiffRows } from './report.js';
@@ -649,6 +649,7 @@ async function runPipeline({
   let interruptedRun = null;
   let provenance = null;
   let resumedPlanned = new Set();
+  let keptFormat = null;
   if (!dryRun) {
     // M5-S4: a journal left by a previous run means it was interrupted. Report it; the install
     // below is idempotent and prune never re-deletes a path the journal proved already gone.
@@ -672,6 +673,14 @@ async function runPipeline({
       },
     };
     const settingsEntry = diffResults.find((e) => /(^|[\\/])\.claude[\\/]settings\.json$/.test(String(e.targetPath)));
+    // A later install keeps the first record, less what is gone from the file. A run that died after its merge
+    // already journaled that.
+    if (installMetaData) {
+      const prior = (interruptedRun && leftover.settingsFormat)
+        || (installMetaData.settingsFormat ?? settingsFormatOf(installMetaData.settingsOriginal));
+      const onDisk = settingsEntry?.existingContent ?? (settingsEntry?.action === 'create' ? null : undefined);
+      keptFormat = onDisk === undefined ? prior : settingsRecordStill(prior, onDisk);
+    }
     await journal.begin({
       version: packageVersion,
       operation,
@@ -679,7 +688,7 @@ async function runPipeline({
       ompOwnership: ledgerOwnership
         ? null
         : diffResults.find((e) => e.ompOwnership && ['create', 'update', 'unchanged'].includes(e.action))?.ompOwnership ?? journaledOwnership,
-      settingsFormat: installMetaData ? null : journaledFormat ?? settingsRecordOf(
+      settingsFormat: installMetaData ? keptFormat : journaledFormat ?? settingsRecordOf(
         settingsEntry?.existingContent, settingsEntry?.templateRender,
       ),
       managed: installMetaData ? null : Object.fromEntries(diffResults
@@ -754,7 +763,7 @@ async function runPipeline({
       if (!['create', 'update', 'unchanged'].includes(entry.action)) continue;
       if (entry.action !== 'unchanged' && !writes.some((w) => w.targetPath === entry.targetPath)) continue;
       settingsDefaultsMigration = SETTINGS_DEFAULTS_MIGRATION_ID;
-      settingsFormat = journaledFormat ?? settingsRecordOf(entry.existingContent, entry.templateRender);
+      settingsFormat = installMetaData ? keptFormat : journaledFormat ?? settingsRecordOf(entry.existingContent, entry.templateRender);
       if (entry.action === 'create') {
         // Fresh create: record what UKit wrote so later migrations can prove provenance.
         try {
