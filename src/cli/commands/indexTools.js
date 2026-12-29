@@ -22,6 +22,7 @@ import {
   VERIFY_FLAG_DEFINITIONS,
   ROUTE_FLAG_DEFINITIONS,
 } from './indexArgs.js';
+import { typedPath } from '../../core/projectRoot.js';
 
 const HELP_FLAGS = new Set(['--help', '-h', 'help']);
 const CONTEXT_DISPLAY_LIMIT = 2;
@@ -32,7 +33,7 @@ const VERIFY_NOTE_DISPLAY_LIMIT = 1;
 const OUTLINE_TOP_FILES_LIMIT = 3;
 const OUTLINE_SYMBOLS_LIMIT = 12;
 
-export async function runIndexTools({ projectRoot, argv = [] }) {
+export async function runIndexTools({ projectRoot, cwd = projectRoot, argv = [] }) {
   const [subcommandRaw, ...rest] = argv;
   const subcommand = (subcommandRaw ?? '').toLowerCase();
 
@@ -133,7 +134,7 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
   if (subcommand === 'context') {
     const { tokens, flags } = parseIndexArgs(rest, CONTEXT_FLAG_DEFINITIONS);
     const intent = tokens.join(' ').trim();
-    const targetFile = flags.get('--target') ?? null;
+    const targetFile = typedPath(flags.get('--target') ?? null, cwd, projectRoot);
     const taskType = flags.get('--type') ?? null;
 
     if (!intent && !targetFile) {
@@ -169,7 +170,7 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
   if (subcommand === 'verify') {
     const { tokens, flags } = parseIndexArgs(rest, VERIFY_FLAG_DEFINITIONS);
     const intent = tokens.join(' ').trim();
-    const targetFile = flags.get('--target') ?? null;
+    const targetFile = typedPath(flags.get('--target') ?? null, cwd, projectRoot);
     const taskType = flags.get('--type') ?? null;
 
     if (!intent && !targetFile) {
@@ -206,7 +207,7 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
   if (subcommand === 'route') {
     const { tokens, flags } = parseIndexArgs(rest, ROUTE_FLAG_DEFINITIONS);
     const promptText = tokens.join(' ').trim();
-    const targetFile = flags.get('--target') ?? null;
+    const targetFile = typedPath(flags.get('--target') ?? null, cwd, projectRoot);
     const taskType = flags.get('--type') ?? null;
     const commandText = flags.get('--tool-command') ?? '';
     const lastExplicitUserPromptText = flags.get('--last-prompt') ?? '';

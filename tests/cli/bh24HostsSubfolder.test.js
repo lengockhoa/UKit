@@ -1,8 +1,12 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { installedRoot, rebaseFileArgs } from '../../src/core/projectRoot.js';
+import { installedRoot, typedPath } from '../../src/core/projectRoot.js';
+
+const bin = fileURLToPath(new URL('../../bin/ukit', import.meta.url));
 
 const dirs = [];
 afterEach(async () => {
@@ -43,15 +47,62 @@ describe('state commands run from a subfolder', () => {
     expect(installedRoot(sub, { homeDir: proj })).toBe(sub);
   });
 
-  it('rewrites file arguments typed in the subfolder', async () => {
+  it('reads a typed path against the folder it was typed in', async () => {
     const { proj, sub } = await project();
-    const where = { cwd: sub, root: proj, flags: ['--target'], outputs: ['--out'] };
-    const file = path.join('pkg', 'app', 'a.js');
-    expect(rebaseFileArgs(['x', '--target', 'a.js', '--target=a.js', '--target', 'gone.js'], where))
-      .toEqual(['x', '--target', file, `--target=${file}`, '--target', 'gone.js']);
-    expect(rebaseFileArgs(['backup', '--out', 'b'], where)).toEqual(['backup', '--out', path.join(sub, 'b')]);
-    expect(rebaseFileArgs(['peek', 'a.js'], { ...where, positional: (_, i) => i === 1 })).toEqual(['peek', file]);
-    expect(rebaseFileArgs(['restore', 'a.js'], { ...where, positional: (_, i) => i === 1 && 'absolute' }))
-      .toEqual(['restore', path.join(sub, 'a.js')]);
+    expect(typedPath('a.js', sub, proj)).toBe('pkg/app/a.js');
+    expect(typedPath('..', sub, proj)).toBe('pkg');
+    expect(typedPath('a.js', proj, proj)).toBe('a.js');
+    expect(typedPath(undefined, sub, proj)).toBe(undefined);
+  });
+});
+
+// The real CLI entry, typed in a subfolder of the installed project.
+async function cli() {
+  const { home, proj, sub } = await project();
+  await fs.mkdir(home, { recursive: true });
+  const env = {
+    ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, 'codex'),
+    XDG_CONFIG_HOME: path.join(home, 'xdg'), PI_CODING_AGENT_DIR: path.join(home, 'omp'), UKIT_CODEX_PLUGIN: 'off',
+  };
+  delete env.CLAUDE_PROJECT_DIR;
+  const run = (...args) => {
+    const result = spawnSync(process.execPath, [bin, ...args], { cwd: sub, env, encoding: 'utf8', timeout: 60000 });
+    return { status: result.status, out: result.stdout + result.stderr };
+  };
+  return { proj, sub, run };
+}
+
+describe('file arguments and runs stay in the typed folder', () => {
+  it('runs verify --run there, so a failing package test is not recorded as passed', async () => {
+    const { proj, sub, run } = await cli();
+    await fs.writeFile(path.join(proj, 'check.js'), 'console.log("Tests 9 passed (ROOT)")');
+    await fs.writeFile(path.join(sub, 'check.js'), 'console.log("Tests 1 failed (SUB)"); process.exit(1)');
+    await fs.writeFile(path.join(sub, 'good.js'), 'console.log("Tests 3 passed (SUB)")');
+    expect(run('mission', 'capture', '- add a footer to a.js').status).toBe(0);
+    const failed = run('mission', 'verify', 'all', 'test', 'node check.js', '--run');
+    expect(failed.status).toBe(1);
+    expect(failed.out).toContain('Tests 1 failed (SUB)');
+    expect(run('mission', 'verify', 'all', 'test', 'node good.js', '--run', '--files', 'a.js').status).toBe(0);
+  });
+
+  it('finds a file typed after a flag, and keeps a flag value as typed', async () => {
+    const { proj, sub, run } = await cli();
+    await fs.mkdir(path.join(sub, 'auth'));
+    await fs.writeFile(path.join(proj, 'only.js'), 'export const rootOnly = 1;\n');
+    await fs.writeFile(path.join(sub, 'only.js'), 'export function subOnly() {}\n');
+    await fs.writeFile(path.join(sub, 'inner.js'), 'export const inner = 1;\n');
+    expect(run('code', 'peek', '--json', 'inner.js').status).toBe(0);
+    expect(run('code', 'peek', '--lines', '1-1', 'inner.js').status).toBe(0);
+    expect(run('code', 'impact', '--depth', '1', '--json', 'only.js').status).toBe(0);
+    const recon = run('intel', 'recon', 'only.js', '--question', 'auth');
+    expect(recon.out).toContain('pkg/app/only.js');
+    expect(recon.out).not.toContain('pkg/app/auth');
+  });
+
+  it('reads a mission file argument behind --session', async () => {
+    const { sub, run } = await cli();
+    await fs.writeFile(path.join(sub, 'plan.json'), '{}');
+    expect(run('mission', '--session', 'X', 'capture', '- add a footer to a.js').status).toBe(0);
+    expect(run('mission', '--session', 'X', 'plan', 'set', 'plan.json').out).not.toContain('cannot read');
   });
 });

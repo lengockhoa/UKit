@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
+import { typedPath } from '../../core/projectRoot.js';
 import { loadRuntimeConfig } from '../../core/runtimeConfig.js';
 import { admitTarget } from '../../core/techIntel/admission.js';
 import { allowRoot, authorizeTarget } from '../../core/techIntel/authorize.js';
@@ -81,11 +82,12 @@ async function setEnabled(projectRoot, value) {
   await fs.writeFile(file, `${JSON.stringify(doc, null, 2)}\n`);
 }
 
-export async function runIntel({ projectRoot, argv = [], homeDir = os.homedir() }) {
+export async function runIntel({ projectRoot, cwd = projectRoot, argv = [], homeDir = os.homedir() }) {
   const { flags, pos, finds } = parseArgs(argv);
   const sub = pos[0];
   const json = flags.json === true;
   const strict = flags.strict === true;
+  const at = (file) => typedPath(file, cwd, projectRoot);
   try {
     if (!sub || flags.help) {
       out('Usage: ukit intel <status|decide|recon|compare|evidence|brief|promote|runs|cache|allow|enable|disable> [options]');
@@ -116,7 +118,7 @@ export async function runIntel({ projectRoot, argv = [], homeDir = os.homedir() 
       return;
     }
     if (sub === 'decide') {
-      const target = flags.target ?? pos[1];
+      const target = at(flags.target ?? pos[1]);
       let targetBytes = 0; let targetKind = 'directory'; let digest = null;
       if (target) {
         const a = await authorizeTarget({ projectRoot, target, homeDir });
@@ -128,7 +130,7 @@ export async function runIntel({ projectRoot, argv = [], homeDir = os.homedir() 
     }
     if (sub === 'recon' || sub === 'compare') {
       const base = { projectRoot, homeDir, finds, question: flags.question, gap: flags.gap ?? flags.question ?? 'explicit recon request', gapKind: flags['gap-kind'], config, forceStatic: flags['force-static'] === true, force: flags.force === true, hypotheses: flags.claim ? [flags.claim] : [] };
-      const r = await runTechIntel(sub === 'compare' ? { ...base, op: 'compare', targets: [pos[1], pos[2]] } : { ...base, op: 'recon', target: pos[1] });
+      const r = await runTechIntel(sub === 'compare' ? { ...base, op: 'compare', targets: [at(pos[1]), at(pos[2])] } : { ...base, op: 'recon', target: at(pos[1]) });
       if (r.status === 'skipped') { await emitSkip(projectRoot, r, { json, strict }); return; }
       if (r.status === 'no-new-evidence') { out(json ? JSON.stringify({ status: 'no-new-evidence', evidenceId: r.evidenceId, info: r.info }) : `[UKit intel] ${r.info}`); return; }
       if (r.status === 'decision') { out(json ? JSON.stringify({ status: 'decision', ...r.decision }) : `[UKit intel] ${r.decision.action}: ${r.decision.reason}`); return; }

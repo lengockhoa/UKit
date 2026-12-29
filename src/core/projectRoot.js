@@ -17,24 +17,10 @@ export function installedRoot(from, { homeDir = os.homedir() } = {}) {
   return from;
 }
 
-// File arguments stay relative to the folder they were typed in. `flags` name a file that must exist and become
-// relative to the project root; `outputs` may not exist yet and become absolute (their writers resolve against the
-// shell's folder); `positional(argv, index)` picks argument positions: true for root-relative, 'absolute' otherwise.
-export function rebaseFileArgs(argv, { cwd, root, flags = [], outputs = [], positional = () => false }) {
-  const rebase = (value, keepAbsolute = false) => {
-    const absolute = path.resolve(cwd, value);
-    if (keepAbsolute) return absolute;
-    return fs.existsSync(absolute) ? path.relative(root, absolute) || '.' : value;
-  };
-  const named = [...flags, ...outputs];
-  return argv.map((arg, index) => {
-    const eq = arg.indexOf('=');
-    const inline = eq > 0 ? arg.slice(0, eq) : '';
-    if (named.includes(inline)) return `${inline}=${rebase(arg.slice(eq + 1), outputs.includes(inline))}`;
-    const previous = argv[index - 1];
-    if (named.includes(previous)) return rebase(arg, outputs.includes(previous));
-    const picked = !arg.startsWith('-') && positional(argv, index);
-    if (!picked) return arg;
-    return picked === 'absolute' && !fs.existsSync(path.resolve(cwd, arg)) ? arg : rebase(arg, picked === 'absolute');
-  });
+// A file argument means what it meant in the folder it was typed in. A command whose state lives in the project above
+// that folder calls this where it reads the argument, and gets a path relative to the project root. Typed at the root
+// the value is returned as it is.
+export function typedPath(value, cwd, root) {
+  if (!value || path.resolve(cwd) === path.resolve(root)) return value;
+  return (path.relative(root, path.resolve(cwd, value)) || '.').split(path.sep).join('/');
 }

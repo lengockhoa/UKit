@@ -25,30 +25,22 @@ const GLOBAL_FLAGS = new Set(['--help', '-h', '--version', '-v']);
 
 // Commands that read or write the state of an installed project: from a subfolder they use the project above it.
 const PROJECT_COMMANDS = new Set(['status', 'memory', 'intel', 'playbook', 'metrics', 'telemetry', 'feedback', 'self-improve',
-  'vm', 'rescue', 'index', 'code', 'build', 'doctor', 'decision', 'marker-store']);
-// These write into the current folder and never move; they only say where the installed project is.
-const HERE_COMMANDS = new Set(['install', 'diff', 'uninstall', 'update']);
-const FILE_POSITIONS = {
-  code: (a, i) => i === 1 && ['peek', 'impact'].includes(a[0]),
-  telemetry: (a, i) => i === 1 && a[0] === 'import' && 'absolute',
-  intel: (a, i) => i > 0 && ['recon', 'compare'].includes(a[0]) && 'absolute',
-  memory: (a, i) => (a[0] === 'topic' && i > 1 && ['build', 'show'].includes(a[1])) || (i === 1 && a[0] === 'restore' && 'absolute'),
-};
+  'rescue', 'index', 'code', 'build', 'doctor', 'decision', 'marker-store']);
+// These stay on the current folder and only say where the installed project is. `vm run` executes a stored plan.
+const HERE_COMMANDS = new Set(['install', 'diff', 'uninstall', 'update', 'vm']);
 
+// Only the state root moves. The arguments stay as typed; each command reads its file arguments with `typedPath`.
 async function placeCommand(command, argv, cwd) {
-  if (!PROJECT_COMMANDS.has(command) && !HERE_COMMANDS.has(command)) return { projectRoot: cwd, argv };
-  const { installedRoot, rebaseFileArgs } = await import('../core/projectRoot.js');
+  if (!PROJECT_COMMANDS.has(command) && !HERE_COMMANDS.has(command)) return cwd;
+  const { installedRoot } = await import('../core/projectRoot.js');
   const root = installedRoot(cwd);
-  if (root === cwd || argv.some((arg) => arg === '--help' || arg === '-h')) return { projectRoot: cwd, argv };
+  if (root === cwd || argv.some((arg) => arg === '--help' || arg === '-h')) return cwd;
   if (HERE_COMMANDS.has(command)) {
     console.error(`[UKit] Note: UKit is installed in ${root}; \`ukit ${command}\` works on the current folder only. Run it there to act on that project.`);
-    return { projectRoot: cwd, argv };
+    return cwd;
   }
   console.error(`[UKit] Using the installed project at ${root}.`);
-  return {
-    projectRoot: root,
-    argv: rebaseFileArgs(argv, { cwd, root, flags: ['--target', '--file'], outputs: ['--out'], positional: FILE_POSITIONS[command] }),
-  };
+  return root;
 }
 
 export async function runCli({ argv, packageRoot, projectRoot: cwd, packageVersion }) {
@@ -59,7 +51,8 @@ export async function runCli({ argv, packageRoot, projectRoot: cwd, packageVersi
   const isGlobalFlag = first && GLOBAL_FLAGS.has(first);
   const isDefaultCommand = !isGlobalFlag && (!first || first.startsWith('--'));
   const command = isDefaultCommand ? 'install' : (first ?? '').toLowerCase();
-  const { projectRoot, argv: commandArgv } = await placeCommand(command, isDefaultCommand ? argv : argv.slice(1), cwd);
+  const commandArgv = isDefaultCommand ? argv : argv.slice(1);
+  const projectRoot = await placeCommand(command, commandArgv, cwd);
 
   if (command === 'install') {
     await (await load.install()).runInstall({ packageRoot, projectRoot, packageVersion, argv: commandArgv });
@@ -88,12 +81,12 @@ export async function runCli({ argv, packageRoot, projectRoot: cwd, packageVersi
   }
 
   if (command === 'index') {
-    await (await load.indexTools()).runIndexTools({ projectRoot, argv: commandArgv });
+    await (await load.indexTools()).runIndexTools({ projectRoot, cwd, argv: commandArgv });
     return;
   }
 
   if (command === 'code') {
-    await (await load.code()).runCode({ projectRoot, argv: commandArgv });
+    await (await load.code()).runCode({ projectRoot, cwd, argv: commandArgv });
     return;
   }
 
@@ -103,13 +96,13 @@ export async function runCli({ argv, packageRoot, projectRoot: cwd, packageVersi
   }
 
   if (command === 'memory') {
-    await (await load.memory()).runMemory({ projectRoot, argv: commandArgv });
+    await (await load.memory()).runMemory({ projectRoot, cwd, argv: commandArgv });
     return;
   }
 
   if (command === 'intel') {
     const { runIntel } = await import('./commands/intel.js');
-    await runIntel({ projectRoot, argv: commandArgv });
+    await runIntel({ projectRoot, cwd, argv: commandArgv });
     return;
   }
 
@@ -129,7 +122,7 @@ export async function runCli({ argv, packageRoot, projectRoot: cwd, packageVersi
   }
 
   if (command === 'feedback') {
-    await (await load.feedback()).runFeedback({ projectRoot, argv: commandArgv });
+    await (await load.feedback()).runFeedback({ projectRoot, cwd, argv: commandArgv });
     return;
   }
 
@@ -175,7 +168,7 @@ export async function runCli({ argv, packageRoot, projectRoot: cwd, packageVersi
   }
 
   if (command === 'build' && (commandArgv[0] ?? '').toLowerCase() === 'index') {
-    await (await load.indexTools()).runIndexTools({ projectRoot, argv: ['build', ...commandArgv.slice(1)] });
+    await (await load.indexTools()).runIndexTools({ projectRoot, cwd, argv: ['build', ...commandArgv.slice(1)] });
     return;
   }
 

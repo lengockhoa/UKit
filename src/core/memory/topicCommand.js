@@ -1,6 +1,7 @@
 // `ukit memory topic build <dir>... | list | show <dir> | check [--json]` (3.5.5).
 // Thin CLI runner over topicPages.js: gathers the memory notes that name paths
 // (markdown bullets + active records) and writes/reads docs/memory/topics pages.
+import { typedPath } from '../projectRoot.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { loadSensitiveAllowlist, scanText } from '../sensitiveValueScanner.js';
 import { loadRecords } from './storeV2.js';
@@ -23,9 +24,9 @@ async function gatherNotes(projectRoot, config) {
   return notes;
 }
 
-export async function runTopicCommand(projectRoot, args = []) {
+export async function runTopicCommand(projectRoot, args = [], { cwd = projectRoot } = {}) {
   const [action, ...rest] = args;
-  const dirs = rest.filter((a) => !a.startsWith('--'));
+  const dirs = rest.filter((a) => !a.startsWith('--')).map((dir) => typedPath(dir, cwd, projectRoot));
   const json = rest.includes('--json');
   if (action === 'build') {
     if (dirs.length === 0) return { ok: false, output: 'Usage: ukit memory topic build <dir> [<dir>...]' };

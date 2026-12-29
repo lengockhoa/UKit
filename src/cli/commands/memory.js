@@ -884,7 +884,7 @@ async function runMemoryStoreOps(subcommand, { projectRoot, homeDir, isUser, res
   }
 }
 
-export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = [] }) {
+export async function runMemory({ projectRoot, cwd = projectRoot, homeDir = os.homedir(), argv = [] }) {
   const userFlagIndex = argv.indexOf('--user');
   const isUser = userFlagIndex >= 0;
   const runtimePaths = buildRuntimePaths(projectRoot);
@@ -913,7 +913,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
   // Exit 1 on violations; --json for machines.
   if (subcommand === 'check') {
     const { runMemoryCheck } = await import('../../core/memory/memoryCheckRun.js');
-    const res = await runMemoryCheck(projectRoot, rest);
+    const res = await runMemoryCheck(projectRoot, rest, { cwd });
     console.log(res.output);
     if (!res.ok) process.exitCode = 1;
     return;
@@ -923,7 +923,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
   // the edit graph; build/list/show/check need no runtime gate.
   if (subcommand === 'topic') {
     const { runTopicCommand } = await import('../../core/memory/topicCommand.js');
-    const res = await runTopicCommand(projectRoot, rest);
+    const res = await runTopicCommand(projectRoot, rest, { cwd });
     console.log(res.output);
     if (!res.ok) process.exitCode = 1;
     return;
