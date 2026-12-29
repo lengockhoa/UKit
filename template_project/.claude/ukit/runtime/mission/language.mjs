@@ -461,7 +461,7 @@ export function checkOwnerReport({ reply, delivery = 'vi', requiredLiterals = []
 
 // The owner-report duties, given in full once per context epoch of a session (epoch-once.mjs); later prompts of the
 // same epoch get FINAL_AGAIN, which keeps the language and section names. ASCII apart from the Vietnamese labels.
-export const FINAL = 'Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (not "Còn dở"; only owner-only inputs, decisions, irreversible steps). Do every safe step yourself, ask no one to run or paste; checks and already-working asks edit nothing. Owner choice: one plain question, your pick, no ids. Gaps: pick the sensible default, state it in one line and finish the task.';
+export const FINAL = 'Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (not "Còn dở"; only owner-only inputs, decisions, irreversible steps). Do every safe step yourself, ask no one to run or paste; checks and already-working asks edit nothing. Owner choice: one plain question, outcomes, your pick, no ids. Gaps: pick the sensible default, state it in one line and finish the task.';
 export const FINAL_AGAIN = 'Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm, under the report rules given earlier in this context.';
 
 // G22 short-prompt lane: a short one-task Vietnamese prompt (the laptop flow: many short consecutive prompts) is read

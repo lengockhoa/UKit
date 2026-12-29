@@ -1,4 +1,4 @@
-// bh24 x6-text C2: the final-report duties are short (about 380 characters instead of about 1,000) and given in full once
+// bh24 x6-text C2: the final-report duties are short (about 390 characters instead of about 1,000) and given in full once
 // per context epoch of a hook session; later prompts of that epoch keep the language and the section names only.
 // The CLI capture (Codex has no hooks, so no epoch reset) and a new epoch always get the full duties.
 // Category: unit (5 cases, temp mission root per case via _wp3-helpers).
