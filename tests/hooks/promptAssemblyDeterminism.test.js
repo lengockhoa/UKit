@@ -272,9 +272,10 @@ describe('PROJECT_IMPORTANT mandate ordering + once-per-epoch (TASK-041, spec §
   it('project-important.sh is the FIRST SessionStart hook, before dynamic output', async () => {
     const settings = JSON.parse(await fs.readFile(SETTINGS_TEMPLATE, 'utf8'));
     const commands = (settings.hooks?.SessionStart?.[0]?.hooks ?? []).map((h) => h.command);
-    // TASK-234: SessionStart hooks run inside one chain-runner command; the
-    // mandate must still be the FIRST script arg, before every dynamic producer.
-    const chainCmd = commands[0] ?? '';
+    // TASK-234: SessionStart hooks run inside the chain runner; the mandate has the first
+    // entry to itself (the host caps the output per entry), before every dynamic producer.
+    expect(commands[0]).toContain('project-important.mjs');
+    const chainCmd = commands.join('\n');
     expect(chainCmd).toContain('hook-chain-runner.mjs');
     expect(chainCmd.indexOf('project-important.mjs')).toBeGreaterThan(-1);
     expect(chainCmd.indexOf('project-important.mjs'))

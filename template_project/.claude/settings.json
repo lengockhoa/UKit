@@ -318,7 +318,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/project-important.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/auto-prune-bash.sh:12\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/reset-compact-pressure.sh:12\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/handoff-resume.sh:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/reinject-context.sh:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/observability-emit.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/session-episode-start.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/sol-review-gate.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/tmp-clean.mjs:5\"; exit $LastExitCode",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/project-important.mjs:8\"; exit $LastExitCode",
+            "timeout": 18
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"${CLAUDE_PROJECT_DIR}/.claude/hooks/auto-prune-bash.sh:12\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/reset-compact-pressure.sh:12\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/handoff-resume.sh:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/reinject-context.sh:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/observability-emit.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/session-episode-start.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/sol-review-gate.mjs:8\" \"${CLAUDE_PROJECT_DIR}/.claude/hooks/tmp-clean.mjs:5\"; exit $LastExitCode",
             "timeout": 87
           }
         ]

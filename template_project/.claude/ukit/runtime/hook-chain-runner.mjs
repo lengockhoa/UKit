@@ -394,8 +394,9 @@ function noticeDue(projectRoot, sessionId, name) {
 
 // The owner's report about constant compaction. It is asked for here, not from a chain step: a step's own message is not
 // shown next to the plain context of the others, and Claude Code drops the messages of its compaction events.
-async function compactNotice(projectRoot, payload) {
-  if (payload.agent_id) return [];
+async function compactNotice(projectRoot, payload, scriptPaths) {
+  // Session start runs two chains at once; the one with the owner rules asks, so the report comes once.
+  if (payload.agent_id || !scriptPaths.some((p) => path.basename(parseScriptArg(p).scriptPath) === RULES_STEP)) return [];
   try {
     const { ownerNotice } = await import('./compact-report.mjs');
     const text = await ownerNotice({ projectRoot, sessionId: payload.session_id, transcriptPath: payload.transcript_path });
@@ -620,6 +621,10 @@ async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortC
       // --emit-verdict; this one is set in both modes. Direct invocations
       // (no runner) never see it and stay armed.
       UKIT_HOOK_TELEMETRY_BY_RUNNER: '1',
+      // Claude Code shows one hook's output only up to 10,000 characters and a 2,000-character preview beyond it, so
+      // the restore step has to know what the steps before it already printed.
+      ...(!chainMarker && payload?.hook_event_name === 'SessionStart'
+        ? { UKIT_HOOK_CONTEXT_USED: String(results.reduce((sum, r) => sum + r.stdout.length, 0)) } : {}),
     };
     const stepDeadlineMs = Math.min(childBudgetsMs[scriptIndex], remainingMs);
     // TASK-001: `.mjs` args run in-proc via runHook(ctx); `.sh` stays a child
@@ -1171,7 +1176,7 @@ try {
           const notices = [
             ...(warnings && noticeDue(root, payload.session_id, 'no-bash-notice') ? [NO_BASH_NOTICE] : []),
             ...(noRules && noticeDue(root, payload.session_id, 'no-rules-step-notice') ? [NO_RULES_STEP_NOTICE] : []),
-            ...(payload.source === 'compact' ? await compactNotice(root, payload) : []),
+            ...(payload.source === 'compact' ? await compactNotice(root, payload, scriptPaths) : []),
           ];
           print(notices.length ? withSystemMessage(chain.results, notices.join('\n')) : out);
         } else {

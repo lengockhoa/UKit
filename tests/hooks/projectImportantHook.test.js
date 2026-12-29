@@ -96,9 +96,10 @@ describe('project-important.sh — SessionStart mandate hook (TASK-041)', () => 
   it('hook is first in SessionStart and wired per spec §9', () => {
     const settings = JSON.parse(fs.readFileSync(TEMPLATE_SETTINGS, 'utf8'));
     const sessionStart = settings.hooks?.SessionStart?.[0]?.hooks ?? [];
-    // TASK-234: SessionStart hooks run inside one chain-runner command; the
-    // mandate must still be the FIRST script arg, ahead of every producer.
-    const chainCmd = sessionStart[0]?.command ?? '';
+    // TASK-234: SessionStart hooks run inside the chain runner; the mandate has the first
+    // entry to itself (the host caps the output per entry), ahead of every producer.
+    expect(sessionStart[0]?.command).toContain('project-important.mjs');
+    const chainCmd = sessionStart.map((h) => h.command).join('\n');
     expect(chainCmd).toContain('hook-chain-runner.mjs');
     expect(chainCmd.indexOf('project-important.mjs')).toBeGreaterThan(-1);
     expect(chainCmd.indexOf('project-important.mjs')).toBeLessThan(chainCmd.indexOf('auto-prune-bash.sh'));

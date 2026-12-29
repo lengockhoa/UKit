@@ -42,7 +42,7 @@ if (out) {
   const look = { published: {}, candidate: {} }; // a fresh project each time: how long one start hook takes the first time and the second time
   for (let i = 0; i < 3; i += 1) for (const side of i % 2 ? ['candidate', 'published'] : ['published', 'candidate']) {
     const p = sides[side]; const root = task(path.join(base, side === 'published' ? 'a' : 'b'), `h${i}`, p); host(p, root, 'owner').command(MASTER);
-    for (const [, hook, outside, inside] of readJson(path.join(root, '.claude/settings.json')).hooks.SessionStart[0].hooks[0].command.matchAll(/hooks\/([^":]+)(?:":(\d+)|:(\d+)")/g)) { // published (suffix outside the quotes) or candidate (inside)
+    for (const [, hook, outside, inside] of readJson(path.join(root, '.claude/settings.json')).hooks.SessionStart[0].hooks.map((h) => h.command).join('\n').matchAll(/hooks\/([^":]+)(?:":(\d+)|:(\d+)")/g)) { // published (suffix outside the quotes) or candidate (inside)
       const limit = outside ?? inside;
       const run = () => timed(() => spawnSync('sh', ['-c', `node "$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs" --emit-verdict - "$CLAUDE_PROJECT_DIR/.claude/hooks/${hook}":${limit}`], { timeout: 60_000, cwd: root, env: { ...p.env, CLAUDE_PROJECT_DIR: root }, input: JSON.stringify({ hook_event_name: 'SessionStart', session_id: `look${i}`, cwd: root, source: 'startup' }) }))[0];
       const row = (look[side][hook] ??= { first: [], again: [] }); row.first.push(run()); row.again.push(run());
