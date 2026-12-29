@@ -33,8 +33,9 @@ async function hashFile(p) {
  * admitTarget(real, {limits, deadline}) -> {ok:true, kind, digest, files, bytes} | {ok:false, code, detail}
  * `real` is an already-realpath'd path. A directory or file; for `x.asar` a sibling
  * `x.asar.unpacked` is walked under the same rules.
+ * `exclude` is a directory left out of the walk and the digest: the run's own storage.
  */
-export async function admitTarget(real, { limits = {}, now = Date.now } = {}) {
+export async function admitTarget(real, { limits = {}, now = Date.now, exclude = null } = {}) {
   const lim = { ...DEFAULT_LIMITS, ...limits };
   const started = now();
   let st;
@@ -64,7 +65,7 @@ export async function admitTarget(real, { limits = {}, now = Date.now } = {}) {
         if (!inside(root, target)) return { ok: false, code: 'denied:symlink-escape', detail: r };
         continue; // in-root links are not followed: their target is walked directly
       }
-      if (d.isDirectory()) { const v = await walkDir(full, r, root); if (v) return v; continue; }
+      if (d.isDirectory()) { if (full === exclude) continue; const v = await walkDir(full, r, root); if (v) return v; continue; }
       if (!d.isFile()) continue;
       const v = await fileEntry(full, r, root);
       if (v) return v;

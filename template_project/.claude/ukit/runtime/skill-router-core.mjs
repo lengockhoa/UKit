@@ -1832,6 +1832,15 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     return [packageManager, scriptName, ...safeArgs].join(' ');
   }
 
+  async function loadTestScriptReach(projectRoot, scripts) {
+    try {
+      const modulePath = path.join(projectRoot, '.claude', 'ukit', 'index', 'verification-plan.mjs');
+      return (await import(pathToFileURL(modulePath).href)).testScriptReach(scripts);
+    } catch {
+      return { runs: () => true, delegated: false };
+    }
+  }
+
   async function buildVerificationRecommendation({
     projectRoot,
     selectedIds,
@@ -1905,9 +1914,14 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       mode = 'targeted-tests-first';
       reasons.push('relatedTests');
       if (scripts.test) {
-        for (const testFile of relatedTests.slice(0, 2)) {
-          commands.push(buildScriptCommand(packageManager, 'test', [testFile]));
+        // Same rule as verification-plan: no other-language test for a JavaScript runner, no path for a
+        // script that runs in other folders.
+        const { runs, delegated } = await loadTestScriptReach(projectRoot, scripts);
+        for (const testFile of relatedTests.filter(runs).slice(0, 2)) {
+          commands.push(buildScriptCommand(packageManager, 'test', delegated ? [] : [testFile]));
         }
+        const others = relatedTests.filter((testFile) => !runs(testFile));
+        if (others.length > 0) notes.push(`Run related tests with their own runner: ${others.slice(0, 2).join(', ')}`);
       } else {
         notes.push(`Run the most relevant related tests first: ${relatedTests.slice(0, 2).join(', ')}`);
       }
