@@ -1,0 +1,102 @@
+import { describe, it, expect, afterEach } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const OMP = '.omp/config.yml';
+const created = [];
+
+async function tempDir() {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-bh24omp-'));
+  created.push(dir);
+  return dir;
+}
+
+async function write(root, name, text, mode) {
+  const file = path.join(root, name);
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, text);
+  if (mode) await fs.chmod(file, mode);
+  return file;
+}
+
+async function world(files = {}) {
+  const root = await tempDir();
+  const home = await tempDir();
+  await write(root, 'package.json', '{"name":"x"}\n');
+  for (const [name, text] of Object.entries(files)) await write(root, name, text);
+  const env = {
+    ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'),
+    XDG_CONFIG_HOME: path.join(home, '.config'), UKIT_CODEX_PLUGIN: 'off', ANTHROPIC_BASE_URL: '',
+  };
+  const ukit = (command, extra = {}) => spawnSync(process.execPath, [path.join(REPO, 'bin', 'ukit'), command], {
+    cwd: root, env: { ...env, ...extra }, encoding: 'utf8', timeout: 120000,
+  }).status;
+  const read = (name) => fs.readFile(path.join(root, name), 'utf8');
+  return { root, ukit, read };
+}
+
+const append = (root, name, text) => fs.appendFile(path.join(root, name), text);
+
+afterEach(async () => {
+  while (created.length) await fs.rm(created.pop(), { recursive: true, force: true });
+});
+
+const SMALL = '# note O-MARK\nmodelRoles:\n  default: mine/model # inline-mark\n\n# about theme\ntheme: dark\n';
+const MARKS = ['# note O-MARK', '# inline-mark', '# about theme'];
+
+describe('.omp/config.yml owner comments and uninstall after an edit', () => {
+  it('a first install and a reinstall keep every owner comment', async () => {
+    const w = await world({ [OMP]: SMALL });
+    expect(w.ukit('install')).toBe(0);
+    const first = await w.read(OMP);
+    for (const mark of MARKS) expect(first).toContain(mark);
+    expect(w.ukit('install')).toBe(0);
+    expect(await w.read(OMP)).toBe(first);
+  });
+
+  it('uninstall after an edit leaves the owner file with the edit and nothing of UKit', async () => {
+    const w = await world({ [OMP]: SMALL });
+    expect(w.ukit('install')).toBe(0);
+    await append(w.root, OMP, '# later-mark\nownerAdded: E-1\n');
+    expect(w.ukit('uninstall')).toBe(0);
+    const left = await w.read(OMP);
+    for (const mark of [...MARKS, '# later-mark']) expect(left).toContain(mark);
+    expect(left).toContain('ownerAdded: E-1');
+    expect(left).not.toMatch(/compaction|approvalMode|unic-|Preserved by UKit/);
+  });
+
+  it('a comment added between two installs survives uninstall', async () => {
+    const w = await world({ [OMP]: SMALL });
+    expect(w.ukit('install')).toBe(0);
+    await append(w.root, OMP, '# new-mark\nownerAdded: E-1\n');
+    expect(w.ukit('install')).toBe(0);
+    expect(w.ukit('install')).toBe(0);
+    expect(w.ukit('uninstall')).toBe(0);
+    const left = await w.read(OMP);
+    expect(left).toContain('# new-mark');
+    expect(left).toContain('ownerAdded: E-1');
+  });
+
+  it('an entry added to a file UKit created is all that stays', async () => {
+    const w = await world();
+    expect(w.ukit('install')).toBe(0);
+    await append(w.root, OMP, 'ownerAdded: E-1\n');
+    expect(w.ukit('install')).toBe(0);
+    expect(w.ukit('uninstall')).toBe(0);
+    expect(await w.read(OMP)).toBe('ownerAdded: E-1\n');
+  });
+
+  it('a CRLF file keeps CRLF', async () => {
+    const w = await world({ [OMP]: SMALL.replace(/\n/g, '\r\n') });
+    expect(w.ukit('install')).toBe(0);
+    await append(w.root, OMP, 'ownerAdded: E-1\r\n');
+    expect(w.ukit('uninstall')).toBe(0);
+    const left = await w.read(OMP);
+    expect(left).toContain('ownerAdded: E-1');
+    expect(left.replace(/\r\n/g, '')).not.toContain('\n');
+  });
+});

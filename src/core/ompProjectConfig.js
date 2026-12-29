@@ -1,4 +1,5 @@
 import YAML, { Alias, Pair, Scalar, YAMLMap, YAMLSeq, parseDocument } from 'yaml';
+import { restoreOwnerOmp } from './ompOwnerText.js';
 
 // OMP project config lifecycle (.omp/config.yml compaction block) — pure text
 // module, no fs. Callers own reading/writing files and persisting the ownership
@@ -447,6 +448,11 @@ function cleanupTaskOverrides(currentText, ownership) {
 }
 
 export function cleanupOmpProjectConfig(currentText, ownership) {
+  // The owner edited a file UKit had rebuilt from its template: put their own file back with their changes.
+  if (typeof currentText === 'string' && typeof ownership?.installedText === 'string' && currentText !== ownership.installedText) {
+    const restored = restoreOwnerOmp(currentText, ownership);
+    if (restored !== undefined) return { text: restored, ownership, warning: null };
+  }
   const result = cleanupCompaction(currentText, ownership);
   if (
     typeof currentText !== 'string'

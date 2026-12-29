@@ -6,6 +6,7 @@ import { GATEWAY_RESILIENCE_ENV_DEFAULTS } from './gatewayResilienceEnv.js';
 import { mergeManagedTemplate, recordFor, renamesFor } from './managedTemplateMerge.js';
 import { isOmpConfigTarget, mergeOmpConfig } from './ompConfigMerge.js';
 import { mergeOmpProjectConfig } from './ompProjectConfig.js';
+import { keepOwnerComments } from './ompOwnerText.js';
 import { mergeRuntimeConfigText } from './runtimeConfigMerge.js';
 
 const GATEWAY_RESILIENCE_KEYS = new Set(Object.keys(GATEWAY_RESILIENCE_ENV_DEFAULTS));
@@ -471,7 +472,7 @@ function ompMergedText(baseText, renderedText, ownership) {
     const projected = mergeOmpProjectConfig(baseText, renderedText, ownership).text;
     const merged = mergeOmpConfig(projected, renderedText);
     if (merged.report.parseError) return baseText;
-    const text = keepNewlines(baseText, merged.text);
+    const text = keepNewlines(baseText, keepOwnerComments(baseText, merged.text, ownership, renderedText));
     return text.startsWith('\uFEFF') ? text : keepBom(baseText, text);
   } catch {
     return baseText;
@@ -568,6 +569,7 @@ function resolveFileAction(entry, existingContent, ompOwnership = null, settings
       // with the template — leave it untouched and let install report it.
       return { ...entry, renderedContent: existingContent, migrationReport: merged.report, exists, action: 'unchanged', existingContent };
     }
+    merged.text = keepOwnerComments(existingContent, merged.text, ompOwnership, entry.renderedContent);
     // The merge writes LF: give an existing file back its own BOM and newline style.
     merged.text = keepNewlines(existingContent, merged.text);
     if (!merged.text.startsWith('\uFEFF')) merged.text = keepBom(existingContent, merged.text);

@@ -575,7 +575,10 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
   const ompConfigAbs = path.join(projectRoot, '.omp', 'config.yml');
   let ompConfigRewrite = null;
   const ompIdx = regularPaths.findIndex((p) => p.abs === ompConfigAbs);
-  if (ompIdx !== -1) {
+  // Edited since the last install: UKit's part still comes out, unless the path is a link the owner made.
+  const ompEdited = preservedOwnerEdited.indexOf(ompConfigAbs);
+  const ompOwnerLink = ompEdited !== -1 && await fs.lstat(ompConfigAbs).then((st) => st.isSymbolicLink(), () => false);
+  if (ompIdx !== -1 || (ompEdited !== -1 && !ompOwnerLink)) {
     const currentText = await fs.readFile(ompConfigAbs, 'utf8').catch(() => null);
     if (currentText !== null) {
       let outcome;
@@ -588,8 +591,11 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
         console.warn(`[UKit] .omp/config.yml kept: ${outcome.warning}`);
       }
       if (outcome.text !== null) {
-        regularPaths.splice(ompIdx, 1); // not deleted: rewritten (or kept) below
+        if (ompIdx !== -1) regularPaths.splice(ompIdx, 1); // not deleted: rewritten (or kept) below
         if (outcome.text !== currentText) ompConfigRewrite = outcome.text;
+      } else if (ompEdited !== -1) {
+        preservedOwnerEdited.splice(ompEdited, 1);
+        regularPaths.push({ abs: ompConfigAbs, recursive: false });
       }
     }
   }
