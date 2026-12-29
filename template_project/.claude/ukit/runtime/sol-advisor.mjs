@@ -187,7 +187,7 @@ export function sensitivePath(rel) {
   const p = String(rel).replace(/\\/g, '/').split(path.sep).join('/');
   const segs = p.split('/');
   const b = segs[segs.length - 1] || '';
-  if (/^\.env/i.test(b)) return true;
+  if (/^\.env/i.test(b) || /\.env$/i.test(b) || /^env\.(local|dev|development|prod|production|staging)$/i.test(b)) return true;
   if (/\.(pem|key|p12|pfx|jks|keystore)$/i.test(b) || /^id_(rsa|dsa|ed25519|ecdsa)/i.test(b) || /^credentials?/i.test(b) || /\.npmrc$/i.test(b) || /^\.(netrc|pypirc|pgpass|git-credentials)(\.[^/]*)?$/i.test(b)) return true;
   if (segs.some((s) => s === '.ssh' || s === '.aws' || s === '.gnupg')) return true;
   return p.startsWith('.ukit/storage/') || p.startsWith('.claude/ukit/');
@@ -362,8 +362,14 @@ function liveTaskId(projectRoot, sessionId) {
 
 const UNTRACKED_HASH_MAX = 8 * 1024 * 1024;
 function diffContext(projectRoot, { prevDiffHash, repoAccess = false }) {
-  const names = git(projectRoot, ['diff', 'HEAD', '--name-only', '-z', '--no-renames']).split('\0').filter(Boolean);
-  const withheld = names.filter(sensitivePath);
+  // With renames: the new name of a sensitive file is withheld with the old one.
+  const rec = git(projectRoot, ['diff', 'HEAD', '--name-status', '-z', '-M', '--no-ext-diff']).split('\0');
+  const withheld = [];
+  for (let i = 0; i < rec.length;) {
+    const st = rec[i++]; if (!st) continue;
+    const ps = rec.slice(i, i += /^[RC]/.test(st) ? 2 : 1);
+    if (ps.some((f) => f && sensitivePath(f))) withheld.push(...ps.filter((f) => f && !withheld.includes(f)));
+  }
   const args = ['diff', 'HEAD', '--no-ext-diff', '--no-renames', '--', '.', ':(exclude).ukit', ':(exclude).claude/ukit', ...withheld.map((f) => `:(top,exclude,literal)${f}`)];
   let diff = git(projectRoot, args);
   const untracked = git(projectRoot, ['ls-files', '-o', '--exclude-standard', '-z']).split('\0').filter((f) => f && !sensitivePath(f) && !f.startsWith('.ukit/'));
