@@ -808,7 +808,9 @@ async function extractSlideData(page) {
       if (!textTags.includes(el.tagName)) return;
 
       const rect = el.getBoundingClientRect();
-      const text = el.textContent.trim();
+      // The HTML source wraps lines; on the slide only a preserved white-space keeps them.
+      const source = el.textContent.trim();
+      const text = window.getComputedStyle(el).whiteSpace.startsWith('pre') ? source : source.replace(/[ \t\r\n\f]+/g, ' ');
       if (rect.width === 0 || rect.height === 0 || !text) return;
 
       // Validate: Check for manual bullet symbols in text elements (not in lists)

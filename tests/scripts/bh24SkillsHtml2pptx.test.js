@@ -66,4 +66,9 @@ describe('html2pptx.js text', () => {
     const [items] = await convert(list('UL', '-5% churn', '*.log files', '- dash bullet'));
     expect(items.map((r) => r.text)).toEqual(['-5% churn', '*.log files', 'dash bullet']);
   });
+
+  it('does not turn source line wrapping into line breaks', async () => {
+    const calls = await convert(el('P', ['\n  Revenue grew\n      this quarter.']), el('P', ['one\ntwo'], { whiteSpace: 'pre-line' }));
+    expect(calls).toEqual(['Revenue grew this quarter.', 'one\ntwo']);
+  });
 });
