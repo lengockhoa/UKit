@@ -10,14 +10,17 @@ const roots = [];
 afterEach(() => { for (const dir of roots.splice(0)) fs.rmSync(dir, { recursive: true, force: true }); });
 
 // The files the runner loads by itself, for a project whose files import nothing.
-function support(files) {
+const support = (files) => [...runnerSupportOf(files)];
+function runnerSupportOf(files) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-support-'));
   roots.push(root);
   for (const [file, text] of Object.entries(files)) {
     fs.mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), text);
   }
-  return [...buildGraph(root, { files: Object.keys(files).map((filePath) => ({ filePath })), imports: [], meta: {} }).support];
+  // Dot files and CI files are in no index.
+  const indexed = Object.keys(files).filter((f) => !f.startsWith('.'));
+  return buildGraph(root, { files: indexed.map((filePath) => ({ filePath })), imports: [], meta: {} }).support;
 }
 
 describe('files a test runner loads without a test naming them', () => {
@@ -27,6 +30,19 @@ describe('files a test runner loads without a test naming them', () => {
     ['setup.cfg', '[tool:pytest]\naddopts = --ds=proj.settings\n'],
   ])('includes the Django settings module named by %s', (config, text) => {
     expect(support({ [config]: text, 'proj/settings.py': 'DEBUG = True\n' })).toContain('proj/settings.py');
+  });
+
+  it.each([
+    ['.env', 'DJANGO_SETTINGS_MODULE=proj.settings\n'],
+    ['.github/workflows/ci.yml', 'env:\n  DJANGO_SETTINGS_MODULE: proj.settings\n'],
+    ['docker-compose.yml', '    - DJANGO_SETTINGS_MODULE=proj.settings\n'],
+  ])('finds the settings module named only by %s', (config, text) => {
+    expect(support({ [config]: text, 'proj/settings.py': 'DEBUG = True\n' })).toContain('proj/settings.py');
+  });
+
+  it('says the settings module is unknown when a Django project names none', () => {
+    expect(runnerSupportOf({ 'requirements.txt': 'pytest-django\n', 'proj/settings.py': '' }).unknownSettings).toBe(true);
+    expect(runnerSupportOf({ 'requirements.txt': 'flask\n', 'app.py': '' }).unknownSettings).toBe(false);
   });
 
   it('includes the preset file of a local jest preset folder', () => {

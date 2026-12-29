@@ -245,27 +245,46 @@ export function buildGraph(root, index) {
 // Files the test runner loads by itself: its configuration, the plugins and setup files that names, and what those import.
 // No test imports them, so no edge leads from a test to them, yet every test runs under them.
 const RUNNER_CONFIG = /(^|\/)((vitest|vite|jest|playwright|babel|ava)\.(config|workspace|setup)\b[^/]*|\.(mocharc|babelrc|swcrc)[^/]*|conftest\.py)$/;
-const DJANGO_CONFIG = /(^|\/)(pytest\.ini|tox\.ini|setup\.cfg|pyproject\.toml|manage\.py)$/;
+// Where a settings module is named (runner configuration, environment files, CI), and where a project says it uses Django.
+const DJANGO_CONFIG = /(^|\/)(pytest\.ini|tox\.ini|setup\.cfg|pyproject\.toml|manage\.py|\.env[^/]*|\.envrc|Dockerfile|Makefile|(docker-)?compose[^/]*\.ya?ml|\.gitlab-ci\.yml|\.github\/workflows\/[^/]+\.ya?ml)$/;
+const DJANGO_DEPENDS = /(^|\/)(requirements[^/]*\.txt|requirements\/[^/]+\.txt|pyproject\.toml|setup\.(cfg|py)|Pipfile|tox\.ini|pytest\.ini)$/;
 const DJANGO_SETTINGS_RE = /(?:DJANGO_SETTINGS_MODULE["']?[\s\]),=:]+|--ds[= ])\s*["']?([A-Za-z_]\w*(?:\.\w+)*)/g;
-function runnerSupport(root, graph, resolve) {
-  let top = [];
-  try { top = fs.readdirSync(root); } catch { /* unreadable root: only the indexed files */ }
-  const seen = new Set([...graph.known, ...graph.nodes, ...top].filter((f) => (RUNNER_CONFIG.test(f) || isRunnerInput(f)) && !CONFIG_COPY_RE.test(f)));
-  // pytest-django loads the settings module its configuration names, and Django then loads the apps, for every test.
-  for (const file of new Set([...graph.known, ...top].filter((f) => DJANGO_CONFIG.test(f)))) {
-    let text = '';
-    try { text = fs.readFileSync(path.join(root, file), 'utf8'); } catch { continue; }
-    for (const m of text.matchAll(DJANGO_SETTINGS_RE)) {
-      const module = `${m[1].replace(/\./g, '/')}`;
+/** The settings files the project names. `unknown`: it uses Django and none is named, so any project file may be in every test. */
+function djangoSettings(root, graph, top) {
+  const text = (f) => { try { return fs.readFileSync(path.join(root, f), 'utf8'); } catch { return ''; } };
+  // Dot files and CI files are in no index: list the root, each folder with a manage.py, and the workflows.
+  const files = new Set([...graph.known, ...top]);
+  for (const dir of ['.github/workflows', ...[...graph.known].filter((f) => f.endsWith('/manage.py')).map((f) => path.posix.dirname(f))]) {
+    try { for (const name of fs.readdirSync(path.join(root, dir))) files.add(`${dir}/${name}`); } catch { /* no such folder */ }
+  }
+  const modules = new Set(); let used = false;
+  for (const file of files) {
+    const config = DJANGO_CONFIG.test(file); const depends = DJANGO_DEPENDS.test(file);
+    if (!config && !depends) continue;
+    const body = text(file);
+    used ||= (depends && /pytest[-_]django/i.test(body)) || (/(^|\/)manage\.py$/.test(file) && /\bdjango\b/.test(body));
+    if (!config) continue;
+    for (const m of body.matchAll(DJANGO_SETTINGS_RE)) {
+      const module = m[1].replace(/\./g, '/');
       for (let dir = path.posix.dirname(file); ; dir = path.posix.dirname(dir)) {
         for (const c of [`${module}.py`, `${module}/__init__.py`, `src/${module}.py`]) {
           const hit = path.posix.join(dir, c);
-          if (graph.known.has(hit)) seen.add(hit);
+          if (graph.known.has(hit)) modules.add(hit);
         }
         if (dir === '.') break;
       }
     }
   }
+  return { modules, unknown: used && !modules.size };
+}
+function runnerSupport(root, graph, resolve) {
+  let top = [];
+  try { top = fs.readdirSync(root); } catch { /* unreadable root: only the indexed files */ }
+  const seen = new Set([...graph.known, ...graph.nodes, ...top].filter((f) => (RUNNER_CONFIG.test(f) || isRunnerInput(f)) && !CONFIG_COPY_RE.test(f)));
+  // pytest-django loads the settings module its configuration names, and Django then loads the apps, for every test.
+  const django = djangoSettings(root, graph, top);
+  for (const file of django.modules) seen.add(file);
+  seen.unknownSettings = django.unknown;
   const named = (from, text) => {
     for (const m of text.matchAll(/(['"`])((?:<rootDir>\/)?[\w@.][\w@./-]*)\1/g)) {
       const spec = m[2].replace('<rootDir>/', '');
@@ -1216,6 +1235,8 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   // its address: no edge says what a change reaches.
   const noEdges = universe.some((f) => f.endsWith('.go')) ? 'go-package-relations-not-indexed' : universe.some(isJvmFile) ? 'jvm-class-relations-not-indexed' : runner.name === 'playwright' ? 'browser-tests-name-no-source' : null;
   if (noEdges) return all(`${noEdges}: ${examined[0]}`);
+  // Django loads its apps for every test, from a settings module nothing here names.
+  if (graph.support.unknownSettings && universe.some((f) => f.endsWith('.py')) && examined.some((f) => !isTestPath(f))) return all(`django-settings-module-unknown: ${examined[0]}`);
 
   // Changed-file classification.
   const seedsReal = [];
