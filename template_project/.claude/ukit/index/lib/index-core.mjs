@@ -3420,6 +3420,8 @@ function pyDocQuoteAfter(line, open) {
   return quote;
 }
 
+const PY_BLOCK_RE = /^([ \t]*)(?:(?:if|elif|with|for|while|match|except|async)\b.*|(?:else|try|finally|except)[ \t]*:)/;
+
 function extractIndentLanguageSymbols(filePath, content) {
   const isPy = /\.py$/i.test(filePath);
   const scopeRe = isPy ? /^([ \t]*)class[ \t]+([A-Za-z_]\w*)/ : /^([ \t]*)(?:module|class)[ \t]+([A-Z][\w:]*)/;
@@ -3440,7 +3442,12 @@ function extractIndentLanguageSymbols(filePath, content) {
     const scope = scopePattern.exec(line);
     const def = scope ? null : defPattern.exec(line);
     const m = scope ?? def;
-    if (!m) continue;
+    if (!m) {
+      // `if TYPE_CHECKING:` or `try:` at a class's own level ends the class: a def inside it is not its method.
+      const block = isPy ? PY_BLOCK_RE.exec(line) : null;
+      while (block && stack.length > 0 && stack[stack.length - 1].indent >= block[1].length) stack.pop();
+      continue;
+    }
     const indent = m[1].length;
     while (stack.length > 0 && stack[stack.length - 1].indent >= indent) stack.pop();
     const top = stack[stack.length - 1];
@@ -3861,10 +3868,12 @@ export function extractSymbols(filePath, rawContent) {
     const typeBudget = { left: code.length * TYPE_TEXT_STEPS };
     const callables = has('=>') || hasFunction ? findCallableDeclarations(code, typeBudget) : { paren: [], plain: [], fn: [] };
     if (hasExport && hasFunction) addMatches(/export\s+(?:declare\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][A-Za-z0-9_$]*)/g, 'function');
+    // CommonJS: `exports.create = async (req) => …`, `module.exports.create = function …`.
+    if (has('exports.')) addMatches(/exports(?<=^(?<head>[ \t]*(?:module\s*\.\s*)?)exports)\s*\.\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s+)?(?:function\b|\((?:[^()]|\([^()]*\)){0,2000}\)\s*(?::[^\n=]*)?=>|[A-Za-z_$][A-Za-z0-9_$]*\s*=>)/gm, 'callable', 2);
     if (hasExport && hasClass) addMatches(/export\s+(?:(?:abstract|declare)\s+)*class\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'class');
     for (const decl of [...callables.paren, ...callables.plain]) addSymbol(decl.name, 'callable', decl.index);
     if (hasDefault && hasFunction) addMatches(/export\s+default\s+(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-function');
-    if (hasDefault && hasClass) addMatches(/export\s+default\s+class\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-class');
+    if (hasDefault && hasClass) addMatches(/export\s+default\s+class\s+(?!extends\s+[A-Za-z_$][\w$.]*[^{]*\{)([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-class');
     if (hasDefault) addMatches(/export\s+default\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:;|\n|$)/g, 'default-reference');
     // A component's `name` is a property of the options object itself: a `name:` further down is data.
     if (hasDefault || hasDefine) {

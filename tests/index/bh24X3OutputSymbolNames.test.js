@@ -20,6 +20,9 @@ const cases = [
   ['C# tuple return', 'A.cs', 'public class A\n{\n    private static (int, string) Pair()\n    {\n        return (1, "");\n    }\n    public async Task<(int Id, string Name)> GetAsync(int a)\n    {\n        return default;\n    }\n    public void Plain (int a, int b) where T : X\n    {\n    }\n    public A(int a, int b) : base(a, b)\n    {\n    }\n}\n', ['A.Pair', 'A.GetAsync', 'A.Plain', 'A.A'], ['A.static']],
   ['Go type group', 'a.go', 'package x\n\ntype (\n\tItem struct {\n\t\tName string\n\t}\n\n\t// Store keeps items.\n\tStore interface {\n\t\tGet(id int) error\n\t}\n\tID = int\n)\n\nfunc F() {}\n', ['Item', 'Store', 'ID', 'F'], ['Name', 'Get']],
   ['Java annotation', 'M.java', '@Retention(RetentionPolicy.RUNTIME)\npublic @interface Audited {\n  String value() default "";\n}\n', ['Audited', 'Audited.value'], []],
+  ['CommonJS exports', 'c.js', 'exports.list = async (req, res) => {};\nmodule.exports.remove = function (id) {};\nexports.one = (x) => x;\nexports.limit = (3 + 4) * 2;\n', ['list', 'remove', 'one'], ['limit']],
+  ['default class without a name', 'C.ts', 'export default class extends Vue {\n  save() {\n  }\n}\n', ['default'], ['extends']],
+  ['Python def after a class, in a block', 'p.py', 'class A:\n    def a(self): pass\n\ntry:\n    import fast\nexcept ImportError:\n    def fallback(): pass\n\nclass B:\n    if X:\n        def own(self): pass\n', ['A.a', 'fallback', 'B.own'], ['A.fallback']],
 ];
 
 describe('declarations are indexed under their real names', () => {
