@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 import { analyzeTextBuffer, analyzeTextFile, publicTextProfile } from '../runtime/text-profile.mjs';
 import { classifySafePatchRisk, isSafePatchAdvisoryOnly, parseJsonInput, pathExists, readRuntimeSafePatchConfig, readBoundWorktree, resolveEditTarget } from '../runtime/safe-patch-core.mjs';
 import { emitSystemMessage, getFilePath, readStdin } from './lib/kit.mjs';
@@ -76,6 +77,12 @@ async function findLatestBackup(projectRoot, relativePath) {
     }
   }
   return null;
+}
+
+// A large pre-edit copy is gzipped (`-before.gz`); older and small ones are plain.
+async function readBackup(rollbackPath) {
+  const bytes = await fs.readFile(rollbackPath);
+  return rollbackPath.endsWith('-before.gz') ? gunzipSync(bytes) : bytes;
 }
 
 // Unchanged head and tail never take part in the comparison: the changed-line count is the same as over the whole file,
@@ -182,7 +189,7 @@ export async function verifyPostEdit({ projectRoot = process.cwd(), payload = {}
   if (!latest || latest.consumed) return { status: 'skipped', reason: 'no-backup', file: resolved.relative };
 
   const rollbackPath = path.resolve(projectRoot, latest.entry.rollbackPath);
-  const beforeBuffer = await fs.readFile(rollbackPath).catch(() => null);
+  const beforeBuffer = await readBackup(rollbackPath).catch(() => null);
   if (!beforeBuffer) return { status: 'skipped', reason: 'no-backup', file: resolved.relative };
   const beforeProfile = analyzeTextBuffer(beforeBuffer);
   // Self-validating baseline: when the producer recorded beforeHash, the blob
@@ -220,7 +227,7 @@ export async function verifyPostEdit({ projectRoot = process.cwd(), payload = {}
     ...postEntry,
     ...(testSelection ? { testSelection } : {}),
     message: status === 'blocked' || status === 'advisory'
-      ? `${status === 'advisory' ? 'ADVISORY' : 'BLOCKED'}: '${resolved.relative}' exceeded Safe Patch delta budget (changedLines=${delta.changedLines}/${config.deltaMaxChangedLines}, hunks=${delta.hunkCount}/${config.deltaMaxHunks}). Review diff or restore from ${latest.entry.rollbackPath}.`
+      ? `${status === 'advisory' ? 'ADVISORY' : 'BLOCKED'}: '${resolved.relative}' exceeded Safe Patch delta budget (changedLines=${delta.changedLines}/${config.deltaMaxChangedLines}, hunks=${delta.hunkCount}/${config.deltaMaxHunks}). Review diff or restore from ${latest.entry.rollbackPath}${latest.entry.rollbackPath.endsWith('.gz') ? ' (gzip-compressed: decompress it, e.g. gzip -dc, before writing it back)' : ''}.`
       : `OK: '${resolved.relative}' delta changedLines=${delta.changedLines}, hunks=${delta.hunkCount}.`,
   };
 }
