@@ -20,8 +20,11 @@ export function parseHostJson(text) {
   return JSON.parse(String(text).replace(/^\uFEFF/, ''));
 }
 
-// The BOM a rewrite of that file must start with again ('' when it had none).
-export const bomOf = (text) => (text?.startsWith('\uFEFF') ? '\uFEFF' : '');
+// The JSON text of a value, written the way the file it replaces was: its BOM and its CRLF line ends (LF for a new file).
+export const hostJsonText = (original, value) => {
+  const text = `${JSON.stringify(value, null, 2)}\n`;
+  return (original?.startsWith('\uFEFF') ? '\uFEFF' : '') + (original?.includes('\r\n') ? text.replace(/\n/g, '\r\n') : text);
+};
 
 export async function readJsonIfExists(filePath) {
   try {

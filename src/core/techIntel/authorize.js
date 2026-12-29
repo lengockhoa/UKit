@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { checkTargetArg } from './policy.js';
-import { bomOf, parseHostJson } from '../fileOps.js';
+import { hostJsonText, parseHostJson } from '../fileOps.js';
 
 export function userConfigPath(homeDir = os.homedir()) {
   return path.join(homeDir, '.ukit', 'config.json');
@@ -54,16 +54,28 @@ export async function allowRoot(targetPath, { homeDir = os.homedir(), env = proc
   if (real === path.parse(real).root || inside(real, realHome)) {
     return { ok: false, code: 'denied:too-broad', detail: 'refusing filesystem root, home directory, or an ancestor of it' };
   }
-  const file = userConfigPath(homeDir);
+  let file = userConfigPath(homeDir);
   let doc = {};
   let raw = '';
-  try { raw = await fs.readFile(file, 'utf8'); doc = parseHostJson(raw); } catch { /* new */ }
+  // Only a missing or empty file starts new: the owner's other settings are in it, so one UKit cannot read is left alone.
+  try {
+    file = await fs.realpath(file).catch((error) => { if (error?.code === 'ENOENT') return file; throw error; });
+    raw = await fs.readFile(file, 'utf8');
+  } catch (error) {
+    if (error?.code !== 'ENOENT') return { ok: false, code: 'denied:user-config-unreadable', detail: `${file} cannot be read (${error?.code ?? error?.message}); nothing was changed` };
+  }
+  if (raw.replace(/^\uFEFF/, '').trim()) {
+    try { doc = parseHostJson(raw); } catch (error) {
+      return { ok: false, code: 'denied:user-config-invalid', detail: `${file} is not valid JSON (${error.message}); fix it and run the command again, nothing was changed` };
+    }
+    if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return { ok: false, code: 'denied:user-config-invalid', detail: `${file} is not a JSON object; fix it and run the command again, nothing was changed` };
+  }
   const roots = new Set(Array.isArray(doc?.techIntel?.allowedRoots) ? doc.techIntel.allowedRoots : []);
   roots.add(real);
   doc.techIntel = { ...(doc.techIntel ?? {}), allowedRoots: [...roots] };
   await fs.mkdir(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
-  await fs.writeFile(tmp, bomOf(raw) + JSON.stringify(doc, null, 2), { mode: 0o600 });
+  await fs.writeFile(tmp, hostJsonText(raw, doc), { mode: 0o600 });
   await fs.rename(tmp, file);
   return { ok: true, root: real };
 }
