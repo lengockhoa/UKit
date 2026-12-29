@@ -77,16 +77,50 @@ describe('a write to an oversized task graph', () => {
   });
 });
 
-describe('a restore cut at the cap of the hook', () => {
-  it('counts what it shows, names the restrictions left out and keeps the recall line', async () => {
+// Every id of the hidden-restrictions line, ranges opened up.
+function named(line) {
+  return [...line.split(': ')[1].matchAll(/R-(\d+)(?:\.\.R-(\d+))?/g)]
+    .flatMap(([, a, b = a]) => Array.from({ length: b - a + 1 }, (_, i) => `R-${Number(a) + i}`));
+}
+const shownIds = (text) => [...text.matchAll(/^- (R-\d+) \(P-\d+\)/gm)].map((x) => x[1]);
+const hiddenLine = (text) => /^RESTRICTIONS NOT SHOWN, read before acting.*$/m.exec(text)?.[0];
+const prohibitions = Array.from({ length: 30 }, (_, i) => `R-${i + 2}`); // R-1 is the request of the prompt
+
+describe('a shortened list of requirements', () => {
+  it('names every restriction it leaves out, under the cap too, and none that no longer binds', async () => {
     const m = await mission();
+    await mutateGraph({ projectRoot: m.root, missionId: m.missionId }, (g) => { g.cancelRequirement('R-20', 'owner dropped it'); g.deferRequirement('R-25', 'next quarter'); });
+    const text = await restore(m, 'a');
+    expect(text.length).toBeLessThan(3500);
+    expect(shownIds(text)).toHaveLength(12);
+    expect([...shownIds(text), ...named(hiddenLine(text))].filter((id) => id !== 'R-1')).toEqual(prohibitions.filter((id) => id !== 'R-20' && id !== 'R-25'));
+  });
+
+  it('counts what it shows at the cap of the hook and keeps the next step and the recall line', async () => {
+    const m = await mission();
+    await mutateGraph({ projectRoot: m.root, missionId: m.missionId }, (g) => { for (let i = 1; i <= 20; i += 1) g.addTask({ reqIds: ['R-1'], title: `Follow-up ${i}${LONG}` }); });
+    const uncut = await renderRestore({ projectRoot: m.root, missionId: m.missionId, sessionKey: 'full', maxChars: 1e6 });
+    expect(uncut.text.length).toBeGreaterThan(3500);
     const text = await restore(m, 'a');
     expect(text.length).toBeLessThanOrEqual(3500);
-    const shown = text.match(/^- R-\d+ \(P-\d+\)/gm);
-    expect(text).toContain(`, showing ${shown.length};`);
-    expect(shown.length).toBeGreaterThanOrEqual(10);
-    expect(text).toMatch(/^RESTRICTIONS NOT SHOWN, read before acting \(ukit mission detail <R-id>\): R-\d+/m);
+    expect(text).toContain(`, showing ${shownIds(text).length}; the full text: ukit mission raw P-1):`);
+    expect(shownIds(text).length).toBeGreaterThanOrEqual(10);
+    expect([...shownIds(text), ...named(hiddenLine(text))].filter((id) => id !== 'R-1').sort()).toEqual([...prohibitions].sort());
     expect(text).toMatch(/^NEXT: /m);
     expect(text).toMatch(/\nRecall: ukit mission recall .*stays recoverable\)$/);
+  });
+
+  it('cuts a long line of ids between two ids and counts the ones it could not name', async () => {
+    const m = await mission();
+    // Every other requirement is a restriction, so no two hidden ids join into a range.
+    await mutateGraph({ projectRoot: m.root, missionId: m.missionId }, (g) => { for (let i = 0; i < 400; i += 1) g.addRequirement({ promptId: 'P-1', kind: i % 2 ? 'prohibition' : 'requirement', text: `Area ${i} stays` }); });
+    const text = await restore(m, 'a');
+    const line = hiddenLine(text);
+    expect(line.length).toBeLessThanOrEqual(600);
+    const [, list, more] = /: (.*), and (\d+) more not named here$/.exec(line);
+    expect(list.split(', ').every((part) => /^R-\d+(\.\.R-\d+)?$/.test(part))).toBe(true);
+    const binding = 230; // 30 from the start, 200 of the 400
+    const shownRestrictions = shownIds(text).filter((id) => id !== 'R-1').length;
+    expect(shownRestrictions + named(line).length + Number(more)).toBe(binding);
   });
 });
