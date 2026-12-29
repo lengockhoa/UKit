@@ -25,4 +25,14 @@ describe('post-compaction recent command output', () => {
     expect(reinject('session-A')).not.toContain('Recent command output');
     expect(reinject('session-B')).toContain('Recent command output');
   });
+
+  it('keeps one history row per session for the same command and summary', async () => {
+    root = await fs.mkdtemp(path.join(os.tmpdir(), 'bh24-reinject-'));
+    const stdout = Array.from({ length: 300 }, (_, i) => `row ${i} of the export`).join('\n');
+    for (const session of ['session-A', 'session-B', 'session-B']) {
+      await compressHookPayload({ session_id: session, tool_input: { command: 'node export.js' }, tool_response: { stdout, stderr: '' } }, { projectRoot: root });
+    }
+    const history = JSON.parse(await fs.readFile(path.join(root, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'));
+    expect(history.entries.map((entry) => entry.sessionId).sort()).toEqual(['session-A', 'session-B']);
+  });
 });

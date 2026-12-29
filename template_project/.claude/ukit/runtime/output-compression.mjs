@@ -1394,6 +1394,8 @@ function normalizeOutputHistoryEntry(entry) {
 function buildOutputHistoryDedupeKey(entry) {
   return [
     String(entry?.command ?? '').trim(),
+    // Reinjection shows a session only its own rows, so another session's run never replaces one.
+    String(entry?.sessionId ?? ''),
     // Only the tee path may differ: a different FAIL line or test count is a different result.
     String(entry?.summary ?? '').split(/\r?\n/).map((line) => line.trim())
       .filter((line) => line && !/^- (?:Full output|Tee log):\s+/i.test(line))
