@@ -61,7 +61,7 @@ export function findRoot(start) {
 
 /** Owner STOP guard (unit-testable): true when the owner stopped one of the known sessions. */
 export async function stopped(root, flags = {}, env = process.env) {
-  const sessions = [flags.session, env.CLAUDE_CODE_SESSION_ID, env.CLAUDE_SESSION_ID, env.CODEX_SESSION_ID, env.OMP_SESSION_ID, env.PI_SESSION_ID, env.UKIT_SESSION_ID].filter((s) => typeof s === 'string' && s);
+  const sessions = [flags.session, env.CLAUDE_CODE_SESSION_ID, env.CLAUDE_SESSION_ID, env.CODEX_SESSION_ID, env.CODEX_THREAD_ID, env.OMP_SESSION_ID, env.PI_SESSION_ID, env.UKIT_SESSION_ID].filter((s) => typeof s === 'string' && s);
   return ownerStopGovernsStart(root, sessions).catch(() => false);
 }
 

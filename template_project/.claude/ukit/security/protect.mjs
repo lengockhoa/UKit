@@ -44,12 +44,13 @@ export function globToRegExp(glob, caseSensitive = false) {
 }
 /** True when rel (or any ancestor directory of it) matches the glob — so `src/core` covers its whole tree. */
 export function matchGlob(glob, rel, caseSensitive = false) {
-  // macOS lists accented names decomposed while owners type them composed: restrictive rules match either form
-  const form = (s) => (caseSensitive ? s : String(s).normalize('NFC'));
-  const re = globToRegExp(form(glob), caseSensitive);
-  const parts = form(rel).split('/');
-  for (let i = 1; i <= parts.length; i++) if (re.test(parts.slice(0, i).join('/'))) return true;
-  return false;
+  const hit = (g, r) => {
+    const re = globToRegExp(g, caseSensitive);
+    const parts = r.split('/');
+    return parts.some((_, i) => re.test(parts.slice(0, i + 1).join('/')));
+  };
+  // macOS lists accented names decomposed while owners type them composed: restrictive rules match as written or composed
+  return hit(String(glob), String(rel)) || (!caseSensitive && hit(String(glob).normalize('NFC'), String(rel).normalize('NFC')));
 }
 const anyMatch = (globs, rel, cs = false) => (globs || []).some((g) => matchGlob(g, rel, cs));
 

@@ -558,33 +558,35 @@ async function main() {
     if (check.status !== 0) {
       refuse(taskId, 'apply-conflict', check.stderr.split('\n')[0] || 'patch does not apply cleanly');
     }
+    // The result is known before any file changes: git places a hunk by its context, so it can fit and still not give the source's file.
+    const expectedTree = patchedTree(destinationRoot, dstHead, tmpPatch, taskId);
+    const differs = deltaPaths.find((p) => treeEntry(sourceRoot, snapshotTree, p) !== treeEntry(destinationRoot, expectedTree, p));
+    if (differs !== undefined) refuse(taskId, 'apply-conflict', `blob mismatch at ${JSON.stringify(differs)}: the destination already changed this file`);
+    const undoAndFail = (reason, diagnostic) => runtimeError(taskId, reason, `${diagnostic}${rollback(destinationRoot, dstHead, expectedTree, deltaPaths)}`);
 
     // Apply. A failure here is a runtime error (exit 1) — never a success, and
-    // the source is preserved; only touched preimages are rolled back.
+    // the source is preserved; only what this landing wrote is taken back.
     const apply = gitText(destinationRoot, ['apply', '--binary', '--whitespace=nowarn', tmpPatch]);
     if (apply.status !== 0) {
-      rollback(destinationRoot, tmpPatch);
-      runtimeError(taskId, 'apply-failed', apply.stderr.split('\n')[0] || 'git apply failed');
+      undoAndFail('apply-failed', apply.stderr.split('\n')[0] || 'git apply failed');
     }
 
     // Verify the landed result path-scoped: every delta path's blob in the
     // destination must equal the source snapshot's, and no unexpected delta path
     // may appear beyond the approved delta (tolerated untracked files excluded).
-    dstTree = computeWorktreeTree(destinationRoot, deltaPaths);
+    dstTree = computeWorktreeTree(destinationRoot, deltaPaths, (diagnostic) => undoAndFail('verify-failed', diagnostic));
     const verified = gitText(destinationRoot, ['diff', '--name-status', '-z', '--no-renames', dstHead, dstTree]);
     const verifiedPaths = parseNameStatusZ(verified.stdout);
     const deltaSet = new Set(deltaPaths);
     const extra = verifiedPaths.filter((p) => !deltaSet.has(p) && !toleratedUntracked.has(p));
     if (extra.length > 0) {
-      rollback(destinationRoot, tmpPatch);
-      runtimeError(taskId, 'verify-failed', `unexpected landed path: ${JSON.stringify(extra[0])}`);
+      undoAndFail('verify-failed', `unexpected landed path: ${JSON.stringify(extra[0])}`);
     }
     for (const p of deltaPaths) {
       const expectedEntry = treeEntry(sourceRoot, snapshotTree, p);
       const actualEntry = treeEntry(destinationRoot, dstTree, p);
       if (expectedEntry !== actualEntry) {
-        rollback(destinationRoot, tmpPatch);
-        runtimeError(taskId, 'verify-failed', `blob mismatch at ${JSON.stringify(p)}`);
+        undoAndFail('verify-failed', `blob mismatch at ${JSON.stringify(p)}`);
       }
     }
   } finally {
@@ -647,13 +649,14 @@ function leftOutPaths(root, tree, targets) {
   return missing.filter((p) => !all.some((h) => h !== p && fold(h) === fold(p) && inode(h) !== null && inode(h) === inode(p)));
 }
 
-function forceAdd(root, env, paths, taskId, reason) {
+function forceAdd(root, env, paths, fail) {
   const failed = forceAddPresent(root, paths, (args) => gitText(root, args, env));
-  if (failed) runtimeError(taskId, reason, failed.stderr.split('\n')[0]);
+  if (failed) fail(failed.stderr.split('\n')[0]);
 }
 
 // `extra` names landed paths: the destination's ignore rules must not hide them from verification.
-function computeWorktreeTree(root, extra = []) {
+// `fail` must not return.
+function computeWorktreeTree(root, extra = [], fail = (diagnostic) => runtimeError(null, 'verify-failed', diagnostic)) {
   const idx = path.join(os.tmpdir(), `ukit-land-${process.pid}-${crypto.randomBytes(6).toString('hex')}.index`);
   try {
     const env = { GIT_INDEX_FILE: idx };
@@ -661,21 +664,52 @@ function computeWorktreeTree(root, extra = []) {
     // the destination .gitignore ignores that path.
     for (const args of [['read-tree', 'HEAD'], ['add', '-A', '--', '.'], ['rm', '-r', '-q', '--cached', '--ignore-unmatch', '--', '.ukit/storage/runs/claims.json.lock']]) {
       const r = gitText(root, args, env);
-      if (r.status !== 0) runtimeError(null, 'verify-failed', r.stderr.split('\n')[0]);
-      if (args[0] === 'add') forceAdd(root, env, [...stagedAdditions(root), ...extra], null, 'verify-failed');
+      if (r.status !== 0) fail(r.stderr.split('\n')[0]);
+      if (args[0] === 'add') forceAdd(root, env, [...stagedAdditions(root), ...extra], fail);
     }
     const t = gitText(root, ['write-tree'], env);
-    if (t.status !== 0) runtimeError(null, 'verify-failed', t.stderr.split('\n')[0]);
+    if (t.status !== 0) fail(t.stderr.split('\n')[0]);
     return t.stdout.trim();
   } finally {
     try { fs.rmSync(idx, { force: true }); } catch { /* absent */ }
   }
 }
 
-function rollback(root, patchPath) {
-  // Restore only the preimages this patch touched; unrelated destination
-  // content is never discarded.
-  gitText(root, ['apply', '--reverse', '--binary', '--whitespace=nowarn', patchPath]);
+// The tree `head` becomes with the patch applied, built in a temporary index: no file is touched.
+function patchedTree(root, head, patchPath, taskId) {
+  const idx = path.join(os.tmpdir(), `ukit-land-${process.pid}-${crypto.randomBytes(6).toString('hex')}.index`);
+  try {
+    let r;
+    for (const args of [['read-tree', head], ['apply', '--cached', '--binary', '--whitespace=nowarn', patchPath], ['write-tree']]) {
+      r = gitText(root, args, { GIT_INDEX_FILE: idx });
+      if (r.status !== 0) refuse(taskId, 'apply-conflict', String(r.stderr).split('\n')[0] || 'patch does not apply cleanly');
+    }
+    return r.stdout.trim();
+  } finally {
+    try { fs.rmSync(idx, { force: true }); } catch { /* absent */ }
+  }
+}
+
+// Takes back exactly what this landing wrote (head to expectedTree); unrelated destination content is never discarded.
+// Returns '' or, when git refuses, a note that names the files left changed.
+function rollback(root, head, expectedTree, paths) {
+  const left = () => {
+    const changed = new Set(gitText(root, ['diff', '--name-only', '-z', '--no-renames', '--no-ext-diff', head]).stdout.split('\0'));
+    return paths.filter((p) => changed.has(p) || (treeEntry(root, head, p) === null && fs.lstatSync(path.join(root, p), { throwIfNoEntry: false })));
+  };
+  if (!left().length) return '';
+  const undo = path.join(os.tmpdir(), `ukit-land-${process.pid}-${crypto.randomBytes(6).toString('hex')}.undo.patch`);
+  try {
+    const exact = gitBytes(root, ['diff', '--binary', '--full-index', '--no-renames', '--no-ext-diff', '--no-textconv', '--no-color',
+      '--unified=3', '--src-prefix=a/', '--dst-prefix=b/', head, expectedTree]);
+    if (exact.status === 0) {
+      fs.writeFileSync(undo, exact.stdout);
+      if (gitText(root, ['apply', '--reverse', '--binary', '--whitespace=nowarn', undo]).status === 0) return '';
+    }
+  } catch { /* named below */ } finally {
+    try { fs.rmSync(undo, { force: true }); } catch { /* absent */ }
+  }
+  return `; the destination could not be restored, these files are still changed there: ${left().map((p) => JSON.stringify(p)).join(', ')}`;
 }
 
 // blob+mode of `path` in `treeish` — null when the path is absent (a deletion).

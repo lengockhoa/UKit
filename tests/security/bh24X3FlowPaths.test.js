@@ -20,6 +20,11 @@ beforeEach(() => { root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
 describe('protected paths', () => {
+  it.each(['src/cafe*/**', 'src/cafe?/**', 'src/caf??/**', 'src/caf?/**'])('%s covers a decomposed accented folder', (glob) => {
+    const registry = { protected: [glob], businessLogic: [], unprotected: ['src/**'] };
+    expect(classifyPath('src/caf\u00e9/a.js'.normalize('NFD'), registry)).toBe('protected');
+  });
+
   it.each(['NFC', 'NFD'])('a protected accented folder covers its %s spelling', (form) => {
     const registry = { protected: ['src/tính-giá/**'.normalize('NFC')], businessLogic: [], unprotected: ['src/**'] };
     expect(classifyPath('src/tính-giá/a.js'.normalize(form), registry)).toBe('protected');

@@ -49,7 +49,7 @@ describe('uiux helper', () => {
 });
 
 describe('owner STOP is seen through the session id each host really exports', () => {
-  it.each(['CLAUDE_CODE_SESSION_ID', 'CLAUDE_SESSION_ID', 'CODEX_SESSION_ID', 'OMP_SESSION_ID', 'PI_SESSION_ID', 'UKIT_SESSION_ID'])('%s', async (key) => {
+  it.each(['CLAUDE_CODE_SESSION_ID', 'CLAUDE_SESSION_ID', 'CODEX_SESSION_ID', 'CODEX_THREAD_ID', 'OMP_SESSION_ID', 'PI_SESSION_ID', 'UKIT_SESSION_ID'])('%s', async (key) => {
     p = tmpProject({ 'package.json': NEXT, '.ukit/storage/cache/route-state/s1.json': JSON.stringify({ sessionId: 's1', ownerControl: { kind: 'stop', sessionId: 's1' } }) });
     expect(await stopped(p.root, {}, { [key]: 's1' })).toBe(true);
     expect(await stopped(p.root, {}, { [key]: 's2' })).toBe(false);
