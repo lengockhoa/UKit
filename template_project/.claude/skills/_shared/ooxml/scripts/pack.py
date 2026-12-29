@@ -139,8 +139,14 @@ def validate_document(doc_path):
 
 def condense_xml(xml_file):
     """Strip unnecessary whitespace and remove comments."""
+    # UTF-8 first: a hand-edited part may declare something else and hold UTF-8.
+    # Otherwise bytes, so the parser honours the declared encoding (UTF-16 is legal).
     with open(xml_file, "rb") as f:
-        dom = defusedxml.minidom.parse(f)
+        data = f.read()
+    try:
+        dom = defusedxml.minidom.parseString(data.decode("utf-8"))
+    except UnicodeDecodeError:
+        dom = defusedxml.minidom.parseString(data)
 
     # Process each element to remove whitespace and comments
     for element in dom.getElementsByTagName("*"):

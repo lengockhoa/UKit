@@ -170,6 +170,31 @@ for name in ('un/customXml/item1.xml', 'src/customXml/item1.xml'):
   });
 });
 
+describe('ooxml parts holding UTF-8 under another declared encoding', () => {
+  it.each(['ascii', 'ISO-8859-1', 'UTF-16'])('keep their text when declared %s', (encoding) => {
+    const dir = workdir();
+    const scripts = path.join(SKILLS, '_shared/ooxml/scripts');
+    const out = py(dir, `
+import os, runpy, sys, zipfile
+encoding, scripts = sys.argv[1], sys.argv[2]
+part = ('<?xml version="1.0" encoding="%s"?><a>caf\\u00e9</a>' % encoding).encode('utf-8')
+with zipfile.ZipFile('in.docx', 'w') as z:
+    z.writestr('customXml/item1.xml', part)
+sys.argv = ['unpack.py', 'in.docx', 'un']
+runpy.run_path(os.path.join(scripts, 'unpack.py'), run_name='__main__')
+os.makedirs('src/customXml')
+open('src/customXml/item1.xml', 'wb').write(part)
+sys.path.insert(0, scripts)
+from pack import condense_xml
+condense_xml('src/customXml/item1.xml')
+from xml.dom.minidom import parse
+for name in ('un/customXml/item1.xml', 'src/customXml/item1.xml'):
+    print(ascii(parse(name).documentElement.firstChild.data.strip()))
+`, [encoding, scripts]);
+    expect(out.trim().split('\n').slice(-2)).toEqual(["'caf\\xe9'", "'caf\\xe9'"]);
+  });
+});
+
 describe('pdf forms.md', () => {
   it('names scripts that exist', () => {
     const doc = fs.readFileSync(path.join(SKILLS, 'pdf/forms.md'), 'utf8');

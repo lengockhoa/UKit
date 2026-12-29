@@ -19,8 +19,13 @@ zipfile.ZipFile(input_file).extractall(output_path)
 # Pretty print all XML files
 xml_files = list(output_path.rglob("*.xml")) + list(output_path.rglob("*.rels"))
 for xml_file in xml_files:
-    # Bytes, so the parser honours the part's own encoding (UTF-16 is legal)
-    dom = defusedxml.minidom.parseString(xml_file.read_bytes())
+    # UTF-8 first: a hand-edited part may declare something else and hold UTF-8.
+    # Otherwise bytes, so the parser honours the declared encoding (UTF-16 is legal).
+    data = xml_file.read_bytes()
+    try:
+        dom = defusedxml.minidom.parseString(data.decode("utf-8"))
+    except UnicodeDecodeError:
+        dom = defusedxml.minidom.parseString(data)
     xml_file.write_bytes(dom.toprettyxml(indent="  ", encoding="ascii"))
 
 # For .docx files, suggest an RSID for tracked changes
