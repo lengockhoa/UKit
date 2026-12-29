@@ -764,7 +764,8 @@ async function extractSlideData(page) {
           // Clean manual bullets from first run
           if (runs.length > 0) {
             runs[0].text = runs[0].text.replace(/^[•\-\*▪▸]\s*/, '');
-            runs[0].options.bullet = { indent: textIndent };
+            const ordered = li.parentElement.tagName === 'OL';
+            runs[0].options.bullet = { indent: textIndent, ...(ordered && { type: 'number' }) };
           }
           // Set breakLine on last run
           if (runs.length > 0 && !isLast) {
