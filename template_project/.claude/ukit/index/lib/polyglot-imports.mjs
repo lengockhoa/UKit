@@ -52,9 +52,9 @@ function extractPython(filePath, content) {
   // Strings and comments are read in order, so quotes inside one do not open a docstring. A backslash joins two lines.
   // A statement after `;` or after `if ...:` / `try:` on the same line gets its own line.
   const text = String(content).replace(/^\uFEFF/, '')
-    .replace(/("""|''')(?:\\[\s\S]|(?!\1)[^\\])*\1|'(?:\\[\s\S]|[^'\\\n])*'|"(?:\\[\s\S]|[^"\\\n])*"|#[^\n]*/g, (whole, triple) => (triple ? '' : whole))
+    .replace(/("""|''')(?:\\[\s\S]|(?!\1)[^\\])*\1|'(?:\\[\s\S]|[^'\\\n])*'?|"(?:\\[\s\S]|[^"\\\n])*"?|#[^\n]*/g, (whole, triple) => (triple ? '' : whole))
     .replace(/\\\r?\n/g, ' ')
-    .replace(/^[^'"#\n]*[;:][ \t]*(?:import|from)[ \t][^\n]*/gm, (line) => line.replace(/(?<=^[^'"#]*)(?:;|(?<=^[ \t]*(?:if|elif|else|try|except|finally|with|for|while|def|class)\b[^'"#;]*):)[ \t]*(?=(?:import|from)[ \t])/g, '\n'));
+    .replace(/^[^'"#\n]*[;:][ \t]*(?:import|from)[ \t][^\n]*/gm, (line) => line.replace(/(?:;(?<=^[^'"#]*;)|:(?<=^[ \t]*(?:if|elif|else|try|except|finally|with|for|while|def|class)\b[^'"#;]*:))[ \t]*(?=(?:import|from)[ \t])/g, '\n'));
   const out = [];
   // A file that edits sys.path can reach a module from any folder: resolution has to know.
   const syspath = /\bsys\.path\b|\bfrom[ \t]+sys[ \t]+import\b[^\n#]*\bpath\b/.test(text);
