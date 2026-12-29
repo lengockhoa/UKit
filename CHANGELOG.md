@@ -18,7 +18,7 @@ All notable changes to UKit are documented here.
 - The refusal names earlier owner prompts that are still open, and a "go on" prompt with nothing to resume adopts the earlier work.
 
 ### Gate evidence
-- Output that was piped or masked (`| tail`, `|| true`, `&`) no longer counts as strict proof that a test passed, and filtered output (`| grep`, `| head`, `| awk`, `| sed`) does not count as a check at all. `node -p`, `--print` and `--eval` that only read a file are not a check either.
+- Output that was piped or masked (`| tail`, `|| true`, `&`) no longer counts as strict proof that a test passed, and filtered output (`| grep`, `| head`, `| awk`, `| sed`) that hides the test totals is not a check. `node -p`, `--print` and `--eval` that only read a file are not a check either.
 
 ### Other fixes
 - **Compressed output**: failures of every common test and build tool keep their name, place and final line; UTF-16 output keeps its errors; pictures and read files are left alone.
