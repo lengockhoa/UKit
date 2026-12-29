@@ -34,3 +34,14 @@ describe('sensitive-data-guard: code that reads a secret after a regex literal o
     expect(await verdict(command)).toBe(0);
   });
 });
+
+describe('sensitive-data-guard: a slash that is not a regex literal hides no read', () => {
+  it.each([
+    "/* see /docs */ console.log(require('fs').readFileSync('.env','utf8')) // x",
+    "let i=1; const h = i++ / 2; console.log(require('fs').readFileSync('.env','utf8'), h / 2)",
+    "const pct = {a:1}/2; console.log(require('fs').readFileSync('.env','utf8'), 1/2)",
+    "const s='a'; s.split(/'/); console.log(require('fs').readFileSync('.env','utf8'))",
+  ])('refuses %s', async (body) => {
+    expect(await verdict(`node <<'JS'\n${body}\nJS`)).toBe(2);
+  });
+});

@@ -51,3 +51,21 @@ describe('the commands that interpreter code runs are read too', () => {
     ], '')).toEqual([]);
   });
 });
+
+describe('divisions and substitutions in interpreter code', () => {
+  it('reads a call after a division and inside a template or f-string', () => {
+    expect(wrong([
+      `node <<'JS'\nlet i=1; const h = i++ / 2; require('child_process').execSync('git push'); h / 2\nJS`,
+      `node <<'JS'\nconst p = {a:1}/2; require('child_process').execSync('git push'); 1/2\nJS`,
+      "node <<'JS'\nconsole.log(`out ${require('child_process').execSync('git push')}`)\nJS",
+      `python3 - <<'PY'\nimport os\nprint(f"{os.system('git push')}")\nPY`,
+    ], 'push')).toEqual([]);
+  });
+
+  it('allows escaped substitutions', () => {
+    expect(wrong([
+      "node <<'JS'\nconsole.log(`run \\${execSync('git push')}`)\nJS",
+      `python3 - <<'PY'\nprint(f"{{os.system('git push')}}")\nPY`,
+    ], '')).toEqual([]);
+  });
+});
