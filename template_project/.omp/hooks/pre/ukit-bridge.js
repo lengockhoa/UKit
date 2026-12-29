@@ -1292,17 +1292,25 @@ export async function runToolCall(pi, event, { projectRoot, context: extensionCo
   // The same for its `env` and for the tools that act like a shell command: the shell guards read a command, so they
   // look at one with the variables it names filled in, or at the one the tool stands for. Only a refusal is taken
   // from that look, and the receipt keeps the call as sent.
-  const sent = toolName === 'Bash' ? payload.tool_input?.command : null;
-  const filled = typeof sent === 'string' ? withEnv(sent, event.input?.env) : sent;
-  const second = filled !== sent ? filled : asShellCommand(rawToolName, event.input);
-  if (second && !verdict.block && !verdict.ask) {
-    const guards = ['block-dangerous.mjs', 'protect-files.mjs', 'sensitive-data-guard.mjs'];
-    const where = typeof event.input?.cwd === 'string' && event.input.cwd.trim();
-    const cwd = where ? path.resolve(metadata.cwd || projectRoot, expandHome(where)) : payload.cwd;
-    const again = await runScriptChain(pi, scriptsForToolCall('Bash').filter((name) => guards.includes(name)),
-      { ...payload, ...(cwd ? { cwd } : {}), tool_name: 'Bash', tool_input: { command: second } },
-      { projectRoot, failClosedOnTransportError: !bashFailOpenOverride });
-    if (again.block || again.ask) verdict = again;
+  // A further look at what the call really does. Only worth building while the call is still allowed, and a look
+  // that cannot be made refuses it.
+  if (!verdict.block && !verdict.ask) {
+    try {
+      const sent = toolName === 'Bash' ? payload.tool_input?.command : null;
+      const filled = typeof sent === 'string' ? withEnv(sent, event.input?.env) : sent;
+      const second = filled !== sent ? filled : asShellCommand(rawToolName, event.input);
+      if (second) {
+        const guards = ['block-dangerous.mjs', 'protect-files.mjs', 'sensitive-data-guard.mjs'];
+        const where = typeof event.input?.cwd === 'string' && event.input.cwd.trim();
+        const cwd = where ? path.resolve(metadata.cwd || projectRoot, expandHome(where)) : payload.cwd;
+        const again = await runScriptChain(pi, scriptsForToolCall('Bash').filter((name) => guards.includes(name)),
+          { ...payload, ...(cwd ? { cwd } : {}), tool_name: 'Bash', tool_input: { command: second } },
+          { projectRoot, failClosedOnTransportError: !bashFailOpenOverride });
+        if (again.block || again.ask) verdict = again;
+      }
+    } catch (error) {
+      verdict = { block: true, reason: `[UKit] This call could not be checked (${error?.message ?? error}), so it was not run.` };
+    }
   }
   const merged = { ...verdict, context: [...priorContext, ...(result.context || [])] };
   if (!merged.block) sendContext(pi, merged.context, 'steer');

@@ -178,6 +178,32 @@ describe('omp bash env', () => {
   });
 });
 
+describe('omp second look that cannot be made', () => {
+  const run = (input, refuse) => runToolCall(
+    fakePi((name) => (refuse && name === 'block-dangerous.mjs' ? { code: 2, stderr: 'first look' } : null)),
+    { toolName: 'bash', input, toolCallId: 'x', sessionId: 's1' },
+    { projectRoot, context: { cwd: projectRoot } },
+  );
+  const huge = { command: '"$F"'.repeat(200).replaceAll('""', '" "'), env: { F: 'a'.repeat(100_000) } };
+
+  it('keeps the first refusal', async () => {
+    const result = await run(huge, true);
+    expect(result.block).toBe(true);
+    expect(result.reason).toContain('first look');
+  });
+
+  it('refuses values too large to check', async () => {
+    const result = await run(huge, false);
+    expect(result.block).toBe(true);
+    expect(result.reason).toContain('could not be checked');
+  });
+
+  it('leaves a value that is not a string where it is', async () => {
+    const result = await run({ command: 'echo $F', env: { F: { toString: 1, valueOf: 1 } } }, false);
+    expect(result.block).toBe(false);
+  });
+});
+
 describe('omp tools that do what a guarded tool does', () => {
   const run = async (toolName, input) => {
     const seen = [];
