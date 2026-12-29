@@ -28,6 +28,23 @@ describe('owner STOP message', () => {
     expect(await reqTexts(c)).toEqual(before);
   });
 
+  it.each(['dung lai ngay', 'Stop. Do not continue with this task.', 'Stop. Do not start anything new.', 'Stop. Do not resume before I say so',
+    "Stop. Don't do anything without my OK", 'Dừng lại. Đừng sửa gì khi anh chưa bảo', 'stop\n> do not touch the docs',
+    'stop.\n```\nnever push\n```'])('records nothing for the STOP\'s own words or pasted text: %j', async (stop) => {
+    const c = await setup();
+    await say(c, work);
+    const before = await reqTexts(c);
+    await say(c, stop);
+    expect(await reqTexts(c)).toEqual(before);
+  });
+
+  it('saves a repeated restriction once, keeps a file named until.js, and drops the stop words before a colon', async () => {
+    const c = await setup();
+    await say(c, work);
+    for (let i = 0; i < 3; i += 1) await say(c, 'stop: do not edit until.js');
+    expect((await reqTexts(c)).filter((t) => t === 'do not edit until.js')).toHaveLength(1);
+  });
+
   it('NEXT says to wait for the owner while the STOP stands', async () => {
     const c = await setup();
     await say(c, work);
