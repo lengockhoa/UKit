@@ -14,6 +14,16 @@ const COOLDOWN_MS = 10 * 60 * 1000;
 async function readJsonSafe(filePath, fallback = null) {
   try { return JSON.parse(await fsp.readFile(filePath, 'utf8')); } catch { return fallback; }
 }
+// Canonical form of a path's folders (nearest existing one); the last name is never followed, so a link to a file
+// elsewhere cannot turn that path into a persist target.
+async function realParent(absPath) {
+  const tail = [path.basename(absPath)];
+  for (let dir = path.dirname(absPath); ; dir = path.dirname(dir)) {
+    try { return path.join(await fsp.realpath(dir), ...tail); } catch { /* not there yet */ }
+    if (path.dirname(dir) === dir) return absPath;
+    tail.unshift(path.basename(dir));
+  }
+}
 const msg = (systemMessage) => `${JSON.stringify({ systemMessage })}\n`;
 
 export const lateMessage = (ms) => msg(`UKit context hard-cap gate: evaluation exceeded its ${ms}ms deadline; this tool call proceeded without the hard-cap check.`);
@@ -78,9 +88,12 @@ export async function evaluateHardcapGate({ payload, projectRoot, runtimeDir, sa
       // Persist-to-disk writes stay allowed so the session can land its state before auto-compaction.
       const input = payload?.tool_input || {};
       const target = String(input.file_path || input.notebook_path || '');
-      const rel = target ? path.relative(projectRoot, path.resolve(projectRoot, target)).split(path.sep).join('/') : '';
-      const persistWrite = toolName !== 'Bash' && rel && rel !== '..' && !rel.startsWith('../')
-        && /^(docs\/(STATUS|WORKLOG|TASKS)\.md|docs\/AI_HANDOFF\/|\.ukit\/)/.test(rel);
+      const isPersist = (from, to) => /^(docs\/(STATUS|WORKLOG|TASKS)\.md|docs\/AI_HANDOFF\/|\.ukit\/)/
+        .test(path.relative(from, to).split(path.sep).join('/'));
+      const absolute = target ? path.resolve(projectRoot, target) : '';
+      // A linked project folder gives one file two spellings: retry with both sides canonical.
+      const persistWrite = toolName !== 'Bash' && absolute !== '' && (isPersist(projectRoot, absolute)
+        || isPersist(await fsp.realpath(projectRoot).catch(() => projectRoot), await realParent(absolute)));
       if (persistWrite) return ok(msg(message));
       return { code: 2, stdout: '', stderr: `${message}\nAllowed now: Write/Edit to docs/STATUS.md, docs/AI_HANDOFF/** or .ukit/**.\n` };
     }
