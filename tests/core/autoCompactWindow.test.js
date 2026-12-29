@@ -80,8 +80,8 @@ describe('auto-compact window vs hard cap', () => {
     expect(deriveCompactBudget({ contextWindowTokens: 120_000 })).toMatchObject({
       autoCompactWindow: 103_000, stopTokens: 120_000, mandatoryTokens: 105_000,
     });
-    expect(deriveCompactBudget({ hardCapTokens: 185_000, tokenThreshold: 115_000 })).toMatchObject({
-      stopTokens: 185_000, bestTokens: 115_000,
+    expect(deriveCompactBudget({ hardCapTokens: 190_000, tokenThreshold: 120_000 })).toMatchObject({
+      stopTokens: 190_000, bestTokens: 120_000,
     });
   });
 

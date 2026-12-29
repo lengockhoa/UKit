@@ -132,8 +132,16 @@ if (!runtimeConfig || typeof runtimeConfig !== 'object') runtimeConfig = {};
 // Resolved by context-capacity.mjs; the inline fallback keeps the shipped numbers when the
 // runtime helper is missing (pre-install tree).
 function inlineTiers() {
-  const c = runtimeConfig?.compact ?? {};
+  const c = { ...(runtimeConfig?.compact ?? {}) };
   const pos = (v) => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : null);
+  // Same rule as context-capacity.mjs: a block that still holds exactly the old shipped 200k tiers is UKit's, not the
+  // owner's (older updates left it in config.json), so the new shipped tiers below apply.
+  if (c.bestTokens === 100_000 && c.okTokens === 150_000 && c.mandatoryTokens === 200_000 && c.stopTokens === 250_000) {
+    for (const k of ['bestTokens', 'okTokens', 'mandatoryTokens', 'stopTokens']) delete c[k];
+  }
+  // Old shipped pins (500k/235k/185k hard cap, 150k/115k threshold) are not the owner's either.
+  if ([500_000, 235_000, 185_000].includes(c.hardCapTokens)) delete c.hardCapTokens;
+  if ([150_000, 115_000].includes(c.tokenThreshold)) delete c.tokenThreshold;
   const stop = pos(c.hardCapTokens) ?? pos(c.stopTokens) ?? 240_000;
   const mandatory = Math.min(pos(c.mandatoryTokens) ?? 210_000, stop);
   const ok = Math.min(pos(c.okTokens) ?? 180_000, mandatory);

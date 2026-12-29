@@ -485,9 +485,11 @@ export async function buildCompactThresholds(config = {}) {
   const tiers = resolveContextTiers(config);
   const hardCapTokens = tiers.stopTokens;
   const softThreshold = Math.max(1, Math.min(tiers.bestTokens, hardCapTokens - 1));
+  // The hard phase is anchored at the mandatory tier, not at stopTokens: with the shipped 240k window best * 1.6 is
+  // already 240k = stopTokens, so a hard phase bounded only by the stop line could never fire before the gate blocks.
   const hardThreshold = Math.min(
     hardCapTokens,
-    Math.max(softThreshold + 1, Math.round(softThreshold * 1.6)),
+    Math.max(softThreshold + 1, Math.min(tiers.mandatoryTokens, Math.round(softThreshold * 1.6))),
   );
   const baselineTokens = Math.max(120, Math.min(18_000, Math.round(softThreshold * 0.18)));
   const record = await readContextCapacityRecord(config?.projectRoot);
@@ -947,7 +949,7 @@ export async function buildCompactPressureState(rawState = null, config = {}) {
         thresholds.hardCapTokens,
         rawHardThreshold > rawSoftThreshold
           ? rawHardThreshold
-          : Math.max(rawSoftThreshold + 1, Math.round(rawSoftThreshold * 1.6)),
+          : Math.max(rawSoftThreshold + 1, Math.min(thresholds.tiers.mandatoryTokens, Math.round(rawSoftThreshold * 1.6))),
       );
       thresholds.baselineTokens = Math.max(120, Math.min(18_000, Math.round(thresholds.softThreshold * 0.18)));
     }

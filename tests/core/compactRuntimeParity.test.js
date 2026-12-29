@@ -28,14 +28,14 @@ describe('compact runtime parity', () => {
     // inside an installed project); source reads the same number out of the shipped config, so
     // this pins the two together.
     expect(runtimeResult.softThreshold).toBe(150_000);
-    expect(runtimeResult.hardThreshold).toBe(240_000);
+    expect(runtimeResult.hardThreshold).toBe(210_000);
     expect(runtimeResult.hardCapTokens).toBe(240_000);
   });
 
   it('honours a legacy hardCapTokens and never clamps the tiers to contextWindowTokens in both copies', async () => {
-    const config = { projectRoot: '/nonexistent-ukit-parity-root', compact: { hardCapTokens: 500_000, contextWindowTokens: 250_000 } };
-    expect((await runtimeBuildCompactThresholds(config)).hardCapTokens).toBe(500_000);
-    expect((await srcBuildCompactThresholds(config)).hardCapTokens).toBe(500_000);
+    const config = { projectRoot: '/nonexistent-ukit-parity-root', compact: { hardCapTokens: 400_000, contextWindowTokens: 250_000 } };
+    expect((await runtimeBuildCompactThresholds(config)).hardCapTokens).toBe(400_000);
+    expect((await srcBuildCompactThresholds(config)).hardCapTokens).toBe(400_000);
   });
 
   it('falls back to a safe hard cap for malformed operator config in both copies', async () => {

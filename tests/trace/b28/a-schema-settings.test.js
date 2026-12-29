@@ -122,7 +122,7 @@ describe('b28 lane A: schema migration policy and project-owned custom settings'
     expect(custom.hardCapTokens).toBe(90000);
     // baseline: with no stored settings the shipped tiers are unchanged
     const shipped = await buildCompactThresholds({});
-    expect(shipped.tiers).toEqual({ bestTokens: 100000, okTokens: 150000, mandatoryTokens: 200000, stopTokens: 250000 });
+    expect(shipped.tiers).toEqual({ bestTokens: 150000, okTokens: 180000, mandatoryTokens: 210000, stopTokens: 240000 });
     // settings written by earlier versions keep working: legacy keys map to the same tiers
     const legacy = await buildCompactThresholds({ compact: { tokenThreshold: 40000, hardCapTokens: 90000, okTokens: 60000, mandatoryTokens: 80000 } });
     expect(legacy.tiers).toEqual(custom.tiers);

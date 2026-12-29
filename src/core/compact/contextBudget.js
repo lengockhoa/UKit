@@ -58,17 +58,21 @@ export function deriveCompactBudget(compact = {}) {
   // the host's documented minimum). UKit does not write CLAUDE_CODE_MAX_OUTPUT_TOKENS, so nothing else to cap.
   const gatewayLimit = positiveInteger(source.gatewayLimitTokens, 0);
   const gatewayCap = gatewayLimit > 0 ? Math.max(MIN_WINDOW, gatewayLimit - GATEWAY_HEADROOM_TOKENS) : Infinity;
-  // stopTokens now equals the window, so at the smallest window (100k) stopTokens - 1 would fall under the host's own
-  // floor of MIN_WINDOW, which Claude Code does not accept; the floor wins there (Claude Code still compacts about 33k
-  // below that number, far before stopTokens).
+  // The host number stays under stopTokens (the host must compact before the gate blocks) and never over the window.
+  // Claude Code accepts nothing under MIN_WINDOW, so that floor wins when stopTokens - 1 is lower (a window of exactly
+  // 100k, whose stopTokens equals the window, or an owner stop under 100k); Claude Code still compacts about 33k
+  // below its number, far before stopTokens, so no deadlock follows there.
   const autoCompactWindow = Math.max(
     Math.min(MIN_WINDOW, contextWindowTokens),
     Math.min(hostRaw, contextWindowTokens, stopTokens - 1, gatewayCap),
   );
-  const ompCompactionThresholdTokens = Math.min(
+  // omp and Codex compact at their number itself and have no floor: it always stays under stopTokens and under the
+  // host window, whatever the Claude floor did above.
+  const ompCompactionThresholdTokens = Math.max(1, Math.min(
     positiveInteger(source.ompCompactionThresholdTokens, EMERGENCY_BUDGET.ompCompactionThresholdTokens),
     autoCompactWindow,
-  );
+    stopTokens - 1,
+  ));
   return {
     bestTokens,
     okTokens,

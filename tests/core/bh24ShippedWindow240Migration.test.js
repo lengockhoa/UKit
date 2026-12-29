@@ -71,3 +71,40 @@ describe('a project already at the new numbers stays', () => {
     expect(isOldShippedSet(compact)).toBe(false);
   });
 });
+
+describe('a 3.5.10-3.5.17 era install (window 250000 next to old pins)', () => {
+  const ERA = { ...OLD, contextWindowTokens: 250_000, hardCapTokens: 235_000, tokenThreshold: 115_000, autoCompactWindowRatio: 0.8 };
+  it.each([
+    ['with the old tiers and host numbers', ERA],
+    ['without the host numbers', { ...ERA, hostAutoCompactTokens: undefined, ompCompactionThresholdTokens: undefined }],
+    ['with the 500000 / 150000 / 0.7 pins', { ...ERA, hardCapTokens: 500_000, tokenThreshold: 150_000, autoCompactWindowRatio: 0.7 }],
+  ])('lands on the new numbers: %s', (_name, compact) => {
+    expect(resolveContextTiers({ compact })).toEqual(NEW_TIERS);
+    expect(deriveHostBudget(compact)).toMatchObject(NEW_HOSTS);
+    const own = withoutShippedPins(compact);
+    expect(own.hardCapTokens).toBeUndefined();
+    expect(own.contextWindowTokens).toBeUndefined();
+    expect(scaleCompactToWindow(compact).stopTokens).toBeUndefined();
+  });
+
+  it('runtime and host strip an old pin next to the old set the same way', () => {
+    const compact = { ...OLD, hardCapTokens: 185_000 };
+    expect(scaleCompactToWindow(compact)).toEqual(withoutShippedPins(compact));
+    expect(resolveContextTiers({ compact }).stopTokens).toBe(240_000);
+  });
+
+  it('an owner pin of its own value next to the era block is still honoured', () => {
+    const compact = { ...ERA, hardCapTokens: 400_000 };
+    expect(withoutShippedPins(compact).hardCapTokens).toBe(400_000);
+  });
+});
+
+describe('the omp threshold never sits above the stop tier', () => {
+  it.each([[80_000], [60_000], [30_000]])('owner stop %i', (stopTokens) => {
+    const b = deriveHostBudget({ stopTokens });
+    expect(b.ompCompactionThresholdTokens).toBeLessThan(stopTokens);
+  });
+  it('window 100000 keeps host 100000 and omp 83333', () => {
+    expect(deriveHostBudget({ contextWindowTokens: 100_000 })).toMatchObject({ autoCompactWindow: 100_000, ompCompactionThresholdTokens: 83_333 });
+  });
+});

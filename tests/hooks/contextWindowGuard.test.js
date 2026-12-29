@@ -80,44 +80,44 @@ describe('context-window-guard.sh', () => {
     expect(res.stdout).toBe('');
   });
 
-  describe('UKit-owned tiers (100k / 150k / 200k / 250k, model-independent)', () => {
+  describe('UKit-owned tiers (150k / 180k / 210k / 240k, model-independent)', () => {
     const at = (tokens) => runHook({ transcript_path: writeTranscript([userEntry(tokens * 4)]) });
     const NO_USER_COMPACT_REQUEST = /(?<!not )(?<!never )(ask|tell|have)\s+the user to\s+\/?compact|run \/compact now|gõ \/compact/i;
 
-    it('90k: green, silent', () => {
-      const res = at(90_000);
+    it('130k: green, silent', () => {
+      const res = at(130_000);
       expect(res.status).toBe(0);
       expect(res.stdout).toBe('');
     });
 
-    it('120k: yellow one-line advisory', () => {
-      const res = at(120_000);
+    it('160k: yellow one-line advisory', () => {
+      const res = at(160_000);
       expect(res.status).toBe(0);
       expect(res.stdout.trim().split('\n')).toHaveLength(1);
       expect(res.stdout).toMatch(/\(OK\).*delegating broad reads.*short/);
     });
 
-    it('170k: orange mandatory zone with the land/defer/delegate directive', () => {
-      const res = at(170_000);
+    it('195k: orange mandatory zone with the land/defer/delegate directive', () => {
+      const res = at(195_000);
       expect(res.stdout).toMatch(/UKIT CONTEXT WARNING/);
       expect(res.stdout).toMatch(/MANDATORY zone/);
-      expect(res.stdout).toMatch(/staying under 200,000 is required/);
+      expect(res.stdout).toMatch(/staying under 210,000 is required/);
       expect(res.stdout).toMatch(/ACTION THIS TURN/);
       expect(res.stdout).not.toMatch(/UKIT CONTEXT STOP/);
     });
 
-    it('220k: escalated red warning over the mandatory line', () => {
-      const res = at(220_000);
+    it('225k: escalated red warning over the mandatory line', () => {
+      const res = at(225_000);
       expect(res.stdout).toMatch(/UKIT CONTEXT ALERT/);
-      expect(res.stdout).toMatch(/over the mandatory 200,000 line/);
-      expect(res.stdout).toMatch(/new work is blocked at 250,000/);
+      expect(res.stdout).toMatch(/over the mandatory 210,000 line/);
+      expect(res.stdout).toMatch(/new work is blocked at 240,000/);
       expect(res.stdout).not.toMatch(/UKIT CONTEXT STOP/);
     });
 
     it('260k: STOP text, never asks the user to /compact, still exit 0', () => {
       const res = at(260_000);
       expect(res.status).toBe(0);
-      expect(res.stdout).toMatch(/STOP new work: context >=250,000/);
+      expect(res.stdout).toMatch(/STOP new work: context >=240,000/);
       expect(res.stdout).toMatch(/host auto-compaction will fire and UKit restores the work/);
       expect(res.stdout).toMatch(/do not ask the user to \/compact/);
       expect(res.stdout).not.toMatch(NO_USER_COMPACT_REQUEST);
@@ -125,7 +125,7 @@ describe('context-window-guard.sh', () => {
     });
 
     it('no tier asks the user for /compact', () => {
-      for (const tokens of [120_000, 170_000, 220_000, 260_000]) {
+      for (const tokens of [160_000, 195_000, 225_000, 260_000]) {
         fs.rmSync(path.join(sandbox, '.ukit', 'storage', 'cache'), { recursive: true, force: true });
         expect(at(tokens).stdout).not.toMatch(NO_USER_COMPACT_REQUEST);
       }
@@ -174,7 +174,7 @@ describe('context-window-guard.sh', () => {
     const res = runHook({ transcript_path: transcript });
     expect(res.status).toBe(0);
     expect(res.stdout).toMatch(/UKIT CONTEXT STOP/);
-    expect(res.stdout).toMatch(/STOP new work: context >=250,000/);
+    expect(res.stdout).toMatch(/STOP new work: context >=240,000/);
   });
 
   it('counts only content after the last compact_boundary', async () => {
@@ -283,7 +283,7 @@ describe('context-window-guard.sh', () => {
     fs.rmSync(path.join(sandbox, '.ukit', 'storage', 'config.json'), { force: true });
     const res = runHook({ transcript_path: transcript });
     expect(res.stdout).toMatch(/UKIT CONTEXT STOP/);
-    expect(res.stdout).toMatch(/context >=250,000/);
+    expect(res.stdout).toMatch(/context >=240,000/);
     expect(res.stdout).toMatch(/capacitySource=default/);
   });
 
@@ -296,7 +296,7 @@ describe('context-window-guard.sh', () => {
       expect(res.status).toBe(0);
       // Malformed config must land on the conservative fallback, never on a 1-token cap
       // that would alert on every single prompt.
-      expect(res.stdout).toMatch(/context >=250,000/);
+      expect(res.stdout).toMatch(/context >=240,000/);
       expect(res.stdout).not.toMatch(/1 cap/);
     },
   );
@@ -856,7 +856,7 @@ describe('negotiated capacity flows into the shared compact threshold/gate path 
     try {
       const thresholds = await compactModule.buildCompactThresholds({ projectRoot: root });
       // Tiers are policy: the verified 200k window is diagnostic and never lowers the stop tier.
-      expect(thresholds.hardCapTokens).toBe(250_000);
+      expect(thresholds.hardCapTokens).toBe(240_000);
       expect(thresholds.capacitySource).toBe('model');
       // The advisory soft phase must precede the cap it advises about, otherwise it can
       // never fire before the gate blocks.
@@ -874,7 +874,7 @@ describe('negotiated capacity flows into the shared compact threshold/gate path 
     });
     try {
       const { hardCapTokens } = await compactModule.buildCompactThresholds({ projectRoot: root });
-      // The gate blocks at the UKit stop tier (250k), independent of the model record.
+      // The gate blocks at the UKit stop tier (240k), independent of the model record.
       expect(await compactModule.isHardCapExceeded(260_000, { projectRoot: root })).toBe(true);
       expect(await compactModule.isHardCapExceeded(hardCapTokens - 1, { projectRoot: root })).toBe(false);
     } finally {
@@ -891,17 +891,17 @@ describe('negotiated capacity flows into the shared compact threshold/gate path 
     });
     try {
       const thresholds = await compactModule.buildCompactThresholds({ projectRoot: root });
-      expect(thresholds.hardCapTokens).toBe(250_000);
+      expect(thresholds.hardCapTokens).toBe(240_000);
       expect(thresholds.capacitySource).toBe('default');
       expect(await compactModule.isHardCapExceeded(200_000, { projectRoot: root })).toBe(false);
-      expect(await compactModule.isHardCapExceeded(250_000, { projectRoot: root })).toBe(true);
+      expect(await compactModule.isHardCapExceeded(240_000, { projectRoot: root })).toBe(true);
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
   });
 
   it('operator tokenThreshold is honoured but the derived hard phase is clamped to the negotiated cap', async () => {
-    const compact = { tokenThreshold: 80_000, hardCapTokens: 500_000 };
+    const compact = { tokenThreshold: 80_000, hardCapTokens: 400_000 };
     const root = makeRoot({
       record: { tokens: 200_000, source: 'model', confidence: 'verified', model: 'claude-sonnet-4-5' },
       compact,
@@ -914,8 +914,8 @@ describe('negotiated capacity flows into the shared compact threshold/gate path 
       // before the advisory ever fires).
       expect(thresholds.softThreshold).toBe(80_000);
       expect(thresholds.hardThreshold).toBe(128_000);
-      // The absolute cap is the legacy-mapped stop tier (hardCapTokens 500k), not the capacity.
-      expect(thresholds.hardCapTokens).toBe(500_000);
+      // The absolute cap is the legacy-mapped stop tier (hardCapTokens 400k, not an old shipped pin), not the capacity.
+      expect(thresholds.hardCapTokens).toBe(400_000);
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
@@ -925,9 +925,9 @@ describe('negotiated capacity flows into the shared compact threshold/gate path 
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-capacity-none-'));
     try {
       const thresholds = await compactModule.buildCompactThresholds({ projectRoot: root });
-      expect(thresholds.hardCapTokens).toBe(250_000);
-      expect(thresholds.softThreshold).toBe(100_000);
-      expect(thresholds.hardThreshold).toBe(160_000);
+      expect(thresholds.hardCapTokens).toBe(240_000);
+      expect(thresholds.softThreshold).toBe(150_000);
+      expect(thresholds.hardThreshold).toBe(210_000);
       expect(thresholds.capacitySource).toBe('shipped');
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
@@ -960,9 +960,9 @@ describe('negotiated capacity flows into the shared compact threshold/gate path 
       expect(Number.isFinite(res.status)).toBe(true);
 
       const thresholds = await compactModule.buildCompactThresholds({ projectRoot: root });
-      expect(thresholds.hardCapTokens).toBe(250_000);
+      expect(thresholds.hardCapTokens).toBe(240_000);
       expect(thresholds.capacitySource).toBe('model');
-      expect(await compactModule.isHardCapExceeded(240_000, { projectRoot: root })).toBe(false);
+      expect(await compactModule.isHardCapExceeded(230_000, { projectRoot: root })).toBe(false);
       expect(await compactModule.isHardCapExceeded(260_000, { projectRoot: root })).toBe(true);
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
