@@ -34,6 +34,29 @@ describe('what the hook hands to the host', () => {
     expect(await run(harness, 'npx tsc --noEmit', [...errors, 'Found 33 errors.'])).toBe('');
   });
 
+  const listing = [...many(200, (i) => `src/a${i}.js:${i}: TODO tidy ${i}`), '200 todos listed'];
+  const warnings = [...many(300, (i) => `tests/test_${i}.py ....  [ ${i % 100}%]`),
+    ...many(60, (i) => `tests/test_${i}.py::test_a\n  /usr/lib/python3/site-packages/x.py:${i}: DeprecationWarning: old api ${i}`),
+    '=== 1200 passed, 60 warnings in 1.02s ==='];
+  it.each([
+    ['node scripts/todo.mjs', listing, '200 todos listed'],
+    ['pytest', warnings, '1200 passed'],
+  ])('a passing run is not filled with its own rows: %s', async (command, lines, end) => {
+    // Claude Code sends no exit code; a failed command arrives as another event.
+    const out = await compressHookPayload({
+      ukit_harness: 'claude-code', session_id: 's', hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command },
+      tool_response: { stdout: lines.join('\n'), stderr: '', interrupted: false },
+    }, { projectRoot: root });
+    expect(out).toContain(end);
+    expect(out).not.toMatch(/more (?:error lines|findings)/);
+    expect(out.length).toBeLessThan(2300);
+  });
+
+  it('a finding stays when nothing says that the run passed', async () => {
+    const out = await run('codex', 'go vet ./...', [...many(200, (i) => `checked package number ${i}`), 'cmd/main.go:12:3: undefined: foo', ...many(60, (i) => `skipped file number ${i}`)]);
+    expect(out).toContain('main.go:12:3: undefined: foo');
+  });
+
   it.each([true, false])('charges a repeated output again (promptCache %s)', async (promptCache) => {
     await fs.writeFile(store(root, 'config.json'), JSON.stringify({ compact: { enabled: true }, tokenPipeline: { outputCompression: true, promptCache } }));
     const estimate = async () => JSON.parse(await fs.readFile(store(root, 'cache/compact-pressure.json'), 'utf8')).sessions.s.sessionTokens;

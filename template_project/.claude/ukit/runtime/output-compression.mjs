@@ -1349,7 +1349,7 @@ const CAUSE_PATTERNS = [
   /^CONFLICT \(|! \[(?:remote )?rejected\]|^\S*make(?:\[\d+\])?: \*\*\*|^npm (?:error|ERR!) (?!A complete log)|^#?\S* ?\[(?:ERROR|FATAL)\]/,
 ];
 // `main.go:12:3: undefined: x`, `a.py:12:80: E501 line too long`: a finding without the word "error".
-const FINDING_RE = /^(?:vet: )?[^\s:()]*\.\w{1,10}(?::\d+(?::\d+)?|\(\d+,\d+\)):?\s+(?!(?:warning|note|info)\b)\S/i;
+const FINDING_RE = /^(?:vet: )?[^\s:()]*\.\w{1,10}(?::\d+(?::\d+)?|\(\d+,\d+\)):?\s+(?!(?:\w*warning|note|info)\b)\S/i;
 const PASSED_LINE_RE = /^(?:[✓✔√]|ok \d|PASS(?:ED)?\b|\[?(?:INFO|DEBUG)\b)|(?:\.\.\. ok|\bPASSED)$/;
 // Lines near a cause that locate it or show its values.
 const CAUSE_POSITION_RE = /[^\s"'():]\.\w{1,10}(?::\d+|\(\d+,\d+\)|", line \d+)/;
@@ -1364,9 +1364,10 @@ function isVerdictLine(text) {
 }
 
 // Each cause with up to two places in the project and six value lines, as rows of `texts`.
-function collectCauses(texts) {
+function collectCauses(texts, passed) {
+  // In a run that passed, `a.js:3: TODO` is a listing, not a finding.
   const isCause = texts.map((text) => text !== '' && !PASSED_LINE_RE.test(text)
-    && (matchesAnyPattern(text, CAUSE_PATTERNS) || FINDING_RE.test(text)));
+    && (matchesAnyPattern(text, CAUSE_PATTERNS) || (!passed && FINDING_RE.test(text))));
   const blocks = [];
   let traceStart = -1;
   isCause.forEach((cause, index) => {
@@ -1403,7 +1404,7 @@ function cutAroundCause(text) {
 
 // Appended after the limits like the test names: the causes the summary dropped, the run totals and
 // the last lines, which say how the run ended. Causes that do not fit are counted.
-function appendCauses(summary, { stdoutLines, stderrLines, profile, maxTokens, maxLines, exitCode }) {
+function appendCauses(summary, { stdoutLines, stderrLines, profile, maxTokens, maxLines, exitCode, cleanExit }) {
   // Search hits, file lists and git listings quote other text; only their stderr is about the run.
   const listing = ['search', 'paths', 'git'].includes(profile?.id);
   const texts = [...(listing ? [] : stdoutLines), ...stderrLines].map((line) => line.trim());
@@ -1411,7 +1412,7 @@ function appendCauses(summary, { stdoutLines, stderrLines, profile, maxTokens, m
   const shownKeys = new Set(shown.map((line) => foldLine(line).toLowerCase()));
   const isShown = (text) => shownKeys.has(foldLine(text).toLowerCase())
     || (text.length > MAX_CAUSE_CHARS && shown.some((line) => line.length > 100 && foldLine(text).startsWith(line.slice(0, 100))));
-  const blocks = collectCauses(texts)
+  const blocks = collectCauses(texts, cleanExit)
     // The list of failed tests already names it; a reason after ` - ` is still worth its line.
     .filter(({ cause }) => texts[cause].includes(' - ') || !matchesAnyPattern(texts[cause], FAILED_TEST_PATTERNS));
   // The list of failed tests has counted its numbered rows already.
@@ -1433,6 +1434,7 @@ function appendCauses(summary, { stdoutLines, stderrLines, profile, maxTokens, m
   const picked = new Set();
   const pickedTexts = new Set();
   let left = 0;
+  let findingsOnly = true;
   let full = false;
   for (const { cause, rows } of queue) {
     const fresh = rows.filter((row) => !picked.has(row) && !pickedTexts.has(texts[row]) && !isShown(texts[row]));
@@ -1441,13 +1443,16 @@ function appendCauses(summary, { stdoutLines, stderrLines, profile, maxTokens, m
     if (cause !== undefined && !fresh.includes(cause) && !picked.has(cause)) fresh.push(cause);
     const size = fresh.reduce((sum, row) => sum + Math.min(texts[row].length, MAX_CAUSE_CHARS) + 3, 0);
     full ||= fresh.length > lineRoom || size > charRoom;
-    if (full) { left += cause === undefined ? 0 : 1; continue; }
+    if (full) {
+      if (cause !== undefined) { left += 1; findingsOnly &&= !matchesAnyPattern(texts[cause], CAUSE_PATTERNS); }
+      continue;
+    }
     lineRoom -= fresh.length;
     charRoom -= size;
     for (const row of fresh) { picked.add(row); pickedTexts.add(texts[row]); }
   }
   const rows = [...picked].sort((a, b) => a - b).map((row) => `- ${cutAroundCause(texts[row])}`);
-  return [summary, ...rows, ...(left > 0 && !small ? [`- +${left} more error lines`] : [])].join('\n');
+  return [summary, ...rows, ...(left > 0 && !small ? [`- +${left} more ${findingsOnly ? 'findings' : 'error lines'}`] : [])].join('\n');
 }
 
 const GIT_STAT_TOTAL = /^\d+ files? changed\b/;
@@ -1478,6 +1483,7 @@ export function compressToolOutput({
   stdout = '',
   stderr = '',
   exitCode = null,
+  hostSaysPassed = false,
   maxTokens = DEFAULT_MAX_OUTPUT_TOKENS,
   maxLines = DEFAULT_MAX_OUTPUT_LINES,
   projectRoot = null,
@@ -1529,7 +1535,9 @@ export function compressToolOutput({
 
   summary = appendFailedTestNames(summary, allLines);
   summary = appendGitStatTotals(summary, commandText, allLines);
-  summary = appendCauses(summary, { stdoutLines, stderrLines, profile, maxTokens, maxLines, exitCode });
+  // `eslint . | cat` and `eslint . || true` end with 0 whatever eslint found.
+  const cleanExit = (hostSaysPassed || (exitCode !== null && exitCode !== undefined && Number(exitCode) === 0)) && !/[|;]/.test(command);
+  summary = appendCauses(summary, { stdoutLines, stderrLines, profile, maxTokens, maxLines, exitCode, cleanExit });
 
   const tokensBefore = estimateTokenCount(rawText);
   const tokensAfter = estimateTokenCount(summary);
@@ -1950,6 +1958,9 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
   const stdout = extractText(toolOutputSource, ['stdout', 'output', 'result']);
   const stderr = extractText(toolOutputSource, ['stderr', 'error']);
   const exitCode = extractExitCode(payload);
+  // Claude Code never sends an exit code here; it reports a failed command with another event.
+  const hostSaysPassed = exitCode === null && resolveHookHarness(payload).startsWith('claude') && payload.hook_event_name === 'PostToolUse'
+    && payload.tool_response?.interrupted === false && !payload.tool_response.returnCodeInterpretation;
   if (!stdout.trim() && !stderr.trim()) {
     return '';
   }
@@ -1988,6 +1999,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
     stdoutHash: buildCompactMachineKey('stdout', stripAnsi(stdout)),
     stderrHash: buildCompactMachineKey('stderr', stripAnsi(stderr)),
     exitCode,
+    hostSaysPassed,
     maxTokens: outputMaxTokens,
     maxLines: outputMaxLines,
   });
@@ -2042,6 +2054,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
     stdout,
     stderr,
     exitCode,
+    hostSaysPassed,
     maxTokens: outputMaxTokens,
     maxLines: outputMaxLines,
     projectRoot,

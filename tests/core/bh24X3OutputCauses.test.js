@@ -68,6 +68,13 @@ describe('what went wrong survives compression', () => {
     expect(summary.length).toBeLessThan(6000);
   });
 
+  it('counts rows that only look like findings as findings', () => {
+    const stdout = many((i) => `app/m${i}.py:${i}:0: C0114: Missing docstring`).join('\n');
+    const { summary } = compressToolOutput({ command: 'pylint app', stdout, exitCode: 16 });
+    expect(summary).toMatch(/\+\d+ more findings$/m);
+    expect(summary).not.toContain('more error lines');
+  });
+
   it('reads UTF-16 output, which has a NUL after every character', () => {
     const text = [...many((i) => `  Project${i} -> C:\\p\\bin\\Project${i}.dll`), 'C:\\p\\Api\\Startup.cs(12,5): error CS1002: ; expected', 'Build FAILED.', '    1 Error(s)'].join('\r\n');
     const { summary } = compressToolOutput({ command: 'type build.log', stdout: `\ufffd\ufffd${[...text].join('\0')}\0`, exitCode: 1 });
