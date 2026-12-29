@@ -493,15 +493,16 @@ function writeSpool(file, input) {
   } catch { return false; }
 }
 
-// One full wait per held mission lock, as for the spool: after a timeout, later events of this process try once and
-// spool, until the lock is had again. A caller that names its own deadline always gets it.
+// One full wait per held mission lock, as for the spool: after a timeout, later events of this process wait only
+// briefly and spool, until the lock is had again. Not zero: a waiter with no budget never reclaims the lock of a dead
+// holder before the full stale age. A caller that names its own deadline always gets it.
 const heldMissions = new Set();
 export async function appendEvent(projectRoot, mid, input, { locked = false, deadlineMs } = {}) {
   try {
     if (!input || !input.kind) return { ok: false, reason: 'invalid' };
     if (locked) return applyEventLocked(projectRoot, mid, input);
     const held = missionDir(projectRoot, mid);
-    const wait = deadlineMs ?? (heldMissions.has(held) ? 0 : 600);
+    const wait = deadlineMs ?? (heldMissions.has(held) ? 20 : 600);
     const r = await withMissionLock(projectRoot, mid, () => applyEventLocked(projectRoot, mid, input), { deadlineMs: wait });
     if (r.ok) { heldMissions.delete(held); return r.value; }
     if (r.reason === 'busy') heldMissions.add(held);

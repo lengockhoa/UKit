@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { appendEvent, ensureMission, withMissionLock } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
+import { spawnSync } from 'node:child_process';
+import { appendEvent, ensureMission, missionDir, withMissionLock } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 
 const roots = [];
 afterEach(() => { while (roots.length) fs.rmSync(roots.pop(), { recursive: true, force: true }); });
@@ -33,6 +34,20 @@ describe('one full wait per held mission lock', () => {
     expect((await appendEvent(root, missionId, { kind: 'k', dedupeKey: 'b' })).spooled).toBe(true);
     await freed;
     expect((await appendEvent(root, missionId, { kind: 'k', dedupeKey: 'c' })).ok).toBe(true);
+  });
+
+  it('takes over the lock of a holder that died, without waiting for the full stale age', async () => {
+    const { root, missionId } = mission();
+    const lock = holdLock(root, missionId);
+    await lock.inside;
+    expect((await appendEvent(root, missionId, { kind: 'k', dedupeKey: 'a' })).spooled).toBe(true);
+    await lock.release();
+    const dir = path.join(missionDir(root, missionId), 'mission.lock');
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'owner'), JSON.stringify({ pid: spawnSync(process.execPath, ['-e', '']).pid, token: 'dead', ts: 0 }));
+    const past = new Date(Date.now() - 2000);
+    fs.utimesSync(dir, past, past);
+    expect((await appendEvent(root, missionId, { kind: 'k', dedupeKey: 'b' })).ok).toBe(true);
   });
 
   it('gives a caller with its own deadline that deadline', async () => {
