@@ -68,14 +68,25 @@ function readState(file) {
 }
 
 // Parallel tool calls refuse in separate hook processes: serialise the read-modify-write or their counts overwrite each
-// other. Bounded (~0.5s) and fail-open: without the lock the update still happens. A lock older than 2s was abandoned.
+// other. Bounded and fail-open: without the lock the update still happens. A lock older than 2s was abandoned.
+// One unchanging lock (its hook was killed) is waited on for 150 ms only; ~0.5s in all while holders take turns.
 function withStateLock(file, update) {
   const lock = `${file}.lock`;
   let held = false;
+  let seen = null;
+  let since = 0;
+  let denied = 0;
   try { fs.mkdirSync(path.dirname(file), { recursive: true }); } catch { /* the write below reports it */ }
   for (let i = 0; i < 100 && !held; i += 1) {
-    try { fs.closeSync(fs.openSync(lock, 'wx')); held = true; } catch {
-      try { if (Date.now() - fs.statSync(lock).mtimeMs > 2000) fs.unlinkSync(lock); } catch { /* released meanwhile */ }
+    try { fs.closeSync(fs.openSync(lock, 'wx')); held = true; } catch (error) {
+      // read-only or broken folder: waiting cannot help. Windows says EPERM for a moment while a lock is being deleted.
+      if (error.code !== 'EEXIST' && !(process.platform === 'win32' && error.code === 'EPERM' && (denied += 1) < 10)) break;
+      try {
+        const stat = fs.statSync(lock);
+        const id = `${stat.ino}:${stat.mtimeMs}`;
+        if (id !== seen) { seen = id; since = Date.now(); } else if (Date.now() - since >= 150) break;
+        if (Date.now() - stat.mtimeMs > 2000) fs.unlinkSync(lock);
+      } catch { /* released meanwhile */ }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
     }
   }
@@ -297,25 +308,29 @@ export function recordAllowedSuccess({ projectRoot, payload = {} } = {}) {
     const target = authoritativeTarget(payload);
     if (!target) return 0;
     const file = path.join(projectRoot, '.ukit/storage/cache/block-breaker.json');
-    const state = readState(file);
-    const sigs = state.sessions[sid];
-    if (!sigs) return 0;
-    const currentTaskKey = readSessionRouteTaskKey(projectRoot, sid) || `session:${sid}`;
-    let removed = 0;
-    for (const [k, entry] of Object.entries(sigs)) {
-      if (entry && entry.exhaustedAt && entry.tool === tool && entry.taskKey === currentTaskKey
-        && entry.target === target) {
-        delete sigs[k];
-        removed += 1;
+    if (!readState(file).sessions[sid]) return 0; // every allowed call lands here: lock only when there may be work
+    // the same lock as a refusal, or its write from an older read brings the cleared entry back
+    return withStateLock(file, () => {
+      const state = readState(file);
+      const sigs = state.sessions[sid];
+      if (!sigs) return 0;
+      const currentTaskKey = readSessionRouteTaskKey(projectRoot, sid) || `session:${sid}`;
+      let removed = 0;
+      for (const [k, entry] of Object.entries(sigs)) {
+        if (entry && entry.exhaustedAt && entry.tool === tool && entry.taskKey === currentTaskKey
+          && entry.target === target) {
+          delete sigs[k];
+          removed += 1;
+        }
       }
-    }
-    if (removed === 0) return 0;
-    if (Object.keys(sigs).length === 0) delete state.sessions[sid];
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    const tmp = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, `${JSON.stringify(state)}\n`);
-    fs.renameSync(tmp, file);
-    return removed;
+      if (removed === 0) return 0;
+      if (Object.keys(sigs).length === 0) delete state.sessions[sid];
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      const tmp = `${file}.${process.pid}.tmp`;
+      fs.writeFileSync(tmp, `${JSON.stringify(state)}\n`);
+      fs.renameSync(tmp, file);
+      return removed;
+    });
   } catch {
     return 0;
   }
