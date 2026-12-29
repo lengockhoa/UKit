@@ -2,7 +2,7 @@
 // Owner decision: the mission-continuity gate decides the end of a turn on the CURRENT owner prompt only, refuses at most once per
 // owner prompt, and lets a completion gate that already verified the end (strict or light) through. Older prompts' items stay
 // recorded (release and close-check still enforce them). Joined orders are not closed by one check.
-// Budget: small (7 cases), one temp mission per case, removed in afterEach.
+// Budget: small (10 cases), one temp mission per case, removed in afterEach.
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup, feed } from './_wp3-helpers.js';
 import { evaluateMissionGate, normalizeEvaluatorStdout } from '../../template_project/.claude/ukit/runtime/stop-coordinator.mjs';
@@ -27,6 +27,14 @@ describe('the end verified by the completion gate is not asked for again', () =>
     const c = await setup('s1'); await feed(c, JOINED);
     expect((await gate(c, { decision: null, completeVerified: true })).decision).toBe('block');
   });
+  it('two single-order requirements in one prompt (a fix and a README update) are joined orders: a strict pass does not close them', async () => {
+    const c = await setup('s1'); await feed(c, 'Fix the exported value a in src/a.js so it is 2. Update README.md with the new value.');
+    expect((await gate(c, { decision: null, completeVerified: true })).decision).toBe('block');
+  });
+  it('a light-verified release does not close several orders either', async () => {
+    const c = await setup('s1'); await feed(c, 'Sửa giá trị a trong src/a.js thành 2 và thêm nút xuất trong src/b.js');
+    expect((await gate(c, { decision: null, gateRelease: 'light-verified' })).decision).toBe('block');
+  });
   it('an earlier prompt\'s open item keeps its own gate: the release needs every live item to belong to this prompt', async () => {
     const c = await setup('s1'); await feed(c, 'Add a CSV export to the reports page.'); await feed(c, FIX);
     expect((await gate(c, { decision: null, completeVerified: true })).decision).toBe('block');
@@ -46,6 +54,18 @@ describe('what the gate asks for when nothing verified the end', () => {
     expect(second.decision).not.toBe('block'); expect(second.systemMessage).toContain('already asked once');
     await feed(c, 'Also add pagination to the audit table.');
     expect((await gate(c)).decision).toBe('block');
+  });
+});
+
+describe('a bare go-on prompt resumes the prompt before it', () => {
+  it('the resumed requirements are enforced again and the go-on prompt has its own single refusal', async () => {
+    const c = await setup('s1'); await feed(c, 'Sửa giá trị a trong src/a.js thành 2 và thêm nút xuất trong src/b.js');
+    expect((await gate(c)).decision).toBe('block');
+    expect((await gate(c)).decision).not.toBe('block'); // same prompt: released
+    await feed(c, 'tiếp tục');
+    const again = await gate(c, { decision: null, completeVerified: true });
+    expect(again.decision).toBe('block'); expect(again.reason).toContain('R-');
+    expect((await gate(c)).decision).not.toBe('block'); // the go-on prompt's one refusal is spent
   });
 });
 

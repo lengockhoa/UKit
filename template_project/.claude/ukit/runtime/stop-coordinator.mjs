@@ -3358,7 +3358,7 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     // question or only asks for a report) asked for an answer, not a change: advise, never block or count against the loop-breaker.
     const readOnlyRelease = typeof merged.gateRelease === 'string' && /no-mutation|planning-only/.test(merged.gateRelease);
     let questionTurn = false;
-    let foreign = new Set(); let joined = () => false; let oneOrder = () => false; let askedNow = null; let beyondGit = (text) => text; let gitAndTest = () => false;
+    let foreign = new Set(); let joined = () => false; let oneOrder = () => false; let askedNow = null; let askedStamp = null; let beyondGit = (text) => text; let gitAndTest = () => false;
     try {
       const prompts = (await import('./mission/journal.mjs')).listPrompts(projectRoot, mid, { origin: 'user' });
       const cm = await import('./mission/classify.mjs');
@@ -3369,10 +3369,14 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
       const scope = cm.otherSessionReqs({ prompts, reqs: g.state.reqs, sid });
       foreign = scope.foreign;
       const lastUser = (scope.ownPrompts.length ? scope.ownPrompts : prompts).slice(-1)[0];
-      askedNow = lastUser?.promptId ?? null;
-      if (lastUser?.text) {
-        questionTurn = cm.classifyPrompt({ text: lastUser.text, requirements: [] })?.relation?.type === 'question'
-          || (declaredReadOnly(lastUser.text) === true && classifyTaskSemantics({ promptText: lastUser.text }).taskKind === 'READ_ONLY'); // "research only", "run the tests and tell me": the reply is the work
+      // A bare "continue" resumes the prompt before it: its requirements are the ones in scope, while the one-refusal count
+      // (askedStamp) belongs to the go-on prompt itself.
+      const resumed = [...(scope.ownPrompts.length ? scope.ownPrompts : prompts)].reverse().find((p) => !cm.isBareContinuation(p.text)) || lastUser;
+      askedNow = resumed?.promptId ?? null; askedStamp = lastUser?.promptId ?? null;
+      const asked = resumed?.text || lastUser?.text;
+      if (asked) {
+        questionTurn = cm.classifyPrompt({ text: asked, requirements: [] })?.relation?.type === 'question'
+          || (declaredReadOnly(asked) === true && classifyTaskSemantics({ promptText: asked }).taskKind === 'READ_ONLY'); // "research only", "run the tests and tell me": the reply is the work
       }
     } catch { /* classification is advisory */ }
     if (readOnlyRelease || questionTurn) {
@@ -3393,7 +3397,7 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     // Several joined orders (numbered, "also", several changes) are not closed by one check: they keep the gate below.
     if ((merged.gateRelease === 'light-verified' || merged.completeVerified === true) && askedNow
       && Object.entries(g.state.reqs).every(([id, r]) => !live(r) || foreign.has(id) || r.promptId === askedNow)
-      && !(merged.completeVerified === true && joined(Object.entries(g.state.reqs).filter(([id, r]) => live(r) && !foreign.has(id) && r.kind !== 'constraint').map(([, r]) => r.text)))) return merged;
+      && !(joined(Object.entries(g.state.reqs).filter(([id, r]) => live(r) && !foreign.has(id) && r.kind !== 'constraint').map(([, r]) => r.text)))) return merged;
 
     // Ledger evidence: a passing verification receipt newer than the task's done claim verifies its ACs.
     let receipt = await newestPassingVerification(projectRoot, sid);
@@ -3478,10 +3482,10 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
       return advise(`[ukit-mission] stop released: no mission progress since the last continuation (${items.length} item(s) still open). Not approval; ${missing.length} requirement(s) remain unverified.`);
     }
     // At most one refusal per owner prompt: this prompt was already asked to continue once; the next end passes, unverified.
-    if (!hasPlan && askedNow && st.promptId === askedNow && (st.blocks || 0) > 0) {
+    if (!hasPlan && askedStamp && st.promptId === askedStamp && (st.blocks || 0) > 0) {
       return advise(`[ukit-mission] stop released: this owner prompt was already asked once to continue; ${missing.length} requirement(s) stay open and unverified (not approval).`);
     }
-    try { store.writeJsonAtomicFile(gateFile, { blocks: (st.blocks || 0) + 1, sig, same, ts: now, ...(askedNow ? { promptId: askedNow } : {}) }); } catch { /* counter is best-effort */ }
+    try { store.writeJsonAtomicFile(gateFile, { blocks: (st.blocks || 0) + 1, sig, same, ts: now, ...(askedStamp ? { promptId: askedStamp } : {}) }); } catch { /* counter is best-effort */ }
     await missionGateEmit(projectRoot, 'MISSION_CONTINUED', { missionId: mid, ready: ready.length, unverified: unverified.length, drift: drift.length });
     const named = items.slice(0, 3).join('; ');
     return {
