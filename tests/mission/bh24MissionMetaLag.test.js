@@ -1,0 +1,37 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { loadGraph, mutateGraph } from '../../template_project/.claude/ukit/runtime/mission/graph.mjs';
+import { appendEvents, ensureMission, missionDir, readJsonl } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
+
+// A writer killed between its event append and the meta.json write leaves meta one batch behind the log.
+let dir;
+beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bh24-meta-')); });
+afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+
+describe('meta.json behind the event log', () => {
+  it('a session mid-mutation keeps the requirement the killed writer recorded, and no seq is reused', async () => {
+    const { missionId } = ensureMission({ projectRoot: dir, sessionKey: 's' });
+    const ctx = { projectRoot: dir, missionId };
+    const meta = path.join(missionDir(dir, missionId), 'meta.json');
+    const order = (g, promptId, text) => g.applyPrompt({ promptId, text });
+    await mutateGraph(ctx, (g) => order(g, 'P-1', 'Add a CSV export button to the reports page.'));
+    let once = true;
+    await mutateGraph(ctx, async (g) => {
+      if (once) {
+        once = false;
+        const other = await loadGraph(ctx);
+        order(other, 'P-2', 'Add pagination to the audit table.');
+        const before = fs.readFileSync(meta);
+        await appendEvents(dir, missionId, other.drainEvents().map((e) => ({ kind: e.kind, dedupeKey: e.dedupeKey, data: e.data })));
+        fs.writeFileSync(meta, before);
+      }
+      order(g, 'P-3', 'Rename the settings tab to preferences.');
+    });
+    const reqs = JSON.stringify((await loadGraph(ctx)).state.reqs);
+    for (const word of ['CSV export', 'pagination', 'settings tab']) expect(reqs).toContain(word);
+    const seqs = readJsonl(path.join(missionDir(dir, missionId), 'events')).map((e) => e.seq);
+    expect(new Set(seqs).size).toBe(seqs.length);
+  });
+});

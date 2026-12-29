@@ -364,11 +364,38 @@ function eventId(kind, dedupeKey) {
   return crypto.createHash('sha1').update(`${kind}|${dedupeKey}`).digest('hex');
 }
 
+// A crash between the event append and the meta.json write leaves meta one batch behind the log: the next event would
+// reuse a seq, and a graph save would not see the batch (meta.seq is its conflict check). Meta is caught up only from
+// lines that follow the last event it knows; the usual case stops at the last line.
+function readMeta(dir) {
+  const meta = readJson(path.join(dir, 'meta.json'), { seq: 0, ring: [] });
+  const known = meta.ring?.at(-1);
+  if (!known) return meta;
+  try {
+    const fd = fs.openSync(path.join(dir, 'events.jsonl'), 'r');
+    let tail;
+    try {
+      const { size } = fs.fstatSync(fd); tail = Buffer.alloc(Math.min(size, 64 * 1024));
+      fs.readSync(fd, tail, 0, tail.length, size - tail.length);
+    } finally { fs.closeSync(fd); }
+    const lines = tail.toString('utf8').split('\n'); const after = [];
+    for (let i = lines.length - 1; i >= 0; i -= 1) {
+      let e; try { e = JSON.parse(lines[i]); } catch { continue; }
+      if (e?.id === known && e.seq === meta.seq) {
+        for (const x of after) { meta.seq = Math.max(meta.seq, x.seq); meta.ring.push(x.id); }
+        break;
+      }
+      if (Number.isFinite(e?.seq)) after.unshift(e);
+    }
+  } catch { /* no live segment: meta stands */ }
+  return meta;
+}
+
 function applyEventLocked(projectRoot, mid, input) {
   const dir = missionDir(projectRoot, mid);
   const metaFile = path.join(dir, 'meta.json');
-  const meta = readJson(metaFile, { seq: 0, ring: [] });
   repairTornTail(path.join(dir, 'events'));
+  const meta = readMeta(dir);
   const id = eventId(input.kind, input.dedupeKey ?? JSON.stringify(input.data ?? null));
   if (meta.ring.includes(id)) return { ok: true, duplicate: true, event: null };
   const seq = meta.seq + 1;
@@ -391,8 +418,8 @@ function applyEventLocked(projectRoot, mid, input) {
 export function appendEventsLocked(projectRoot, mid, inputs) {
   const dir = missionDir(projectRoot, mid);
   const metaFile = path.join(dir, 'meta.json');
-  const meta = readJson(metaFile, { seq: 0, ring: [] });
   repairTornTail(path.join(dir, 'events'));
+  const meta = readMeta(dir);
   const ring = new Set(meta.ring); const lines = []; const results = [];
   for (const input of inputs) {
     const id = eventId(input.kind, input.dedupeKey ?? JSON.stringify(input.data ?? null));
@@ -455,9 +482,9 @@ export async function appendEvents(projectRoot, mid, inputs, { deadlineMs = 600,
     const r = await withMissionLock(projectRoot, mid, () => {
       const dir = missionDir(projectRoot, mid);
       const metaFile = path.join(dir, 'meta.json');
-      const meta = readJson(metaFile, { seq: 0, ring: [] });
       const base = path.join(dir, 'events');
       repairTornTail(base);
+      const meta = readMeta(dir);
       // Optimistic concurrency: refuse the batch when a conflicting-kind event landed after the caller's snapshot.
       if (Number.isFinite(expectGraphSeq) && conflictKinds && meta.seq > expectGraphSeq
         && readEventsTail(projectRoot, mid, expectGraphSeq).events.some((e) => conflictKinds.has(e.kind))) return CONFLICT;
