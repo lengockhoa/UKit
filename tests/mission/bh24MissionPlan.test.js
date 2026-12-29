@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { appendJsonlSync, ensureMission, readJsonl } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
+import { appendJsonlSync, ensureMission, missionDir, readJsonl } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { endJob, readPlan, setPlan, startJob } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 import { classifyConfirmationReply } from '../../template_project/.claude/ukit/runtime/pending-confirmation.mjs';
 import { cleanRoots, setup } from './_wp3-helpers.js';
@@ -33,6 +33,9 @@ describe('bh24 mission plan and journal', () => {
     }
     expect(readPlan(ctx.projectRoot, ctx.missionId).jobs.some((j) => j.jobId === 'j0')).toBe(false);
     expect((await startJob({ ...ctx, jobId: 'j0', kind: 'test', key: 'again' })).reason).toBe('duplicate-job-id');
+    // the same without the job-id index, as on a journal written before it existed
+    fs.rmSync(path.join(missionDir(ctx.projectRoot, ctx.missionId), 'job-ids.json'));
+    expect((await startJob({ ...ctx, jobId: 'j1', kind: 'test', key: 'again' })).reason).toBe('duplicate-job-id');
   });
 
   it('rotates the journal where hard links are not supported', async () => {
