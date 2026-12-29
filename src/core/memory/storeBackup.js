@@ -53,6 +53,10 @@ function backupFileName(kind) {
   return `${kind}-records.json`;
 }
 
+// Another tool's manifest.json can have a `stores` list too: every entry must be one of ours.
+const isManifest = (value) => Array.isArray(value?.stores) && value.stores.length > 0
+  && value.stores.every((entry) => entry?.kind === 'project' || entry?.kind === 'user');
+
 function stateHint(state) {
   switch (state) {
     case 'missing': return 'no v2 store yet — records appear after the first memory write or migration';
@@ -76,32 +80,59 @@ export async function createBackup({ projectRoot, homeDir, outDir, includeUser }
   const stamp = `${new Date().toISOString().replace(/[:.]/g, '-')}-${crypto.randomBytes(3).toString('hex')}`;
   const backupDir = outDir ?? path.join(stores[0].paths.memoryRoot, 'backups', stamp);
   await ensureDir(backupDir);
+  // An --out folder that is used again holds the last backup. Check every store before the
+  // first write: a store that can no longer be read must not replace its good copy.
+  // A manifest that cannot be read leaves unknown what the folder holds: write nothing.
+  const previousPath = path.join(backupDir, 'manifest.json');
+  const hasPrevious = Boolean(outDir) && await pathExists(previousPath);
+  const previous = hasPrevious ? await readJsonIfExists(previousPath).catch(() => null) : null;
+  if (hasPrevious && !isManifest(previous)) {
+    throw new Error(`${previousPath} is not a readable backup manifest; nothing was written. Use another --out folder.`);
+  }
+  for (const store of previous ? stores : []) {
+    if (!await pathExists(path.join(backupDir, backupFileName(store.kind)))) continue;
+    const { state } = await readRecordStore(store.recordsPath);
+    if (['missing', 'corrupt', 'unsupported-schema'].includes(state)) {
+      throw new Error(`the ${store.kind} store is ${state}; ${backupDir} holds an earlier backup, which was kept. Use another --out folder.`);
+    }
+  }
 
   const manifest = { version: MANIFEST_VERSION, createdAt: new Date().toISOString(), stores: [] };
-  for (const store of stores) {
-    const doc = await readRecordStore(store.recordsPath);
-    const entry = {
-      kind: store.kind,
-      state: doc.state,
-      generation: doc.generation,
-      recordCount: doc.records.length,
-      tombstoneCount: doc.tombstones.length,
-      sha256: null,
-      file: null,
-    };
-    if (doc.state !== 'missing' && await pathExists(store.recordsPath)) {
-      const bytes = await fs.readFile(store.recordsPath);
-      const dest = path.join(backupDir, backupFileName(store.kind));
-      await fs.writeFile(dest, bytes, { mode: COPY_MODE });
-      await fs.chmod(dest, COPY_MODE).catch(() => {});
-      entry.sha256 = sha256(bytes);
-      entry.file = backupFileName(store.kind);
+  try {
+    for (const store of stores) {
+      const doc = await readRecordStore(store.recordsPath);
+      const entry = {
+        kind: store.kind,
+        state: doc.state,
+        generation: doc.generation,
+        recordCount: doc.records.length,
+        tombstoneCount: doc.tombstones.length,
+        sha256: null,
+        file: null,
+      };
+      if (doc.state !== 'missing' && await pathExists(store.recordsPath)) {
+        const bytes = await fs.readFile(store.recordsPath);
+        const dest = path.join(backupDir, backupFileName(store.kind));
+        await fs.writeFile(dest, bytes, { mode: COPY_MODE });
+        await fs.chmod(dest, COPY_MODE).catch(() => {});
+        entry.sha256 = sha256(bytes);
+        entry.file = backupFileName(store.kind);
+      }
+      manifest.stores.push(entry);
     }
-    manifest.stores.push(entry);
+    // One folder may take the user store and the project store in turn: keep the other's entry.
+    manifest.stores.push(...(previous?.stores ?? [])
+      .filter((entry) => !stores.some((store) => store.kind === entry.kind)));
+    const manifestPath = path.join(backupDir, 'manifest.json');
+    await writeJson(manifestPath, manifest, { fsync: true });
+    await fs.chmod(manifestPath, COPY_MODE).catch(() => {});
+  } catch (error) {
+    // Without a manifest the folder cannot be restored (full disk): drop it. A caller's
+    // --out folder is left alone, it may hold other files.
+    if (!outDir) await fs.rm(backupDir, { recursive: true, force: true }).catch(() => {});
+    throw error;
   }
-  const manifestPath = path.join(backupDir, 'manifest.json');
-  await writeJson(manifestPath, manifest, { fsync: true });
-  await fs.chmod(manifestPath, COPY_MODE).catch(() => {});
+
   return { backupDir, manifest };
 }
 
@@ -114,24 +145,28 @@ export async function createBackup({ projectRoot, homeDir, outDir, includeUser }
  * target is quarantined inside that path (first call returns 'corrupt' after
  * the quarantine copy, the retry merges onto the now-missing doc).
  */
-export async function restoreBackup(backupDir, { projectRoot, homeDir, dryRun } = {}) {
+export async function restoreBackup(backupDir, { projectRoot, homeDir, dryRun, includeUser = true } = {}) {
   const plan = [];
   let restored = 0;
   let skipped = 0;
 
-  const manifest = await readJsonIfExists(path.join(backupDir, 'manifest.json'));
-  if (!manifest || !Array.isArray(manifest.stores)) {
+  const manifest = await readJsonIfExists(path.join(backupDir, 'manifest.json')).catch(() => null);
+  if (!isManifest(manifest)) {
     return { restored, skipped, plan: [{ kind: 'manifest', action: 'skip', reason: 'manifest-missing-or-invalid' }] };
   }
 
-  const stores = resolveStores({ projectRoot, homeDir, includeUser: true });
+  // includeUser false spares the user store only where the folder also holds a project store:
+  // a user backup on its own restores without asking twice.
+  const userAsked = includeUser || !manifest.stores.some((entry) => entry.kind === 'project');
+  const stores = resolveStores({ projectRoot, homeDir, includeUser: userAsked });
   const byKind = new Map(stores.map((s) => [s.kind, s]));
 
   for (const entry of manifest.stores) {
     const store = byKind.get(entry.kind);
     if (!store) {
       skipped += 1;
-      plan.push({ kind: entry.kind, action: 'skip', reason: 'no-target' });
+      const reason = entry.kind === 'user' && !userAsked ? 'user store not restored; add --user' : 'no-target';
+      plan.push({ kind: entry.kind, action: 'skip', reason });
       continue;
     }
     if (!entry.file) {

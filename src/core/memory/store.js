@@ -6,6 +6,7 @@ import { readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { runHygiene } from './hygiene.js';
 import { redactWritePayload } from './writeGuard.js';
+import { readRecordStore } from './recordStore.js';
 
 // ---- Memory v2 facade (SPEC §3/§11) ----
 // Every exported signature and CLI output shape is preserved. When the v2
@@ -59,9 +60,10 @@ function parsePreferenceText(text) {
   return [key, value];
 }
 
-function recordDecisionParts(text) {
+function recordDecisionParts(text, whatLength) {
   const raw = String(text ?? '');
-  const idx = raw.indexOf(' — ');
+  if (whatLength === raw.length) return { what: raw };
+  const idx = Number.isInteger(whatLength) && raw.startsWith(' — ', whatLength) ? whatLength : raw.indexOf(' — ');
   if (idx <= 0) return { what: raw };
   return { what: raw.slice(0, idx), why: raw.slice(idx + 3) };
 }
@@ -111,7 +113,7 @@ function recordsToMemoryItems(records, runtimePaths) {
       .map((r) => r.text);
     const decisions = scoped
       .filter((r) => r.type === 'derived_fact' && r.provenance === 'legacy:decisions')
-      .map((r) => ({ id: r.meta?.id ?? r.id, ...recordDecisionParts(r.text), when: r.created_at }));
+      .map((r) => ({ id: r.meta?.id ?? r.id, ...recordDecisionParts(r.text, r.meta?.whatLength), when: r.created_at }));
     const profileFacts = scoped
       .filter((r) => r.type === 'derived_fact' && r.provenance === 'legacy:project-profile')
       .map((r) => r.text);
@@ -196,6 +198,49 @@ async function readMemoryJson(filePath) {
   }
 }
 
+// Copies of a damaged file kept next to it: the first one ever and the newest of the rest.
+const KEPT_DAMAGED_COPIES = 5;
+
+// False when this damage is already kept. The copy gets its name only once it is complete.
+async function keepDamagedCopy(filePath, aside) {
+  const digest = crypto.createHash('sha1').update(await fs.readFile(filePath)).digest('hex').slice(0, 12);
+  const dir = path.dirname(filePath);
+  const prefix = `${path.basename(filePath)}.corrupt-`;
+  const kept = (await fs.readdir(dir)).filter((name) => name.startsWith(prefix) && !name.endsWith('.tmp')).sort();
+  if (kept.some((name) => name.endsWith(`-${digest}`))) return null;
+  const name = `${prefix}${aside}-${digest}`;
+  const temp = path.join(dir, `${name}.${process.pid}.tmp`);
+  try {
+    await fs.copyFile(filePath, temp);
+    await fs.rename(temp, path.join(dir, name));
+  } catch (error) {
+    await fs.rm(temp, { force: true }).catch(() => {}); // a half-written copy (full disk) must not pile up
+    throw error;
+  }
+  for (const old of kept.slice(1, Math.max(1, kept.length + 2 - KEPT_DAMAGED_COPIES))) {
+    await fs.rm(path.join(dir, old), { force: true }).catch(() => {});
+  }
+  return path.join(dir, name);
+}
+
+// For a file about to be rewritten: what cannot be read must not be replaced by an empty document.
+// Damaged JSON is first copied next to the file (one copy and one message per damage); any other
+// read failure, or a copy that fails, refuses the write by throwing.
+async function readForRewrite(filePath) {
+  let damage;
+  try {
+    const doc = await readJsonIfExists(filePath);
+    if (doc === null || (typeof doc === 'object' && !Array.isArray(doc))) return doc;
+    damage = 'not a JSON object';
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    damage = error.message;
+  }
+  const aside = await keepDamagedCopy(filePath, Date.now());
+  if (aside) console.warn(`[UKit] Memory file ${filePath} could not be read (${damage}). Its content is kept in ${aside}; a new file is written in its place.`);
+  return null;
+}
+
 async function readDirectoryJsonItems(dirPath) {
   let entries = [];
   try {
@@ -271,15 +316,33 @@ function createSearchableText(type, content) {
   ].filter(Boolean).join('\n');
 }
 
-export async function exportMemory(projectRoot, { homeDir } = {}) {
+// `requireReadable` is for the backup lane (`ukit memory export`): an unreadable
+// store loads as no records, and an export of that looks like an empty memory.
+export async function exportMemory(projectRoot, { homeDir, requireReadable = false } = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   // FR-023/025: export is a bulk read lane — redact at the store boundary so
   // every caller (CLI, future lanes) gets defense-in-depth, not just the CLI.
   const config = await loadRuntimeConfig(projectRoot, { homeDir });
   const redact = (data) => redactWritePayload({ meta: data }, { config }).payload.meta;
-  if (await v2Active(projectRoot, { homeDir })) {
+  const active = await v2Active(projectRoot, { homeDir });
+  if (requireReadable) {
+    const { unreadLegacyFiles } = await import('./migrate.js');
+    const damaged = await unreadLegacyFiles(projectRoot, { legacyInUse: !active });
+    if (damaged.length > 0) {
+      throw new Error(`cannot read ${damaged.join(', ')} - damaged, so the export would leave that memory out. Nothing was exported; repair or move the file, then run it again.`);
+    }
+  }
+  if (active) {
     const v2 = await storeV2();
-    const items = recordsToMemoryItems(await v2.loadRecords(projectRoot, { homeDir }), runtimePaths);
+    const { state, records } = await v2.loadRecordsDetailed(projectRoot, { homeDir });
+    if (requireReadable && ['corrupt', 'unsupported-schema', 'migrating'].includes(state)) {
+      // A migration also fails on a store it cannot read, which is then the thing to report.
+      const unreadable = state !== 'migrating' || ['corrupt', 'unsupported-schema']
+        .includes((await readRecordStore(runtimePaths.memoryV2RecordsPath)).state);
+      const why = unreadable ? 'damaged or from a newer UKit' : 'its migration has not finished';
+      throw new Error(`cannot read ${runtimePaths.memoryV2RecordsPath} - ${why}. Nothing was exported; run \`ukit memory doctor\`.`);
+    }
+    const items = recordsToMemoryItems(records, runtimePaths);
     const user = items.find((item) => item.type === 'user')?.content ?? defaultUserMemory();
     return redact({
       user,
@@ -358,6 +421,10 @@ export async function listMemoryItems(projectRoot, { homeDir } = {}) {
 async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir } = {}) {
   const v2 = await storeV2();
   const { mutateMemory } = await import('./mutateMemory.js');
+  // The first refusal of a record that a `type:id` spelling names: it must be reported, not read as
+  // "nothing matched".
+  let rejected;
+  const refused = new Set();
   const archiveAll = async (records) => {
     let archived = 0;
     for (const record of records) {
@@ -368,16 +435,21 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
           { op: 'forget', payload: { id: record.id } },
         );
         if (res.status === 'ok') archived += 1;
+        else if (res.reason === 'ambiguous-id') {
+          rejected ??= res;
+          refused.add(record.id);
+        }
       }
     }
     return archived;
   };
   // Record ids the forget covered (already-archived included), so callers can scrub their cited notes.
-  const idsOf = (records) => records.map((r) => r.id).filter(Boolean);
+  const idsOf = (records) => records.map((r) => r.id).filter((id) => id && !refused.has(id));
 
   if (memoryId === 'user:user' || memoryId === 'user') {
     const userRecords = await v2.queryRecords(projectRoot, { scope: 'user', homeDir });
-    await archiveAll(userRecords);
+    const archived = await archiveAll(userRecords);
+    if (rejected) return { removed: archived > 0, type: 'user', path: null, ids: idsOf(userRecords), rejected };
     await writeJson(runtimePaths.userMemoryPath, defaultUserMemory());
     // The reset above always removes user memory — `removed` reports that the
     // forget happened, not how many v2 records were archived.
@@ -386,16 +458,23 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
 
   const id = String(memoryId);
   const records = await v2.loadRecords(projectRoot, { homeDir });
-  // V5-17: a plain v2 record id (`mem_...`, what `memory list/recall` print) is
+  // V5-17: a plain v2 record id (`mem_...`, what `memory list/recall` print) or a stored id is
   // forgotten directly; the `type:id` forms below are the legacy spellings.
-  const direct = records.find((r) => r.id === id);
-  if (direct) {
-    const archived = await archiveAll([direct]);
-    return { removed: archived > 0 || direct.status === 'archived', type: 'record', path: null, ids: [direct.id] };
-  }
+  // `note:9` is a stored id, not one of those spellings.
   const separatorIndex = id.indexOf(':');
-  if (separatorIndex <= 0 || separatorIndex === id.length - 1) {
-    return { removed: false, type: null, path: null };
+  const spelled = separatorIndex > 0 && separatorIndex < id.length - 1
+    && ['session', 'project', 'user'].includes(id.slice(0, separatorIndex));
+  // A record stored under the typed text is that record, whatever the text looks like.
+  const res = await mutateMemory({ kind: 'project', projectRoot, homeDir }, { op: 'forget', payload: { id } });
+  if (!spelled || res.status === 'ok' || res.reason === 'ambiguous-id') {
+    if (res.status !== 'ok') {
+      return { removed: false, type: null, path: null, rejected: res.reason === 'ambiguous-id' ? res : undefined };
+    }
+    // The legacy project/user files hold the same text without the record id.
+    for (const record of res.matches) {
+      if (typeof record.text === 'string' && record.text) await purgeLegacyMirror(projectRoot, record);
+    }
+    return { removed: true, type: 'record', path: null, ids: res.matches.map((r) => r.id), matches: res.matches };
   }
   const type = id.slice(0, separatorIndex);
   const rawId = id.slice(separatorIndex + 1);
@@ -417,8 +496,9 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
     : type === 'session'
       ? runtimePaths.sessionsDir
       : null;
+  // A refused record is still live, so the legacy file beside it stays too.
   let legacyRemoved = false;
-  if (baseDir) {
+  if (baseDir && !rejected) {
     try {
       await fs.unlink(path.join(baseDir, `${rawId}.json`));
       legacyRemoved = true;
@@ -427,7 +507,40 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
     }
   }
 
-  return { removed: archived > 0 || legacyRemoved, type: baseDir ? type : null, path: null, ids: idsOf(matched) };
+  return { removed: archived > 0 || legacyRemoved, type: baseDir ? type : null, path: null, ids: idsOf(matched), rejected };
+}
+
+/** A forgotten or purged record's text must also leave the legacy project/user files that mirror it. */
+export async function purgeLegacyMirror(projectRoot, record) {
+  const runtimePaths = buildRuntimePaths(projectRoot);
+  const text = String(record?.text ?? '');
+  // Compare the joined form: `what` may hold the separator itself.
+  const sameDecision = (d) => (d?.why ? `${d.what} — ${d.why}` : d?.what) === text;
+  const without = (list, gone) => (Array.isArray(list) ? list.filter((item) => !gone(item)) : list);
+  const rewrite = async (filePath, edit) => {
+    await withFileLock(filePath, async () => {
+      const data = await readMemoryJson(filePath);
+      if (!data) return true;
+      const before = JSON.stringify(data);
+      edit(data);
+      if (JSON.stringify(data) !== before) await writeJson(filePath, data);
+      return true;
+    });
+  };
+
+  if (record?.project_id) {
+    await rewrite(projectMemoryPath(runtimePaths, record.project_id), (memory) => {
+      memory.conventions = without(memory.conventions, (c) => c === text);
+      memory.patternCandidates = without(memory.patternCandidates, (c) => c?.text === text);
+      memory.decisions = without(memory.decisions, sameDecision);
+    });
+  }
+  // user.json mirrors user rules only: the owner's identical rule there outlives a project record.
+  if (record?.scope === 'user') {
+    await rewrite(runtimePaths.userMemoryPath, (memory) => {
+      memory.rules = without(memory.rules, (r) => r === text);
+    });
+  }
 }
 
 export async function forgetMemoryItem(projectRoot, memoryId, { homeDir } = {}) {
@@ -519,7 +632,7 @@ async function appendSessionArchive(runtimePaths, projectId, archivedSessions, m
     ? Math.max(1, Math.floor(maxArchivedSessions))
     : DEFAULT_MAX_ARCHIVED_SESSIONS;
   const archivePath = path.join(runtimePaths.projectsDir, `${sanitizeProjectId(projectId)}.archive.json`);
-  const existing = (await readMemoryJson(archivePath)) ?? { sessions: [] };
+  const existing = (await readForRewrite(archivePath)) ?? { sessions: [] };
   const sessions = Array.isArray(existing.sessions) ? existing.sessions : [];
 
   // The cap must drop the OLDEST sessions, not simply the earliest-written ones: appending
@@ -568,8 +681,9 @@ async function persistProjectMemoryWithHygiene(projectRoot, runtimePaths, projec
 // computed entry as if persisted would tell callers a dropped write landed.
 async function mutateProjectMemory(projectRoot, runtimePaths, projectId, mutate) {
   const filePath = projectMemoryPath(runtimePaths, projectId);
+  let cause;
   const outcome = await withFileLock(filePath, async () => {
-    const existing = await readMemoryJson(filePath);
+    const existing = await readForRewrite(filePath);
     const memory = { id: projectId, conventions: [], patternCandidates: [], ...existing };
     const mutation = await mutate(memory);
     const skip = mutation?.skip === true;
@@ -578,11 +692,22 @@ async function mutateProjectMemory(projectRoot, runtimePaths, projectId, mutate)
     if (skip) return result;
     const persisted = await persistProjectMemoryWithHygiene(projectRoot, runtimePaths, projectId, filePath, memory);
     return explicitResult ? result : persisted;
-  });
+  }, { onDrop: (dropped) => { cause = dropped?.cause; } });
   if (outcome === undefined) {
-    throw new Error(`mutateProjectMemory: lock wait expired for ${filePath} — mutation skipped`);
+    const why = cause ? `could not write the lock (${cause})` : 'lock wait expired';
+    throw new Error(`mutateProjectMemory: ${why} for ${filePath} — mutation skipped`);
   }
   return outcome;
+}
+
+// The v2 store already holds the change when this runs. A failed old-format copy (full disk,
+// busy lock) is a warning: reporting an error would tell the user the change was lost.
+async function mirrorToLegacy(projectRoot, runtimePaths, projectId, mutate) {
+  try {
+    await mutateProjectMemory(projectRoot, runtimePaths, projectId, mutate);
+  } catch {
+    console.warn(`[UKit] Saved. The compatibility copy ${projectMemoryPath(runtimePaths, projectId)} could not be written (disk full, or the file is busy).`);
+  }
 }
 
 export async function runProjectHygiene(projectRoot, projectId) {
@@ -703,6 +828,10 @@ async function resolvePatternCandidateV2(projectRoot, projectId, candidateId, de
   if (!target) {
     throw new Error(`Pattern candidate not found: ${candidateId}`);
   }
+  // "Approved" on a forgotten record would report a rule that stays archived and is never recalled.
+  if (decision === 'approve' && target.status === 'archived' && target.reason === 'forgotten') {
+    throw new Error(`Pattern candidate ${candidateId} was forgotten — propose the text again to approve it.`);
+  }
 
   let updated;
   const isLearningCandidate = target.provenance === 'learning-candidate';
@@ -738,7 +867,11 @@ async function resolvePatternCandidateV2(projectRoot, projectId, candidateId, de
       },
     }, { homeDir });
   }
-  return patternCandidateFromRecord(updated ?? target);
+  // updateRecord answers null when nothing was written (writer stage 'off', record gone).
+  if (!updated) {
+    throw new Error(`Pattern candidate ${candidateId} was not changed: the memory writer is disabled by rollout stage, or the record is gone.`);
+  }
+  return patternCandidateFromRecord(updated);
 }
 
 export async function proposePatternCandidate(projectRoot, projectId, candidate, { homeDir } = {}) {
@@ -747,7 +880,7 @@ export async function proposePatternCandidate(projectRoot, projectId, candidate,
     const entry = await proposePatternCandidateV2(projectRoot, projectId, candidate, { homeDir });
     // Mirror into the legacy project file (hygiene + conventions) so the
     // untouched-on-disk legacy format stays read-compatible.
-    await mutateProjectMemory(projectRoot, runtimePaths, projectId, (memory) => {
+    await mirrorToLegacy(projectRoot, runtimePaths, projectId, (memory) => {
       const patternCandidates = Array.isArray(memory.patternCandidates) ? memory.patternCandidates : [];
       if (patternCandidates.some((existing) => existing.id === entry.id)) {
         return { skip: true, result: entry };
@@ -809,7 +942,7 @@ export async function resolvePatternCandidate(projectRoot, projectId, candidateI
   if (await v2Active(projectRoot, { homeDir })) {
     const resolved = await resolvePatternCandidateV2(projectRoot, projectId, candidateId, decision, { homeDir });
     // Mirror the resolution into the legacy project file.
-    await mutateProjectMemory(projectRoot, runtimePaths, projectId, (memory) => {
+    await mirrorToLegacy(projectRoot, runtimePaths, projectId, (memory) => {
       const patternCandidates = Array.isArray(memory.patternCandidates) ? memory.patternCandidates : [];
       const target = patternCandidates.find((entry) => entry.id === candidateId);
       if (target) {

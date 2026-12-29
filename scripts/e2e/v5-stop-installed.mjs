@@ -211,7 +211,7 @@ function scenarioProvenance(proj) {
   check('source-package-installed-same', rows.every((r) => r.repoEqualsPackage && r.installedProjectCopyEqualsPackage !== false), rows, 'the edited repo STOP sources, the packed package and the installed project copies are byte-identical');
   const settings = readJson(path.join(proj, '.claude', 'settings.json'));
   const cmds = Object.values(settings?.hooks || {}).flat().flatMap((g) => g.hooks.map((h) => h.command));
-  const viaRunner = cmds.filter((c) => c.includes('$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs'));
+  const viaRunner = cmds.filter((c) => c.includes('${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs'));
   const gateWired = cmds.some((c) => c.includes('owner-stop-gate.mjs'));
   check('hook-entry-points-resolve', cmds.length > 10 && viaRunner.length === cmds.length && gateWired, { hookCommands: cmds.length, viaInstalledChainRunner: viaRunner.length, ownerStopGateRegistered: gateWired }, 'every registered hook command runs the installed hook-chain-runner and the owner-stop gate is registered', 'replay');
 }

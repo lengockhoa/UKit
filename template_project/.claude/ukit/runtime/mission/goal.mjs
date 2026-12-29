@@ -15,7 +15,7 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
-import { appendEvent, appendEventsLocked, drainSpool, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, missionDir, writeJsonAtomicFile, withMissionLock } from './store.mjs';
+import { appendEvent, appendEvents, appendEventsLocked, drainSpool, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, missionDir, writeJsonAtomicFile, withMissionLock } from './store.mjs';
 import { listPrompts, acceptedRevision, masterMoved } from './journal.mjs';
 import { startJob, endJob, standingOwnerStop, readPlan } from './plan.mjs';
 import { redactText } from './redact.mjs';
@@ -129,7 +129,7 @@ function applyGoalEvent(st, e) {
   const d = e.data || {};
   if (e.kind === 'goal.activate') { st.goal = { goalId: d.goalId, promptId: d.promptId || null, ts: e.ts, ...(d.support ? { support: d.support } : {}) }; st.dispatches.clear(); st.jobs.clear(); st.work = []; st.workTotal = 0; }
   else if (e.kind === 'goal.close') { st.goal = null; st.dispatches.clear(); st.jobs.clear(); st.work = []; st.workTotal = 0; }
-  else if (!st.goal || d.goalId !== st.goal.goalId) return;
+  else if (!st.goal || (d.goalId !== st.goal.goalId && d.goalId !== null)) return; // null: recorded unadmitted, goal not yet visible
   else if (e.kind === 'goal.stop') { st.goal.stopped = { ts: e.ts, checkpoint: d.checkpoint ?? null }; for (const x of st.dispatches.values()) if (x.status === 'running') x.stopRequested = true; for (const x of st.jobs.values()) if (x.status === 'running') x.stopRequested = true; }
   else if (e.kind === 'goal.resume') st.goal.stopped = null;
   else if (e.kind === 'dispatch') st.dispatches.set(d.toolUseId, { ...d, status: 'running', ts: e.ts });
@@ -209,11 +209,14 @@ export function predecessorGoals(projectRoot, missionId, { exclude = null, persi
   } catch { return []; }
 }
 
+// omp numbers background jobs bg_1, bg_2, ... in each host process: such an id names a job only within its session and launch.
+const countedJobId = (tid) => /^bg_\d+$/.test(tid);
+
 // V5-08: a background shell command is goal work. Attaches only to an existing, un-stopped goal (never activates one).
 // taskId = the host's background task id (PostToolUse launch ack); its <task-notification> ends it.
 // pid = the real OS pid of the launched process (Codex has no host task id): recorded with its start time so a reused pid is never
 // mistaken for the job. `proc.status` is 'unknown' when the identity cannot be read (win32, process already gone).
-export async function jobStart({ projectRoot, missionId, sessionKey, engine = null, taskId, toolUseId = '', command = '', pid = null, probe, controllerGeneration = null, now = Date.now() } = {}) {
+export async function jobStart({ projectRoot, missionId, sessionKey, engine = null, taskId, toolUseId = '', command = '', pid = null, probe, controllerGeneration = null, hostProc = null, now = Date.now() } = {}) {
   try {
     const tid = clean(taskId, 80);
     if (!projectRoot || !missionId || !sessionKey || !tid) return { ok: false, reason: 'invalid' };
@@ -224,14 +227,22 @@ export async function jobStart({ projectRoot, missionId, sessionKey, engine = nu
     if (g.stopped) return { ok: true, skipped: 'goal-stopped' };
     // V5-08: a STOP given in another session of this task also covers this one; its own goal record does not know about it.
     if (standingOwnerStop(listPrompts(projectRoot, missionId))) return { ok: true, skipped: 'owner-stop' };
-    if (g.jobs.some((x) => x.taskId === tid)) return { ok: true, duplicate: true, goalId: g.goalId };
+    const counted = countedJobId(tid);
+    if (g.jobs.some((x) => x.taskId === tid && (!counted || (toolUseId ? x.toolUseId === clean(toolUseId, 80) : x.status === 'running')))) return { ok: true, duplicate: true, goalId: g.goalId };
+    // A new bg_1 while this session still has one open: the counter restarted with a new host process, so the older job is over.
+    if (counted && g.jobs.some((x) => x.taskId === tid && x.status === 'running')) await jobEnd({ projectRoot, missionId, sessionKey, taskId: tid, status: 'failed' });
     const heavy = classifyHeavy(command); const accepted = acceptedRevision(projectRoot, missionId);
     let candidate = ''; try { candidate = readPlan(projectRoot, missionId)?.candidate?.id || ''; } catch { /* no plan */ }
-    const ev = await appendEvent(projectRoot, missionId, { kind: 'goal.job', dedupeKey: `goal.job:${tid}`, sessionKey, engine, data: { goalId: g.goalId, taskId: tid, toolUseId: clean(toolUseId, 80), kind: 'bash', command: clean(command, 160), startedAt: now, ...(candidate ? { candidate: clean(candidate, 80) } : {}), ...(accepted ? { accepted } : {}), ...(heavy ? { heavy } : {}), ...(pid ? { proc: processIdentity(pid, probe ? { probe } : {}) } : {}) } });
+    const ev = await appendEvent(projectRoot, missionId, { kind: 'goal.job', dedupeKey: counted ? `goal.job:${sessionKey}:${tid}:${toolUseId || now}` : `goal.job:${tid}`, sessionKey, engine, data: { goalId: g.goalId, taskId: tid, toolUseId: clean(toolUseId, 80), kind: 'bash', command: clean(command, 160), startedAt: now, ...(candidate ? { candidate: clean(candidate, 80) } : {}), ...(accepted ? { accepted } : {}), ...(heavy ? { heavy } : {}), ...(counted && hostProc?.start ? { hostProc: { pid: hostProc.pid, start: clean(hostProc.start, 40), status: 'verified' } } : {}), ...(pid ? { proc: processIdentity(pid, probe ? { probe } : {}) } : {}) } });
     if (!ev.ok) return { ok: false, reason: ev.reason };
     // V5-08: a concurrent start of the same host task lost the dedupe race; the winner owns the plan job (no second one).
     if (ev.duplicate) return { ok: true, duplicate: true, goalId: g.goalId };
-    const j = await startJob({ projectRoot, missionId, jobId: `bash-${tid}`, kind: 'bash', key: tid, hostId: tid, blocks: clean(command, 80), command, owner: g.goalId });
+    const planJob = { projectRoot, missionId, jobId: `bash-${tid}`, kind: 'bash', key: tid, hostId: tid, blocks: clean(command, 80), command, owner: g.goalId };
+    let j = await startJob(planJob);
+    if (counted && (j?.reason === 'duplicate-job-id' || j?.reason === 'already-running')) {
+      const own = crypto.createHash('sha1').update(`${sessionKey}\n${toolUseId || now}`).digest('hex').slice(0, 8);
+      j = await startJob({ ...planJob, jobId: `bash-${tid}-${own}`, key: own });
+    }
     return { ok: true, goalId: g.goalId, jobStarted: Boolean(j?.ok), ...(j?.ok ? {} : { jobReason: j?.reason }) };
   } catch { return { ok: false, reason: 'error' }; }
 }
@@ -266,16 +277,31 @@ export async function reconcileJobs({ projectRoot, missionId, sessionKey, probe 
   return out;
 }
 
-export async function jobEnd({ projectRoot, missionId, sessionKey, taskId, status = 'completed' } = {}) {
+// The host process that launched this job no longer runs that session: it is gone, or it is the very process the notice comes
+// from (omp numbers jobs per process, so a new session id in that process inherits them). Unproven = still live.
+function jobSessionLeft(goal, job, current, probe) {
+  const proc = job.hostProc || goal.dispatches.filter((d) => d.hostProc).at(-1)?.hostProc;
+  if (!proc?.start) return false;
+  if (current?.start && proc.pid === current.pid && proc.start === current.start) return true;
+  return ['dead', 'reused'].includes(processLiveness(proc, probe ? { probe } : { probe: hostProbe }));
+}
+
+// hostNotice: for a counted id, a session that has prompts of its own speaks only of its own job, unless it never launched that
+// id and exactly one session that is over still has it open (a resumed omp session under a new id).
+export async function jobEnd({ projectRoot, missionId, sessionKey, taskId, status = 'completed', hostNotice = false, hostProc = null, probe } = {}) {
   try {
     const tid = clean(taskId, 80);
     if (!projectRoot || !missionId || !sessionKey || !tid || !OUTCOME[status]) return { ok: false, reason: 'invalid' };
     let owner = sessionKey;
     let g = goalStatus(projectRoot, missionId, owner);
     let job = g?.jobs.find((x) => x.taskId === tid);
-    if (!job) {
+    const sibling = !job && hostNotice && countedJobId(tid) && listPrompts(projectRoot, missionId).some((p) => p.sessionKey === sessionKey);
+    if (sibling) {
+      const left = predecessorGoals(projectRoot, missionId, { exclude: sessionKey }).filter((p) => p.goal.jobs.some((x) => x.taskId === tid && x.status === 'running' && jobSessionLeft(p.goal, x, hostProc, probe)));
+      if (left.length === 1) { owner = left[0].sessionKey; g = left[0].goal; job = g.jobs.find((x) => x.taskId === tid); }
+    } else if (!job) {
       // V5-08 #275: after a resume under a new session id the host still delivers the end of a job the previous session
-      // launched (restore lists it as an open job). Host task ids are mission-unique (goal.job dedupe), so the end is
+      // launched (restore lists it as an open job). Such host task ids are mission-unique (goal.job dedupe), so the end is
       // attributed to the launching session's goal instead of being dropped and leaving the job running forever.
       const launch = readEventsOfKinds(projectRoot, missionId, ['goal.job']).filter((e) => e.data?.taskId === tid).at(-1);
       if (launch?.sessionKey && launch.sessionKey !== sessionKey) {
@@ -287,8 +313,9 @@ export async function jobEnd({ projectRoot, missionId, sessionKey, taskId, statu
     if (!job) return { ok: true, skipped: 'unknown-job' };
     if (job.status !== 'running') return { ok: true, duplicate: true };
     const outcome = job.stopRequested ? 'cancelled' : OUTCOME[status];
-    const r = await appendEvent(projectRoot, missionId, { kind: 'goal.job.end', dedupeKey: `goal.job.end:${tid}`, sessionKey: owner, data: { goalId: g.goalId, taskId: tid, status, ...(masterMoved(job.accepted, acceptedRevision(projectRoot, missionId)) ? { masterMoved: true } : {}), ...(owner !== sessionKey ? { endedBy: clean(sessionKey, 80) } : {}) } });
-    await endJob({ projectRoot, missionId, jobId: `bash-${tid}`, outcome, ref: tid, ...(job.stopRequested ? { reported: OUTCOME[status] } : {}) });
+    const r = await appendEvent(projectRoot, missionId, { kind: 'goal.job.end', dedupeKey: countedJobId(tid) ? `goal.job.end:${owner}:${tid}:${job.toolUseId || job.startedAt}` : `goal.job.end:${tid}`, sessionKey: owner, data: { goalId: g.goalId, taskId: tid, status, ...(masterMoved(job.accepted, acceptedRevision(projectRoot, missionId)) ? { masterMoved: true } : {}), ...(owner !== sessionKey ? { endedBy: clean(sessionKey, 80) } : {}) } });
+    const planJobId = countedJobId(tid) ? readEventsOfKinds(projectRoot, missionId, ['job.start']).filter((e) => e.data?.hostId === tid && e.data?.owner === g.goalId).at(-1)?.data.jobId : null;
+    await endJob({ projectRoot, missionId, jobId: planJobId || `bash-${tid}`, outcome, ref: tid, ...(job.stopRequested ? { reported: OUTCOME[status] } : {}) });
     return { ok: Boolean(r.ok), duplicate: Boolean(r.duplicate) };
   } catch { return { ok: false, reason: 'error' }; }
 }
@@ -316,7 +343,7 @@ function originPrompt(projectRoot, missionId, sessionKey, events) {
   return p?.promptId || null;
 }
 
-export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, hostProc = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, taskId = null, taskRevision = null, taskNamed = false, routeFallback = null, routeBlocked = null, heavy = null, heavyCap = null, files = null, controllerGeneration = null, worktree = null, isolated = null, parentAgent = null, capBound = null, packet = null, userOwnedDirty = null, pathProblems = null, nativeGoal = null, resources = null, director = null, modelApplied = null, effortApplied = null, modelFrom = null, invalidConfig = null, criticalFreeMb = null, memoryProbe = null, hostLimit = null, now = Date.now() } = {}) {
+export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, hostProc = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, taskId = null, taskRevision = null, taskNamed = false, routeFallback = null, routeBlocked = null, heavy = null, heavyCap = null, files = null, controllerGeneration = null, worktree = null, isolated = null, parentAgent = null, capBound = null, packet = null, userOwnedDirty = null, pathProblems = null, nativeGoal = null, resources = null, director = null, modelApplied = null, effortApplied = null, modelFrom = null, invalidConfig = null, criticalFreeMb = null, memoryProbe = null, hostLimit = null, recordIfBusy = false, now = Date.now() } = {}) {
   try {
     if (!projectRoot || !missionId) return { ok: false, reason: 'invalid' };
     // Session-level controller lease (opt-in via `ukit mission controller acquire`): only the lease holder may dispatch.
@@ -329,6 +356,8 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
     try { candidate = readPlan(projectRoot, missionId)?.candidate?.id || ''; } catch { /* no plan */ }
     const reviewOf = subagentType === 'code-reviewer' ? candidateOf(projectRoot) : null; // the exact state this reviewer is asked about
     const tid = clean(toolUseId, 80) || `anon-${crypto.createHash('sha1').update(`${description}|${now}|${Math.random()}`).digest('hex').slice(0, 12)}`;
+    // The one place that appends a dispatch row: the admitted reservation, and the record of a launch that could not be admitted.
+    const reserve = (batch, goalId, data) => batch.push({ kind: 'dispatch', dedupeKey: `dispatch:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...data } });
     // A dispatch.end spooled on a lock timeout must land before the slots are counted, or the finished agent keeps
     // its slot until STALE_RUNNING_MS (live run 2026-12-09: the cap behaved as 7). No-op when nothing is spooled.
     // Short deadline: on a contended lock the hook budget goes to the cap check below; the next start drains.
@@ -367,7 +396,7 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
       const availableMb = !replay && criticalFreeMb > 0 && memoryProbe && running + heavyJobs.length > 0 ? await memoryProbe() : null;
       const pressure = Number.isFinite(availableMb) && availableMb < criticalFreeMb;
       const extra = { ...(director ? { director: { engine: clean(director.engine, 20), model: director.model ? clean(director.model, 60) : null } } : {}), ...(modelApplied ? { modelApplied: { applied: clean(modelApplied.applied, 30), ...(modelApplied.model ? { model: clean(modelApplied.model, 20) } : {}), ...(modelApplied.why ? { why: clean(modelApplied.why, 60) } : {}), effort: 'not-applicable-on-agent-tool' } } : {}), ...(effortApplied ? { effortApplied: { applied: clean(effortApplied.applied, 30), ...(effortApplied.effort ? { effort: clean(effortApplied.effort, 20) } : {}), ...(effortApplied.why ? { why: clean(effortApplied.why, 60) } : {}) } } : {}), ...(modelFrom ? { modelFrom: clean(modelFrom, 60) } : {}), ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(reason ? { laneReason: clean(reason, 120) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}), ...(key ? { key: clean(key, 40) } : {}), ...(heavy ? { heavy: clean(heavy, 20) } : {}), ...(fileList.length ? { files: fileList } : {}), ...(escalatedFrom ? { escalatedFrom: clean(escalatedFrom, 20) } : {}), ...(taskId && Number.isInteger(taskRevision) ? { taskId: clean(taskId, 20), taskRevision, ...(taskNamed ? { taskNamed: true } : {}) } : {}), ...(packetRec ? { packet: packetRec } : {}), ...(resources ? { resources: resourceState(resources) } : {}), ...(Array.isArray(pathProblems) && pathProblems.length ? { pathProblems: pathProblems.map((x) => ({ file: clean(x.file, 200), problem: clean(x.problem, 30) })).slice(0, 20) } : {}), ...(Array.isArray(userOwnedDirty) && userOwnedDirty.length ? { userOwnedDirty: userOwnedDirty.map((f) => clean(f, 200)).slice(0, 20) } : {}), ...(routeFallback ? { routeFallback: { from: clean(routeFallback.from, 20), to: clean(routeFallback.to, 20), reason: clean(routeFallback.reason, 40) } } : {}), ...(routeBlocked ? { routeBlocked: { preferred: clean(routeBlocked.preferred, 20), reason: clean(routeBlocked.reason, 40), ...(Number.isFinite(routeBlocked.retryAt) ? { retryAt: routeBlocked.retryAt } : {}) } } : {}) };
-      batch.push({ kind: 'dispatch', dedupeKey: `dispatch:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...(Number.isFinite(cap) ? { cap } : {}), ...(Number.isFinite(cap) && capBound ? { capBound: clean(capBound, 20) } : {}), ...(Number.isInteger(hostLimit?.limit) ? { hostLimit: { limit: hostLimit.limit, source: clean(hostLimit.source, 20) } } : {}), ...(Number.isFinite(heavyCap) ? { heavyCap } : {}), ...(generation !== null ? { controllerGeneration: generation } : {}), ...(candidate ? { candidate: clean(candidate, 80) } : {}), ...(reviewOf ? { reviewOf } : {}), ...(accepted ? { accepted } : {}), ...(engine ? { host: clean(engine, 20) } : {}), ...(hostProc?.start ? { hostProc: { pid: hostProc.pid, start: clean(hostProc.start, 40), status: 'verified' } } : {}), ...(isolated ? { isolated: clean(isolated, 240) } : {}), ...(worktree ? { worktree: clean(worktree, 240) } : {}), ...(parentAgent ? { parentAgent: clean(parentAgent, 80) } : {}), ...extra } });
+      reserve(batch, goal.goalId, { ...(Number.isFinite(cap) ? { cap } : {}), ...(Number.isFinite(cap) && capBound ? { capBound: clean(capBound, 20) } : {}), ...(Number.isInteger(hostLimit?.limit) ? { hostLimit: { limit: hostLimit.limit, source: clean(hostLimit.source, 20) } } : {}), ...(Number.isFinite(heavyCap) ? { heavyCap } : {}), ...(generation !== null ? { controllerGeneration: generation } : {}), ...(candidate ? { candidate: clean(candidate, 80) } : {}), ...(reviewOf ? { reviewOf } : {}), ...(accepted ? { accepted } : {}), ...(engine ? { host: clean(engine, 20) } : {}), ...(hostProc?.start ? { hostProc: { pid: hostProc.pid, start: clean(hostProc.start, 40), status: 'verified' } } : {}), ...(isolated ? { isolated: clean(isolated, 240) } : {}), ...(worktree ? { worktree: clean(worktree, 240) } : {}), ...(parentAgent ? { parentAgent: clean(parentAgent, 80) } : {}), ...extra });
       out = { ok: true, goalId: goal.goalId, promptId: goal.promptId, activated, ...(extra.pathProblems ? { pathProblems: extra.pathProblems } : {}) };
       const endEv = (why, more = {}) => ({ kind: 'dispatch.end', dedupeKey: `dispatch.end:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: why, ...(more.owner ? { owner: clean(more.owner, 80) } : {}), ...(more.file ? { file: clean(more.file, 200) } : {}), ...(Number.isFinite(more.availableMb) ? { availableMb: more.availableMb, criticalFreeMb: more.criticalFreeMb } : {}) } });
       if (!replay && stopNow) {
@@ -403,7 +432,25 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
       if (activated) { const ev = res[0]; if (!ev.ok) return { ok: false, reason: ev.reason }; activated = !ev.duplicate; out.activated = activated; }
       return out;
     });
-    if (!r.ok || !out) return { ok: false, reason: r.reason || 'lock' };
+    if (!r.ok || !out) {
+      const why = r.reason || 'lock';
+      if (!recordIfBusy || why !== 'busy') return { ok: false, reason: why };
+      // The hook fails open: this launch runs although it was never admitted. Record (or spool) it, so it holds its slot.
+      const view = foldCached(projectRoot, missionId, sessionKey, { persist: false });
+      // A STOP already on disk still refuses: reading it needs no mission lock.
+      if (standingOwnerStop(listPrompts(projectRoot, missionId)) || view.goal?.stopped) return { ok: false, reason: why, ownerStop: true };
+      const batch = [];
+      if (!view.goal) {
+        const closes = readEventsOfKinds(projectRoot, missionId, ['goal.close']);
+        const promptId = originPrompt(projectRoot, missionId, sessionKey, closes);
+        const goalId = `G-${crypto.createHash('sha1').update(`${sessionKey}|${promptId}|${now}`).digest('hex').slice(0, 10)}`;
+        batch.push({ kind: 'goal.activate', dedupeKey: `goal:${sessionKey}:${promptId || 'none'}:${closes.filter((e) => e.sessionKey === sessionKey).length}`, sessionKey, engine, data: { goalId, promptId, sessionKey, engine, ts: now, support: goalSupport(engine, nativeOf(nativeGoal)) } });
+      }
+      const fileList = Array.isArray(files) ? files.map((f) => clean(f, 200)).filter(Boolean).slice(0, 20) : [];
+      reserve(batch, view.goal?.goalId ?? null, { unadmitted: why, ...(engine ? { host: clean(engine, 20) } : {}), ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(key ? { key: clean(key, 40) } : {}), ...(heavy ? { heavy: clean(heavy, 20) } : {}), ...(fileList.length ? { files: fileList } : {}), ...(taskId && Number.isInteger(taskRevision) ? { taskId: clean(taskId, 20), taskRevision } : {}), ...(hostProc?.start ? { hostProc: { pid: hostProc.pid, start: clean(hostProc.start, 40), status: 'verified' } } : {}) });
+      await appendEvents(projectRoot, missionId, batch, { deadlineMs: 50 });
+      return { ok: false, reason: why };
+    }
     // startJob only sees STOP through an existing plan; check the journal directly so a plan-less mission also refuses.
     if (out.ownerStop) { out.jobStarted = false; out.jobReason = 'owner-stop'; }
     else if (out.invalidConfig) { out.jobStarted = false; out.jobReason = 'invalid-config'; }
@@ -432,6 +479,7 @@ export async function dispatchAsync({ projectRoot, missionId, toolUseId, session
   try {
     const tid = clean(toolUseId, 80);
     if (!projectRoot || !missionId || !tid) return { ok: false, reason: 'invalid' };
+    await drainSpool(projectRoot, missionId, { deadlineMs: 1500 }); // a launch recorded while the lock was busy
     const all = readKeyedEvents(projectRoot, missionId, tid, { kinds: GOAL_KINDS, open: 'dispatch' });
     const evs = ownEvents(all, sessionKey);
     const disp = evs.find((e) => e.kind === 'dispatch');
@@ -466,6 +514,7 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
   try {
     const tid = clean(toolUseId, 80);
     if (!projectRoot || !missionId || !tid || !OUTCOME[status]) return { ok: false, reason: 'invalid' };
+    await drainSpool(projectRoot, missionId, { deadlineMs: 1500 }); // a launch recorded while the lock was busy
     const all = readKeyedEvents(projectRoot, missionId, tid, { kinds: GOAL_KINDS, open: 'dispatch' });
     const evs = ownEvents(all, sessionKey);
     const disp = evs.find((e) => e.kind === 'dispatch');

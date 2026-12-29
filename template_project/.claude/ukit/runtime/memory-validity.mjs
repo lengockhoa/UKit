@@ -14,12 +14,17 @@ import { execFile } from 'node:child_process';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 
+import { withAsyncLock } from './async-lock.mjs';
 import { STALE_MARKER, validityRank } from './memory-recall.mjs';
 
 export { STALE_MARKER, validityRank };
 const MAX_FILES = 6;
 const MAX_HASH_BYTES = 2 * 1024 * 1024;
 const MAX_STORE_BYTES = 1024 * 1024;
+// Read limit is wider than the write limit so a store an older version let grow
+// past the write limit is trimmed on the next save instead of being discarded.
+const MAX_LOAD_BYTES = 8 * MAX_STORE_BYTES;
+const LOCK_WAIT_MS = 5000;
 const MAX_ENTRIES = 2000;
 const KNOWN_ROOTS = new Set(['src', 'tests', 'test', 'docs', 'scripts', 'lib', 'app', 'template_project', 'packages', 'bin']);
 const EXT_RE = /\.[A-Za-z][A-Za-z0-9]{0,7}$/;
@@ -77,7 +82,7 @@ export async function loadAnchors(root) {
   try {
     const file = storePath(root);
     const st = await fsp.stat(file);
-    if (!st.isFile() || st.size > MAX_STORE_BYTES) return { version: 1, anchors: {} };
+    if (!st.isFile() || st.size > MAX_LOAD_BYTES) return { version: 1, anchors: {} };
     const doc = JSON.parse(await fsp.readFile(file, 'utf8'));
     return { version: 1, anchors: doc && typeof doc.anchors === 'object' && doc.anchors ? doc.anchors : {} };
   } catch {
@@ -85,17 +90,48 @@ export async function loadAnchors(root) {
   }
 }
 
-async function saveAnchors(root, store) {
-  const keys = Object.keys(store.anchors);
-  if (keys.length > MAX_ENTRIES) {
-    keys.sort((a, b) => (store.anchors[a].at ?? 0) - (store.anchors[b].at ?? 0));
-    for (const k of keys.slice(0, keys.length - MAX_ENTRIES)) delete store.anchors[k];
+// Oldest entries go first, until both the entry cap and the byte limit hold. The ones just
+// captured go last, whatever date a stored entry claims: they are dropped only when one
+// capture is over the limits by itself.
+function trimAnchors(anchors, keep) {
+  const sizeOf = (k) => Buffer.byteLength(JSON.stringify({ [k]: anchors[k] }));
+  const keys = Object.keys(anchors).sort((a, b) => (anchors[a]?.at ?? 0) - (anchors[b]?.at ?? 0));
+  let bytes = keys.reduce((sum, k) => sum + sizeOf(k), 64);
+  let count = keys.length;
+  for (const k of [...keys.filter((key) => !keep.has(key)), ...keys.filter((key) => keep.has(key))]) {
+    if (count <= MAX_ENTRIES && bytes <= MAX_STORE_BYTES) break;
+    bytes -= sizeOf(k);
+    count -= 1;
+    delete anchors[k];
   }
+}
+
+async function saveAnchors(root, store, keep) {
+  trimAnchors(store.anchors, keep);
   const file = storePath(root);
   await fsp.mkdir(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-  await fsp.writeFile(tmp, `${JSON.stringify(store)}\n`, 'utf8');
-  await fsp.rename(tmp, file);
+  try {
+    await fsp.writeFile(tmp, `${JSON.stringify(store)}\n`, 'utf8');
+    await fsp.rename(tmp, file);
+  } catch (error) {
+    await fsp.rm(tmp, { force: true }).catch(() => {}); // a half-written copy (full disk) must not pile up
+    throw error;
+  }
+}
+
+// Two writers (parallel sessions, parallel `memory v2 add`) must not overwrite
+// each other: re-read and merge under the lock. Returns the lock outcome; its value is the
+// set of keys the saved store holds (a capture over the limits does not keep them all).
+async function mergeAnchors(root, entries) {
+  await fsp.mkdir(path.dirname(storePath(root)), { recursive: true });
+  const outcome = await withAsyncLock(storePath(root), { deadlineMs: LOCK_WAIT_MS }, async () => {
+    const store = await loadAnchors(root);
+    Object.assign(store.anchors, entries);
+    await saveAnchors(root, store, new Set(Object.keys(entries)));
+    return new Set(Object.keys(store.anchors));
+  });
+  return outcome;
 }
 
 async function fileState(root, rel) {
@@ -181,13 +217,15 @@ const OBS_MAX_BYTES = 8 * 1024 * 1024;
 const readJsonSmall = async (file) => {
   try {
     const st = await fsp.stat(file);
-    return st.isFile() && st.size <= OBS_MAX_BYTES ? JSON.parse(await fsp.readFile(file, 'utf8')) : null;
-  } catch { return null; }
+    return st.isFile() && st.size <= OBS_MAX_BYTES ? JSON.parse(await fsp.readFile(file, 'utf8')) : undefined;
+  } catch (error) { return error?.code === 'ENOENT' ? null : undefined; } // null: no file; undefined: not read
 };
 async function annotateObservations(root, docs) {
   if (!docs.some((d) => d?.type === 'observation')) return docs;
   const dir = path.join(root, '.ukit', 'storage', 'memory', 'v2');
   const [store, archive] = await Promise.all([readJsonSmall(path.join(dir, 'records.json')), readJsonSmall(path.join(dir, 'episodes-archive.json'))]);
+  // A store too large (or unreadable) to check proves nothing about the episodes: no label.
+  if (store === undefined || archive === undefined) return docs;
   const all = [...(Array.isArray(store?.records) ? store.records : []), ...(Array.isArray(archive?.records) ? archive.records : [])];
   const known = new Set(all.filter((r) => r?.type === 'episode').map((r) => r.id));
   const byId = new Map(all.map((r) => [r?.id, r]));
@@ -209,7 +247,7 @@ export async function withValidity(root, docs, { capture = false } = {}) {
   if (!root || process.env.UKIT_MEMORY_VALIDITY === '0') return list;
   try {
     const store = await loadAnchors(root);
-    let dirty = false;
+    const captured = {};
     let commit;
     const memo = { stat: new Map(), sha1: new Map() };
     const out = await mapLimited(list, FILE_WORK_CONCURRENCY, async (doc) => {
@@ -223,11 +261,11 @@ export async function withValidity(root, docs, { capture = false } = {}) {
       if (capture && extractAnchors(doc).some(isFilePath)) {
         commit ??= headCommit(root);
         const built = await buildEntry(root, doc, await commit);
-        if (built) { store.anchors[key] = built; dirty = true; }
+        if (built) captured[key] = built;
       }
       return doc;
     });
-    if (dirty) await saveAnchors(root, store);
+    if (Object.keys(captured).length > 0) await mergeAnchors(root, captured);
     return await annotateObservations(root, out);
   } catch {
     return list;
@@ -235,23 +273,26 @@ export async function withValidity(root, docs, { capture = false } = {}) {
 }
 
 // Write-time / `ukit memory v2 confirm`: (re)anchor docs to the files' state now.
+// Returns how many are anchored in the saved store, or null when another writer held the store.
 export async function captureAnchors(root, docs) {
   try {
     if (!root || process.env.UKIT_MEMORY_VALIDITY === '0') return 0;
     // No git spawn / store read unless a doc actually names a file.
     const todo = (Array.isArray(docs) ? docs : []).filter((d) => anchorable(d) && extractAnchors(d).some(isFilePath));
     if (todo.length === 0) return 0;
-    const store = await loadAnchors(root);
+    const captured = {};
     const commit = await headCommit(root);
-    let n = 0;
+    const keys = [];
     for (const doc of todo) {
       const built = await buildEntry(root, doc, commit);
       if (!built) continue;
-      store.anchors[anchorKey(doc)] = built;
-      n += 1;
+      captured[anchorKey(doc)] = built;
+      keys.push(anchorKey(doc));
     }
-    if (n) await saveAnchors(root, store);
-    return n;
+    if (keys.length === 0) return 0;
+    const outcome = await mergeAnchors(root, captured);
+    if (outcome?.ok !== true) return outcome?.reason === 'busy' ? null : 0;
+    return keys.filter((key) => outcome.value.has(key)).length;
   } catch {
     return 0;
   }

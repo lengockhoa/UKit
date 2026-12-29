@@ -27,7 +27,8 @@ skills, and hooks. A hidden `.ukit/` runtime holds shared state. One durable con
 `PROJECT_IMPORTANT.md` is seeded once at project root and then is owner property —
 `mergeStrategy: skip` keeps it out of `install.json.files`, so reinstalls never touch it
 and uninstall never deletes it (it backs it up instead). At each context epoch the
-installed `project-important.sh` hook + `project-important.mjs` runtime render its body
+installed `hooks/project-important.mjs` step + `runtime/project-important.mjs` render its body
+(`project-important.sh` is only a thin call for old settings)
 (up to 6,000 Unicode code points) into advisory session context; the inspector lives in
 `src/core/projectImportant.js` with a byte-parity mirror for the installed runtime.
 

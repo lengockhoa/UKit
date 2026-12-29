@@ -67,4 +67,4 @@ Knowledge: `design-references.md` · `design-research.md` · `visual-craft.md` �
 Engineering: `css-architecture.md` · `tokens-theming.md` · `layout-patterns.md` · `ui-debt.md`.
 Stack (by detected framework): `stack-vue-nuxt.md` · `stack-react.md` · `stack-bootstrap.md`.
 Phases: `critique-polish.md` · `verification.md`. Sources and licences: `PROVENANCE.md`.
-All under `.claude/skills/uiux/references/`. Vue/Nuxt projects also load `.claude/skills/frontend-vue/SKILL.md`.
+All under `.claude/skills/uiux/references/`. Vue/Nuxt projects also load `.claude/skills/frontend-vue/SKILL.md` when it is installed.

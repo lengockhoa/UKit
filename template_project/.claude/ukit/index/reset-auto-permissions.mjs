@@ -155,7 +155,9 @@ function serializeLike(originalText, value) {
   const indentMatch = /^[ \t]+/m.exec(originalText);
   const indent = indentMatch ? Math.min(indentMatch[0].length, 10) : 2;
   const trailing = originalText.endsWith('\n') ? '\n' : '';
-  return JSON.stringify(value, null, indent) + trailing;
+  // Keep CRLF, never write a BOM: nothing shows that a host reads settings.json with one.
+  const text = JSON.stringify(value, null, indent) + trailing;
+  return originalText.includes('\r\n') ? text.replace(/\n/g, '\r\n') : text;
 }
 
 // W3-03 fail-closed read: a state file that exists but will not parse must
@@ -170,7 +172,7 @@ async function readJson(filePath, fallback) {
   }
   try {
     const raw = await fs.readFile(filePath, 'utf8');
-    return { value: JSON.parse(raw), corrupt: false };
+    return { value: JSON.parse(raw.replace(/^\uFEFF/, '')), corrupt: false };
   } catch {
     return { value: null, corrupt: true };
   }
@@ -245,7 +247,8 @@ async function applyReset({ settingsLocalPath, usagePath, auditPath }) {
     settings.permissions = settings.permissions && typeof settings.permissions === 'object' ? settings.permissions : {};
     settings.permissions.allow = allow.filter((rule) => !managedRules.includes(rule));
     await fs.mkdir(path.dirname(settingsLocalPath), { recursive: true });
-    await writeJsonAtomic(settingsLocalPath, settings);
+    const before = await fs.readFile(settingsLocalPath, 'utf8').catch(() => null);
+    await writeJsonAtomic(settingsLocalPath, settings, serializeLike(before, settings));
 
     usage.managedRules = {};
     usage.lastResetAt = new Date().toISOString();

@@ -213,22 +213,48 @@ export function buttonAnswers(jsonl, since = 0) {
 
 // The simple commands of a shell text, as lists of words. A quoted text is one word; a comment, a here-document and what they
 // say is no command, except the here-document a shell reads as its script. `$(…)` holds commands of its own.
-function shellCommands(text) {
+// Each level of nesting reads its text again, so a text nested past this limit is not read at all.
+const NESTING_LIMIT = 32;
+class TooNested extends Error {}
+function shellCommands(text, depth = 0) {
+  if (depth > NESTING_LIMIT) throw new TooNested();
   const all = []; let words = []; let cur = null; const docs = []; let line0 = 0; // where the commands of this line begin in `all`
+  const inner_ = (part) => { for (const c of shellCommands(part, depth + 1)) all.push(c); }; // a spread of this list can overflow the stack
+  // Where the here-document lines are, read once: [start, end] of the first line after `after` that says `mark`.
+  let byText = null;
+  const closingLine = (mark, after) => {
+    if (!byText) {
+      byText = new Map();
+      let start = 0;
+      for (const line of text.split('\n')) {
+        const key = line.trim();
+        if (!byText.has(key)) byText.set(key, []);
+        byText.get(key).push([start, start + line.length]);
+        start += line.length + 1;
+      }
+    }
+    const at = byText.get(mark) ?? [];
+    let lo = 0; let hi = at.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (at[mid][0] > after) hi = mid; else lo = mid + 1; }
+    return at[lo] && at[lo][0] < text.length ? at[lo] : null;
+  };
+  let seen = 0; let seenNl = -2; // the last newline search, so one long line is searched once
+  const newline = (from) => { if (seenNl === -2 || from < seen || (seenNl >= 0 && from > seenNl)) { seen = from; seenNl = text.indexOf('\n', from); } return seenNl; };
   const word_ = () => { if (cur !== null) { words.push(cur); cur = null; } };
   const end = () => { word_(); if (words.length) all.push(words); words = []; };
-  const closing = (from) => { // index after the `)` that closes a `$(` opened before `from`
-    let depth = 1;
+  const closing = (from, level = depth) => { // index after the `)` that closes a `$(` opened before `from`
+    if (level > NESTING_LIMIT) throw new TooNested();
+    let open = 1;
     for (let i = from; i < text.length; i += 1) {
       const doc = text[i] === '<' && text[i - 1] !== '<' ? HEREDOC.exec(text.slice(i, i + 200)) : null;
-      const nl = doc ? text.indexOf('\n', i) : -1;
-      const last = nl < 0 ? null : text.slice(nl).split('\n').findIndex((l, n) => n > 0 && l.trim() === (doc[1] ?? doc[2] ?? doc[3]));
-      if (last > 0) { i = nl + text.slice(nl).split('\n').slice(0, last + 1).join('\n').length - 1; continue; } // quotes and parentheses in a here-document are text
+      const nl = doc ? newline(i) : -1;
+      const last = nl < 0 ? null : closingLine(doc[1] ?? doc[2] ?? doc[3], nl);
+      if (last) { i = last[1] - 1; continue; } // quotes and parentheses in a here-document are text
       if (text[i] === '\\') i += 1;
-      else if (text[i] === '"') { for (i += 1; i < text.length && text[i] !== '"'; i += 1) { if (text[i] === '\\') i += 1; else if (text[i] === '$' && text[i + 1] === '(') i = closing(i + 2); } }
+      else if (text[i] === '"') { for (i += 1; i < text.length && text[i] !== '"'; i += 1) { if (text[i] === '\\') i += 1; else if (text[i] === '$' && text[i + 1] === '(') i = closing(i + 2, level + 1); } }
       else if (text[i] === "'") { const q = text.indexOf("'", i + 1); if (q < 0) return text.length; i = q; }
-      else if (text[i] === '(') depth += 1;
-      else if (text[i] === ')' && (depth -= 1) === 0) return i;
+      else if (text[i] === '(') open += 1;
+      else if (text[i] === ')' && (open -= 1) === 0) return i;
     }
     return text.length;
   };
@@ -241,13 +267,13 @@ function shellCommands(text) {
       for (i += 1; i < text.length && text[i] !== '"'; i += 1) {
         // Bash keeps a backslash that escapes nothing: "C:\Git\cmd\git.exe" is still a path.
         if (text[i] === '\\') { i += 1; cur += /[$`"\\\n]/.test(text[i] ?? '') ? text[i] : `\\${text[i] ?? ''}`; }
-        else if (text[i] === '$' && text[i + 1] === '(') { const to = closing(i + 2); all.push(...shellCommands(text.slice(i + 2, to))); i = to; }
-        else if (text[i] === '`') { const q = text.indexOf('`', i + 1); const to = q < 0 ? text.length : q; all.push(...shellCommands(text.slice(i + 1, to))); i = to; }
+        else if (text[i] === '$' && text[i + 1] === '(') { const to = closing(i + 2); inner_(text.slice(i + 2, to)); i = to; }
+        else if (text[i] === '`') { const q = text.indexOf('`', i + 1); const to = q < 0 ? text.length : q; inner_(text.slice(i + 1, to)); i = to; }
         else cur += text[i];
       }
     } else if (ch === '#' && cur === null) { while (i + 1 < text.length && text[i + 1] !== '\n') i += 1; }
     else if (ch === '$' && text[i + 1] === '(') { // `$(which git) push` runs git
-      const to = closing(i + 2); const inner = text.slice(i + 2, to); all.push(...shellCommands(inner));
+      const to = closing(i + 2); const inner = text.slice(i + 2, to); inner_(inner);
       cur = (cur ?? '') + (/^\s*(?:which|command\s+-v|type\s+-P)\s+([\w./-]+)\s*$/.exec(inner)?.[1] ?? '$()'); i = to;
     } else if (text.startsWith('<<<', i)) { word_(); words.push('<<<'); i += 2; }
     else if (ch === '<' && HEREDOC.test(text.slice(i, i + 200))) {
@@ -257,15 +283,12 @@ function shellCommands(text) {
     } else if (ch === '\n') {
       end();
       while (docs.length) { // the bodies start on the next line, in order
-        const doc = docs.shift(); const lines = []; const from = i; let closed = false;
-        while (i + 1 < text.length) {
-          const nl = text.indexOf('\n', i + 1); const line = text.slice(i + 1, nl < 0 ? text.length : nl);
-          i = nl < 0 ? text.length : nl;
-          if (line.trim() === doc.mark) { closed = true; break; }
-          lines.push(line);
-        }
-        if (!closed) { i = from; continue; } // no closing line: `1<<4`, not a here-document; what follows are commands
-        if (all.slice(line0).some(readsScript)) all.push(...shellCommands(lines.join('\n')));
+        const doc = docs.shift();
+        const last = closingLine(doc.mark, i);
+        if (!last) continue; // no closing line: `1<<4`, not a here-document; what follows are commands
+        const body = last[0] > i + 1 ? text.slice(i + 1, last[0] - 1) : '';
+        i = last[1];
+        if (all.slice(line0).some(readsScript)) inner_(body);
       }
       line0 = all.length;
     } else if (/[;|&()`]/.test(ch)) end();
@@ -300,7 +323,12 @@ const GH_VALUED = /^(?:-R|--repo)$/;
 // A listing or a dry run changes nothing; `sh -c "…"` and `eval` run their argument.
 export function commandEffects(command, depth = 0) {
   const out = new Set();
-  for (const words of shellCommands(String(command ?? ''))) {
+  let commands;
+  try { commands = shellCommands(String(command ?? '')); } catch (error) {
+    if (!(error instanceof TooNested)) throw error;
+    return [...EFFECTS]; // unread, so it may do any of them: a standing ban still refuses it
+  }
+  for (const words of commands) {
     const first = words.find((w) => !/^\w+=/.test(w)) ?? '';
     if (SAYS.test(first) || asksFirst(words)) continue;
     const given = words.indexOf('<<<');

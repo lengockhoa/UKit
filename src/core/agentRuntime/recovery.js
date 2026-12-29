@@ -44,15 +44,6 @@ const JOURNAL_DIR = 'events';
 const STATE_DIR = 'state';
 const PRODUCER_VERSION = '3.0.8';
 
-async function pathExists(p) {
-  try {
-    await fs.access(p);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 async function readJsonSafe(file) {
   try {
     return JSON.parse(await fs.readFile(file, 'utf8'));

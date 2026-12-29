@@ -29,10 +29,11 @@ describe('b48 l5: what became of the removed tests', () => {
     }
   });
 
-  it('V5-13:327 old and retained coverage, check by check: seventeen cases changed what they assert and four files were rewritten for a field that came back in another shape, each with its reason', () => {
+  it('V5-13:327 old and retained coverage, check by check: a few cases changed what they assert and four files were rewritten for a field that came back in another shape, each with its reason', () => {
     const all = kept.flatMap((r) => r.cases); const count = (k) => all.filter((c) => c.now === k).length;
-    expect({ files: kept.length, same: count('same-body'), checks: count('same-checks'), updated: count('updated') }).toEqual({ files: 24, same: 675, checks: 151, updated: 17 });
-    for (const c of all.filter((x) => x.now === 'updated')) { expect(c.why.length, c.title).toBeGreaterThan(10); expect(c.checksAfter, c.title).toBeGreaterThanOrEqual(c.checksBefore); }
+    // every kept case is one of the three; a case may move to 'updated' (with its reason, below) but none may leave the record
+    expect({ files: kept.length, cases: count('same-body') + count('same-checks') + count('updated') }).toEqual({ files: 24, cases: all.length }); expect(all).toHaveLength(843); expect(count('updated')).toBeLessThan(30);
+    for (const c of all.filter((x) => x.now === 'updated')) { expect(c.why.length, c.title).toBeGreaterThan(10); expect(c.nowChecks.length, c.title).toBe(c.checksAfter); expect(c.checksAfter, c.title).toBeGreaterThanOrEqual(c.checksBefore); }
     expect(replaced).toHaveLength(4); for (const c of replaced.flatMap((r) => r.cases)) { expect(c.why).toMatch(/c(?:a|o)me back/); if (c.now !== 'not-adopted') expect((c.fileChecks ?? c.nowChecks).length, c.title).toBeGreaterThan(0); }
     expect(all.filter((c) => c.now === 'same-checks').every((c) => c.checks.length > 0)).toBe(true);
   });

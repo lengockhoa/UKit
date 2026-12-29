@@ -3,9 +3,9 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { spawnSync as defaultSpawnSync } from 'node:child_process';
 import { readInstallMetadata } from './metadata.js';
-import { createdPathFor, readJournal, rewindJournalPrunes } from './installJournal.js';
+import { createdPathFor, describeInterruption, readJournal, rewindJournalPrunes, settleRolledBackJournal } from './installJournal.js';
 import { spawnNpm } from './npmCommand.js';
-import { writeFileAtomic } from './fileOps.js';
+import { linkedFileInProject, writeFileAtomic } from './fileOps.js';
 
 // F5: safety net around `ukit update`.
 //
@@ -105,6 +105,7 @@ export async function createUpdateSnapshot({ projectRoot, previousGlobalVersion 
   const filesDir = path.join(dir, 'files');
   await fs.mkdir(filesDir, { recursive: true });
   const files = [];
+  const ownerLinks = []; // links with no file in the project behind them: nothing to keep, but not new either
   for (const rel of await listManagedFiles(projectRoot)) {
     const abs = insideProject(projectRoot, rel);
     if (!abs || !(await parentInsideProject(projectRoot, abs))) continue;
@@ -118,17 +119,30 @@ export async function createUpdateSnapshot({ projectRoot, previousGlobalVersion 
       }
       throw new Error(`snapshot failed: cannot stat ${rel}: ${error.message}`);
     }
-    if (!stat.isFile()) continue; // links and directories are re-created by install
+    // Install writes through a link that stays inside the project, so the file it leads to is what has to be kept.
+    let linked = null;
+    if (stat.isSymbolicLink()) {
+      const real = await linkedFileInProject(projectRoot, abs);
+      if (!real) {
+        ownerLinks.push(rel);
+        continue;
+      }
+      linked = { link: await fs.readlink(abs), target: toPosix(path.relative(await fs.realpath(projectRoot), real)) };
+      stat = await fs.stat(real);
+    }
+    if (!stat.isFile()) continue; // other links and directories are re-created by install
     const content = await fs.readFile(abs);
     const dest = path.join(filesDir, rel);
     await fs.mkdir(path.dirname(dest), { recursive: true });
-    await fs.writeFile(dest, content);
-    files.push({ rel, existed: true, sha256: sha256(content), mode: stat.mode & 0o777 });
+    await fs.writeFile(dest, content, { mode: (stat.mode & 0o777) | 0o400 });
+    files.push({ rel, existed: true, sha256: sha256(content), mode: stat.mode & 0o777, ...linked });
   }
   // Paths an earlier interrupted run already deleted: they stay deleted-once even if this update is rolled back.
   const journal = await readJournal(path.join(projectRoot, INSTALL_META_REL));
   const prunedBefore = (Array.isArray(journal?.pruned) ? journal.pruned : []).filter((e) => e?.done && typeof e.p === 'string').map((e) => e.p);
   const manifest = { version: 1, createdAt: new Date(now).toISOString(), previousGlobalVersion, files, prunedBefore };
+  manifest.interruptedBefore = describeInterruption(journal) !== null;
+  manifest.ownerLinks = ownerLinks;
   await fs.writeFile(path.join(dir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   await pruneSnapshots(path.join(projectRoot, SNAPSHOT_REL_DIR));
   return { dir, manifest };
@@ -141,6 +155,17 @@ async function pruneSnapshots(root) {
   } catch {
     // advisory
   }
+}
+
+// Puts the owner's link back if the refresh replaced it, and returns the file it leads to.
+async function relink(projectRoot, abs, file) {
+  const target = insideProject(projectRoot, file.target);
+  if (!target || !(await parentInsideProject(projectRoot, target))) throw new Error('the link target is outside the project');
+  if (await fs.readlink(abs).catch(() => null) !== file.link) {
+    await fs.rm(abs, { force: true });
+    await fs.symlink(file.link, abs);
+  }
+  return target;
 }
 
 // Restore the project to the snapshot and verify every file by hash. Files the failed
@@ -160,8 +185,9 @@ export async function restoreUpdateSnapshot({ projectRoot, snapshotDir }) {
     try {
       if (file.existed) {
         const content = await fs.readFile(path.join(snapshotDir, 'files', file.rel));
-        await writeFileAtomic(abs, content);
-        if (typeof file.mode === 'number') await fs.chmod(abs, file.mode).catch(() => {});
+        const dest = file.link ? await relink(projectRoot, abs, file) : abs;
+        await writeFileAtomic(dest, content);
+        if (typeof file.mode === 'number') await fs.chmod(dest, file.mode).catch(() => {});
         restored += 1;
       } else {
         await fs.rm(abs, { force: true }); // created by the failed refresh
@@ -185,7 +211,7 @@ export async function restoreUpdateSnapshot({ projectRoot, snapshotDir }) {
     if (!abs || !(await parentInsideProject(projectRoot, abs))) continue;
     try {
       const stat = await fs.lstat(abs).catch(() => null);
-      if (!stat) continue;
+      if (!stat || (stat.isSymbolicLink() && manifest.ownerLinks?.includes(rel))) continue;
       if (h && stat.isFile() && sha256(await fs.readFile(abs)) === h) await fs.rm(abs, { force: true });
       else remaining.push(rel);
     } catch {
@@ -213,13 +239,18 @@ export async function restoreUpdateSnapshot({ projectRoot, snapshotDir }) {
     if (!abs || !(await parentInsideProject(projectRoot, abs))) continue;
     if (file.existed) {
       const now = await fs.readFile(abs).catch(() => null);
-      if (!now || sha256(now) !== file.sha256) mismatches.push(file.rel);
+      const linkOk = !file.link || await fs.readlink(abs).then((to) => to === file.link, () => false);
+      if (!linkOk || !now || sha256(now) !== file.sha256) mismatches.push(file.rel);
     } else if (await fs.lstat(abs).then(() => true, () => false)) {
       mismatches.push(file.rel);
     }
   }
+  const ok = failures.length === 0 && mismatches.length === 0;
+  if (ok && remaining.length === 0 && manifest.interruptedBefore === false) {
+    await settleRolledBackJournal(path.join(projectRoot, INSTALL_META_REL));
+  }
   return {
-    ok: failures.length === 0 && mismatches.length === 0,
+    ok,
     restored,
     remaining,
     failures,

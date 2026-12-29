@@ -453,10 +453,22 @@ items:
     packs:
       - postgres
 
+  - id: postgres-ref-utility
+    type: skill
+    sourceTemplate: .claude/skills/postgres/reference/utility_functions.sql
+    targetPath: .claude/skills/postgres/reference/utility_functions.sql
+    requires:
+      - postgres-pack-skill
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - postgres
+
   - id: debugging-toolkit-skill
     type: skill
-    sourceTemplate: .claude/skills/debugging-toolkit/SKILL.md
-    targetPath: .claude/skills/debugging-toolkit/SKILL.md
+    sourceTemplate: .claude/skills/debugging-toolkit
+    targetPath: .claude/skills/debugging-toolkit
     requires:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
@@ -725,8 +737,8 @@ items:
 
   - id: file-organizer-skill
     type: skill
-    sourceTemplate: .claude/skills/file-organizer/SKILL.md
-    targetPath: .claude/skills/file-organizer/SKILL.md
+    sourceTemplate: .claude/skills/file-organizer
+    targetPath: .claude/skills/file-organizer
     requires:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
@@ -822,8 +834,8 @@ items:
 
   - id: sharing-skills-skill
     type: skill
-    sourceTemplate: .claude/skills/sharing-skills/SKILL.md
-    targetPath: .claude/skills/sharing-skills/SKILL.md
+    sourceTemplate: .claude/skills/sharing-skills
+    targetPath: .claude/skills/sharing-skills
     requires:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
@@ -870,8 +882,8 @@ items:
 
   - id: sql-optimization-patterns-skill
     type: skill
-    sourceTemplate: .claude/skills/sql-optimization-patterns/SKILL.md
-    targetPath: .claude/skills/sql-optimization-patterns/SKILL.md
+    sourceTemplate: .claude/skills/sql-optimization-patterns
+    targetPath: .claude/skills/sql-optimization-patterns
     requires:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
@@ -882,8 +894,8 @@ items:
 
   - id: subagent-driven-development-skill
     type: skill
-    sourceTemplate: .claude/skills/subagent-driven-development/SKILL.md
-    targetPath: .claude/skills/subagent-driven-development/SKILL.md
+    sourceTemplate: .claude/skills/subagent-driven-development
+    targetPath: .claude/skills/subagent-driven-development
     requires:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
@@ -918,8 +930,8 @@ items:
 
   - id: verification-before-completion-skill
     type: skill
-    sourceTemplate: .claude/skills/verification-before-completion/SKILL.md
-    targetPath: .claude/skills/verification-before-completion/SKILL.md
+    sourceTemplate: .claude/skills/verification-before-completion
+    targetPath: .claude/skills/verification-before-completion
     requires:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
@@ -1375,6 +1387,7 @@ items:
       - hook-security-batch-guard-module
       - hook-auto-prune-bash
       - hook-project-important
+      - hook-project-important-module
       - hook-project-important-subagent
     # Env block is post-merged by applyGatewayResilienceEnv (TASK-011) to add managed
     # gateway-resilience defaults without clobbering user values, so the diff ignores
@@ -1836,6 +1849,19 @@ items:
     type: hook
     sourceTemplate: .claude/hooks/project-important.sh
     targetPath: .claude/hooks/project-important.sh
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  # SessionStart in-proc step: needs no bash, so the owner rules reach the model on every platform.
+  - id: hook-project-important-module
+    type: hook
+    sourceTemplate: .claude/hooks/project-important.mjs
+    targetPath: .claude/hooks/project-important.mjs
     requires:
       - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup

@@ -1,4 +1,4 @@
-import { analyzeTextFile, publicTextProfile } from '../runtime/text-profile.mjs';
+import { analyzeTextFile, normalizeNewlinesForProfile, publicTextProfile } from '../runtime/text-profile.mjs';
 import { buildLineWindow, countOccurrences, lineNumberForIndex, resolveProjectFile, summarizeSnippet } from '../runtime/safe-patch-core.mjs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -39,7 +39,7 @@ export async function searchAnchor({ projectRoot = process.cwd(), filePath, quer
     };
   }
 
-  const occurrence = countOccurrences(profile.text, query);
+  const occurrence = countOccurrences(profile.text, normalizeNewlinesForProfile(query, profile));
   let matches = occurrence.indexes.map((index) => {
     const line = lineNumberForIndex(profile.text, index);
     const window = buildLineWindow(profile.text, line, 0);

@@ -30,7 +30,7 @@ describe('SessionEnd chain settings contract', () => {
     const cmds = sessionEnd[0].hooks.map((h) => h.command || '');
     const runnerCmds = cmds.filter((c) => c.includes('hook-chain-runner.mjs'));
     expect(runnerCmds).toHaveLength(1);
-    expect(runnerCmds[0]).toContain('session-episode.sh":8');
+    expect(runnerCmds[0]).toContain('session-episode.sh:8"');
     // No bare .sh spawns left in the group.
     expect(cmds.filter((c) => !c.includes('hook-chain-runner'))).toEqual([]);
     for (const h of sessionEnd[0].hooks) {

@@ -571,10 +571,15 @@ export function resolveHandoffRunRoot(projectRoot, cwd) {
   }
 }
 
+// The hand-written spellings of a pause line: indented, a list item, bold, or a space before the colon. Only the plain
+// `Paused: yes` may carry text after the value; the other spellings must end there, or a note about an old pause
+// ("- Paused: yes from 10:00 to 11:00, lifted") pauses the run and the lift cannot clear it.
+export const PAUSED_YES_LINE = /^([ \t]*(?:[-*+][ \t]+)?[*_]{0,2}Paused[*_]{0,2}[ \t]*:[*_]{0,2}[ \t]*[*_]{0,2})(?:yes|true|1)\b(?:(?<=^Paused:[ \t]*\w+)|(?=[*_]{0,2}[ \t\r]*$))/im;
+
 // Paused: `Paused: yes`, `Phase: paused`, or token PAUSED in Cursor/Next. Never resume/spawn; RUN.md untouched.
 export function runCursorPaused(text) {
-  const field = (name) => (String(text || '').match(new RegExp(`^${name}:[ \\t]*(.+)$`, 'm'))?.[1] || '').trim();
-  if (/^(?:yes|true|1)\b/i.test(field('Paused'))) return true;
+  const field = (name) => (String(text || '').match(new RegExp(`^${name}:[ \\t]*(.+)$`, 'im'))?.[1] || '').trim();
+  if (PAUSED_YES_LINE.test(String(text || ''))) return true; // any such line, not only the first
   if (/^paused\b/i.test(field('Phase'))) return true;
   return /\bPAUSED\b/.test(field('Cursor')) || /\bPAUSED\b/.test(field('Next'));
 }

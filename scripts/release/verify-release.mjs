@@ -8,7 +8,7 @@ import { candidateFingerprint } from './candidate-state.mjs';
 import { engageFreeze } from './freeze.mjs';
 import { npmCacheDir, npmRegistryEnv, releaseSteps } from './release-steps.mjs';
 import { runTmpPreflight } from './tmp-preflight.mjs';
-import { foldPending, undoneChunks } from './core-plan.mjs';
+import { foldPending, undoneChunks } from './core-done.mjs';
 import { adaptiveHeavyCap, buildEdges, carriedPhases, defaultConcurrency, heavyConcurrency, runDag } from './release-dag.mjs';
 
 const rootDir = process.cwd();

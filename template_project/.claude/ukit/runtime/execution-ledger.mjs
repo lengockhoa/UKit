@@ -611,11 +611,7 @@ export async function writeResumeIntent(projectRoot, payload = {}, { now = Date.
 
 // ─── Gate-continuation provenance ───────────────────────────────────────────
 // A blocking Stop gate has its reason re-injected by the harness as the next prompt. That is the gate's own voice,
-// not a user order: routed as a new task it would mint a fresh taskInstanceId and the gate could loop on itself.
-// The shape check below only recognizes our envelope; trust comes from positive host provenance
-// (ukit_prompt_origin=system, marker consumed on an exact session+task+reason-hash match within TTL) or the native
-// adapter (ukit_harness=omp + origin=system). Without it the prompt is the user's own, marker or not.
-export const GATE_CONTINUATION_TTL_MS = 30 * 60 * 1000;
+// not a user order; the router treats this envelope shape as an inert echo (route-task.mjs).
 const GATE_CONTINUATION_PREFIX = /^UKit completion gate:/;
 // The exact diagnostics tail evaluateCompletion appends to every gate reason. The
 // observed=/unmet=/cover= fields are optional in the shape so gate text emitted by an
@@ -627,81 +623,6 @@ export function isCompletionGateContinuationText(text) {
   const value = String(text ?? '').trim();
   if (!value || value.length > GATE_CONTINUATION_MAX_CHARS) return false;
   return GATE_CONTINUATION_PREFIX.test(value) && GATE_CONTINUATION_DIAGNOSTICS.test(value);
-}
-
-export function completionContinuationTaskId(text) {
-  if (!isCompletionGateContinuationText(text)) return null;
-  // Anchor on the trailing diagnostics block: an earlier `[task=x contract=y]` inside the reason text is not the gate's own tag.
-  return String(text).trim().match(/\[task=([^\]\s]+) contract=\S+ accepted-count=\d+[^\]]*\]\s*$/)?.[1] || null;
-}
-
-// Binds a marker to the EXACT reason text the gate emitted (hash only — the
-// marker record never carries prompt text). Prevents a different gate-shaped
-// message about the same task from being mistaken for our own continuation.
-export function completionContinuationReasonHash(text) {
-  return crypto.createHash('sha256').update(String(text ?? '').trim(), 'utf8').digest('hex');
-}
-
-function completionContinuationPath(projectRoot) {
-  return path.join(projectRoot, '.ukit', 'storage', 'cache', 'completion-continuation.json');
-}
-
-// Bounded ring (newest first): session, task id, contract kind and reason hash
-// only — never prompt text. Fail-closed: no task id or no reason text, no
-// marker. Advisory: a failed write degrades to today's behavior (the envelope
-// is then just an unbound user turn), never breaks the gate. Read-modify-write
-// runs under the ledger lock so concurrent recorders/takers serialize —
-// unlocked, two takes could both "win" and parallel records could clobber the
-// ring down to a single entry. A lock failure is conservative on both sides:
-// record nothing, resume nothing.
-export async function recordPendingCompletionContinuation(projectRoot, { sessionId, taskInstanceId, contract, reason }, { now = Date.now() } = {}) {
-  if (!taskInstanceId || !String(reason ?? '').trim()) return null;
-  const file = completionContinuationPath(projectRoot);
-  try {
-    const outcome = await withLedgerLock(file, {}, async () => {
-      const store = await readJson(file, {}) || {};
-      const entries = Array.isArray(store.entries) ? store.entries : [];
-      const next = [
-        { sessionId: sessionId == null ? null : String(sessionId), taskInstanceId: String(taskInstanceId), contract: contract == null ? null : String(contract), reasonHash: completionContinuationReasonHash(reason), ts: now },
-        ...entries.filter((entry) => entry?.taskInstanceId !== taskInstanceId),
-      ].slice(0, 4);
-      await writeJsonAtomic(file, { entries: next });
-      return next[0];
-    });
-    return outcome?.ok === true ? outcome.value ?? null : null;
-  } catch {
-    return null;
-  }
-}
-
-// Exact-bound take: the envelope's own task id AND the consuming session AND
-// the reason hash must all match a fresh marker, otherwise nothing is returned
-// and nothing is consumed (an unbound or re-worded quote of the gate text stays
-// a genuine user turn). A call without the reason hash never consumes. The
-// matched entry is removed under the same lock that read it, so of N concurrent
-// takers exactly one wins.
-export async function takePendingCompletionContinuation(projectRoot, { sessionId, taskInstanceId, reasonHash }, { now = Date.now(), consume = true } = {}) {
-  if (!taskInstanceId || !reasonHash) return null;
-  const file = completionContinuationPath(projectRoot);
-  try {
-    const outcome = await withLedgerLock(file, {}, async () => {
-      const store = await readJson(file, {}) || {};
-      const entries = Array.isArray(store.entries) ? store.entries : [];
-      const index = entries.findIndex((entry) => entry?.taskInstanceId === String(taskInstanceId)
-        && (entry.sessionId ?? null) === (sessionId == null ? null : String(sessionId))
-        && typeof entry.reasonHash === 'string' && entry.reasonHash === String(reasonHash)
-        && Number.isFinite(entry.ts) && now - entry.ts <= GATE_CONTINUATION_TTL_MS);
-      if (index < 0) return null;
-      if (consume) {
-        const next = entries.filter((_, i) => i !== index);
-        await writeJsonAtomic(file, { entries: next });
-      }
-      return entries[index];
-    });
-    return outcome?.ok === true ? outcome.value ?? null : null;
-  } catch {
-    return null;
-  }
 }
 
 function explicitError(payload = {}) {
@@ -825,8 +746,9 @@ function withoutInertHeredocBodies(command) {
     const line = lines[i];
     out.push(line);
     const heredocs = [];
+    const insideQuote = quoteCursor(line);
     for (const m of line.matchAll(/<<(-?)[ \t]*(?:(['"])([^'"\n]+)\2|([A-Za-z_][A-Za-z0-9_]*))/g)) {
-      if (line[m.index - 1] === '<' || line[m.index + 2] === '<' || insideQuote(line, m.index)) continue;
+      if (line[m.index - 1] === '<' || line[m.index + 2] === '<' || insideQuote(m.index)) continue;
       heredocs.push({ strip: m[1] === '-', delimiter: m[3] ?? m[4], quoted: Boolean(m[2]), index: m.index });
     }
     if (!heredocs.length) continue;
@@ -843,9 +765,9 @@ function withoutInertHeredocBodies(command) {
         body.push(lines[i]);
       }
       if (shellConsumer) {
-        out.push(...body);
+        for (const l of body) out.push(l); // a spread of many lines can overflow the stack
       } else if (!heredoc.quoted) {
-        out.push(...(body.join('\n').match(/\$\([^]*?\)|`[^`]*`/g) || []));
+        for (const sub of substitutionsIn(body.join('\n'))) out.push(sub);
       }
       if (closed) out.push(heredoc.delimiter);
     }
@@ -872,17 +794,21 @@ function maskQuotedLiterals(text) {
   return out;
 }
 
-function insideQuote(text, index) {
+// "Is `index` inside a quote?" for indexes asked in rising order: the line is read once, not once per question.
+function quoteCursor(text) {
   let quote = null;
   let escaped = false;
-  for (let i = 0; i < index; i += 1) {
-    const char = text[i];
-    if (escaped) { escaped = false; continue; }
-    if (char === '\\' && quote !== "'") { escaped = true; continue; }
-    if (quote) { if (char === quote) quote = null; continue; }
-    if (char === "'" || char === '"') quote = char;
-  }
-  return quote !== null;
+  let i = 0;
+  return (index) => {
+    for (; i < index; i += 1) {
+      const char = text[i];
+      if (escaped) { escaped = false; continue; }
+      if (char === '\\' && quote !== "'") { escaped = true; continue; }
+      if (quote) { if (char === quote) quote = null; continue; }
+      if (char === "'" || char === '"') quote = char;
+    }
+    return quote !== null;
+  };
 }
 
 const SHELL_C_WRAPPER = /(?:^|[\s;&|({])(?:ba|z|da|k)?sh\s+(?:-o\s+\w+\s+|-[a-z]+\s+)*-[a-z]*c\s+(?:'([^']*)'|"((?:[^"\\]|\\.)*)")/gi;
@@ -890,7 +816,22 @@ const SHELL_C_WRAPPER = /(?:^|[\s;&|({])(?:ba|z|da|k)?sh\s+(?:-o\s+\w+\s+|-[a-z]
 // Keep executable substitutions visible even inside double quotes; single-quoted
 // examples are inert. Recognition only records UNPROVEN — it never executes shell text.
 function executableSubstitutions(command) {
-  return String(command || '').replace(/'[^']*'/g, '').match(/\$\([^]*?\)|`[^`]*`/g) || [];
+  return substitutionsIn(String(command || '').replace(/'[^']*'/g, ''));
+}
+
+// Each `$(…)` up to its first `)` and each backtick pair. A pattern would read to the end again for every unclosed `$(`.
+function substitutionsIn(text) {
+  const found = [];
+  const lastParen = text.lastIndexOf(')');
+  const opener = /\$\(|`/g;
+  for (let m; (m = opener.exec(text));) {
+    const from = m.index + m[0].length;
+    const close = m[0] === '`' ? text.indexOf('`', from) : from > lastParen ? -1 : text.indexOf(')', from);
+    if (close < 0) continue;
+    found.push(text.slice(m.index, close + 1));
+    opener.lastIndex = close + 1;
+  }
+  return found;
 }
 
 // Verification evidence comes from the word(s) that EXECUTE (the runner invocation), never from
@@ -1009,9 +950,10 @@ function classifyVerifierCommand(command, depth = 0) {
     for (const sub of executableSubstitutions(raw)) {
       merge(classifyVerifierCommand(sub.slice(sub.startsWith('$(') ? 2 : 1, -1), depth + 1));
     }
+    const insideQuote = quoteCursor(raw);
     for (const match of raw.matchAll(SHELL_C_WRAPPER)) {
       // A wrapper that is itself inside a quoted literal (`git commit -m "sh -c 'yarn test'"`) ran nothing.
-      if (insideQuote(raw, match.index)) continue;
+      if (insideQuote(match.index)) continue;
       merge(classifyVerifierCommand(match[1] ?? match[2] ?? '', depth + 1));
     }
   }
@@ -1063,12 +1005,14 @@ function verificationShellUnits(command) {
     if (char === '\\' && quote !== "'") { escaped = true; buffer += char; continue; }
     if (quote) { if (char === quote) quote = null; buffer += char; continue; }
     if (char === "'" || char === '"') { quote = char; buffer += char; continue; }
-    if (char === '#' && (!buffer || /\s$/.test(buffer))) {
+    // The last character of `buffer`, read from the command: looking at a growing string copies it each time.
+    const prev = buffer ? command[i - 1] : '';
+    if (char === '#' && (!buffer || /\s/.test(prev))) {
       while (i < command.length && command[i] !== '\n') i += 1;
       if (i < command.length) close(';');
       continue;
     }
-    if (char === '&' && (/[<>]$/.test(buffer) || command[i + 1] === '>')) { buffer += char; continue; }
+    if (char === '&' && (prev === '<' || prev === '>' || command[i + 1] === '>')) { buffer += char; continue; }
     if (char === '|' || char === '&') {
       const next = command[i + 1];
       const separator = next === char ? char + next : char === '|' && next === '&' ? '|&' : char;
@@ -5243,9 +5187,6 @@ function effectiveRequestLedger(state = {}, ledger = {}, cwd = null) {
 // since (publishedReleaseDrifted). A failed/missing publish with no registry proof
 // stays missing. A registry that already serves the version counts as published, so a finished release is
 // never re-published just to satisfy the gate.
-const PUBLISH_ORDER_NEGATOR = /\b(?:do not|don't|dont|never|without|not yet|no|not|avoid|skip|exclud\w*|forbid\w*|prohibit\w*|khong|dung|chua)\b|--dry-run/;
-const PUBLISH_ORDER_IMPERATIVE = /^(?:please\s+|just\s+|now\s+|also\s+)*(?:run|do|execute|perform|go|ship|publish|release|push|tag|commit|verify|make|cut|chay)\b/;
-const PUBLISH_ORDER_HEADER = /prohibit|forbidden|out of scope|non-goal|scope control/;
 // Release intent comes ONLY from the user's own affirmative order. A prohibition list ("No release, npm publish or CI.",
 // "Do not: ... npm publish") keeps its negation across comma/and/or list items and under a prohibition header; only a
 // explicit command can end a negated non-release clause, but bare list verbs cannot. Explicit publication
@@ -6527,17 +6468,6 @@ async function runEvaluateStop() {
     if (result.finalNotice) await markNotified(projectRoot, payload, ledger, marker);
     else await incrementContinuation(projectRoot, payload, ledger, state?.requestKey || null, evidencePromptKey(state), marker);
     if (result.missingEvidence?.includes('release-publication')) await noteStopProgress(projectRoot, payload);
-    // Provenance: the harness will re-inject this reason as a prompt. Bind it to this
-    // session+task+exact-reason (hash) so the router can recognise our own continuation
-    // (advisory — a failed write only leaves it unbound).
-    try {
-      await recordPendingCompletionContinuation(projectRoot, {
-        sessionId: explicitSessionId(payload),
-        taskInstanceId: state?.taskInstanceId || null,
-        contract: state?.routeSummary?.executionContract?.taskKind || null,
-        reason: result.reason,
-      });
-    } catch { /* advisory */ }
     emit({ decision: 'block', reason: result.reason });
     return;
   }

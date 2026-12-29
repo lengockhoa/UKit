@@ -127,7 +127,7 @@ describe('/ukit:sol-review through the shipped settings.json chain (fixture)', (
     fs.cpSync(path.join(ROOT, 'template_project/.claude/hooks'), path.join(tmp, '.claude/hooks'), { recursive: true });
     const settings = JSON.parse(fs.readFileSync(path.join(ROOT, 'template_project/.claude/settings.json'), 'utf8'));
     const entry = settings.hooks.UserPromptExpansion.find((e) => new RegExp(e.matcher).test('ukit:sol-review'));
-    const cmd = entry.hooks[0].command.replaceAll('$CLAUDE_PROJECT_DIR', tmp);
+    const cmd = entry.hooks[0].command.replaceAll('${CLAUDE_PROJECT_DIR}', tmp);
     const payload = { session_id: SID, hook_event_name: 'UserPromptExpansion', expansion_type: 'slash_command', command_name: 'ukit:sol-review',
       command_args: 'Fix the bug in src/a.js', command_source: 'project', prompt: '/ukit:sol-review Fix the bug in src/a.js', cwd: tmp, ...payloadExtra };
     try {

@@ -22,7 +22,7 @@ import crypto from 'node:crypto';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 
-export const RECALL_ENGINE_VERSION = 'bm25-1';
+export const RECALL_ENGINE_VERSION = 'bm25-2';
 // Capped core + every detail file of docs/memory/ (3.5.4). An entry ending in
 // `/*.md` names one directory level, expanded by expandMemorySources; a missing
 // file or directory contributes nothing.
@@ -168,8 +168,12 @@ export function tokenize(text, { camel = false } = {}) {
   const source = camel ? String(text ?? '').replace(CAMEL_RE, splitCamel) : text;
   for (const raw of normalize(source).split(/\s+/)) {
     if (!raw) continue;
-    const parts = raw.split(/[./:_-]+/).filter((part) => part.length > 1 && !/^\d+$/.test(part));
-    const candidates = parts.length > 1 || (parts.length === 1 && parts[0] !== raw) ? [raw, ...parts] : [raw];
+    let candidates = [raw];
+    // Most words hold no separator: splitting each of them is a large part of a recall.
+    if (/[./:_-]/.test(raw)) {
+      const parts = raw.split(/[./:_-]+/).filter((part) => part.length > 1 && !/^\d+$/.test(part));
+      if (parts.length > 1 || (parts.length === 1 && parts[0] !== raw)) candidates = [raw, ...parts];
+    }
     for (const candidate of candidates) {
       if (candidate.length < 2 || STOPWORDS.has(candidate)) continue;
       out.push(stem(candidate));
@@ -223,12 +227,74 @@ export function docTokens(doc) {
   return tokenize(text.replace(EPISODE_LABEL_RE, ' '));
 }
 
+// Vietnamese is often typed without accents. A plain query word also meets an accented
+// document term, under a prefix normalize() cannot produce, so that never counts as an
+// exact match. Only Latin words are folded: in other scripts a mark changes the word.
+const FOLD_PREFIX = '~';
+const FOLDED_MATCH_WEIGHT = 0.8;
+const FOLDED_MIN_COVERAGE = 0.2;
+const FOLD_MEMO_MAX = 50000;
+const foldMemo = new Map();
+export function foldAccents(token) {
+  if (!/[^\x00-\x7f]/.test(token)) return token;
+  let folded = foldMemo.get(token);
+  if (folded === undefined) {
+    const plain = token.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
+    folded = /^[a-z0-9./:_-]+$/.test(plain) ? stem(plain) : token;
+    if (foldMemo.size >= FOLD_MEMO_MAX) foldMemo.clear();
+    foldMemo.set(token, folded);
+  }
+  return folded;
+}
+
+// The other spelling each query word may match. An accented word meets only the same
+// word written plainly, never a differently accented one. A plain word meets accented
+// ones unless most of the query is accented: its writer typed the accents, so a plain
+// word there is a word without any.
+function otherSpellings(tokens, queryTokens) {
+  const accented = queryTokens.filter((token) => foldAccents(token) !== token).length;
+  const plainQuery = accented * 2 <= queryTokens.length;
+  return new Map([...tokens].map((token) => {
+    const plain = foldAccents(token);
+    if (plain !== token) return [token, plain];
+    return [token, plainQuery && /^[a-z]+$/.test(token) ? `${FOLD_PREFIX}${token}` : null];
+  }));
+}
+
 // Term frequencies + length of one document: the per-doc input BM25 needs.
 export function docTermStats(doc) {
   const tokens = docTokens(doc);
   const tf = new Map();
   for (const token of tokens) tf.set(token, (tf.get(token) ?? 0) + 1);
   return { tf, length: tokens.length };
+}
+
+// {'~word' -> frequency} of the document's accented terms that read as a wanted plain word,
+// or null. Built per query and only for those words: indexing every term both ways made each
+// recall over a large store about twice as slow.
+function accentedHits(tf, plainWanted) {
+  let hits = null;
+  // A cached document's terms are not a Map; they list the foldable ones themselves.
+  for (const [token, count] of tf.accented?.() ?? tf) {
+    const plain = foldAccents(token);
+    if (plain === token || !plainWanted.has(plain)) continue;
+    hits ??= new Map();
+    hits.set(FOLD_PREFIX + plain, (hits.get(FOLD_PREFIX + plain) ?? 0) + count);
+  }
+  return hits;
+}
+
+function lookupOnce(terms) {
+  const seen = new Map();
+  const get = (term) => {
+    let count = seen.get(term);
+    if (count === undefined) {
+      count = terms.get(term) ?? 0;
+      seen.set(term, count);
+    }
+    return count || undefined;
+  };
+  return { get, has: (term) => get(term) !== undefined, accented: terms.accented, keys: terms.keys };
 }
 
 // Source-validity marker shown next to an item whose anchored file changed or
@@ -316,17 +382,39 @@ export function rankDocs(docs, query, { limit = 10, twins = 'detail', statsOf = 
   // of every document costs more than the scoring itself on a large store.
   const fileSpec = docs.length >= SMALL_CORPUS_DOCS ? queryFileSpec(query) : null;
   const wanted = new Set([...queryTokens, ...(fileSpec?.fileTokens ?? []), ...(fileSpec?.restTokens ?? [])]);
+  const spellings = otherSpellings(wanted, queryTokens);
+  const plainWanted = new Set([...spellings.values()]
+    .filter((spelling) => spelling?.startsWith(FOLD_PREFIX))
+    .map((spelling) => spelling.slice(FOLD_PREFIX.length)));
+  // How often the document holds the other spelling of `token`.
+  const otherFreq = (tf, hits, token) => {
+    const spelling = spellings.get(token);
+    if (spelling == null) return undefined;
+    return spelling.startsWith(FOLD_PREFIX) ? hits?.get(spelling) : tf.get(spelling);
+  };
+  const has = (tf, hits, token) => tf.has(token) || otherFreq(tf, hits, token) !== undefined;
   const stats = [];
   const docFreq = new Map();
+  // Documents holding either spelling: weighs a match made only through the other one,
+  // so the weight of an exact match stays what it is without folding.
+  const anyFreq = new Map();
   let totalLength = 0;
   for (const doc of docs) {
     if (doc == null) continue;
     // `statsOf(doc) -> {tf: Map, length}` is an optional precomputed (persisted)
     // forward index; it must equal docTermStats(doc) - results never change.
-    const { tf, length } = (typeof statsOf === 'function' && statsOf(doc)) || docTermStats(doc);
-    for (const token of wanted) if (tf.has(token)) docFreq.set(token, (docFreq.get(token) ?? 0) + 1);
+    const found = (typeof statsOf === 'function' && statsOf(doc)) || docTermStats(doc);
+    const { length } = found;
+    // A persisted index answers each lookup by searching the document's terms, and a term is
+    // asked for several times below.
+    const tf = found.tf instanceof Map ? found.tf : lookupOnce(found.tf);
+    const hits = plainWanted.size > 0 ? accentedHits(tf, plainWanted) : null;
+    for (const token of wanted) {
+      if (tf.has(token)) docFreq.set(token, (docFreq.get(token) ?? 0) + 1);
+      if (has(tf, hits, token)) anyFreq.set(token, (anyFreq.get(token) ?? 0) + 1);
+    }
     totalLength += length;
-    stats.push({ doc, tf, length });
+    stats.push({ doc, tf, hits, length });
   }
   const total = stats.length;
   if (total === 0) return empty;
@@ -335,52 +423,78 @@ export function rankDocs(docs, query, { limit = 10, twins = 'detail', statsOf = 
   // IDF cannot discriminate in a tiny corpus, so the multi-token requirement
   // only applies once there are enough documents for it to mean something.
   const wantMatched = total < SMALL_CORPUS_DOCS ? 1 : Math.min(MIN_MATCHED_TOKENS, queryTokens.length);
-  let queryMass = 0;
-  for (const token of queryTokens) queryMass += idf(total, docFreq.get(token) ?? 0);
+  // A query typed with accents keeps the answer exact matching gives, in the same order and
+  // with the same scores; what only the other spelling reaches comes after it. A query
+  // typed without any accent has one tier: both spellings weigh in together.
+  const accentedQuery = queryTokens.some((token) => foldAccents(token) !== token);
+  const massOf = (tokens, folded) => tokens.reduce(
+    (sum, token) => sum + idf(total, docFreq.get(token) ?? (folded ? anyFreq.get(token) : 0) ?? 0), 0);
+  const masses = new Map([false, true].map((folded) => [folded, {
+    query: massOf(queryTokens, folded),
+    rest: fileSpec ? massOf(fileSpec.restTokens, folded) : 0,
+  }]));
 
-  let restMass = 0;
-  if (fileSpec) for (const token of fileSpec.restTokens) restMass += idf(total, docFreq.get(token) ?? 0);
-
-  const scored = [];
-  let candidateCount = 0;
-  for (const { doc, tf, length } of stats) {
+  // The match of one document, or null. `folded` also accepts the other spelling.
+  const judge = ({ doc, tf, hits, length }, folded) => {
+    const holds = (token) => (folded ? has(tf, hits, token) : tf.has(token));
     let score = 0;
     let idfMass = 0;
     let matched = 0;
+    let viaOther = 0;
     for (const token of queryTokens) {
-      const freq = tf.get(token);
+      const exact = tf.get(token);
+      const freq = exact || (folded ? otherFreq(tf, hits, token) : 0);
       if (!freq) continue;
-      const weight = idf(total, docFreq.get(token));
+      const weight = idf(total, exact ? docFreq.get(token) : anyFreq.get(token));
       matched += 1;
+      if (!exact) viaOther += 1;
       idfMass += weight;
-      score += weight * ((freq * (K1 + 1)) / (freq + K1 * (1 - B + B * (length / avgLength))));
+      score += (exact ? 1 : FOLDED_MATCH_WEIGHT) * weight
+        * ((freq * (K1 + 1)) / (freq + K1 * (1 - B + B * (length / avgLength))));
     }
-    if (matched === 0) continue;
-    candidateCount += 1;
-    if (total >= SMALL_CORPUS_DOCS && idfMass < MIN_IDF_MASS_RATIO * idfMax) continue;
-    if (total >= SMALL_CORPUS_DOCS && matched < wantMatched && !isCuratedDoc(doc)) continue;
+    if (matched === 0) return null;
+    const { query: queryMass, rest: restMass } = masses.get(folded);
+    // One word that agrees only without its accents is no evidence (`ban` is not `bán`),
+    // and words matched that way must still carry a part of the question.
+    if (viaOther === 1 && matched === 1 && queryTokens.length > 1) return null;
+    if (viaOther > 0 && total >= SMALL_CORPUS_DOCS && idfMass < FOLDED_MIN_COVERAGE * queryMass) return null;
+    const entry = { doc, score: score * (TYPE_PRIOR[doc.type] ?? 1), matched };
+    const dropped = { ...entry, dropped: true };
+    if (total >= SMALL_CORPUS_DOCS && idfMass < MIN_IDF_MASS_RATIO * idfMax) return dropped;
+    if (total >= SMALL_CORPUS_DOCS && matched < wantMatched && !isCuratedDoc(doc)) return dropped;
     // An episode is a long raw prompt: it holds many common words, so two of them
     // clear the absolute floor above while the query's real subject is absent.
     // It must also cover a fraction of the query's own IDF mass.
-    if (total >= SMALL_CORPUS_DOCS && doc?.type === 'episode' && idfMass < EPISODE_MIN_COVERAGE * queryMass) continue;
+    if (total >= SMALL_CORPUS_DOCS && doc?.type === 'episode' && idfMass < EPISODE_MIN_COVERAGE * queryMass) return dropped;
     if (fileSpec) {
       let named = false;
-      for (const token of fileSpec.fileTokens) if (tf.has(token)) { named = true; break; }
+      for (const token of fileSpec.fileTokens) if (holds(token)) { named = true; break; }
       let restHit = 0;
-      for (const token of fileSpec.restTokens) if (tf.has(token)) restHit += idf(total, docFreq.get(token));
+      for (const token of fileSpec.restTokens) if (holds(token)) restHit += idf(total, docFreq.get(token) ?? anyFreq.get(token));
       // One leftover word ("what does X check") is too little to judge coverage by.
       const judgeRest = fileSpec.restTokens.length >= FILE_REST_MIN_TOKENS && restMass > 0;
-      if (!named || (judgeRest && restHit < FILE_REST_COVERAGE * restMass)) continue;
+      if (!named || (judgeRest && restHit < FILE_REST_COVERAGE * restMass)) return dropped;
     }
-    scored.push({ doc, score: score * (TYPE_PRIOR[doc.type] ?? 1), matched });
+    return entry;
+  };
+
+  const tiers = [[], []];
+  let candidateCount = 0;
+  for (const stat of stats) {
+    const asTyped = accentedQuery ? judge(stat, false) : null;
+    const best = asTyped && !asTyped.dropped ? asTyped : judge(stat, true);
+    if (asTyped || best) candidateCount += 1;
+    if (!best || best.dropped) continue;
+    tiers[accentedQuery && best !== asTyped ? 1 : 0].push(best);
   }
   // Ties break on the stable logical id, never on a timestamp (CTX-01): a re-saved
   // entry must not reorder the injected block and invalidate the prompt cache.
   // Equal scores: a fresh doc precedes one whose anchored source changed/vanished.
-  scored.sort((a, b) => b.score - a.score
+  for (const tier of tiers) tier.sort((a, b) => b.score - a.score
     || validityRank(a.doc) - validityRank(b.doc)
     || String(a.doc.id ?? '').localeCompare(String(b.doc.id ?? '')));
-  const top = scored.length > 0 ? scored[0].score : 0;
+  const top = (tiers[0][0] ?? tiers[1][0])?.score ?? 0;
+  const scored = tiers.flat();
   // Temporal lane (3.5.3): validity is one more fusion lane over the docs that
   // cleared the floor and cutoff (see demoteByValidity); nothing is dropped.
   const ranked = collapseTwins(

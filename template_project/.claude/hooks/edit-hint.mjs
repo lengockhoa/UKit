@@ -134,28 +134,37 @@ async function hint(ctx, signal, commit) {
   const pre = [uiuxLine, debtLine].filter(Boolean).join('\n');
   if (st.seen.includes(rel)) { if (pre) { await persist(); return emit(pre, p, env); } return NONE; }
 
+  // Commit point: once state is being marked, finish and emit (a few ms of fs) so a
+  // deadline firing mid-write can never mark the file seen without delivering the hint.
+  const deliver = async (body, memoryIds) => {
+    commit.on = true;
+    st.seen.push(rel);
+    st.shownMem.push(...memoryIds);
+    await persist();
+    return emit([pre, body].filter(Boolean).join('\n'), p, env);
+  };
+  // The deadline can pass while memory is still loading (parsing a large store blocks the
+  // loop, so the memory sub-budget cannot fire): runHook then sends the prepared graph text.
+  const onGraph = (graphText) => {
+    if (graphText) commit.fallback = () => { commit.sent = deliver(graphText, []); return commit.sent; };
+  };
+
   const lanes = await import('../ukit/runtime/memory-lanes.mjs');
   const out = await lanes.editHintFor({
     projectRoot, target: rel, config: config ?? {}, signal, memoryBudgetMs: MEMORY_MS,
-    exclude: { paths: st.seen, memoryIds: st.shownMem },
+    exclude: { paths: st.seen, memoryIds: st.shownMem }, deps: ctx.deps, onGraph,
   });
-  if (signal.aborted && !commit.on) return NONE;
-  // Memory missed its budget and there is no graph text: not "nothing to say", retry next edit.
-  if (out?.memoryMissed && !out.text) {
+  // Both racers hand back the same delivery: a NONE here would win over its pending state write.
+  if (commit.sent) return commit.sent;
+  // Cut off, or memory missed its budget, with no text yet: not "nothing to say", retry next edit.
+  if (!out?.text && (signal.aborted || out?.memoryMissed)) {
     if (!pre) return NONE;
     await persist();
     return emit(pre, p, env);
   }
+  if (signal.aborted && !commit.on) return NONE;
 
-  // Commit point: once state is being marked, finish and emit (a few ms of fs) so a
-  // deadline firing mid-write can never mark the file seen without delivering the hint.
-  commit.on = true;
-  st.seen.push(rel);
-  st.shownMem.push(...(out?.memoryIds || []));
-  await persist();
-
-  const text = [pre, typeof out?.text === 'string' ? out.text.trim() : ''].filter(Boolean).join('\n');
-  return emit(text, p, env);
+  return deliver(typeof out?.text === 'string' ? out.text.trim() : '', out?.memoryIds || []);
 }
 
 // One advisory line when `rel` is a UI file (route-catalog `uiux` file signal — single source of truth),
@@ -208,14 +217,15 @@ async function debtAdvisory(projectRoot, rel, signal) {
 export async function runHook(ctx = {}) {
   const ac = new AbortController();
   const commit = { on: false };
-  const ms = Math.min(DEADLINE_MS, Number.isFinite(ctx.deadlineMs) ? ctx.deadlineMs : DEADLINE_MS);
+  // `deps` is the test seam (slow memory part, no dependence on machine speed).
+  const ms = Math.min(ctx.deps?.deadlineMs ?? DEADLINE_MS, Number.isFinite(ctx.deadlineMs) ? ctx.deadlineMs : DEADLINE_MS);
   const timer = setTimeout(() => ac.abort(), Math.max(1, ms));
   const outer = ctx.signal;
   if (outer) outer.aborted ? ac.abort() : outer.addEventListener('abort', () => ac.abort(), { once: true });
   try {
     return await Promise.race([
       hint(ctx, ac.signal, commit),
-      new Promise((resolve) => ac.signal.addEventListener('abort', () => { if (!commit.on) resolve(NONE); }, { once: true })),
+      new Promise((resolve) => ac.signal.addEventListener('abort', () => { if (!commit.on) resolve(commit.fallback?.() ?? NONE); }, { once: true })),
     ]);
   } catch {
     return NONE;

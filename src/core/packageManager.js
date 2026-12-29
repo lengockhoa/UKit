@@ -30,22 +30,3 @@ export async function detectPackageManager(projectRoot, packageJson = null) {
 
   return 'npm';
 }
-
-export function detectPackageManagerFromFingerprint({ fingerprintEntries = [], pkg = null } = {}) {
-  const declaredPackageManager = getDeclaredPackageManager(pkg);
-  if (declaredPackageManager) return declaredPackageManager;
-
-  const existingFiles = new Set(
-    fingerprintEntries
-      .filter((entry) => entry && entry.mtimeMs !== null)
-      .map((entry) => entry.filePath),
-  );
-
-  for (const [lockfile, packageManager] of PACKAGE_MANAGER_LOCKFILES) {
-    if (existingFiles.has(lockfile)) {
-      return packageManager;
-    }
-  }
-
-  return 'npm';
-}

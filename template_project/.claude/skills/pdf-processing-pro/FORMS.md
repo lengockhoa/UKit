@@ -23,47 +23,30 @@ Use `analyze_form.py` to extract complete form information:
 python scripts/analyze_form.py application.pdf --output schema.json
 ```
 
-Output format:
+Output format (`position` is in PDF points; keys a field does not define are left out):
 
 ```json
 {
   "full_name": {
+    "name": "full_name",
     "type": "text",
     "required": true,
+    "readonly": false,
     "max_length": 100,
-    "x": 120.5,
-    "y": 450.2,
-    "width": 300,
-    "height": 20
+    "position": {"x0": 50.0, "y0": 700.0, "x1": 300.0, "y1": 720.0, "width": 250.0, "height": 20.0}
   },
-  "date_of_birth": {
-    "type": "text",
-    "required": true,
-    "format": "MM/DD/YYYY",
-    "x": 120.5,
-    "y": 400.8,
-    "width": 150,
-    "height": 20
-  },
-  "email_newsletter": {
-    "type": "checkbox",
+  "country": {
+    "name": "country",
+    "type": "choice",
     "required": false,
-    "x": 120.5,
-    "y": 350.4,
-    "width": 15,
-    "height": 15
-  },
-  "preferred_contact": {
-    "type": "radio",
-    "required": true,
-    "options": ["email", "phone", "mail"],
-    "x": 120.5,
-    "y": 300.0,
-    "width": 200,
-    "height": 60
+    "readonly": false,
+    "options": ["United States", "Canada", "Mexico"],
+    "position": {"x0": 50.0, "y0": 650.0, "x1": 300.0, "y1": 670.0, "width": 250.0, "height": 20.0}
   }
 }
 ```
+
+Checkboxes and radio groups are both reported as `"type": "button"`.
 
 ### Programmatic analysis
 
@@ -100,14 +83,7 @@ cat > data.json << EOF
 }
 EOF
 
-# 3. Validate data
-python scripts/validate_form.py data.json schema.json
-
-# 4. Fill form
-python scripts/fill_form.py template.pdf data.json filled.pdf
-
-# 5. Flatten (optional - makes fields non-editable)
-python scripts/flatten_form.py filled.pdf final.pdf
+# 3. Validate and fill: see "Schema-based validation" and "Programmatic filling" below
 ```
 
 ### Programmatic filling
@@ -118,9 +94,8 @@ from pypdf import PdfReader, PdfWriter
 reader = PdfReader("template.pdf")
 writer = PdfWriter()
 
-# Clone all pages
-for page in reader.pages:
-    writer.add_page(page)
+# Copy pages and the form itself (add_page alone drops the form)
+writer.append(reader)
 
 # Fill form fields
 writer.update_page_form_field_values(
@@ -169,16 +144,12 @@ field_values["agree_to_terms"] = "/Yes"
 field_values["newsletter_opt_out"] = "/Off"
 ```
 
-**Note**: Some PDFs use different values. Check with `analyze_form.py`:
+**Note**: Some PDFs use different values than `/Yes`. List the states of each button:
 
-```json
-{
-  "some_checkbox": {
-    "type": "checkbox",
-    "on_value": "/On",   # ← Check this
-    "off_value": "/Off"
-  }
-}
+```python
+for name, field in PdfReader("form.pdf").get_fields().items():
+    if field.get("/FT") == "/Btn":
+        print(name, field.get("/_States_"))  # e.g. ['/On', '/Off']
 ```
 
 ### Radio buttons
@@ -202,7 +173,7 @@ field_values["country"] = "United States"
 
 # List of available options in schema
 "country": {
-  "type": "dropdown",
+  "type": "choice",
   "options": ["United States", "Canada", "Mexico", ...]
 }
 ```
@@ -306,9 +277,8 @@ from pypdf import PdfReader, PdfWriter
 reader = PdfReader("multi_page_form.pdf")
 writer = PdfWriter()
 
-# Clone all pages
-for page in reader.pages:
-    writer.add_page(page)
+# Copy pages and the form itself (add_page alone drops the form)
+writer.append(reader)
 
 # Fill fields on page 1
 writer.update_page_form_field_values(
@@ -370,27 +340,58 @@ Flattening makes form fields non-editable, embedding values permanently:
 ### Flatten with pypdf
 
 ```python
-from pypdf import PdfReader, PdfWriter
+from pypdf import PdfWriter
+from pypdf.generic import ContentStream, DictionaryObject, NameObject
 
-reader = PdfReader("filled.pdf")
-writer = PdfWriter()
+writer = PdfWriter(clone_from="filled.pdf")
 
-# Add all pages
-for page in reader.pages:
-    writer.add_page(page)
+# Paint each widget's own appearance (what a viewer shows) into its page, then remove
+# the widgets. A value saved without an appearance stream is not painted.
+for page in writer.pages:
+    paint = []
+    for ref in page["/Annots"] if "/Annots" in page else []:
+        widget = ref.get_object()
+        if widget.get("/Subtype") != "/Widget" or widget.get("/F", 0) & (2 | 32):
+            continue  # not a form field, or hidden / no-view
+        if "/AP" not in widget or "/N" not in widget["/AP"]:
+            continue
+        look = widget["/AP"]["/N"]
+        if "/BBox" not in look:  # checkbox or radio button: one picture per state
+            state = widget.get("/AS", "/Off")
+            if state not in look:
+                continue
+            look = look[state]
+        look[NameObject("/Subtype")] = NameObject("/Form")
 
-# Flatten all form fields
-writer.flatten_fields()
+        # Fit the picture's box (after its own /Matrix) onto the widget's rectangle
+        a, b, c, d, e, f = look["/Matrix"] if "/Matrix" in look else (1, 0, 0, 1, 0, 0)
+        x0, y0, x1, y1 = look["/BBox"]
+        xs = [a * x + c * y + e for x in (x0, x1) for y in (y0, y1)]
+        ys = [b * x + d * y + f for x in (x0, x1) for y in (y0, y1)]
+        left, right = sorted(widget["/Rect"][0::2])
+        bottom, top = sorted(widget["/Rect"][1::2])
+        sx = (right - left) / ((max(xs) - min(xs)) or 1)
+        sy = (top - bottom) / ((max(ys) - min(ys)) or 1)
 
-# Save flattened PDF
-with open("flattened.pdf", "wb") as output:
-    writer.write(output)
-```
+        if "/Resources" not in page:
+            page[NameObject("/Resources")] = DictionaryObject()
+        resources = page["/Resources"]
+        if "/XObject" not in resources:
+            resources[NameObject("/XObject")] = DictionaryObject()
+        name = f"/Flat{look.indirect_reference.idnum}"  # unique, even if pages share resources
+        resources["/XObject"][NameObject(name)] = look.indirect_reference
+        x, y = left - min(xs) * sx, bottom - min(ys) * sy
+        paint.append(f"q {sx:.6f} 0 0 {sy:.6f} {x:.6f} {y:.6f} cm {name} Do Q")  # PDF has no 2e-05
 
-### Using included script
+    if paint:
+        old = page.get_contents()
+        content = ContentStream(None, writer)
+        content.set_data(b"q\n" + (old.get_data() if old is not None else b"") + b"\nQ\n" + "\n".join(paint).encode())
+        page[NameObject("/Contents")] = writer._add_object(content)  # pages can share the old one
 
-```bash
-python scripts/flatten_form.py filled.pdf flattened.pdf
+writer.remove_annotations(subtypes="/Widget")
+writer.root_object.pop("/AcroForm", None)  # or the form still lists the removed fields
+writer.write("flattened.pdf")
 ```
 
 ## Error handling patterns
@@ -430,8 +431,7 @@ def fill_form_safe(template_path, data, output_path):
 
         # Create writer
         writer = PdfWriter()
-        for page in reader.pages:
-            writer.add_page(page)
+        writer.append(reader)
 
         # Validate data against schema
         missing_required = []

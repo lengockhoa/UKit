@@ -50,7 +50,7 @@ const DEFAULT_TIMEOUT = 8; // all other scripts keep their original 8s
 // on this regex so suffix-less args of EITHER kind still trip the guard.
 // Scoped to `hooks/` paths so the runner arg itself (`hook-chain-runner.mjs`,
 // which legitimately carries no :N) is never mistaken for a chain step.
-const SCRIPT_ARG_RE = /"([^"]*hooks\/[^"]*\.(?:sh|mjs))"(?::(\d+))?/g;
+const SCRIPT_ARG_RE = /"([^"]*hooks\/[^"]*\.(?:sh|mjs))(?::(\d+))?"/g;
 
 function loadRenderedTemplateSettings() {
   return JSON.parse(renderTemplateString(fs.readFileSync(SETTINGS_TEMPLATE, 'utf8'), {
@@ -126,7 +126,7 @@ describe('chainTimeoutSuffixes — every :N suffix honors its original timeout',
     const shrunk = JSON.parse(JSON.stringify(settings));
     shrunk.hooks.PreToolUse.find((g) => g.matcher === 'Edit|Write').hooks[0].command =
       shrunk.hooks.PreToolUse.find((g) => g.matcher === 'Edit|Write').hooks[0].command
-        .replace('skill-router.sh":20', 'skill-router.sh":12');
+        .replace('skill-router.sh:20"', 'skill-router.sh:12"');
     expect(collectMismatches(shrunk)).toEqual([
       expect.stringContaining('skill-router.sh has :12 expected :20'),
     ]);
@@ -134,7 +134,7 @@ describe('chainTimeoutSuffixes — every :N suffix honors its original timeout',
     // A bare script arg (suffix dropped) must also trip the guard.
     const dropped = JSON.parse(JSON.stringify(settings));
     const skillGroup = dropped.hooks.PreToolUse.find((g) => g.matcher === 'Skill');
-    skillGroup.hooks[0].command = skillGroup.hooks[0].command.replace('skill-router.sh":20', 'skill-router.sh"');
+    skillGroup.hooks[0].command = skillGroup.hooks[0].command.replace('skill-router.sh:20"', 'skill-router.sh"');
     expect(collectMismatches(dropped)).toEqual([
       expect.stringContaining('skill-router.sh has :null expected :20'),
     ]);
@@ -144,7 +144,7 @@ describe('chainTimeoutSuffixes — every :N suffix honors its original timeout',
     // TASK-005: `.mjs` module-step args must carry the same :N contract as `.sh`.
     const fixture = JSON.parse(JSON.stringify(settings));
     fixture.hooks.PreToolUse.find((g) => g.matcher === 'Read|Grep|Glob').hooks[0].command =
-      'node runner - "/x/hooks/sensitive-data-guard.mjs":8';
+      'node runner - "/x/hooks/sensitive-data-guard.mjs:8"';
     expect(collectMismatches(fixture)).toEqual([]);
 
     const bareMjs = JSON.parse(JSON.stringify(settings));
@@ -156,7 +156,7 @@ describe('chainTimeoutSuffixes — every :N suffix honors its original timeout',
 
     const wrongMjs = JSON.parse(JSON.stringify(settings));
     wrongMjs.hooks.PreToolUse.find((g) => g.matcher === 'Read|Grep|Glob').hooks[0].command =
-      'node runner - "/x/hooks/sensitive-data-guard.mjs":5';
+      'node runner - "/x/hooks/sensitive-data-guard.mjs:5"';
     expect(collectMismatches(wrongMjs)).toEqual([
       expect.stringContaining('sensitive-data-guard.mjs has :5 expected :8'),
     ]);

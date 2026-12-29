@@ -13,6 +13,6 @@ disable-model-invocation: true
 - Never add test-only methods to production code to make a test easier.
 - Delete tests that pin wording, defaults, or implementation details — do not re-pin them.
 
-**Canonical workflow:** `test-driven-development` (see its `references/testing-anti-patterns.md`) — this leaf is the trigger; that skill is the procedure.
+**Workflow:** `testing-quality`. If `.claude/skills/test-driven-development/` exists in this project, follow it instead (see its `references/testing-anti-patterns.md`).
 
 **Test:** If the test would still pass when every imported function returns `undefined`, rewrite the assertion or delete the test.

@@ -6,6 +6,7 @@ import { GATEWAY_RESILIENCE_ENV_DEFAULTS } from './gatewayResilienceEnv.js';
 import { mergeManagedTemplate, recordFor, renamesFor } from './managedTemplateMerge.js';
 import { isOmpConfigTarget, mergeOmpConfig } from './ompConfigMerge.js';
 import { mergeOmpProjectConfig } from './ompProjectConfig.js';
+import { keepOwnerComments } from './ompOwnerText.js';
 import { mergeRuntimeConfigText } from './runtimeConfigMerge.js';
 
 const GATEWAY_RESILIENCE_KEYS = new Set(Object.keys(GATEWAY_RESILIENCE_ENV_DEFAULTS));
@@ -317,6 +318,15 @@ function mergeSettingsObjects(existing, rendered, options = {}) {
   return merged;
 }
 
+// Re-serialized files keep the file's own newline style. settings.json gets no BOM back: nothing shows a host reads one.
+function keepNewlines(original, text) {
+  return original.includes('\r\n') ? text.replace(/\r?\n/g, '\r\n') : text;
+}
+
+function keepBom(original, text) {
+  return original.startsWith('\uFEFF') ? `\uFEFF${text}` : text;
+}
+
 // Merge rendered settings.json with the user's existing file per the ownership model above.
 // Returns the merged JSON as a string, or the rendered content unchanged when either side is
 // unparseable (the caller still takes a timestamped backup before writing).
@@ -324,12 +334,45 @@ export function mergeSettingsJson(existingContent, renderedContent, options = {}
   const existing = parseSettingsJson(existingContent);
   const rendered = parseSettingsJson(renderedContent);
   if (!existing || !rendered) return renderedContent;
-  return `${JSON.stringify(mergeSettingsObjects(existing, rendered, options), null, 2)}\n`;
+  return keepNewlines(existingContent, `${JSON.stringify(mergeSettingsObjects(existing, rendered, options), null, 2)}\n`);
+}
+
+// Key names in the order the owner wrote them (objects only, no values): the merge puts UKit's keys first.
+function keyOrderOf(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  return Object.entries(value).map(([key, child]) => [key, keyOrderOf(child)]);
+}
+
+function inKeyOrder(value, order) {
+  if (!order || !value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const known = new Map(order);
+  const keys = [...known.keys(), ...Object.keys(value).filter((key) => !known.has(key))];
+  return Object.fromEntries(keys.filter((key) => Object.hasOwn(value, key)).map((key) => [key, inKeyOrder(value[key], known.get(key))]));
+}
+
+// What install records about the owner's settings.json: its layout and key names only, never a value.
+export function settingsFormatOf(text) {
+  if (typeof text !== 'string') return null;
+  const body = text.replace(/^\uFEFF/, '');
+  return {
+    bom: text.startsWith('\uFEFF'),
+    eol: body.includes('\r\n') ? '\r\n' : '\n',
+    finalNewline: body.endsWith('\n'),
+    indent: /\n([ \t]+)/.exec(body)?.[1] ?? '',
+    keyOrder: keyOrderOf(parseSettingsJson(text)),
+  };
+}
+
+function writeInFormat(value, { bom, eol, finalNewline, indent, keyOrder }) {
+  const newline = eol === '\r\n' ? '\r\n' : '\n';
+  const text = JSON.stringify(inKeyOrder(value, keyOrder), null, indent).replace(/\n/g, newline);
+  return `${bom ? '\uFEFF' : ''}${text}${finalNewline ? newline : ''}`;
 }
 
 // Uninstall view of the shared file: what is left once UKit's own entries are taken out (the reverse of the ownership
 // model above). `null` = nothing of the owner's is in there, so the file can go. An unreadable file is kept as it is.
-export function ownerSettingsRemainder(currentContent, templateContent, { gatewayDefaults = {}, shippedDefaults = null } = {}) {
+// `format` (see settingsFormatOf) lays the result out like the file the first install found.
+export function ownerSettingsRemainder(currentContent, templateContent, { gatewayDefaults = {}, shippedDefaults = null, format = null } = {}) {
   const current = parseSettingsJson(currentContent);
   const template = parseSettingsJson(templateContent);
   if (!current || !template) return currentContent;
@@ -365,6 +408,13 @@ export function ownerSettingsRemainder(currentContent, templateContent, { gatewa
       left[key] = value;
     }
   }
+  // The owner's recorded layout; an owner file that was `{}` to begin with stays.
+  if (format && (Object.keys(left).length > 0 || format.keyOrder?.length === 0)) return writeInFormat(left, format);
+  const text = remainderText(left);
+  return text === null ? null : keepNewlines(currentContent, text);
+}
+
+function remainderText(left) {
   return Object.keys(left).length > 0 ? `${JSON.stringify(left, null, 2)}\n` : null;
 }
 
@@ -391,6 +441,42 @@ function canonicalize(value) {
     return Object.fromEntries(Object.keys(value).sort().map((k) => [k, canonicalize(value[k])]));
   }
   return value;
+}
+
+// The text UKit's last run left behind. A proof synthesized for an old ledger (`legacyStub`) is not that text: such an
+// install created the file from the template. Without any record the file on disk is the starting point.
+/**
+ * Whether the run that journaled `record` for an owner's .omp/config.yml got as far as writing it. An owner edit made
+ * after a run that wrote nothing also differs from the original, so look for a key only UKit would have brought.
+ */
+export function ompRecordWasWritten(record, currentText) {
+  if (currentText === record.originalText) return false;
+  try {
+    const keys = (text) => Object.keys(YAML.parse(text) ?? {});
+    const before = keys(record.originalText);
+    const added = keys(record.installedText).filter((key) => !before.includes(key));
+    const current = keys(currentText);
+    return added.length === 0 || added.some((key) => current.includes(key));
+  } catch {
+    return false;
+  }
+}
+
+function ompInstalledBase(ownership, existingText, renderedText) {
+  if (ownership?.legacyStub) return renderedText;
+  return typeof ownership?.installedText === 'string' ? ownership.installedText : existingText;
+}
+
+function ompMergedText(baseText, renderedText, ownership) {
+  try {
+    const projected = mergeOmpProjectConfig(baseText, renderedText, ownership).text;
+    const merged = mergeOmpConfig(projected, renderedText);
+    if (merged.report.parseError) return baseText;
+    const text = keepNewlines(baseText, keepOwnerComments(baseText, merged.text, ownership, renderedText));
+    return text.startsWith('\uFEFF') ? text : keepBom(baseText, text);
+  } catch {
+    return baseText;
+  }
 }
 
 // What UKit itself ensured in the file: the merged text, but with compaction values
@@ -483,11 +569,20 @@ function resolveFileAction(entry, existingContent, ompOwnership = null, settings
       // with the template — leave it untouched and let install report it.
       return { ...entry, renderedContent: existingContent, migrationReport: merged.report, exists, action: 'unchanged', existingContent };
     }
-    // The merge writes LF: an EOL-only difference keeps the file as it is on disk.
+    merged.text = keepOwnerComments(existingContent, merged.text, ompOwnership, entry.renderedContent);
+    // The merge writes LF: give an existing file back its own BOM and newline style.
+    merged.text = keepNewlines(existingContent, merged.text);
+    if (!merged.text.startsWith('\uFEFF')) merged.text = keepBom(existingContent, merged.text);
+    // An EOL-only difference keeps the file as it is on disk.
     if (differsOnlyByCrlf(entry.targetPath, existingContent, merged.text)) merged.text = existingContent;
     action = merged.text === existingContent ? 'unchanged' : 'update';
-    const ownership = projectMerge
-      ? { originalText: projectMerge.ownership.originalText, installedText: ukitInstalledText(merged.text, entry.renderedContent) }
+    // installedText is what UKit alone would have produced: carried forward from the record, never read back from a
+    // file the owner may have edited since, or uninstall would take those edits for UKit's and undo them.
+    const installed = ompInstalledBase(ompOwnership, existingContent, entry.renderedContent) === existingContent
+      ? merged.text
+      : ompMergedText(ompInstalledBase(ompOwnership, existingContent, entry.renderedContent), entry.renderedContent, ompOwnership);
+    const ownership = projectMerge?.ownership
+      ? { originalText: projectMerge.ownership.originalText, installedText: ukitInstalledText(installed, entry.renderedContent) }
       : null;
     return {
       ...entry,

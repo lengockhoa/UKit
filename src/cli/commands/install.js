@@ -35,11 +35,6 @@ function getDeselectedAdapterKeys(optionalToolKeys) {
   return DEFAULT_OPTIONAL_TOOL_KEYS.filter((key) => !selected.has(key));
 }
 
-async function adapterHasManagedFiles(projectRoot, adapter) {
-  const existingPaths = await getExistingManagedPaths(projectRoot, adapter);
-  return existingPaths.length > 0;
-}
-
 async function getExistingManagedPaths(projectRoot, adapter) {
   const existingPaths = [];
   for (const relativePath of adapter.managedPaths) {
@@ -515,6 +510,7 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
     console.log(
       `[UKit] Index auto-refresh hooks: installed=${hookResult.installed}, unchanged=${hookResult.unchanged}`,
     );
+    if (hookResult.skipped) console.log(`[UKit] skipped=${hookResult.skipped}: an existing hook is not a shell script, so it was left alone.`);
   } catch (error) {
     console.log(
       `[UKit] Index auto-refresh hooks skipped: ${error?.message ?? String(error)}`,

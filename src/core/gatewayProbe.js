@@ -20,6 +20,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { parseHostJson } from './fileOps.js';
 
 const GATEWAY_DOC = 'docs/GATEWAY.md';
 const SETTINGS_RELATIVE_PROBE_PATH = path.join('.claude', 'settings.json');
@@ -102,7 +103,7 @@ function safeReadJson(filePath) {
   const raw = safeReadFile(filePath);
   if (raw == null) return null;
   try {
-    return JSON.parse(raw);
+    return parseHostJson(raw);
   } catch {
     return null;
   }

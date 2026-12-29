@@ -1,6 +1,6 @@
 {
   "name": "@ngockhoale/ukit",
-  "version": "5.2.97",
+  "version": "5.2.98",
   "description": "Install/update an index-first AI workspace for Claude Code, OpenAI Codex and omp (Oh My Pi).",
   "license": "MIT",
   "type": "module",
@@ -85,6 +85,9 @@
     "!scripts/release/prepare-release-worktree.mjs",
     "!scripts/release/installed-package-check.mjs",
     "!scripts/release/run-core-batch.mjs",
+    "!scripts/release/core-plan.mjs",
+    "!scripts/release/heavy-first.mjs",
+    "!src/decision/heldOutEval.js",
     "!scripts/release/suite-evidence.mjs",
     "!scripts/release/flaky-policy.mjs",
     "!scripts/e2e/real-v3-upgrade.mjs",

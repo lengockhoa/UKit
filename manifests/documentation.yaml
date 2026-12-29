@@ -1861,7 +1861,7 @@ entries:
     archive_policy: never
     notes: correctness invariants of UVE and the tests that hold them; maintainer-only, not shipped to user projects
 # Declared complexity→docs mapping consumed by the router's `docs=` summary segment
-# (src/index/taskRouting.js CONTEXT_LAYER_DOCS mirrors this block; DOC-201 FR-001/002).
+# (route-task.mjs CONTEXT_LAYER_DOCS mirrors this block; DOC-201 FR-001/002).
 # queued-task intent omitted v1: docs/TASKS.md is optional per-repo (SPEC §14).
 context_layers:
   task_types:

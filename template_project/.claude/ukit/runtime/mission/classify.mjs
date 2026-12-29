@@ -100,8 +100,11 @@ function isProhibition(said, folded) {
 }
 
 const FILE_RE = /(?:[\w@.-]+\/)+[\w@.-]+|\b[\w-]+(?:\.[\w-]+)*\.(?:mjs|cjs|js|jsx|ts|tsx|json|md|css|scss|html|py|sh|yml|yaml|go|rs|java|sql)\b/g;
+// Read one unbroken word at a time, and none longer than a path can be: over a long run of dots the pattern started again at
+// every character of it.
+const filesIn = (text) => (String(text).match(/[\w@./-]+/g) ?? []).flatMap((word) => (word.length > 1024 ? [] : word.match(FILE_RE) ?? []));
 
-const cleanFiles = (a) => [...new Set((a || []).map((x) => x.replace(/[.,;:]+$/, '')))];
+const cleanFiles = (a) => [...new Set((a || []).map((x) => x.replace(/(?<![.,;:])[.,;:]+$/, '')))];
 // A status check only owns the segment when no other clause carries a work request:
 // "da fix chua?" is a question, "them nut export, chay test chua" is still work.
 // Clauses split on punctuation and conjunctions; a clause is a work order only when it
@@ -251,9 +254,9 @@ const sentencesOf = (text) => String(text ?? '').normalize('NFC').toLowerCase().
 const banOf = (part) => part.replace(/^\s*(?:[-*+•>#]+|\d+[.)])\s+/, '').trim().replace(/[.!?;\s]+$/, '').split(ORDER_CLAUSE).some((c, i) => i % 2 === 0 && (BAN_ON_ALL.test(c.trim()) || (i === 0 && !/^\s*[-*+•>\d]/.test(part) && NO_WORK.test(c.trim()))));
 export const bansAllWork = (text) => sentencesOf(text).some(banOf);
 /** "Khong publish.", "Chưa publish." as a sentence of its own holds shipping back. */
-export const bansShipping = (text) => sentencesOf(text).some((x) => SHIP_BAN.test(x.trim().replace(/[.!\s]+$/, '')));
+export const bansShipping = (text) => sentencesOf(text).some((x) => SHIP_BAN.test(x.trim().replace(/(?<![.!\s])[.!\s]+$/, '')));
 /** "Continue to hold.", "Tiếp tục đợi anh nhé.": the whole message only asks to go on waiting. */
-export const asksToHold = (text) => { const list = sentencesOf(text).map((x) => x.trim()).filter(Boolean); return list.length > 0 && list.every((x) => HOLDS_ON.test(x.replace(/[.!\s]+$/, ''))); };
+export const asksToHold = (text) => { const list = sentencesOf(text).map((x) => x.trim()).filter(Boolean); return list.length > 0 && list.every((x) => HOLDS_ON.test(x.replace(/(?<![.!\s])[.!\s]+$/, ''))); };
 export function carriesOrder(text) {
   const parts = sentencesOf(text);
   const frozen = parts.some(banOf);
@@ -375,11 +378,18 @@ const isBareCue = (line) => EXAMPLE_LABEL.test(line) || DO_NOT_RUN_ONLY.test(lin
 /** Line indexes that are not requirement content: fence markers, and the whole body of closed example fences. */
 export function fenceSkipLines(lines) {
   const skip = new Set();
+  const unclosed = {}; // per marker, the shortest length no later line closes: a longer one is not closed either
   for (let i = 0; i < lines.length; i += 1) {
     const open = /^\s*(```+|~~~+)\s*([^\s`~]*)/.exec(lines[i]);
     if (!open) continue;
     const closeRe = new RegExp(`^\\s*${open[1][0] === '`' ? '`' : '~'}{${open[1].length},}\\s*$`);
-    const close = lines.findIndex((l, j) => j > i && closeRe.test(l));
+    let close = -1;
+    const [mark, length] = [open[1][0], open[1].length];
+    if (!(unclosed[mark] <= length)) {
+      // from the next line on: a search from the top read every earlier line again for each fence
+      for (let j = i + 1; j < lines.length && close < 0; j += 1) if (closeRe.test(lines[j])) close = j;
+      if (close < 0) unclosed[mark] = length;
+    }
     if (close < 0) { skip.add(i); continue; } // unclosed fence: drop the marker, never swallow the rest of the master
     let k = i - 1;
     while (k >= 0 && !lines[k].trim()) k -= 1;
@@ -422,7 +432,7 @@ function splitSegments(text) {
     const spans = [...clean.matchAll(/`[^`]*`/g)].map((m) => [m.index, m.index + m[0].length]);
     const cuts = [...clean.matchAll(/(?<=[.!?;])\s+/g)].filter((m) => !spans.some(([from, to]) => m.index > from && m.index < to));
     for (const s of [...cuts, { index: clean.length }].map((m, i) => clean.slice(i ? cuts[i - 1].index : 0, m.index))) {
-      const t = s.trim().replace(/[.;]+$/, '').trim();
+      const t = s.trim().replace(/(?<![.;])[.;]+$/, '').trim();
       if (t.length >= 3) out.push(t);
     }
   }
@@ -464,7 +474,7 @@ export function extractRequirements(text) {
     const requirements = (isBareGoOn(src) ? [] : splitSegments(src)).map((seg) => ({
       text: seg, kind: kindOf(seg),
       priority: RE.priority.test(foldText(seg)) ? 'high' : 'normal',
-      files: cleanFiles(seg.match(FILE_RE)),
+      files: cleanFiles(filesIn(seg)),
     })).map((r) => {
       const adv = r.kind === 'suggestion' || r.kind === 'question' || r.kind === 'prohibition' ? null : advisoryClause(r.text);
       return adv ? { ...r, suggestions: [adv] } : r;
@@ -474,7 +484,7 @@ export function extractRequirements(text) {
       requirements,
       constraints: requirements.filter((r) => r.kind === 'constraint').map((r) => r.text),
       prohibitions: requirements.filter((r) => r.kind === 'prohibition').map((r) => r.text),
-      files: cleanFiles(src.match(FILE_RE)),
+      files: cleanFiles(filesIn(src)),
       features: tokens(src).slice(0, 12),
       priority: RE.priority.test(foldText(src)) ? 'high' : 'normal',
     };

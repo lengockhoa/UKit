@@ -100,9 +100,9 @@ describe('project-important.sh — SessionStart mandate hook (TASK-041)', () => 
     // mandate must still be the FIRST script arg, ahead of every producer.
     const chainCmd = sessionStart[0]?.command ?? '';
     expect(chainCmd).toContain('hook-chain-runner.mjs');
-    expect(chainCmd.indexOf('project-important.sh')).toBeGreaterThan(-1);
-    expect(chainCmd.indexOf('project-important.sh')).toBeLessThan(chainCmd.indexOf('auto-prune-bash.sh'));
-    expect(chainCmd).toContain('project-important.sh":8');
+    expect(chainCmd.indexOf('project-important.mjs')).toBeGreaterThan(-1);
+    expect(chainCmd.indexOf('project-important.mjs')).toBeLessThan(chainCmd.indexOf('auto-prune-bash.sh'));
+    expect(chainCmd).toContain('project-important.mjs:8"');
 
     const manifest = yaml.parse(fs.readFileSync(MANIFEST, 'utf8'));
     const item = (manifest.items ?? []).find((entry) => entry.id === 'hook-project-important');

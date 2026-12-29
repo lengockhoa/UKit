@@ -7,6 +7,7 @@ import path from 'node:path';
 
 import { PROJECT_IMPORTANT_FILENAME } from '../../template_project/.claude/ukit/runtime/project-important.mjs';
 import { findOpencodeArtifacts, opencodeSteerMessage } from './opencodeSteer.js';
+import { parseHostJson } from './fileOps.js';
 
 export * from '../../template_project/.claude/ukit/runtime/project-important.mjs';
 
@@ -29,6 +30,7 @@ export async function inspectProjectImportantWiring(projectRoot, options = {}) {
 
   const runtimeModulePath = path.join(projectRoot, '.claude', 'ukit', 'runtime', 'project-important.mjs');
   const hookPath = path.join(projectRoot, '.claude', 'hooks', 'project-important.sh');
+  const modulePath = path.join(projectRoot, '.claude', 'hooks', 'project-important.mjs');
   const settingsPath = path.join(projectRoot, '.claude', 'settings.json');
   const ompBridgePath = path.join(projectRoot, '.omp', 'hooks', 'pre', 'ukit-bridge.js');
   const agentsPath = path.join(projectRoot, 'AGENTS.md');
@@ -57,13 +59,15 @@ export async function inspectProjectImportantWiring(projectRoot, options = {}) {
   let settingsWired = false;
   try {
     const raw = await readFile(settingsPath, 'utf8');
-    const settings = JSON.parse(raw);
+    const settings = parseHostJson(raw);
     const sessionStart = Array.isArray(settings?.hooks?.SessionStart) ? settings.hooks.SessionStart : [];
     const commands = sessionStart.flatMap((entry) => (
       Array.isArray(entry?.hooks) ? entry.hooks.map((h) => String(h?.command ?? '')) : []
     ));
-    const idx = commands.findIndex((cmd) => cmd.includes('project-important.sh'));
-    settingsWired = idx === 0;
+    // A current install names the .mjs step (which must exist); settings written before it name the .sh.
+    const first = commands[0] ?? '';
+    settingsWired = first.includes('project-important.sh')
+      || (first.includes('project-important.mjs') && await exists(modulePath));
   } catch {
     settingsWired = false;
   }
@@ -93,7 +97,7 @@ export async function inspectProjectImportantWiring(projectRoot, options = {}) {
   if (ompInstalled && ompBridgeExists) {
     try {
       const bridge = await readFile(ompBridgePath, 'utf8');
-      ompWired = /session_start\s*:\s*\[\s*['"]project-important\.sh/.test(bridge);
+      ompWired = /session_start\s*:\s*\[\s*['"]project-important\.(?:mjs|sh)/.test(bridge);
     } catch {
       ompWired = false;
     }

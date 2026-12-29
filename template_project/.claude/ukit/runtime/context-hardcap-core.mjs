@@ -17,7 +17,6 @@ async function readJsonSafe(filePath, fallback = null) {
 const msg = (systemMessage) => `${JSON.stringify({ systemMessage })}\n`;
 
 export const lateMessage = (ms) => msg(`UKit context hard-cap gate: evaluation exceeded its ${ms}ms deadline; this tool call proceeded without the hard-cap check.`);
-export const crashMessage = () => msg('UKit context hard-cap gate: evaluation crashed before finishing; this tool call proceeded without the context check. Run `ukit install` if this repeats.');
 
 export async function evaluateHardcapGate({ payload, projectRoot, runtimeDir, salvagedToolName = '' }) {
   const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' });

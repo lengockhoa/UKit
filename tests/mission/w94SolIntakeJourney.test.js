@@ -15,7 +15,7 @@ const SETTINGS = JSON.parse(fs.readFileSync(path.join(REPO, 'template_project/.c
 // The UserPromptExpansion chain for sol-review exactly as the shipped settings.json resolves it.
 function expansionChain() {
   const entry = SETTINGS.hooks.UserPromptExpansion.find((m) => new RegExp(m.matcher).test('ukit:sol-review'));
-  return [...entry.hooks[0].command.matchAll(/hooks\/([\w.-]+)":(\d+)/g)].map((m) => `${m[1]}:${m[2]}`);
+  return [...entry.hooks[0].command.matchAll(/hooks\/([\w.-]+):(\d+)"/g)].map((m) => `${m[1]}:${m[2]}`);
 }
 const GOAL = 'Add a CSV export to src/report.js';
 const expand = (p, args, sid = 's1') => p.chain(expansionChain(), { session_id: sid, hook_event_name: 'UserPromptExpansion', expansion_type: 'slash_command', command_name: 'ukit:sol-review', command_args: args });

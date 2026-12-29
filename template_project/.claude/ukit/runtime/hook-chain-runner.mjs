@@ -363,6 +363,90 @@ function spawnUnavailableWarning(scriptName, cause) {
   return `UKit WARNING: hook ${scriptName} could not be launched (${cause}) and was SKIPPED — ${gateText}. ${SPAWN_UNAVAILABLE_FIX}\n`;
 }
 
+// Session start on a win32 machine without bash: every step still warns on stderr, but the context text owns
+// stdout, so the user saw nothing. One short message per session says what is off and how to fix it.
+const NO_BASH_NOTICE = 'UKit: bash was not found, so the skill and vision routers, context-window guard, after-edit checks, task watchdog, Stop completion gate, compaction and handoff restore, bash output pruning and session memory are off (PROJECT_IMPORTANT.md and the command safety blocks still work). '
+  + `${SPAWN_UNAVAILABLE_FIX} Then restart the session.`;
+const RULES_STEP = 'project-important.mjs';
+const NO_RULES_STEP_NOTICE = `UKit: .claude/hooks/${RULES_STEP} is missing, so PROJECT_IMPORTANT.md was not loaded into this session. Run \`ukit install\`, then restart the session.`;
+const NOTICE_MARKER_LIMIT = 20;
+
+// The settings name the owner-rules step, the project has rules, and the step's file is gone.
+function rulesStepMissing(scriptPaths) {
+  return scriptPaths.map((p) => parseScriptArg(p).scriptPath).some((file) => path.basename(file) === RULES_STEP
+    && !fs.existsSync(file) && fs.existsSync(path.resolve(path.dirname(file), '../..', 'PROJECT_IMPORTANT.md')));
+}
+
+// SessionStart fires again on resume and compact: remember which sessions were told. Any fault means "tell".
+function noticeDue(projectRoot, sessionId, name) {
+  if (!sessionId) return true;
+  const marker = path.join(projectRoot, '.ukit', 'storage', 'cache', `${name}.json`);
+  let told = [];
+  try { told = JSON.parse(fs.readFileSync(marker, 'utf8')); } catch { /* first time */ }
+  if (!Array.isArray(told)) told = [];
+  if (told.includes(sessionId)) return false;
+  try {
+    fs.mkdirSync(path.dirname(marker), { recursive: true });
+    fs.writeFileSync(marker, JSON.stringify([...told, sessionId].slice(-NOTICE_MARKER_LIMIT)));
+  } catch { /* told again next time */ }
+  return true;
+}
+
+// Claude Code shows `systemMessage` only when stdout is one JSON document, so the plain context moves into
+// additionalContext byte for byte; a step's own one-line JSON message or context is folded in. The owner-rules
+// step is never read as JSON: every line of it is the owner's text, whatever it looks like.
+const OWNER_TEXT_STEPS = new Set(['project-important.mjs', 'project-important.sh']);
+
+function withSystemMessage(results, message) {
+  const messages = [];
+  const contexts = [];
+  for (const { scriptName, stdout } of results) {
+    if (!stdout) continue;
+    const plain = [];
+    for (const line of OWNER_TEXT_STEPS.has(scriptName) ? [stdout] : stdout.split('\n')) {
+      let doc = null;
+      if (!OWNER_TEXT_STEPS.has(scriptName) && line.startsWith('{')) { try { doc = JSON.parse(line); } catch { doc = null; } }
+      const hso = doc?.hookSpecificOutput;
+      const foldable = doc && Object.keys(doc).every((k) => k === 'systemMessage' || k === 'hookSpecificOutput')
+        && (!hso || Object.keys(hso).every((k) => k === 'hookEventName' || k === 'additionalContext'));
+      if (!foldable) { plain.push(line); continue; }
+      if (doc.systemMessage) messages.push(doc.systemMessage);
+      if (hso?.additionalContext) plain.push(hso.additionalContext);
+    }
+    const text = plain.join('\n').replace(/\n+$/, '');
+    if (text) contexts.push(text);
+  }
+  const additionalContext = contexts.join('\n');
+  return `${JSON.stringify({
+    systemMessage: [...messages, message].join('\n'),
+    ...(additionalContext ? { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext } } : {}),
+  })}\n`;
+}
+
+// A PreToolUse refusal is said twice: exit 2 with the reason on stderr, and a JSON deny on stdout. Claude Code
+// reads stderr on exit 2 and the JSON on exit 0, so the call stays blocked when the shell replaces the status
+// (sh runs the shipped `exit $LastExitCode` with an inherited variable of that name, e.g. LastExitCode=0).
+function isPreToolUse(payloadText) {
+  try { return JSON.parse(payloadText || '{}').hook_event_name === 'PreToolUse'; } catch { return false; }
+}
+
+// The refusing step's own stdout is read, not the joined output: an earlier step's plain text would stop it parsing.
+// `step` is null when no single step refused (a fail-closed gate never ran); the joined output is read then.
+function denyDocument(printed, told, step) {
+  let own = null;
+  for (const text of [step?.stdout, printed]) {
+    try { own = JSON.parse(text); break; } catch { own = null; }
+  }
+  const said = own?.hookSpecificOutput?.permissionDecisionReason || own?.reason || own?.systemMessage;
+  // a step with no stderr gave its reason in that JSON; what UKit adds comes after it
+  const reason = (step && !step.stderr ? [said, told.trim()].filter(Boolean).join('\n') : told.trim() || said)
+    || 'UKit blocked this call (exit 2).';
+  return JSON.stringify({
+    ...(typeof own?.systemMessage === 'string' ? { systemMessage: own.systemMessage } : {}),
+    hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason },
+  });
+}
+
 async function runModuleStep({ scriptPath, payload, payloadText, projectRoot, env, deadlineMs }) {
   const controller = new AbortController();
   let timer;
@@ -415,6 +499,23 @@ async function runModuleStep({ scriptPath, payload, payloadText, projectRoot, en
   } finally {
     clearTimeout(timer);
   }
+}
+
+// The two steps left out would speak for bash: allow the command, or rewrite what it printed.
+const BASH_ONLY_STEPS = new Set(['auto-allow-bash.mjs', 'compress-output.mjs']);
+
+async function asShellPayload(payloadText, scriptPaths) {
+  let payload;
+  try { payload = JSON.parse(payloadText); } catch { return { payloadText, scriptPaths }; }
+  if (payload?.tool_name !== 'PowerShell') return { payloadText, scriptPaths };
+  let read;
+  try {
+    read = (await import('./shell-tools.mjs')).shellPayload(payload);
+  } catch {
+    // without the reader the guards still judge the command text itself
+    read = { ...payload, tool_name: 'Bash', ukit_shell: 'PowerShell' };
+  }
+  return { payloadText: JSON.stringify(read), scriptPaths: scriptPaths.filter((p) => !BASH_ONLY_STEPS.has(path.basename(parseScriptArg(p).scriptPath))) };
 }
 
 async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortCircuit = false, stdinStageMs = null } = {}) {
@@ -752,7 +853,7 @@ try {
   // timed-out advisory hook never blocks the call.
   const emitVerdict = argv[0] === '--emit-verdict';
   if (emitVerdict) argv = argv.slice(1);
-  const [payloadArg = '{}', ...scriptPaths] = argv;
+  let [payloadArg = '{}', ...scriptPaths] = argv;
   // Only PreToolUse refusals feed the breaker (a Stop/PostToolUse "block" is not a retry loop
   // of the same tool call). Never throws; returns '' when off / under threshold.
   const breakerAdvice = (reason) => {
@@ -838,6 +939,8 @@ try {
       await flushAndExit(0);
     }
   }
+  // PowerShell is judged and recorded as what it does: see shell-tools.mjs.
+  if (payloadText.includes('"PowerShell"')) ({ payloadText, scriptPaths } = await asShellPayload(payloadText, scriptPaths));
   const chain = await run(payloadText, scriptPaths, {
     chainMarker: !emitVerdict,
     // B1: only the --emit-verdict contract short-circuits on a decision; the
@@ -933,6 +1036,11 @@ try {
       .map((r) => r.stderr)
       .join('');
     if (warnings) process.stderr.write(warnings);
+    // Everything for stdout is held until the exit code is known: a PreToolUse refusal is written as a JSON deny.
+    let printed = '';
+    let told = '';
+    const print = (text) => { printed += text; };
+    const tell = (text) => { told += text; process.stderr.write(text); };
     if (decisionOwnsVerdict) {
       let verdictOut = decisionResult.stdout;
       try {
@@ -954,8 +1062,8 @@ try {
         }
         if (changed) verdictOut = JSON.stringify(doc);
       } catch { /* unparseable verdict: replay it untouched */ }
-      process.stdout.write(verdictOut);
-      if (decisionResult.stderr) process.stderr.write(decisionResult.stderr);
+      print(verdictOut);
+      if (decisionResult.stderr) tell(decisionResult.stderr);
       process.exitCode = 0;
     } else if (chain.skippedFailClosed) {
       // TASK-234 review fix (critical): a mid-chain break that skipped a
@@ -972,7 +1080,7 @@ try {
       // output-overflow capture is truncated mid-stream and may embed anything
       // (payloads, secrets), so it never leaves this process; the generic
       // stdout message carries no raw stderr.
-      if (contextStdout) process.stdout.write(contextStdout);
+      if (contextStdout) print(contextStdout);
       const broke = chain.results[chain.results.length - 1] ?? null;
       const skipped = scriptPaths
         .slice(chain.results.length)
@@ -987,7 +1095,7 @@ try {
           : `${broke.scriptName} (${broke.failureKind}, attempted step)`;
       const provenanceMsg = `UKit hook chain broke at ${causeLabel}.\n`;
       const brokeMsg = `UKit hook chain broke before fail-closed gate(s) ran: ${skipped}\n`;
-      process.stderr.write(provenanceMsg);
+      tell(provenanceMsg);
       const causeText = broke
         && broke.failureKind !== 'output-overflow'
         && typeof broke.stderr === 'string'
@@ -995,20 +1103,20 @@ try {
         : '';
       if (causeText.trim()) {
         const excerpt = boundedUtf8Excerpt(causeText);
-        process.stderr.write(
+        tell(
           excerpt.truncated
             ? `${excerpt.text}\n[ukit] cause excerpt truncated at ${CAUSE_EXCERPT_MAX_BYTES} UTF-8 bytes\n`
             : (excerpt.text.endsWith('\n') ? excerpt.text : `${excerpt.text}\n`),
         );
       }
-      process.stderr.write(brokeMsg + breakerAdvice(brokeMsg));
+      tell(brokeMsg + breakerAdvice(brokeMsg));
       if (!contextStdout) {
         // Otherwise-empty stdout: emit exactly ONE parseable JSON document so
         // the host still gets a single valid verdict — the generic failure
         // (step/kind/skipped gates), never the raw cause. Appending it after
         // prior stdout would create an invalid two-document stream, so prior
         // stdout suppresses it entirely.
-        process.stdout.write(JSON.stringify({
+        print(JSON.stringify({
           systemMessage: `${provenanceMsg.trimEnd()} ${brokeMsg.trimEnd()}`,
         }));
       }
@@ -1019,7 +1127,7 @@ try {
       // fail open.
       const hasFailClosed = scriptPaths.some((p) => FAIL_CLOSED_SCRIPTS.has(failClosedName(p)));
       if (hasFailClosed) {
-        process.stderr.write('UKit hook chain produced no verdict — fail-closed gate did not run\n');
+        tell('UKit hook chain produced no verdict — fail-closed gate did not run\n');
         process.exitCode = 2;
       }
     } else {
@@ -1031,27 +1139,44 @@ try {
       // diagnostic. A REAL code 2 has no killed/error/budget failureKind, so
       // the reorder can't misroute a legitimate block.
       if (lastIsFailClosed && lastFailedToVerdict) {
-        if (contextStdout) process.stdout.write(contextStdout);
+        if (contextStdout) print(contextStdout);
         const gateMsg = last.stderr || `UKit fail-closed hook ${last.scriptName} could not produce a verdict (${last.failureKind})\n`;
-        process.stderr.write(gateMsg + breakerAdvice(gateMsg));
+        tell(gateMsg + breakerAdvice(gateMsg));
         process.exitCode = 2;
       } else if (last.code === 2) {
-        process.stdout.write(coalesceJsonStdout(`${contextStdout}${last.stdout || ''}`));
-        if (last.stderr) process.stderr.write(last.stderr + breakerAdvice(last.stderr));
-        else process.stderr.write(breakerAdvice(`${last.scriptName} blocked (exit 2) with no reason`));
+        print(coalesceJsonStdout(`${contextStdout}${last.stdout || ''}`));
+        if (last.stderr) tell(last.stderr + breakerAdvice(last.stderr));
+        else tell(breakerAdvice(`${last.scriptName} blocked (exit 2) with no reason`));
         process.exitCode = 2;
       } else {
-        process.stdout.write(capPromptOutput(coalesceJsonStdout(`${contextStdout}${last.stdout || ''}`), payloadText, scriptPaths[0]));
+        const out = coalesceJsonStdout(`${contextStdout}${last.stdout || ''}`);
+        let payload = null;
+        const noRules = rulesStepMissing(scriptPaths);
+        if (warnings || noRules) { try { payload = JSON.parse(payloadText || '{}'); } catch { payload = null; } }
+        const atStart = payload?.hook_event_name === 'SessionStart' && (last.code === 0 || !lastIsFailClosed);
+        if (atStart) {
+          const root = path.resolve(path.dirname(parseScriptArg(scriptPaths[0]).scriptPath), '../..');
+          const notices = [
+            ...(warnings && noticeDue(root, payload.session_id, 'no-bash-notice') ? [NO_BASH_NOTICE] : []),
+            ...(noRules && noticeDue(root, payload.session_id, 'no-rules-step-notice') ? [NO_RULES_STEP_NOTICE] : []),
+          ];
+          print(notices.length ? withSystemMessage(chain.results, notices.join('\n')) : out);
+        } else {
+          print(capPromptOutput(out, payloadText, scriptPaths[0]));
+        }
         // A spawn-unavailable `last` carries only the warning already written above.
-        if (last.stderr && last.failureKind !== 'spawn-unavailable') process.stderr.write(last.stderr);
+        if (last.stderr && last.failureKind !== 'spawn-unavailable') tell(last.stderr);
         process.exitCode = last.code === 0 ? 0 : (lastIsFailClosed ? 2 : 0);
         // FR-005(c): exiting 0 with an otherwise empty stdout — surface the warning
         // to the host as a systemMessage. Plain context stdout is left untouched.
-        if (warnings && process.exitCode === 0 && !contextStdout && !last.stdout) {
-          process.stdout.write(JSON.stringify({ systemMessage: warnings.trimEnd() }));
+        if (!atStart && warnings && process.exitCode === 0 && !contextStdout && !last.stdout) {
+          print(JSON.stringify({ systemMessage: warnings.trimEnd() }));
         }
       }
     }
+    const refused = process.exitCode === 2 && isPreToolUse(payloadText);
+    const step = !chain.skippedFailClosed && last?.code === 2 ? last : null;
+    process.stdout.write(refused ? denyDocument(printed, told, step) : printed);
   }
   // TASK-006 (F-RC-2): the verdict is on the wire — exit now. Waiting for a
   // natural exit lets an abandoned in-proc step's ref'd handles pin the loop

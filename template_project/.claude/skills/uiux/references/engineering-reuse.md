@@ -31,7 +31,7 @@ Run `node .claude/ukit/uiux/uiux.mjs inventory` before creating any component, t
 - Match file and naming conventions; colocate styles and tests as the project does.
 
 ## Framework adapters
-- **Vue / Nuxt**: `stack-vue-nuxt.md` plus `.claude/skills/frontend-vue/SKILL.md`.
+- **Vue / Nuxt**: `stack-vue-nuxt.md` plus `.claude/skills/frontend-vue/SKILL.md` if installed.
 - **React / Next**: `stack-react.md`; function components and hooks as the project does, stable keys on lists, no derived state; load React performance rules only if the stack is React.
 - **Svelte / SvelteKit**: stores or runes per the project's version, `bind:` for inputs, transitions via the built-in directives, respect reduced motion in them.
 - **Angular**: standalone/modules as the project, reactive forms with validators and `aria` wiring, CDK a11y utilities when `@angular/cdk` is present, change detection strategy as the project.

@@ -10,6 +10,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from pack import package_problem
 from validation import DOCXSchemaValidator, PPTXSchemaValidator, RedliningValidator
 
 
@@ -42,15 +43,18 @@ def main():
         f"Error: {original_file} must be a .docx, .pptx, or .xlsx file"
     )
 
+    problem = package_problem(original_file)
+    if problem:
+        sys.exit(f"Error: {problem}")
+
     # Run validations
-    match file_extension:
-        case ".docx":
-            validators = [DOCXSchemaValidator, RedliningValidator]
-        case ".pptx":
-            validators = [PPTXSchemaValidator]
-        case _:
-            print(f"Error: Validation not supported for file type {file_extension}")
-            sys.exit(1)
+    if file_extension == ".docx":
+        validators = [DOCXSchemaValidator, RedliningValidator]
+    elif file_extension == ".pptx":
+        validators = [PPTXSchemaValidator]
+    else:
+        print(f"Error: Validation not supported for file type {file_extension}")
+        sys.exit(1)
 
     # Run validators
     success = True

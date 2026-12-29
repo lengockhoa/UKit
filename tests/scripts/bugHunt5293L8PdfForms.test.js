@@ -62,6 +62,15 @@ describe('pdf extract_form_field_info.py', () => {
     expect(fields.map((f) => f.field_id)).toEqual(['name']);
   });
 
+  it('keeps a radio group whose radio flag sits on the parent field', () => {
+    const widget = { '/Parent': { '/T': 'pick' }, '/Rect': RECT, '/AP': { '/N': { '/Yes': 1, '/Off': 1 } } };
+    const [field] = fieldInfo(
+      { pick: { '/FT': '/Btn', '/Kids': [{}, {}], '/Parent': { '/Ff': 1 << 15 } } },
+      [widget, widget],
+    );
+    expect(field.type).toBe('radio_group');
+  });
+
   it('returns no fields for a PDF without a form', () => {
     expect(fieldInfo(null, [])).toEqual([]);
   });

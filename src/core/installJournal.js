@@ -127,7 +127,10 @@ export function isDisposableConsumer(file) {
 export async function readJournal(installMetaPath) {
   try {
     const data = await readJsonIfExists(journalPathFor(installMetaPath));
-    return data && typeof data === 'object' ? data : null;
+    if (!data || typeof data !== 'object') return null;
+    // A hand-damaged list must not crash install or uninstall.
+    for (const key of ['pruned', 'planned']) if (key in data && !Array.isArray(data[key])) data[key] = [];
+    return data;
   } catch {
     // Unreadable journal: treat as interrupted with no details rather than blocking install.
     return { corrupt: true, status: 'in-progress', phase: 'unknown', pruned: [], planned: [] };
@@ -136,7 +139,7 @@ export async function readJournal(installMetaPath) {
 
 /** Summarise a leftover journal for the install result; null when the last run completed. */
 export function describeInterruption(journal) {
-  if (!journal || journal.status === 'complete') return null;
+  if (!journal || journal.status === 'complete' || journal.restored) return null;
   return {
     interrupted: true,
     phase: journal.phase ?? 'unknown',
@@ -187,9 +190,27 @@ export async function rewindJournalPrunes(installMetaPath, keepPaths = []) {
   }
 }
 
+/**
+ * The refresh this `ukit update` started failed and the project was put back exactly: nothing is half-installed. The
+ * record of where it stopped stays, marked `restored` so it no longer reads as an interrupted run.
+ * Only a journal written for this process's own child. Never throws.
+ */
+export async function settleRolledBackJournal(installMetaPath, { controllerPid = process.pid } = {}) {
+  try {
+    const file = journalPathFor(installMetaPath);
+    const data = await readJsonIfExists(file);
+    if (data?.status !== 'in-progress' || data.operation?.kind !== 'update' || data.operation.controllerPid !== controllerPid) return false;
+    const { ompOwnership, settingsFormat, managed, ...rest } = data; // only an unfinished run needs them
+    await writeJson(file, { ...rest, restored: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export class InstallJournal {
   constructor(installMetaPath, previous = null) {
-    this.interrupted = previous && previous.status !== 'complete' ? [...(previous.resumes ?? []), ...(previous.operation ? [previous.operation] : [])] : [];
+    this.interrupted = describeInterruption(previous) ? [...(previous.resumes ?? []), ...(previous.operation ? [previous.operation] : [])] : [];
     this.file = journalPathFor(installMetaPath);
     // Paths a prior interrupted run already unlinked: never unlink them again.
     this.alreadyPruned = new Set(
@@ -201,7 +222,8 @@ export class InstallJournal {
 
   async #flush(checkpoint) {
     await ensureDir(path.dirname(this.file));
-    await writeJson(this.file, this.state);
+    // The ownership record holds the owner's config file, which may carry secrets.
+    await writeJson(this.file, this.state, this.state.ompOwnership ? { mode: 0o600 } : undefined);
     // Test-only fault seam: UKIT_TEST_FAULT_AT=<checkpoint> aborts right after that checkpoint is
     // durable, simulating a kill mid-apply. Checkpoints: intent, apply, prune, pruneIntent,
     // pruneDone, complete. Unset in production, so this is a no-op; ignored outside a disposable (temp-dir) consumer.
@@ -210,7 +232,7 @@ export class InstallJournal {
     }
   }
 
-  async begin({ version, planned, operation = null, provenance = null, created = null }) {
+  async begin({ version, planned, operation = null, provenance = null, created = null, ompOwnership = null, settingsFormat = null, managed = null }) {
     this.state = {
       schemaVersion: JOURNAL_SCHEMA_VERSION,
       status: 'in-progress',
@@ -221,6 +243,9 @@ export class InstallJournal {
       // Interrupted runs whose work this one finishes, oldest first: their writes stay attributable to them.
       ...(this.interrupted.length ? { resumes: this.interrupted } : {}),
       ...(provenance ? { provenance } : {}),
+      ...(ompOwnership ? { ompOwnership } : {}),
+      ...(settingsFormat ? { settingsFormat } : {}),
+      ...(managed ? { managed } : {}),
       planned,
       pruned: [...this.carried], // survives repeated interruptions
     };
