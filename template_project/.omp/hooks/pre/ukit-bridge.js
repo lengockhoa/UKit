@@ -1632,6 +1632,17 @@ export async function runSessionSwitch(pi, event, { projectRoot, context: extens
   return undefined;
 }
 
+// A branch or tree move puts the session on another path of its history: text UKit gave once per context epoch
+// (epoch-once.mjs) may not be on it, so the session starts a new epoch. session_branch is in omp 18.10.4's handler map;
+// session_tree is taken too where a host emits it. Never breaks the move.
+export async function runSessionBranch(event, { projectRoot, context: extensionContext = {} } = {}) {
+  try {
+    const sid = runtimeMetadata(event, extensionContext).sessionId;
+    if (sid) (await import('../../../.claude/ukit/runtime/epoch-once.mjs')).resetEpoch(projectRoot, sid);
+  } catch { /* the next prompt names the kept files */ }
+  return undefined;
+}
+
 // omp has no env file for its commands: its bash tool takes the process environment. The first session of the process
 // owns the temp root; subagent and switched sessions share it, and only that session's shutdown deletes it.
 const TMP_OWNER = Symbol.for('ukit.tmp-owner');
@@ -2567,6 +2578,8 @@ export default function hook(pi) {
   pi.on('session_start', (event, context) => runSessionStart(pi, event, { projectRoot, context }));
   pi.on('session_shutdown', (event, context) => runSessionShutdown(event, { projectRoot, context }));
   pi.on('session_switch', (event, context) => runSessionSwitch(pi, event, { projectRoot, context }));
+  pi.on('session_branch', (event, context) => runSessionBranch(event, { projectRoot, context }));
+  pi.on('session_tree', (event, context) => runSessionBranch(event, { projectRoot, context }));
   pi.on('session_compact', (event, context) => runSessionCompact(pi, event, { projectRoot, context }));
   pi.on('session_stop', (event, context) => runSessionStop(pi, event, { projectRoot, context }));
   pi.on('message_end', (event, context) => runMessageEnd(pi, event, { projectRoot, context }));
