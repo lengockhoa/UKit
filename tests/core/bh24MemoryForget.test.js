@@ -64,4 +64,22 @@ describe('forgotten and purged rules', () => {
     await run(['purge', recordId]);
     expect(JSON.parse(await fs.readFile(userPath, 'utf8')).rules).toEqual([TEXT]);
   });
+
+  it('forget removes the text from the legacy project file', async () => {
+    const { recordId } = await approvedRule();
+    await run(['forget', recordId]);
+    expect(await read('.ukit', 'storage', 'memory', 'projects', 'bh24-proj.json')).not.toContain('zanzibar');
+  });
+
+  it('purge removes a rule whose own lines look like bullets', async () => {
+    const text = 'Release zanzibar steps:\n- [ ] run the checks\n- [ ] publish';
+    await run(['propose', 'Seed record about penguins']);
+    await run(['propose', text]);
+    const proposed = (await loadRecords(root, { homeDir: home })).find((record) => record.text === text);
+    await run(['approve', proposed.meta.id]);
+    await run(['promote']);
+    expect(await read('docs', 'MEMORY.md')).toContain('zanzibar');
+    await run(['purge', proposed.id]);
+    expect(await read('docs', 'MEMORY.md')).not.toContain('run the checks');
+  });
 });

@@ -39,12 +39,20 @@ import { loadMarkdownDocs, normalizeMemorySources } from '../../core/memory/reca
 import { scrubTopicNotes } from '../../core/memory/topicPages.js';
 
 // A forgotten/purged rule must not survive in the `## ukit-learned` block: agents read docs/MEMORY.md directly.
-async function scrubLearnedBlock(projectRoot, ids) {
+async function scrubLearnedBlock(projectRoot, ids, records = []) {
   const memoryMdPath = path.join(projectRoot, 'docs', 'MEMORY.md');
+  const ref = (id) => `<!--\\s*mem:${escapeRe(id)}\\s*-->[^\\r\\n]*`;
   try {
     const text = await fs.readFile(memoryMdPath, 'utf8');
-    const next = text.replace(learnedBlockRe('g'), (block) => ids.reduce((out, id) => out.replace(
-      new RegExp(`\\r?\\n- \\[(?:project_rule|procedure)\\] (?:(?!\\r?\\n- \\[|<!--\\s*mem:)[\\s\\S])*?<!--\\s*mem:${escapeRe(id)}\\s*-->[^\\r\\n]*`, 'g'), ''), block));
+    const next = text.replace(learnedBlockRe('g'), (block) => ids.reduce((out, id) => {
+      // The stored text first: a rule may itself hold lines that start like a bullet.
+      const stored = records.find((record) => record?.id === id)?.text;
+      const exact = stored
+        ? out.replace(new RegExp(`\\r?\\n- \\[(?:project_rule|procedure)\\] ${String(stored).split(/\r?\n/).map(escapeRe).join('\\r?\\n')}\\s*${ref(id)}`, 'g'), '')
+        : out;
+      // Then whatever bullet carries the id, for a line the owner reworded by hand.
+      return exact.replace(new RegExp(`\\r?\\n- \\[(?:project_rule|procedure)\\] (?:(?!\\r?\\n- \\[|<!--\\s*mem:)[\\s\\S])*?${ref(id)}`, 'g'), '');
+    }, block));
     if (next !== text) await writeTextAtomic(memoryMdPath, next);
   } catch (error) {
     if (error?.code !== 'ENOENT') console.warn(`[UKit] WARNING: could not remove forgotten rules from docs/MEMORY.md (${error?.message || error}) — remove them by hand.`);
@@ -1168,7 +1176,8 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     // V5-17: forget archives the record(s); their cited notes in topic pages go with them. Legacy spellings
     // (`project:<id>`, `session:<id>`, `user`) resolve to v2 record ids, which are what pages cite.
     await scrubAndWarn(projectRoot, [memoryId, ...(result.ids || [])]);
-    await scrubLearnedBlock(projectRoot, [memoryId, ...(result.ids || [])]);
+    const covered = await loadRecords(projectRoot, { homeDir }).catch(() => []);
+    await scrubLearnedBlock(projectRoot, [memoryId, ...(result.ids || [])], covered);
 
     console.log(`[UKit] Forgot ${memoryId}.`);
     return;
@@ -1202,7 +1211,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     await deletePromptCacheEntries(projectRoot, { selectedIds: [memoryId] });
     // V5-17: a purged record's text must not survive as a cited note in docs/memory/topics.
     await scrubAndWarn(projectRoot, [memoryId]);
-    await scrubLearnedBlock(projectRoot, [memoryId]);
+    await scrubLearnedBlock(projectRoot, [memoryId], [doomed]);
     if (doomed) await purgeLegacyMirror(projectRoot, doomed);
     await fs.rm(bm25IndexPath(projectRoot), { force: true });
     console.log(`[UKit] Purged ${memoryId} (tombstone recorded).`);

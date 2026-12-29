@@ -391,6 +391,8 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
   const direct = records.find((r) => r.id === id);
   if (direct) {
     const archived = await archiveAll([direct]);
+    // The legacy project/user files hold the same text without the record id.
+    await purgeLegacyMirror(projectRoot, direct);
     return { removed: archived > 0 || direct.status === 'archived', type: 'record', path: null, ids: [direct.id] };
   }
   const separatorIndex = id.indexOf(':');
@@ -430,7 +432,7 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
   return { removed: archived > 0 || legacyRemoved, type: baseDir ? type : null, path: null, ids: idsOf(matched) };
 }
 
-/** A purged record's text must also leave the legacy project/user files that mirror it. */
+/** A forgotten or purged record's text must also leave the legacy project/user files that mirror it. */
 export async function purgeLegacyMirror(projectRoot, record) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   const text = String(record?.text ?? '');
