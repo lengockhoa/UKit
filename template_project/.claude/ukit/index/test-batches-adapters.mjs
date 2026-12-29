@@ -326,7 +326,8 @@ const pytest = {
 // ------------------------------------------------------------------ cargo (Rust)
 
 const CARGO_SKIP_DIRS = new Set(['target', '.git', 'node_modules', '.cache', '.ukit', '.claude']);
-const RUST_TEST_ATTR = /#\[\s*(?:[\w:]+::)?test\b/;
+// Also the test macros of rstest, test-case, quickcheck, proptest and wasm-bindgen: a target not listed here is never run.
+const RUST_TEST_ATTR = /#\[\s*(?:[\w:]+::)?(?:test|rstest|test_case|test_matrix|quickcheck|\w+_test)\b|\bproptest!\s*\{/;
 
 // `name = "x"` under [package]; null for a virtual workspace manifest.
 export function parseCargoPackageName(toml) {
@@ -407,8 +408,26 @@ export function discoverCargoTargets(root, crate) {
     const lib = path.join(crate.dir, 'src', 'lib.rs');
     const kind = fs.existsSync(lib) ? 'lib' : 'bin';
     targets.push({ file: rel(root, kind === 'lib' ? lib : path.join(crate.dir, 'src', 'main.rs')), crate: crate.name, kind, name: crate.name });
+    // Beside a library, `--lib` runs none of the tests of the binaries: each binary that holds some is a target of its own.
+    if (kind === 'lib') for (const bin of binsWithTests(crate.dir)) targets.push({ file: rel(root, bin), crate: crate.name, kind: 'bin', name: crate.name });
   }
   return targets;
+}
+
+function binsWithTests(crateDir) {
+  const src = path.join(crateDir, 'src'); const binDir = path.join(src, 'bin');
+  const tested = (files) => files.some((f) => RUST_TEST_ATTR.test(readText(f) ?? ''));
+  const mods = (file) => [...(readText(file) ?? '').matchAll(/^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;/gm)].map((m) => m[1]);
+  let entries = []; try { entries = fs.readdirSync(binDir, { withFileTypes: true }); } catch { /* no src/bin */ }
+  const bins = entries.map((e) => (e.isDirectory() ? [path.join(binDir, e.name, 'main.rs'), rustFilesUnder(path.join(binDir, e.name))]
+    : e.name.endsWith('.rs') ? [path.join(binDir, e.name), [path.join(binDir, e.name)]] : null)).filter((b) => b && fs.existsSync(b[0]));
+  // src/main.rs: its own file and the modules it declares that the library does not.
+  const main = path.join(src, 'main.rs');
+  if (fs.existsSync(main)) {
+    const shared = new Set(mods(path.join(src, 'lib.rs')));
+    bins.push([main, [main, ...mods(main).filter((m) => !shared.has(m)).flatMap((m) => [path.join(src, `${m}.rs`), ...rustFilesUnder(path.join(src, m))])]]);
+  }
+  return bins.filter(([, files]) => tested(files)).map(([file]) => file);
 }
 
 const cargoTargets = (ctx, files) => {
