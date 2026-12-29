@@ -101,3 +101,49 @@ it('new work in another session does not hide the STOP from the session that rec
   await say('s1', 'continue with the login cache');
   expect((await restore('s1')).text).not.toContain('owner STOP in');
 });
+
+describe('sessions that share one mission', () => {
+  const both = async (key) => {
+    const full = (await restore(key, { full: true })).text;
+    await restore(key);
+    const repeat = await restore(key);
+    expect(repeat.deduped).toBe(true);
+    return { full, short: repeat.text };
+  };
+  beforeEach(async () => {
+    await say('s1', 'Implement the LOGIN-TOKEN cache in src/login.js');
+    await say('s1', 'STOP. Do not edit anything until I say so.');
+  });
+
+  it('each session is told its own task, not the one of the other session', async () => {
+    await say('s2', 'Rewrite the PARSER in src/parse.js');
+    for (const [key, id, word] of [['s1', 'T-1', 'LOGIN-TOKEN'], ['s2', 'T-2', 'PARSER']]) {
+      const { full, short } = await both(key);
+      expect(full).toMatch(new RegExp(`^ACTIVE TASK ${id} .*${word}`, 'm'));
+      expect(full).toMatch(new RegExp(`^NEXT: Start ${id}: .*${word}`, 'm'));
+      expect(short).toMatch(new RegExp(`; task ${id}: [^;]*${word}`));
+    }
+  });
+
+  it('a session without work of its own is not handed the task of another session', async () => {
+    await say('s2', 'What is the status?');
+    const { full, short } = await both('s2');
+    expect(full).not.toMatch(/^ACTIVE TASK|^NEXT: Start/m);
+    expect(full).toMatch(/^NEXT: No open task of this session/m);
+    expect(short).not.toMatch(/; task/);
+  });
+
+  it.each([['a new session', null], ['a session told to continue', 'Continue the earlier work.']])('%s still gets the unfinished task', async (_name, prompt) => {
+    if (prompt) await say('s3', prompt);
+    const { full, short } = await both('s3');
+    expect(full).toMatch(/^ACTIVE TASK T-1 /m);
+    expect(short).toContain('; task T-1: ');
+  });
+
+  it('a session with no prompt of its own shows only a STOP that stands for the whole mission', async () => {
+    expect((await both('new')).short).toContain('owner STOP in P-2');
+    await say('s2', 'Rewrite the PARSER in src/parse.js');
+    for (const text of Object.values(await both('new'))) expect(text).not.toContain('owner STOP in');
+    for (const text of Object.values(await both('s1'))) expect(text).toContain('owner STOP in P-2');
+  });
+});

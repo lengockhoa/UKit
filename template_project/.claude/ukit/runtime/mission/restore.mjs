@@ -22,6 +22,7 @@ import { goalStatus, jobLiveness, predecessorGoals, renderGoal, staleDispatches 
 import { controllerStatus } from './controller.mjs';
 import { languageState, renderLanguageLine } from './language.mjs';
 import { listMaterials } from './materials.mjs';
+import { otherSessionReqs } from './classify.mjs';
 
 const clip = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 const short = (h) => String(h || '').slice(0, 7);
@@ -120,7 +121,9 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     const prompts = listPrompts(projectRoot, missionId);
     const items = readMemoryItems(projectRoot, missionId);
     const b = buildBuckets(g, items, prompts);
-    const working = await buildWorkingMemory({ projectRoot, missionId, graph: g, items, persist: !readOnly });
+    // Sessions share one mission: the task named here is this session's own, as for the workers it starts (hooks.mjs).
+    const { foreign, ownPrompts } = otherSessionReqs({ prompts: prompts.filter((p) => p.origin === 'user'), reqs: g.state.reqs, sid: String(sessionKey).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80) });
+    const working = await buildWorkingMemory({ projectRoot, missionId, graph: g, items, foreign, persist: !readOnly });
     const mism = identityMismatches({ active, missionId, sessionKey, git: git || {}, cp, projectRoot });
     const L = [];
     if (mism.length) L.push(`RECONCILE BEFORE MUTATING: ${mism.join('; ')}. Re-verify state (git status, task ownership) before any write.`);
@@ -130,7 +133,8 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     if (g.recovery) L.push(`RECOVERY ${g.recovery.condition}: ${g.recovery.file} unreadable; task graph ${g.recovery.fallback} (${g.recovery.events ?? 0} journal event(s) replayed); the next graph write rewrites it`);
 
     // New work given in another session does not lift the STOP this session received: the edit gate still holds it here.
-    const standingStop = stopHolding(prompts, sessionKey);
+    // A session the owner has not written to yet is held only by a STOP that stands for the whole mission.
+    const standingStop = ownPrompts.length ? stopHolding(prompts, sessionKey) : standingOwnerStop(prompts);
     const stopLine = standingStop ? `owner STOP in ${standingStop.promptId}: wait for a new owner prompt${standingOwnerStop(prompts) ? '' : ' (newer work given in another session does not lift it here)'}` : '';
     if (standingStop || b.stop.blockers.length) {
       L.push('OWNER STOP / BLOCKERS (context refresh does not re-authorize):');
@@ -188,7 +192,7 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     const pb = activePlaybook(projectRoot, missionId);
     if (pb) L.push(pb);
 
-    const task = activeTaskOf(g);
+    const task = activeTaskOf(g, foreign);
     if (task) {
       L.push(`ACTIVE TASK ${task.id} [${task.status}]: ${clip(task.title, 160)}${task.paths?.length ? ` (paths: ${task.paths.slice(0, 5).join(', ')})` : ''}`);
       for (const ac of working?.ac || []) L.push(`- ${ac.id} ${ac.status}: ${clip(ac.text, 140)}`);
@@ -241,7 +245,7 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
       // G22: the pointer may land in a fresh context window (same-id resume), so it
       // still names a standing owner STOP, the task, its restrictions and the durable plan's next step — what a new window must not lose.
       const bans = restrictionIds.slice(-5).map((id) => `${id} ${clip(g.state.reqs[id].text, 100)}`);
-      const keep = [stopLine, task ? `task ${task.id}: ${clip(task.title, 160)}` : b.objective.text ? `task: ${clip(b.objective.text, 160)}` : '',
+      const keep = [stopLine, task ? `task ${task.id}: ${clip(task.title, 160)}` : b.objective.text && !foreign.size ? `task: ${clip(b.objective.text, 160)}` : '',
         ...bans.map((ban) => `restriction ${ban}`), restrictionIds.length > bans.length ? `+${restrictionIds.length - bans.length} more restrictions (ukit mission status)` : '',
         plan ? L.flatMap((l) => l.split('\n')).find((l) => l.startsWith('- next (')) || '' : '', pb ? pb.replace(/; re-read .*$/, '') : '']
         .filter(Boolean).map((x) => clip(x.replace(/^- /, ''), 220)).join('; ');
