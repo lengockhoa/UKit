@@ -1458,7 +1458,9 @@ async function main() {
       const route = JSON.parse(expectedRouteBytes);
       if (!route || route.sessionId !== requestedSession || !route.taskInstanceId) throw new Error('invalid session route');
     } catch (error) {
-      if (error.code !== 'ENOENT') throw new Error('existing session route unavailable');
+      // Damaged bytes (half-written, not JSON) are no route and get rewritten by this one. A read
+      // failure or another session's content stays refused.
+      if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw new Error('existing session route unavailable');
     }
   }
   const persistedPreviousState = normalizeRetiredSkillState(await readJson(sharedStatePath, {}));

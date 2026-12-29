@@ -4010,13 +4010,17 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     : process.env.UKIT_HARNESS === 'codex' ? 'codex' : 'claude';
   const sessionRoutePath = sessionId && path.join(projectRoot, '.ukit/storage/cache/route-state', `${sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`);
   async function readRouteVersion() {
+    let bytes;
     try {
-      const bytes = await fsp.readFile(sessionRoutePath, 'utf8');
+      bytes = await fsp.readFile(sessionRoutePath, 'utf8');
       const route = JSON.parse(bytes);
       if (!route || route.sessionId !== sessionId || !route.taskInstanceId) throw new Error('invalid session route');
       return bytes;
     } catch (error) {
       if (error.code === 'ENOENT') return null;
+      // Damaged bytes (half-written, not JSON) are no route: their version lets this turn rewrite them.
+      // A read failure or another session's content stays refused.
+      if (error instanceof SyntaxError) return bytes;
       throw new Error('existing session route unavailable');
     }
   }
