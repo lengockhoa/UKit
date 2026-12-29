@@ -11,13 +11,19 @@ const pairs = [
   ['app/api.py', 'tests/test_api.py'],
   ['java/Sql.java', 'java/SqlTest.java'],
   ['cs/Job.cs', 'cs/JobTests.cs'],
+  ['py/_zoneinfo.py', 'tests/test_zoneinfo_property.py'],
+  ['app/users.py', 'tests/test_users_api.py'],
+  ['js/user.js', 'js/users.test.js'],
 ];
+// Short test names that only appear in the middle of an unrelated source name, an empty one and a package marker.
+const unrelated = ['app/feedback.py', 'app/session.py', 'app/builder.py', 'java/Rapid.java', 'pkg/__init__.py'];
+const others = ['tests/test_db.py', 'tests/test_io.py', 'tests/test_ui.py', 'java/ApiTest.java', 'tests/test_.py', 'test/__init__.py'];
 let root;
 let links;
 
 beforeAll(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'bh24-links-'));
-  for (const file of pairs.flat()) {
+  for (const file of [...pairs.flat(), ...unrelated, ...others]) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), '\n');
   }
@@ -32,5 +38,9 @@ describe('test links', () => {
   it.each(pairs)('links %s to %s', (source, test) => {
     expect(links.get(source)).toContain(test);
     expect(links.has(test)).toBe(false);
+  });
+
+  it.each(unrelated)('links no test to %s', (source) => {
+    expect(links.get(source)).toEqual([]);
   });
 });

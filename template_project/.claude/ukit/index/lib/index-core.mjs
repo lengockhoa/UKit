@@ -1005,11 +1005,14 @@ async function resolveChangedHintUpdates(rootDir, changedPaths, previousRecordsB
 // git not under a dot-directory. Returns the ones to leave out, or null when git has a repository here but no answer.
 function pathsDiscoveryLeavesOut(rootDir, paths) {
   if (paths.length === 0) return [];
-  const listed = runGit(rootDir, ['--literal-pathspecs', 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...paths], DEFAULT_DISCOVERY_DEADLINE_MS);
+  const list = ['ls-files', '-z', '--cached', '--others', '--exclude-standard'];
+  const outsideGit = () => paths.filter((p) => p.split('/').slice(0, -1).some(shouldSkipDirectory));
+  const listed = runGit(rootDir, ['--literal-pathspecs', ...list, '--', ...paths], DEFAULT_DISCOVERY_DEADLINE_MS);
   if (listed === null) {
-    if (runGit(rootDir, ['rev-parse', '--is-inside-work-tree'], DEFAULT_DISCOVERY_DEADLINE_MS) !== null) return null;
-    return paths.filter((p) => p.split('/').slice(0, -1).some(shouldSkipDirectory));
+    return runGit(rootDir, ['rev-parse', '--is-inside-work-tree'], DEFAULT_DISCOVERY_DEADLINE_MS) !== null ? null : outsideGit();
   }
+  // Nothing listed for the whole project (ignored by an outer repository) reads as no git, as in discovery.
+  if (listed === '' && runGit(rootDir, list, DEFAULT_DISCOVERY_DEADLINE_MS) === '') return outsideGit();
   const known = new Set(listed.split('\0').map((p) => p.normalize('NFC')));
   return paths.filter((p) => !known.has(p.normalize('NFC')));
 }
@@ -3857,15 +3860,19 @@ export function extractSymbols(filePath, rawContent) {
     // Vue options-API methods: `methods: { submit() {...}, validate: () => ... }`.
     // Names inside the balanced `methods` block only — body-level matches keep
     // their real file line through the absolute-index offset.
-    for (const methodsMatch of !has('methods') ? [] : content.matchAll(/\bmethods\s*:\s*\{/g)) {
-      const methodsBody = sliceBalancedBlock(content, methodsMatch.index + methodsMatch[0].length);
+    for (const methodsMatch of !has('methods') ? [] : code.matchAll(/\bmethods\s*:\s*\{/g)) {
+      const methodsBody = sliceBalancedBlock(code, methodsMatch.index + methodsMatch[0].length);
       if (!methodsBody) {
         continue;
       }
       const methodsStart = methodsMatch.index + methodsMatch[0].length;
-      for (const methodMatch of methodsBody.matchAll(/(?:^|[,{\n]\s*)(?:async\s+)?\*?\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*\((?:[^()]|\([^)]*\))*\)\s*(?::[^;{}\n=]*(?:=>[^;{}\n=]*)?)?\{/g)) {
+      for (const methodMatch of methodsBody.matchAll(/(?:^|[,{\n]\s*)(?:async\s+)?\*?\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:<[^()\n{}]*>)?\s*\((?:[^()]|\([^)]*\))*\)\s*(?::[^;{}\n=]*(?:=>[^;{}\n=]*)?)?\{/g)) {
         if (CLASS_METHOD_SKIP.has(methodMatch[1])) continue;
-        addSymbol(methodMatch[1], 'method', methodsStart + methodMatch.index + methodMatch[0].indexOf(methodMatch[1]));
+        const at = methodMatch.index + methodMatch[0].indexOf(methodMatch[1]);
+        // `cond ?\n pick(x) : {}` is a call: the line above ends the ternary's condition.
+        const before = methodsBody.slice(Math.max(0, at - 200), at).trimEnd();
+        if (before.endsWith('?') && !/^\s*[/*]/.test(before.slice(before.lastIndexOf('\n') + 1))) continue;
+        addSymbol(methodMatch[1], 'method', methodsStart + at);
       }
       for (const methodMatch of methodsBody.matchAll(/(?:^|[,{]\s*)([A-Za-z_$][A-Za-z0-9_$]*)\s*:\s*(?:async\s+)?(?:function\b|\([^)]*\)\s*=>|[A-Za-z_$][A-Za-z0-9_$]*\s*=>)/g)) {
         addSymbol(methodMatch[1], 'method', methodsStart + methodMatch.index + methodMatch[0].indexOf(methodMatch[1]));
@@ -4371,7 +4378,8 @@ function extractFunctionCalls(filePath, content) {
 }
 
 function buildTestsMap(fileRecords) {
-  const tests = fileRecords.filter((x) => isLikelyTestFilePath(x.filePath));
+  // A package marker under test/ is not a test of every package.
+  const tests = fileRecords.filter((x) => isLikelyTestFilePath(x.filePath) && !/(?:^|\/)__init__\.py$/.test(x.filePath));
   const sources = fileRecords.filter((x) => CODE_EXTENSIONS.has(x.ext) && !isLikelyTestFilePath(x.filePath));
   // Every source meets every test: take each path apart once, not once per pair.
   const testParts = tests.map((test) => testPathParts(test.filePath));
@@ -4387,11 +4395,12 @@ function buildTestsMap(fileRecords) {
     const matches = tests
       .map((test, i) => ({
         filePath: test.filePath,
+        native: testParts[i].family === family,
         score: scoreTestMatch(sourceParts, testParts[i]),
       }))
       .filter((match, i) => match.score > 0 && (keepsForeignTests
         || testParts[i].family === family || !owned.has(`${testParts[i].family}:${testParts[i].stem}`)))
-      .sort((a, b) => b.score - a.score || a.filePath.localeCompare(b.filePath))
+      .sort((a, b) => b.native - a.native || b.score - a.score || a.filePath.localeCompare(b.filePath))
       .map((match) => match.filePath)
       .slice(0, 10);
 
@@ -6407,8 +6416,12 @@ function sourcePathParts(sourceFilePath) {
   const base = path.basename(lower, path.extname(lower));
   const parentDir = path.posix.basename(path.posix.dirname(lower));
   const stem = base === 'index' ? parentDir : base;
-  return { base, parentDir, stem, asFile: `/${stem}.`, asDir: `/${stem}/` };
+  const cased = base === 'index' ? path.posix.basename(path.posix.dirname(sourceFilePath))
+    : path.basename(sourceFilePath, path.extname(sourceFilePath));
+  return { base, parentDir, stem, cased, asFile: `/${stem}.`, asDir: `/${stem}/` };
 }
+
+const MIN_UNBOUNDED_NAME = 6;
 
 function languageFamily(filePath) {
   const ext = path.extname(filePath).toLowerCase();
@@ -6423,12 +6436,13 @@ function testPathParts(testFilePath) {
   const named = ext === '.py' ? base.replace(/^test_/, '')
     : /^\.(?:java|cs|php)$/.test(ext) ? base.replace(/(?<=[a-z0-9])Tests?$/, '')
       : base;
-  return { lower, stem: normalizeTestStem(named), family: languageFamily(testFilePath) };
+  const cased = normalizeTestStem(named);
+  return { lower, cased, stem: cased.toLowerCase(), family: languageFamily(testFilePath) };
 }
 
 function scoreTestMatch(
-  { base: sourceBase, parentDir: sourceParentDir, stem: sourceStem, asFile, asDir },
-  { lower: testPathLower, stem: testStem },
+  { base: sourceBase, parentDir: sourceParentDir, stem: sourceStem, cased: sourceCased, asFile, asDir },
+  { lower: testPathLower, stem: testStem, cased: testCased },
 ) {
   let score = 0;
 
@@ -6436,10 +6450,12 @@ function scoreTestMatch(
   if (testPathLower.includes(asFile) || testPathLower.includes(asDir)) score += 50;
   if (sourceBase === 'index' && testStem === 'index' && testPathLower.includes(`/${sourceParentDir}/`)) score += 90;
   if (sourceBase === 'index' && testStem === sourceParentDir) score += 80;
+  // A private module (_zoneinfo.py) is tested under its public name.
+  const bare = sourceStem.startsWith('_') ? sourceStem.replace(/^_+/, '') : sourceStem;
   if (
     sourceStem.length >= 4
     && testStem !== sourceStem
-    && (testStem.includes(sourceStem) || sourceStem.includes(testStem))
+    && (containsName(testStem, bare, testCased) || containsName(sourceStem, testStem, sourceCased))
   ) {
     score += 20;
   }
@@ -6447,11 +6463,29 @@ function scoreTestMatch(
   return score;
 }
 
+// A short name counts only as a whole word of the longer one: "db" is not in feedback, nor "api" in Rapid.
+function containsName(outer, inner, cased) {
+  if (!inner) return false;
+  for (let at = outer.indexOf(inner); at >= 0; at = outer.indexOf(inner, at + 1)) {
+    const end = at + inner.length;
+    // users.test.js tests user.js: a plural "s" may follow.
+    if (inner.length >= MIN_UNBOUNDED_NAME || (isWordEdge(cased, at)
+      && (isWordEdge(cased, end) || (cased[end] === 's' && isWordEdge(cased, end + 1))))) return true;
+  }
+  return false;
+}
+
+// Separator, digit or camel-case boundary.
+function isWordEdge(name, at) {
+  if (at <= 0 || at >= name.length) return true;
+  const pair = name[at - 1] + name[at];
+  return /[^\p{L}\p{N}]|\p{Ll}\p{Lu}|\p{L}\p{N}|\p{N}\p{L}/u.test(pair) || /^\p{Lu}\p{Lu}\p{Ll}/u.test(name.slice(at - 1, at + 2));
+}
+
 function normalizeTestStem(testBase) {
   return testBase
     .replace(/(?:\.test|\.spec)+$/g, '')
-    .replace(/[-_.](test|spec)$/g, '')
-    .toLowerCase();
+    .replace(/[-_.](test|spec)$/g, '');
 }
 
 /*

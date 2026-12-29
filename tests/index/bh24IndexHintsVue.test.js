@@ -38,6 +38,20 @@ describe('hinted refresh takes only what discovery would', () => {
     expect(indexed(root)).toEqual(['src/a.js', 'src/new.js']);
   });
 
+  it('takes new files of a project an outer repository ignores', async () => {
+    const outer = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bh24-outer-')));
+    roots.push(outer);
+    execFileSync('git', ['-C', outer, 'init', '-q']);
+    write(outer, '.gitignore', 'play/\n');
+    const root = path.join(outer, 'play');
+    write(root, 'src/a.js', 'export function a(){}\n');
+    clearIndexArtifactCache();
+    await buildCodeIndex({ rootDir: root });
+    write(root, 'src/new.js', 'export function zz(){}\n');
+    await buildCodeIndex({ rootDir: root, changedFiles: ['src/new.js'] });
+    expect(indexed(root)).toEqual(['src/a.js', 'src/new.js']);
+  });
+
   it('leaves out a new file under a dot-directory without git', async () => {
     const { root } = await hintedRefresh(false, ['.scratch/tmp.js', 'src/new.js']);
     expect(indexed(root)).toEqual(['src/a.js', 'src/new.js']);
@@ -49,5 +63,11 @@ describe('Vue options-API methods', () => {
     const sfc = '<script lang="ts">\nexport default {\n  methods: {\n    plain() { return 1 },\n    async fetchAll(q) { return q },\n    typed(id: string): void { },\n    async save(id: string): Promise<void> {\n      if (id) { this.plain() }\n    },\n    *walk() {},\n  },\n}\n</script>\n';
     const names = extractSymbols('src/A.vue', extractScriptContent('src/A.vue', sfc)).filter((s) => s.type === 'method').map((s) => `${s.name}@${s.line}`);
     expect(names).toEqual(['plain@4', 'fetchAll@5', 'typed@6', 'save@7', 'walk@10']);
+  });
+
+  it('skips JSDoc lines and ternary calls, and takes generic methods', () => {
+    const sfc = '<script lang="ts">\nexport default {\n  methods: {\n    /**\n     * load(id): resolves {ok}\n     */\n    a(c) {\n      return c ?\n        pick(c) : {};\n    },\n    d<T>(x: T): T { return x },\n  },\n}\n</script>\n';
+    const names = extractSymbols('src/B.vue', extractScriptContent('src/B.vue', sfc)).filter((s) => s.type === 'method').map((s) => `${s.name}@${s.line}`);
+    expect(names).toEqual(['a@7', 'd@11']);
   });
 });
