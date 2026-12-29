@@ -1569,7 +1569,8 @@ export function isVerbatimOutputCommand(command) {
     const sub = rest[at];
     const listingOnly = first.some((w) => /^--(stat|numstat|shortstat|name-only|name-status)\b/.test(w));
     if (VERBATIM_GIT_SUBCOMMANDS.has(sub) && !listingOnly) return true;
-    if (sub === 'log' && first.some((w) => w === '-p' || w === '--patch')) return true;
+    // `-L`, `-u`, `-U<n>` and the combined-diff flags print patches just like `-p`.
+    if (sub === 'log' && rest.slice(at + 1).some((w) => /^(?:-p$|-u$|-c$|--cc$|-L|-U\d|--unified|--patch(?:$|-with))/.test(w))) return true;
   }
   if (pipeline.length > 1) {
     const last = segmentWords(pipeline[pipeline.length - 1]);
