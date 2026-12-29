@@ -46,7 +46,7 @@ const HOTSPOTS = [
 const MAX_SNIFF = 1024 * 1024;
 const MAX_READ = 256 * 1024;
 
-const rd = (p, cap = MAX_READ) => { try { const fd = fs.openSync(p, 'r'); try { const b = Buffer.alloc(cap); const n = fs.readSync(fd, b, 0, cap, 0); return b.subarray(0, n).toString('utf8'); } finally { fs.closeSync(fd); } } catch { return ''; } };
+const rd = (p, cap = MAX_READ) => { try { const fd = fs.openSync(p, 'r'); try { const b = Buffer.alloc(cap); const n = fs.readSync(fd, b, 0, cap, 0); return b.subarray(0, n).toString('utf8').replace(/^\uFEFF/, ''); } finally { fs.closeSync(fd); } } catch { return ''; } };
 const toPosix = (p) => p.split(path.sep).join('/');
 const dirOf = (rel) => { const d = path.posix.dirname(rel); return d === '.' ? '.' : d; };
 

@@ -425,7 +425,7 @@ function summarizeContext(contextResult) {
 async function readPackageJson(rootDir) {
   try {
     const raw = await fs.readFile(path.join(rootDir, 'package.json'), 'utf8');
-    return JSON.parse(raw);
+    return JSON.parse(raw.replace(/^\uFEFF/, ''));
   } catch {
     return null;
   }
@@ -441,7 +441,7 @@ async function readProjectVerificationFingerprint(rootDir, targetFile = null) {
       fs.readFile(packageJsonPath, 'utf8'),
       fs.stat(packageJsonPath),
     ]);
-    pkg = JSON.parse(raw);
+    pkg = JSON.parse(raw.replace(/^\uFEFF/, ''));
     entries.push({
       filePath: 'package.json',
       size: stat.size,

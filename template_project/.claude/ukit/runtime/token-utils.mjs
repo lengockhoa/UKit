@@ -50,7 +50,7 @@ export function buildRuntimePaths(projectRoot) {
 
 export async function readJson(filePath, fallback = null) {
   try {
-    return JSON.parse(await fs.readFile(filePath, 'utf8'));
+    return JSON.parse((await fs.readFile(filePath, 'utf8')).replace(/^\uFEFF/, ''));
   } catch {
     return fallback;
   }

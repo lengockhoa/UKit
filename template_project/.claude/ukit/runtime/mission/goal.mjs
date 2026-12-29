@@ -530,7 +530,7 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
         const reason = status === 'failed' ? (classifyCapacityFailure(resultText) || classifyRouteFailure(resultText)) : null;
         if (reason) {
           let ms = cooldownMs;
-          if (!(ms > 0)) { try { ms = routeCooldownMs(JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'))); } catch { ms = routeCooldownMs(null); } }
+          if (!(ms > 0)) { try { ms = routeCooldownMs(JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8').replace(/^\uFEFF/, ''))); } catch { ms = routeCooldownMs(null); } }
           await appendEvent(projectRoot, missionId, { kind: 'route.unavailable', dedupeKey: `route.unavailable:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { tier, reason, until: Date.now() + ms, toolUseId: tid } });
         } else if (status === 'completed' && observedUnavailable(readEventsOfKinds(projectRoot, missionId, ['route.unavailable', 'route.available']))[tier]) {
           await appendEvent(projectRoot, missionId, { kind: 'route.available', dedupeKey: `route.available:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { tier, toolUseId: tid } });

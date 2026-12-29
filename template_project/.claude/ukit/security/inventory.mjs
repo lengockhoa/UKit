@@ -15,7 +15,9 @@ const LOCK_FOR = [
 ];
 
 let ROOT_REAL = null; // set per buildInventory: reads never follow a symlink out of the scanned root
-const rd = (p) => { try { const real = fs.realpathSync(p); if (ROOT_REAL && real !== ROOT_REAL && !real.startsWith(ROOT_REAL + path.sep)) return ''; const st = fs.statSync(real); return !st.isFile() || st.size > MAX_FILE ? '' : fs.readFileSync(real, 'utf8'); } catch { return ''; } };
+// Windows PowerShell 5 redirection (`pip freeze > requirements.txt`) writes UTF-16LE with a BOM
+const decode = (b) => (b[0] === 0xff && b[1] === 0xfe ? b.toString('utf16le', 2) : b.toString('utf8'));
+const rd = (p) => { try { const real = fs.realpathSync(p); if (ROOT_REAL && real !== ROOT_REAL && !real.startsWith(ROOT_REAL + path.sep)) return ''; const st = fs.statSync(real); return !st.isFile() || st.size > MAX_FILE ? '' : decode(fs.readFileSync(real)); } catch { return ''; } };
 const jp = (t) => { try { const v = JSON.parse(t.replace(/^﻿/, '')); return v && typeof v === 'object' ? v : null; } catch { return null; } };
 const rel = (root, p) => path.relative(root, p).split(path.sep).join('/') || '.';
 const isReq = (r) => /^requirements[^/]*\.txt$/.test(r.slice(r.lastIndexOf('/') + 1)) || (/\.txt$/i.test(r) && /(^|\/)requirements[^/]*\/[^/]+$/i.test(r));
@@ -108,14 +110,14 @@ const PARSERS = {
       const m = name && /^\s+version:?\s+"?([^"\s]+)"?/.exec(line);
       if (m) { out.push({ name, version: m[1], scope: ctx.dev.has(name) ? 'dev' : 'prod', direct: ctx.direct.has(name) }); name = null; }
     }
-    return out;
+    return out.filter((p) => p.version !== '0.0.0-use.local'); // berry: a workspace reached by a plain range, not a registry package
   },
   'pnpm-lock.yaml'(t, ctx) {
     const out = []; let inPk = false;
     for (const line of t.split(/\r?\n/)) {
       if (/^\S/.test(line)) { inPk = /^packages:\s*$/.test(line); continue; }
       if (!inPk) continue;
-      const m = /^ {2}['"]?([^\s'"][^'"]*?)['"]?:\s*$/.exec(line); if (!m) continue;
+      const m = /^ {2}['"]?([^\s'"?][^'"]*?)['"]?:\s*$/.exec(line) ?? /^ {2}\? ['"]?([^\s'"][^'"]*?)['"]?\s*$/.exec(line); if (!m) continue; // "? key": YAML form of a key over 1024 characters
       const leg = /^\/((?:@[^/]+\/)?[^/@]+)\/(\d[^/_(]*)/.exec(m[1]); // pnpm v5: /name/1.0.0_peer@1
       let k = m[1].replace(/^\//, '').replace(/\(.*$/, '');
       let name; let version; const at = k.lastIndexOf('@');
@@ -135,7 +137,7 @@ const PARSERS = {
     return out;
   },
   'poetry.lock'(t) { return [...tomlPkgs(t)].map((p) => ({ name: p.name, version: p.version })); },
-  'uv.lock'(t) { return [...tomlPkgs(t)].filter((p) => !/virtual|editable/.test(p.source)).map((p) => ({ name: p.name, version: p.version })); },
+  'uv.lock'(t) { return [...tomlPkgs(t)].filter((p) => !/^\{\s*(?:virtual|editable)\b/.test(p.source)).map((p) => ({ name: p.name, version: p.version })); },
   'Cargo.lock'(t) { return [...tomlPkgs(t)].filter((p) => p.source).map((p) => ({ name: p.name, version: p.version })); },
   'Pipfile.lock'(t) {
     const j = jp(t); const out = []; if (!j) return out;
@@ -143,10 +145,10 @@ const PARSERS = {
     return out;
   },
   'Gemfile.lock'(t) {
-    const out = []; let inSpecs = false;
+    const out = []; let inSpecs = false; let local = false;
     for (const line of t.split(/\r?\n/)) {
-      if (/^\S/.test(line)) { inSpecs = false; continue; }
-      if (/^ {2}specs:/.test(line)) { inSpecs = true; continue; }
+      if (/^\S/.test(line)) { inSpecs = false; local = line.trim() === 'PATH'; continue; } // PATH gems are the project's own code
+      if (/^ {2}specs:/.test(line)) { inSpecs = !local; continue; }
       const m = inSpecs && /^ {4}([^\s(]+) \(([^)]+)\)\s*$/.exec(line);
       if (m) out.push({ name: m[1], version: m[2].split('-')[0] });
     }
@@ -190,10 +192,11 @@ const PARSERS = {
     for (const line of t.split(/\r?\n/)) { const m = /^(\S+)\s+(v[^\s/]+)\s+h1:/.exec(line); if (m) out.push({ name: m[1], version: m[2] }); }
     return out;
   },
-  'pom.xml'(t, ctx) {
+  'pom.xml'(raw, ctx) {
+    const t = raw.replace(/<!--[\s\S]*?-->/g, '');
     const props = {}; const pm = /<properties>([\s\S]*?)<\/properties>/.exec(t);
     if (pm) for (const x of pm[1].matchAll(/<([\w.-]+)>([^<]*)<\/\1>/g)) props[x[1]] = x[2].trim();
-    const body = t.replace(/<dependencyManagement>[\s\S]*?<\/dependencyManagement>/g, '').replace(/<!--[\s\S]*?-->/g, '');
+    const body = t.replace(/<dependencyManagement>[\s\S]*?<\/dependencyManagement>/g, '');
     const out = [];
     for (const d of body.matchAll(/<dependency>([\s\S]*?)<\/dependency>/g)) {
       const g = (k) => (new RegExp(`<${k}>\\s*([^<]*?)\\s*</${k}>`).exec(d[1]) ?? [])[1];

@@ -178,7 +178,7 @@ export async function inspectVerificationMap({ projectRoot = null, homeDir = nul
     }
     let parsed;
     try {
-      parsed = JSON.parse(raw);
+      parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
     } catch {
       lastInvalidReason = `invalid-json:${candidate.source}`;
       continue;
@@ -388,7 +388,7 @@ export function loadVerificationMapSync(rootOrOptions = null) {
       continue;
     }
     try {
-      const parsed = JSON.parse(raw);
+      const parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
       if (validateVerificationMap(parsed).ok) return parsed;
     } catch {}
   }

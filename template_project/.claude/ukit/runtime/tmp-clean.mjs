@@ -72,7 +72,7 @@ export const DEFAULTS = Object.freeze({ enabled: true, sessionTmpdir: true, idle
 
 export function resolveConfig(projectRoot) {
   let c = {};
-  try { c = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')).tmpCleanup ?? {}; } catch { /* defaults */ }
+  try { c = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8').replace(/^\uFEFF/, '')).tmpCleanup ?? {}; } catch { /* defaults */ }
   const idle = Number(c.idleMinutes); const any = Number(c.anyIdleHours ?? DEFAULTS.anyIdleHours);
   return { enabled: c.enabled !== false, sessionTmpdir: c.sessionTmpdir !== false, idleMinutes: Number.isFinite(idle) && idle > 0 ? idle : DEFAULTS.idleMinutes,
     anyIdleHours: Number.isFinite(any) && any >= 0 ? any : DEFAULTS.anyIdleHours }; // 0 = leave other programs' files alone

@@ -1722,7 +1722,7 @@ async function isFusionEnabled(absoluteRoot) {
   if (process.env.UKIT_INDEX_FUSION === '1') return true;
   if (process.env.UKIT_INDEX_FUSION === '0') return false;
   try {
-    const config = JSON.parse(await fs.readFile(path.join(absoluteRoot, '.ukit', 'storage', 'config.json'), 'utf8'));
+    const config = JSON.parse((await fs.readFile(path.join(absoluteRoot, '.ukit', 'storage', 'config.json'), 'utf8')).replace(/^\uFEFF/, ''));
     return config?.index?.fusion === true;
   } catch {
     return false;
@@ -6936,7 +6936,7 @@ export async function buildTestCommand(rootDir, testFile) {
 
 async function hasPlaceholderTestScript(rootDir) {
   try {
-    const pkg = JSON.parse(await fs.readFile(path.join(rootDir, 'package.json'), 'utf8'));
+    const pkg = JSON.parse((await fs.readFile(path.join(rootDir, 'package.json'), 'utf8')).replace(/^\uFEFF/, ''));
     return /^\s*echo\s+\\?["']Error: no test specified\\?["']\s*&&\s*exit 1\s*$/.test(String(pkg?.scripts?.test ?? ''));
   } catch {
     return false;
@@ -6947,7 +6947,7 @@ async function detectPackageManager(rootDir) {
   const packageJsonPath = path.join(rootDir, 'package.json');
   try {
     const raw = await fs.readFile(packageJsonPath, 'utf8');
-    const pkg = JSON.parse(raw);
+    const pkg = JSON.parse(raw.replace(/^\uFEFF/, ''));
     const declared = String(pkg?.packageManager ?? '').toLowerCase();
     if (declared.startsWith('pnpm')) return 'pnpm';
     if (declared.startsWith('yarn')) return 'yarn';

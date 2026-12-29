@@ -38,7 +38,7 @@ function atomicWrite(file, text) {
 // ---------- config ----------
 export function readSolReviewConfig(projectRoot) {
   let c = {};
-  try { c = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'))?.solReview || {}; } catch { /* defaults */ }
+  try { c = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8').replace(/^\uFEFF/, ''))?.solReview || {}; } catch { /* defaults */ }
   const str = (v, d) => (typeof v === 'string' && v.trim() ? v.trim() : d);
   const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() ? (Number.isFinite(Number(v.trim())) ? Number(v.trim()) : NaN) : NaN));
   const t = num(c.timeoutMs); const mr = num(c.maxRounds);
@@ -1566,6 +1566,8 @@ async function main(argv) {
   if (!['plan', 'final', 'status', 'cancel', 'preflight'].includes(cmd) || !sid) return out({ status: 'usage', usage: `sol-review.mjs <plan|final|status|cancel|preflight> --session <id> [--root d] [--plan-file f] [--fingerprint fp] [--counter-file f] [--evidence-file f] [--question q]  |  ${ADVISE_USAGE}`, ...(hint && { reason: hint.trim() }) }, 2);
   if (cmd === 'status') {
     const s = readSolState(root, sid);
+    // A killed runner leaves its job marked running: show it as ended (this copy only), or status says "wait" for ever.
+    for (const j of Object.values(s?.tasks || {}).flatMap((t) => t.jobs || [])) if (j.status === 'running' && !jobLive(root, j)) Object.assign(j, { status: 'failed', reason: 'the review process ended before it answered' });
     // The advisor ledger lives in its own engine-scoped file: fold it in so status shows advisor findings and their time.
     const advSt = readAdvisorState(root, sid, hostIdentity(process.env)?.engine || 'claude');
     const advisor = advisorSummary(advSt);

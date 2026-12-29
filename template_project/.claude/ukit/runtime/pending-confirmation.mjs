@@ -52,7 +52,7 @@ function readRaw(root, sid) {
 
 export function readConfirmationConfig(projectRoot) {
   let c = {};
-  try { c = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'))?.confirmations || {}; } catch { /* defaults */ }
+  try { c = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8').replace(/^\uFEFF/, ''))?.confirmations || {}; } catch { /* defaults */ }
   const t = Number(c.ttlMs);
   return { ttlMs: Number.isFinite(t) && t > 0 ? t : DEFAULT_TTL_MS };
 }

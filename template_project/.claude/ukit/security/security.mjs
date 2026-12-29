@@ -87,6 +87,8 @@ function wj(f, o) {
 const stateOf = (root) => rj(path.join(secDir(root), 'state.json'), { findings: [], baseline: null });
 const extraOf = (root) => rj(path.join(secDir(root), 'extra.json'), { findings: [], reviewedChecks: [] });
 const allFindings = (root) => [...arr(stateOf(root).findings), ...arr(extraOf(root).findings)];
+/** Reported again: keep the stored triage and history, reopen a fixed one (same rules as a rescan). */
+function putReported(byFp, list) { for (const f of list) { const p = byFp.get(f.fingerprint); byFp.set(f.fingerprint, p ? F.mergeState([p], [f])[0] : f); } }
 function saveAll(root, list) {
   const st = stateOf(root); const ex = extraOf(root);
   st.findings = list.filter((f) => f.origin === 'scanner'); ex.findings = list.filter((f) => f.origin !== 'scanner');
@@ -123,7 +125,7 @@ function counters(root, files) {
 const SEMANTIC = Object.freeze({ provider: 'semantic-review', native: 'independent' });
 /** Evidence-binding identity: project (realpath+package name), task (flag/env), artifact (image digests). */
 function bindIds(ctx, inv) {
-  let name = ''; try { name = JSON.parse(fs.readFileSync(path.join(ctx.root, 'package.json'), 'utf8')).name ?? ''; } catch { /* none */ }
+  let name = ''; try { name = JSON.parse(fs.readFileSync(path.join(ctx.root, 'package.json'), 'utf8').replace(/^\uFEFF/, '')).name ?? ''; } catch { /* none */ }
   const dg = arr(inv?.components).map((c) => c.digest).filter(Boolean).sort();
   return { projectId: sha(`${fs.realpathSync(ctx.root)}\0${name}`).slice(0, 16), taskId: String(ctx.flags.task ?? ctx.env.UKIT_TASK_ID ?? '') || null, artifactId: dg.length ? sha(dg.join('\n')).slice(0, 16) : null };
 }
@@ -189,6 +191,7 @@ async function scan(ctx, { depth, files = null, mode = 'scan', settle = null } =
 
   const cacheDir = path.join(secDir(root), 'cache'); const inputDigest = statDigest(root, scopeFiles);
   const results = []; const raws = []; let stoppedEarly = false;
+  const warn = (w) => { const t = String(w).slice(0, 160); if (!ctx.warn.includes(t)) ctx.warn.push(t); };
   for (const s of sel.selected) {
     if (await stopped(ctx)) { stoppedEarly = true; break; }
     const p = s.provider;
@@ -197,10 +200,10 @@ async function scan(ctx, { depth, files = null, mode = 'scan', settle = null } =
     const key = sha([p.id, ver, PROVIDER_CODE, REGISTRY_VERSION, inputDigest, '', String(flags.target ?? ''), depth].join('|'));
     const cf = path.join(cacheDir, `${p.id}-${key.slice(0, 20)}.json`);
     const hit = cacheable ? rj(cf) : null;
-    if (hit && hit.key === key && !flags.refresh) { results.push({ id: p.id, status: 'cache-hit', version: hit.version, elapsedMs: 0, caps: p.caps, count: hit.findings.length }); raws.push(...hit.findings); continue; }
-    const r = await runProvider(p, { root, discovery, changed: changed ?? undefined, deadlineMs: Number(flags['deadline-ms']) || 120000, memMb: Number(flags['mem-mb']) || 1536, shouldStop: () => ctx.stopFlag, bins: tools.bins, allowNetwork: Boolean(flags['allow-network']), offline: Boolean(flags.offline), target, targetAuthorized: Boolean(target), warn: (w) => ctx.warn.push(String(w).slice(0, 160)) });
+    if (hit && hit.key === key && !flags.refresh) { results.push({ id: p.id, status: 'cache-hit', version: hit.version, elapsedMs: 0, caps: p.caps, count: hit.findings.length }); raws.push(...hit.findings); arr(hit.warnings).forEach(warn); continue; }
+    const r = await runProvider(p, { root, discovery, changed: changed ?? undefined, deadlineMs: Number(flags['deadline-ms']) || 120000, memMb: Number(flags['mem-mb']) || 1536, shouldStop: () => ctx.stopFlag, bins: tools.bins, allowNetwork: Boolean(flags['allow-network']), offline: Boolean(flags.offline), target, targetAuthorized: Boolean(target), warn });
     results.push({ id: p.id, status: r.status, version: r.version, reason: r.reason, elapsedMs: r.elapsedMs, caps: p.caps, count: r.findings.length });
-    if (r.status === 'ok') { raws.push(...r.findings); if (cacheable) try { wj(cf, { key, version: r.version, findings: r.findings }); } catch { /* cache is best effort */ } }
+    if (r.status === 'ok') { raws.push(...r.findings); if (cacheable) try { wj(cf, { key, version: r.version, findings: r.findings, warnings: r.warnings }); } catch { /* cache is best effort */ } }
     else if (r.status === 'cancelled') { stoppedEarly = true; break; }
   }
   if (target && !stoppedEarly) {
@@ -320,6 +323,7 @@ function summary(r) {
   L.push(`Coverage: ${n('tested') + n('ai-reviewed')} tested, ${n('planned')} planned-not-run, ${n('not-tested') + n('blocked')} not tested/blocked, ${n('not-applicable')} not applicable`);
   const pr = r.providers.map((p) => `${p.id}:${p.status}`).join(' '); if (pr) L.push(`Checks run: ${pr}`);
   if (r.skipped.length) L.push(`Skipped: ${r.skipped.slice(0, 6).map((s) => `${s.id} (${s.reason})`).join('; ')}`);
+  for (const x of arr(r.warnings).slice(0, 6)) L.push(oneLine(`  warning: ${x}`));
   if (r.disagreements) L.push(`Disagreements: ${r.disagreements} (investigate; neither side auto-wins)`);
   L.push(`Vulnerability data: ${r.intel.complete && !r.intel.stale ? 'live and complete' : 'INCOMPLETE or stale — this is not a pass'}`);
   const cl = r.proposal.classes; L.push(`Proposed work: A ${cl.A.length} safe | B ${cl.B.length} compat-sensitive | C ${cl.C.length} protected core (owner design) | D ${cl.D.length} non-security | E ${cl.E.length} unverified`);
@@ -378,7 +382,7 @@ export async function main(argv, { cwd = process.cwd(), env = process.env, homeD
   const w = typeof stdout === 'function' ? stdout : stdout?.write ? (s) => stdout.write(s) : (s) => process.stdout.write(s);
   const { flags, pos } = parseArgs(argv);
   const root = path.resolve(cwd);
-  const ctx = { root, cwd: root, env, homeDir, fetchImpl, flags, out: w, warn: [], stopFlag: false, sessions: [flags.session, env.CLAUDE_SESSION_ID, env.CODEX_SESSION_ID, env.UKIT_SESSION_ID].filter(Boolean) };
+  const ctx = { root, cwd: root, env, homeDir, fetchImpl, flags, out: w, warn: [], stopFlag: false, sessions: [flags.session, env.CLAUDE_CODE_SESSION_ID, env.CLAUDE_SESSION_ID, env.CODEX_SESSION_ID, env.OMP_SESSION_ID, env.PI_SESSION_ID, env.UKIT_SESSION_ID].filter(Boolean) };
   const first = pos[0] ?? 'auto';
   if (!(flags.help || flags.h || first === 'help')) {
     const bad = Object.keys(flags).filter((k) => !BOOL.has(k) && !VALUED.has(k));
@@ -487,7 +491,7 @@ async function runSub(ctx, sub, args) {
       const raws = arr(data.findings).map((x) => ({ ...x, providerId: 'semantic-review', nonSecurity: nonSec || x.nonSecurity }));
       const norm = F.normalize(raws, { aiOrigin: true });
       const ex = extraOf(root); const byFp = new Map(arr(ex.findings).map((f) => [f.fingerprint, f]));
-      for (const f of norm) if (!byFp.has(f.fingerprint)) byFp.set(f.fingerprint, f);
+      putReported(byFp, norm);
       const rc = arr(data.reviewedChecks).map(String); const scope = String(data.scope ?? 'full');
       ex.findings = [...byFp.values()];
       if (!scope.startsWith('changed')) ex.reviewedChecks = uniq([...arr(ex.reviewedChecks), ...rc]); else ex.reviewedIncremental = uniq([...arr(ex.reviewedIncremental), ...rc]);
@@ -508,7 +512,7 @@ async function runSub(ctx, sub, args) {
       const r = importReport(txt, { format: flags.format ?? 'auto' });
       if (!r.findings.length && r.warnings.length) { ctx.out(`import failed: ${r.warnings.join('; ')}\n`); return 4; }
       const ex = extraOf(root); const cor = correlate(r.findings, allFindings(root).filter((f) => f.origin === 'scanner'));
-      const byFp = new Map(arr(ex.findings).map((f) => [f.fingerprint, f])); for (const f of cor.imported) byFp.set(f.fingerprint, f);
+      const byFp = new Map(arr(ex.findings).map((f) => [f.fingerprint, f])); putReported(byFp, cor.imported);
       ex.findings = [...byFp.values()]; wj(path.join(secDir(root), 'extra.json'), ex);
       j(ctx, { format: r.format, imported: cor.imported.length, linked: cor.links.length }, `Imported ${cor.imported.length} external finding(s) (${r.format}); all suspected until verified locally; ${cor.links.length} correlated with local findings`);
       return 0;

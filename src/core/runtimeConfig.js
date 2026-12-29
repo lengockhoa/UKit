@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { buildRuntimePaths } from './runtimePaths.js';
+import { parseHostJson } from './fileOps.js';
 import { buildUserPaths } from './userPaths.js';
 import { loadShippedCompactBudget } from './compact/contextBudget.js';
 import { buildConfigContracts } from './executionContracts.js';
@@ -148,7 +149,7 @@ async function readUserConfig(homeDir) {
   const userPaths = buildUserPaths(homeDir === undefined ? {} : { homeDir });
   try {
     const raw = await fs.readFile(userPaths.configPath, 'utf8');
-    return { exists: true, rawConfig: JSON.parse(raw), parseError: null };
+    return { exists: true, rawConfig: parseHostJson(raw), parseError: null };
   } catch (error) {
     if (error?.code === 'ENOENT') {
       return { exists: false, rawConfig: null, parseError: null };
@@ -166,7 +167,7 @@ export async function readMergedRuntimeConfig(projectRoot, { homeDir } = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   let projectRaw = null;
   try {
-    projectRaw = JSON.parse(await fs.readFile(runtimePaths.configPath, 'utf8'));
+    projectRaw = parseHostJson(await fs.readFile(runtimePaths.configPath, 'utf8'));
   } catch {
     projectRaw = null;
   }
@@ -1617,7 +1618,7 @@ export async function inspectRuntimeConfig(projectRoot, { homeDir } = {}) {
   try {
     const raw = await fs.readFile(runtimePaths.configPath, 'utf8');
     exists = true;
-    rawConfig = JSON.parse(raw);
+    rawConfig = parseHostJson(raw);
     // `null` or a list parses, but every setting in it is silently ignored.
     if (rawConfig === null || typeof rawConfig !== 'object' || Array.isArray(rawConfig)) {
       parseError = 'not a JSON object';

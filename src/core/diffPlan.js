@@ -659,6 +659,7 @@ function resolveFileAction(entry, existingContent, ompOwnership = null, settings
     // U2: .ukit/storage/config.json is user-owned state seeded from the template — merge
     // by ownership instead of overwriting (see runtimeConfigMerge.js).
     const merged = mergeRuntimeConfigText(existingContent, entry.renderedContent);
+    if (!merged.text.startsWith('\uFEFF')) merged.text = keepBom(existingContent, merged.text);
     action = merged.changed ? 'update' : 'unchanged';
     return { ...entry, renderedContent: merged.text, migrationReport: merged.report, exists, action, existingContent };
   } else if (existingContent === entry.renderedContent) {

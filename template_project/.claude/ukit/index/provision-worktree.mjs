@@ -81,7 +81,7 @@ if (!fs.existsSync(mainModules)) {
 function readPkg(p) {
   if (!fs.existsSync(p)) return null;
   try {
-    return JSON.parse(fs.readFileSync(p, 'utf8'));
+    return JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
   } catch (err) {
     fail(`cannot parse ${p}: ${err.message}`);
     return null; // unreachable — fail() exits the process

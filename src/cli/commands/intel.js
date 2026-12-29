@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { typedPath } from '../../core/projectRoot.js';
+import { bomOf, parseHostJson } from '../../core/fileOps.js';
 import { loadRuntimeConfig } from '../../core/runtimeConfig.js';
 import { admitTarget } from '../../core/techIntel/admission.js';
 import { allowRoot, authorizeTarget } from '../../core/techIntel/authorize.js';
@@ -72,14 +73,14 @@ async function setEnabled(projectRoot, value) {
   let raw = null;
   try { raw = await fs.readFile(file, 'utf8'); } catch { /* new */ }
   if (raw !== null) {
-    try { doc = JSON.parse(raw); } catch (e) {
+    try { doc = parseHostJson(raw); } catch (e) {
       throw new Error(`${file} is not valid JSON (${e.message}); fix it before enable/disable so settings are not overwritten`);
     }
     if (!doc || typeof doc !== 'object' || Array.isArray(doc)) throw new Error(`${file} is not a JSON object; fix it before enable/disable`);
   }
   doc.techIntel = { ...(doc.techIntel ?? {}), enabled: value };
   await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(file, `${JSON.stringify(doc, null, 2)}\n`);
+  await fs.writeFile(file, `${bomOf(raw)}${JSON.stringify(doc, null, 2)}\n`);
 }
 
 export async function runIntel({ projectRoot, cwd = projectRoot, argv = [], homeDir = os.homedir() }) {

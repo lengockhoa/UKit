@@ -2073,7 +2073,7 @@ function writeFullBaseline(root, rec) { // last measured full PASS on this machi
 // Installed packages against the manifest and lockfile inputs; the digest detects a change during the run.
 export function dependencyIntegrity(root) {
   let pkg;
-  try { pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')); } catch { return { status: 'not applicable', detail: 'no package.json', digest: null }; }
+  try { pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8').replace(/^\uFEFF/, '')); } catch { return { status: 'not applicable', detail: 'no package.json', digest: null }; }
   const bad = []; const seen = [];
   for (const [name, want] of Object.entries({ ...pkg.devDependencies, ...pkg.dependencies })) {
     let have = null;

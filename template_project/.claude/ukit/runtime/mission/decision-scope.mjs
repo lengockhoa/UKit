@@ -41,7 +41,7 @@ const authorityOf = (plan) => ({
 export function targetsOf(root) {
   const read = (f) => { try { return fs.readFileSync(path.join(root, f), 'utf8'); } catch { return ''; } };
   let pkg = {};
-  try { pkg = JSON.parse(read('package.json')) || {}; } catch { /* no or broken manifest: nothing declared */ }
+  try { pkg = JSON.parse(read('package.json').replace(/^\uFEFF/, '')) || {}; } catch { /* no or broken manifest: nothing declared */ }
   const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
   const toolchain = /^\s*targets\s*=\s*\[([^\]]*)\]/m.exec(read('rust-toolchain.toml'))?.[1] || '';
   let shipped = [];

@@ -161,7 +161,7 @@ export const isRunnerInput = (f) => DISCOVERY_RE.test(f) || SETUP_RE.test(f);
 function configFiles(files, hasher) {
   const known = new Set(files); const out = new Set(files.filter(isRunnerInput));
   const queue = [...out].map((f) => [f, hasher.text(f)]);
-  for (const f of files) if (path.posix.basename(f) === 'package.json') { const j = (() => { try { return JSON.parse(hasher.text(f)); } catch { return null; } })(); if (j?.jest || j?.vitest) queue.push([f, JSON.stringify([j.jest, j.vitest])]); }
+  for (const f of files) if (path.posix.basename(f) === 'package.json') { const j = (() => { try { return JSON.parse(hasher.text(f).replace(/^\uFEFF/, '')); } catch { return null; } })(); if (j?.jest || j?.vitest) queue.push([f, JSON.stringify([j.jest, j.vitest])]); }
   while (queue.length) {
     const [f, text] = queue.pop();
     if (!/\.(?:[cm]?[jt]sx?|json)$/.test(f)) continue;
