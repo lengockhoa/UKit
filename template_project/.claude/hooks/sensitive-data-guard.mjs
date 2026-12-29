@@ -705,6 +705,70 @@ async function evaluate({ rawInput, projectRoot, env }) {
     return idx;
   };
 
+  // A segment as the program sees it: redirects are not arguments. Returns the
+  // raw words without them, plus the files fed in by `<`.
+  const splitRedirects = (segment) => {
+    const src = String(segment ?? '');
+    let marked = '';
+    let quote = '';
+    for (let i = 0; i < src.length; i += 1) {
+      const ch = src[i];
+      if (ch === '\\' && quote !== "'") { marked += src.slice(i, i + 2); i += 1; continue; }
+      if (quote) { if (ch === quote) quote = ''; marked += ch; continue; }
+      if (ch === "'" || ch === '"') { quote = ch; marked += ch; continue; }
+      const op = /^(?:(?<=^|\s)\d+|&)?(<<<|<<-?|<>|<&|<|>>|>\||>&|>)/.exec(src.slice(i));
+      if (!op || (i > 0 && /\d/.test(ch) && !/\s/.test(src[i - 1]))) { marked += ch; continue; }
+      marked += op[1] === '<' || op[1] === '<>' ? ' \x01in ' : ' \x01out ';
+      i += op[0].length - 1;
+    }
+    const words = [];
+    const inputs = [];
+    const raw = splitShellWords(marked).filter((t) => stripQuotes(t) !== '');
+    for (let k = 0; k < raw.length; k += 1) {
+      if (raw[k] === '\x01in') { if (raw[k + 1] !== undefined) inputs.push(raw[k += 1]); continue; }
+      if (raw[k] === '\x01out') { k += 1; continue; }
+      words.push(raw[k]);
+    }
+    return { words, inputs };
+  };
+
+  // jq/yq print what their FILE operands hold; the filter is a program, not a
+  // path (`jq .key config.json`). Returns the indexes of the words that name a
+  // file whose content reaches the output.
+  const jsonQueryFileIndexes = (tool, words) => {
+    const files = [];
+    const positionals = [];
+    let filterGiven = false;
+    let stringsFrom = Infinity;
+    let endOfFlags = false;
+    let inPlace = false;
+    const yqValueFlag = /^-[A-Za-z]*[opIsf]$|^--(output-format|input-format|indent|split-exp|front-matter)$/;
+    for (let k = 0; k < words.length; k += 1) {
+      const w = stripQuotes(words[k]);
+      if (!endOfFlags && w === '--') { endOfFlags = true; continue; }
+      if (!endOfFlags && w.startsWith('-') && w.length > 1) {
+        if (/^--(slurpfile|rawfile|argfile)$/.test(w)) { files.push(k + 2); k += 2; }
+        else if (/^--(arg|argjson)$/.test(w)) k += 2;
+        else if (/^--(args|jsonargs)$/.test(w)) stringsFrom = Math.min(stringsFrom, k);
+        else if (w === '-L') k += 1;
+        else if (tool === 'jq') { if (w === '--indent') k += 1; }
+        else if (/^--(from-file|expression)$/.test(w)) { filterGiven = true; k += 1; }
+        else if (yqValueFlag.test(w)) k += 1;
+        else if (w === '--inplace' || /^-[A-Za-z]*i$/.test(w)) inPlace = true;
+        continue;
+      }
+      if (tool === 'yq' && !positionals.length && /^(eval|e|eval-all|ea)$/.test(w)) continue;
+      positionals.push(k);
+    }
+    // yq may omit the expression: a lone plain path is then the file.
+    const lone = positionals.length === 1 ? stripQuotes(words[positionals[0]]) : '';
+    const loneFile = tool === 'yq' && lone && !/[\s(){}\[\]|=]/.test(lone) && (!lone.startsWith('.') || /^\.\.?\//.test(lone));
+    const operands = filterGiven || loneFile ? positionals : positionals.slice(1);
+    // yq -i writes the result back to the file instead of printing it
+    if (!inPlace) files.push(...operands.filter((k) => k < stringsFrom));
+    return files;
+  };
+
   const JQ_SECRET_FIELD_RE = /(token|secret|password|passwd|api[_-]?key|auth|credential|private)/i;
   // Count-only / list-only grep flags (-c, -q, -l, -L, --count, --quiet,
   // --files-with-matches) print a number or file names, never matched text.
@@ -791,6 +855,12 @@ async function evaluate({ rawInput, projectRoot, env }) {
           if (!segTokens.length) continue;
           const segHead = cleanPathToken(segTokens[0]).replace(/^.*\//, '');
           const skip = new Set();
+          if (segHead === 'jq' || segHead === 'yq') {
+            const files = new Set(jsonQueryFileIndexes(segHead, segTokens.slice(1)).map((i) => i + 1));
+            // a redirect operand is read too: `$(jq .a < secrets.json)`
+            const fed = new Set(splitRedirects(bodySeg.trim()).inputs);
+            segTokens.forEach((t, i) => { if (i > 0 && !files.has(i) && !fed.has(t)) skip.add(i); });
+          }
           if (PATTERN_VERBS.has(segHead)) {
             const pi = patternOperandIndex(segTokens, 0);
             if (pi !== -1) skip.add(pi);
@@ -805,13 +875,6 @@ async function evaluate({ rawInput, projectRoot, env }) {
             const cleaned = cleanPathToken(files0 ? files0[1] : rawTok);
             const kind = classifySecretFile(cleaned);
             if (!kind || pathAllowed(cleaned)) return;
-            if (segHead === 'jq' && /^\.env\./.test(cleaned)) {
-              // jq path into a JSON document: only credential-named fields matter.
-              if (JQ_SECRET_FIELD_RE.test(cleaned)) {
-                found.push({ label: 'jq path reads a credential field of a JSON document referenced in command substitution', value: cleaned, isPath: true });
-              }
-              return;
-            }
             found.push({ label: `${kind} referenced in command substitution`, value: cleaned, isPath: true });
           });
         }
@@ -1014,30 +1077,33 @@ async function evaluate({ rawInput, projectRoot, env }) {
         }
       }
 
-      // `jq . credentials.json` prints the file like cat. Dotenv names are skipped:
-      // jq cannot parse them, and `.env` is an ordinary filter.
+      const redirects = splitRedirects(segment);
+      const headAt = redirects.words.indexOf(tokens[headIdx]);
+      const args = headAt === -1 ? tokens.slice(headIdx + 1) : redirects.words.slice(headAt + 1);
+      // `jq . credentials.json` prints the file like cat.
       if (headBase === 'jq' || headBase === 'yq') {
-        for (const token of tokens.slice(headIdx + 1)) {
-          const cleaned = cleanPathToken(token);
+        const named = jsonQueryFileIndexes(headBase, args).map((i) => args[i]);
+        for (const token of [...named, ...redirects.inputs]) {
+          const cleaned = cleanPathToken(token ?? '');
           const kind = classifySecretFile(cleaned);
-          if (kind && kind !== 'dotenv/secret env file' && !pathAllowed(cleaned)) found.push({ label: `${effectiveHead} reads ${kind}`, value: cleaned, isPath: true });
+          if (kind && !pathAllowed(cleaned)) found.push({ label: `${effectiveHead} reads ${kind}`, value: cleaned, isPath: true });
         }
       }
       // `git show REV:path` / `git cat-file -p REV:path` print the committed file.
       if (headBase === 'git') {
         let k = headIdx + 1;
         while (k < tokens.length && unquote(tokens[k]).startsWith('-')) k += /^-[Cc]$/.test(unquote(tokens[k])) ? 2 : 1;
-        if (['show', 'cat-file'].includes(unquote(tokens[k] ?? ''))) {
+        const sub = unquote(tokens[k] ?? '');
+        // -e/-t/-s answer exists/type/size and print no content
+        const metadataOnly = sub === 'cat-file' && tokens.slice(k + 1).some((t) => /^-[ets]$/.test(unquote(t)));
+        if (['show', 'cat-file'].includes(sub) && !metadataOnly) {
           for (const token of tokens.slice(k + 1)) {
             const spec = /^[^-:][^:]*:(.+)$/.exec(cleanPathToken(token));
             const kind = spec && classifySecretFile(spec[1]);
-            if (kind && !pathAllowed(spec[1])) found.push({ label: `git ${unquote(tokens[k])} reads ${kind}`, value: spec[1], isPath: true });
+            if (kind && !pathAllowed(spec[1])) found.push({ label: `git ${sub} reads ${kind}`, value: spec[1], isPath: true });
           }
         }
       }
-
-      // Uploading a protected file hands it to another host: the files curl/wget
-      // send, and the local sources of an scp/rsync whose destination is remote.
       const sent = [];
       if (headBase === 'curl' || headBase === 'wget') {
         const words = tokens.slice(headIdx + 1).map(unquote);

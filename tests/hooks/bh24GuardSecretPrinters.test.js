@@ -21,6 +21,13 @@ describe('sensitive-data-guard: jq and git printing a secret file', () => {
     'git show HEAD:.env',
     'git -C app show main:config/credentials.json',
     'git cat-file -p HEAD:.env',
+    'jq -r .a < credentials.json',
+    'jq -n --slurpfile c credentials.json .',
+    'jq -n --rawfile e .env .',
+    'jq -r --arg n x . secrets.json',
+    'yq eval . secrets.yaml',
+    'yq secrets.yaml',
+    'echo $(jq -r .a secrets.json)',
   ])('blocks %s', async (command) => {
     expect(await verdict(command)).toBe(2);
   });
@@ -31,6 +38,17 @@ describe('sensitive-data-guard: jq and git printing a secret file', () => {
     'git show HEAD:.env.example',
     'git show HEAD:src/env.ts',
     'git log --format=%h:%s',
+    'jq .key config.json',
+    "jq -r '.[].key' data.json",
+    'yq .tls.key values.yaml',
+    "gh api repos/a/b | jq -r '.key'",
+    'jq --arg file server.pem .name data.json',
+    'jq -n --args .a server.key',
+    "yq -i '.a=1' secrets.yaml",
+    'jq . data.json > secrets.json',
+    'echo $(jq -r .key config.json)',
+    'git cat-file -e HEAD:.env',
+    'git cat-file -s HEAD:.env',
   ])('allows %s', async (command) => {
     expect(await verdict(command)).toBe(0);
   });
