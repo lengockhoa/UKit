@@ -13,7 +13,9 @@
 //
 // `rejected` = malformed lines, null adapter output and recorder drops; `skipped` = rows left when the deadline fired.
 // Cursors: `observability/ingest-cursors.json` (atomic): byte offsets per JSONL, a bounded seen-set for route rows. A lost
-// cursor re-reads rows: a rare duplicate is accepted over blocking. `feedback-manual.jsonl` is NOT read: TASK-013 already
+// cursor re-reads rows: a rare duplicate is accepted over blocking. With a `flush`, a cursor moves only past rows the store
+// wrote: the first failed collect replays from where it began, further ones keep what was written, so a write that keeps
+// failing cannot grow the store. `feedback-manual.jsonl` is NOT read: TASK-013 already
 // emits `outcome.observed` at write-time, so reading it would count twice.
 
 import crypto from 'node:crypto';
@@ -82,7 +84,7 @@ async function loadCursors(projectRoot) {
     if (!isPlainObject(doc) || !isPlainObject(doc.sources)) {
       return { cursors: emptyCursors(), reset: true };
     }
-    return { cursors: { version: 1, sources: doc.sources }, reset: false };
+    return { cursors: { version: 1, sources: doc.sources }, stalled: doc.stalled === true, reset: false };
   } catch (error) {
     return { cursors: emptyCursors(), reset: error?.code !== 'ENOENT' };
   }
@@ -167,7 +169,7 @@ async function consumeJsonlFile(filePath, cursorEntry, cov, rowFn, expired, pars
   if (offset > 0 && !cursorFits(buf, offset, cursorEntry.mark)) {
     const older = await fs.readFile(`${filePath}.1`).catch(() => null);
     if (older && typeof cursorEntry.mark === 'string' && cursorFits(older, offset, cursorEntry.mark)) {
-      const tail = await consumeLines(older, offset, cov, rowFn, expired, parseLine);
+      const tail = await consumeLines(older, offset, cov, rowFn, expired, parseLine, cursorEntry.done);
       if (tail.partial) return tail;
     }
     offset = older ? 0 : offsetAfterTail(buf, cursorEntry.tail);
@@ -178,10 +180,11 @@ async function consumeJsonlFile(filePath, cursorEntry, cov, rowFn, expired, pars
     // A rotation that left an empty file must still move the cursor, or the `.1` tail re-emits.
     return offset === 0 && cursorEntry?.offset > 0 ? { entry: { offset: 0, size: 0 } } : {};
   }
-  return consumeLines(buf, offset, cov, rowFn, expired, parseLine);
+  return consumeLines(buf, offset, cov, rowFn, expired, parseLine, offset === cursorEntry?.offset ? cursorEntry.done : 0);
 }
 
-async function consumeLines(buf, offset, cov, rowFn, expired, parseLine) {
+// `done`: how many records of the row at `offset` an earlier collect already wrote.
+async function consumeLines(buf, offset, cov, rowFn, expired, parseLine, done = 0) {
   const lines = splitLines(buf, offset);
   let consumed = offset;
   let partial = false;
@@ -205,7 +208,7 @@ async function consumeLines(buf, offset, cov, rowFn, expired, parseLine) {
       if (parsed === undefined) {
         cov.read -= 1; // parseLine asked to skip silently (e.g. TSV header)
       } else if (parsed === null) cov.rejected += 1;
-      else if (await rowFn(parsed) === 'skipped') {
+      else if (await rowFn(parsed, { buf, at: line.offset, skip: line.offset === offset ? done : 0 }) === 'skipped') {
         cov.read -= 1;
         cov.skipped += lines.length - i;
         partial = true;
@@ -216,7 +219,7 @@ async function consumeLines(buf, offset, cov, rowFn, expired, parseLine) {
     // them; only a rowFn('skipped') stop leaves the cursor behind.
     consumed = line.next;
   }
-  return { partial, entry: cursorAt(buf, consumed) };
+  return { partial, entry: { ...cursorAt(buf, consumed), ...(done > 0 && consumed === offset ? { done } : {}) } };
 }
 
 function cursorAt(buf, offset) {
@@ -478,7 +481,8 @@ async function ingestOnce({
   const wanted = Array.isArray(sources) && sources.length > 0 ? new Set(sources) : null;
   const enabled = (name) => wanted === null || wanted.has(name);
 
-  const { cursors, reset: cursorReset } = await loadCursors(projectRoot);
+  const { cursors, stalled: wasStalled, reset: cursorReset } = await loadCursors(projectRoot);
+  const prior = { ...cursors.sources };
   const coverage = {};
   let degraded = false;
   let partial = false;
@@ -487,10 +491,9 @@ async function ingestOnce({
   // The recorder queue is bounded and evicts its oldest record when full, so a
   // backlog wider than the queue must be flushed while it is being emitted.
   // false = the queue could not be drained; the row stays behind the cursor.
-  let drained = null; let lastFlush = null;
+  let drained = null;
   const noteFlush = (res) => {
     if (!res) return;
-    lastFlush = res;
     const worst = [drained?.status, res.status].includes('error') ? 'error' : res.status;
     drained = drained
       ? { ...res, status: worst, reason: res.reason ?? drained.reason,
@@ -498,16 +501,53 @@ async function ingestOnce({
         dropped: (drained.dropped ?? 0) + (res.dropped ?? 0) }
       : res;
   };
+  const queueDepth = () => (typeof recorder.health === 'function' ? recorder.health()?.queue_depth : 0) || 0;
   const queueNearlyFull = () => {
     const health = typeof recorder.health === 'function' ? recorder.health() : null;
     return Boolean(health) && health.queue_depth > 0
       && health.queue_depth + QUEUE_HEADROOM > health.queue_bound;
   };
-  const makeRoom = async () => {
-    if (typeof flush !== 'function' || !queueNearlyFull()) return true;
+
+  // Rows emitted since the last good flush, oldest first; `foreign` = records that were queued before this collect.
+  let pending = [];
+  let foreign = queueDepth();
+  let stalled = false;
+  const undos = [];
+  const settle = async () => {
     const res = await flush();
     noteFlush(res);
-    return res?.status === 'ok';
+    if (res?.status === 'ok' && !(res.remaining > 0)) {
+      pending = [];
+      foreign = 0;
+      return true;
+    }
+    stalled = true;
+    let written = Math.max(0, (res?.written ?? 0) - foreign);
+    // A record the store calls invalid is dropped for good: trying its row again would never get further.
+    let poison = res?.reason === 'invalid_record';
+    for (const { accepted, undo } of pending) {
+      if (written >= accepted.length) {
+        written -= accepted.length;
+        continue;
+      }
+      const at = poison ? written + 1 : written;
+      poison = false;
+      written = 0;
+      if (at < accepted.length) undos.push(() => undo(accepted[at]));
+    }
+    pending = [];
+    if (foreign === 0) recorder.discard?.();
+    return false;
+  };
+  const makeRoom = async () => (typeof flush !== 'function' || !queueNearlyFull() ? true : settle());
+
+  // Emits one row's records, past the `skip` already written. `undo(done)` puts the cursor back on this row.
+  const emitRow = (cov, records, skip, undo) => {
+    const accepted = [];
+    for (let i = skip; i < records.length; i += 1) {
+      if (emitCounted(recorder, cov, records[i])) accepted.push(i);
+    }
+    if (accepted.length > 0) pending.push({ accepted, undo });
   };
 
   const runSource = async (name, fn) => {
@@ -522,6 +562,11 @@ async function ingestOnce({
       cov.reason = 'deadline';
       return;
     }
+    if (stalled) {
+      partial = true;
+      cov.reason = 'flush_failed';
+      return;
+    }
     try {
       await fn(cov);
     } catch {
@@ -531,7 +576,7 @@ async function ingestOnce({
     }
     if (cov.deadlineHit) {
       partial = true;
-      cov.reason = 'deadline';
+      cov.reason = stalled ? 'flush_failed' : 'deadline';
     }
     if (cov.errors && !cov.reason) cov.reason = cov.errors[0];
     if (cov.last_drop_reason && !cov.reason) cov.reason = cov.last_drop_reason;
@@ -556,6 +601,9 @@ async function ingestOnce({
       Object.entries(isPlainObject(stored?.files) ? stored.files : {}),
     );
     const ctx = createAdapterContext({ writerId: 'ingest-hook-latency' });
+    const rowCursor = (name, buf, at) => (done) => {
+      cursors.sources.hook_latency.files[name] = { ...cursorAt(buf, at), ...(done > 0 ? { done } : {}) };
+    };
     for (const name of files) {
       if (expired()) {
         cov.deadlineHit = true;
@@ -565,14 +613,14 @@ async function ingestOnce({
         path.join(dir, name),
         fileCursors.get(name),
         cov,
-        async (row) => {
+        async (row, { buf, at, skip }) => {
           if (!await makeRoom()) return 'skipped';
           const record = adaptHookTelemetryEvent(row, ctx);
           if (!record) {
             cov.rejected += 1;
             return 'consumed';
           }
-          emitCounted(recorder, cov, record);
+          emitRow(cov, [record], skip, rowCursor(name, buf, at));
           return 'consumed';
         },
         expired,
@@ -623,9 +671,11 @@ async function ingestOnce({
       if (records.length === 0) {
         cov.rejected += 1;
       }
-      for (const record of records) {
-        emitCounted(recorder, cov, record);
-      }
+      emitRow(cov, records, stored?.held?.key === key ? stored.held.done : 0, (done) => {
+        const saved = cursors.sources.routes;
+        saved.seen = saved.seen.filter((k) => k !== key);
+        if (done > 0) saved.held = { key, done };
+      });
       seen.add(key);
     }
     // Bounded tail: dedup only needs to outlive the input window.
@@ -644,7 +694,7 @@ async function ingestOnce({
       path.join(projectRoot, ROLLOUT_RECEIPTS_REL),
       isPlainObject(stored?.entry) ? stored.entry : null,
       cov,
-      async (line) => {
+      async (line, { buf, at, skip }) => {
         if (!await makeRoom()) return 'skipped';
         const shaped = decisionReceiptShape(line);
         const records = shaped ? adaptDecisionReceipts([shaped], ctxOpts) : [];
@@ -652,9 +702,9 @@ async function ingestOnce({
           cov.rejected += 1;
           return 'consumed';
         }
-        for (const record of records) {
-          emitCounted(recorder, cov, record);
-        }
+        emitRow(cov, records, skip, (done) => {
+          cursors.sources.decisions = { entry: { ...cursorAt(buf, at), ...(done > 0 ? { done } : {}) } };
+        });
         return 'consumed';
       },
       expired,
@@ -675,7 +725,7 @@ async function ingestOnce({
       path.join(projectRoot, DECISIONS_TSV_REL),
       isPlainObject(stored?.entry) ? stored.entry : null,
       cov,
-      async (row) => {
+      async (row, { buf, at, skip }) => {
         if (!await makeRoom()) return 'skipped';
         const shaped = decisionTsvShape(row);
         const records = shaped ? adaptDecisionReceipts([shaped], ctxOpts) : [];
@@ -683,9 +733,9 @@ async function ingestOnce({
           cov.rejected += 1;
           return 'consumed';
         }
-        for (const record of records) {
-          emitCounted(recorder, cov, record);
-        }
+        emitRow(cov, records, skip, (done) => {
+          cursors.sources.decision_receipts = { entry: { ...cursorAt(buf, at), ...(done > 0 ? { done } : {}) } };
+        });
         return 'consumed';
       },
       expired,
@@ -707,16 +757,16 @@ async function ingestOnce({
       path.join(projectRoot, RETRIEVER_LANES_REL),
       isPlainObject(stored?.entry) ? stored.entry : null,
       cov,
-      async (line) => {
+      async (line, { buf, at, skip }) => {
         if (!await makeRoom()) return 'skipped';
         const records = adaptContextItems(contextItemShapes(line), ctxOpts);
         if (records.length === 0) {
           cov.rejected += 1;
           return 'consumed';
         }
-        for (const record of records) {
-          emitCounted(recorder, cov, record);
-        }
+        emitRow(cov, records, skip, (done) => {
+          cursors.sources.context = { entry: { ...cursorAt(buf, at), ...(done > 0 ? { done } : {}) } };
+        });
         return 'consumed';
       },
       expired,
@@ -732,16 +782,19 @@ async function ingestOnce({
   // Cursor persist is the atomic commit point (tmp+rename). A failed write
   // leaves the LAST good cursor on disk — the next collect re-emits those
   // rows as bounded duplicates rather than claiming delivery it never made.
-  // The caller's `flush` runs before that point: when the store took nothing
-  // (unwritable or unsafe root), the cursors stay where they were, so the
-  // same rows are read again once it can be written instead of being lost.
-  if (typeof flush === 'function') noteFlush(await flush());
+  // The caller's `flush` runs before that point. A store that did not take
+  // every row leaves the cursors where they were; when it failed the collect
+  // before too, they move up to what was written and no further.
+  if (typeof flush === 'function' && !stalled) await settle();
   const flushed = drained;
-  const tookNothing = (res) => res?.status === 'error' && !(res.written > 0);
-  const undelivered = tookNothing(flushed) || tookNothing(lastFlush); // an earlier batch says nothing about the last one
   let cursorError = null;
-  if (!undelivered) try {
-    await saveCursors(projectRoot, cursors);
+  if (stalled && !wasStalled) {
+    cursors.sources = prior;
+  } else {
+    for (const undo of undos.reverse()) undo();
+  }
+  try {
+    await saveCursors(projectRoot, stalled ? { ...cursors, stalled: true } : cursors);
   } catch (error) {
     cursorError = error?.code ?? 'cursor_persist_failed';
     degraded = true;

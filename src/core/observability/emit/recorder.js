@@ -427,5 +427,10 @@ export function createRecorder({ root, config, queueSize, writer, clock, samplin
     };
   }
 
-  return { emit, startSpan, endSpan, flush, health };
+  // For a caller that will send the same records again: forget the ones still queued.
+  function discard() {
+    return state.queue.splice(0).length;
+  }
+
+  return { emit, startSpan, endSpan, flush, health, discard };
 }
