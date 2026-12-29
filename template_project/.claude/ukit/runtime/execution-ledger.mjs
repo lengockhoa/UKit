@@ -2085,6 +2085,9 @@ function isRecoverableDiffPath(filePath) {
 
 // `git diff` names changed files in `diff --git a/<old> b/<new>` headers — parse them
 // instead of spending a third git call on --name-only.
+// A patch this file parses: the user's colour, prefix and external-diff settings must not reshape it.
+function plainDiff(range, cwd) { return gitOutput(['diff', '--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/', range], cwd); }
+
 function diffChangedPaths(diffText) {
   const paths = new Set();
   for (const line of String(diffText || '').split('\n')) {
@@ -2154,7 +2157,7 @@ export function verdictCurrent(verdict, { cwd = process.cwd() } = {}) {
   if (!verdict.baseSha || !verdict.patchId) {
     return { status: 'stale', current: false, headSha: currentHead, reason: 'head-moved' };
   }
-  const diff = gitOutput(['diff', `${verdict.baseSha}..${currentHead}`], cwd);
+  const diff = plainDiff(`${verdict.baseSha}..${currentHead}`, cwd);
   const patchId = gitPatchId(diff);
   if (patchId && patchId === verdict.patchId) {
     // Rebase/reorder only — same patch, still current.
@@ -2162,7 +2165,7 @@ export function verdictCurrent(verdict, { cwd = process.cwd() } = {}) {
   }
   // Recoverability is judged on the delta SINCE the verdict (headSha..HEAD): when
   // only tests/docs/lint-config moved, one rebuild at current head restores currency.
-  const delta = gitOutput(['diff', `${verdict.headSha}..${currentHead}`], cwd);
+  const delta = plainDiff(`${verdict.headSha}..${currentHead}`, cwd);
   const changed = diffChangedPaths(delta);
   if (changed.length > 0 && changed.every(isRecoverableDiffPath)) {
     return { status: 'stale-recoverable', current: false, headSha: currentHead };
@@ -2192,7 +2195,7 @@ function mintVerificationVerdict(receipt, payload, projectRoot, sessionRoot = pr
     : (headSha ? gitOutput(['merge-base', 'HEAD', '@{upstream}'], cwd) : null);
   let patchId = supplied.patchId || null;
   if (!patchId && headSha && baseSha) {
-    patchId = gitPatchId(gitOutput(['diff', `${baseSha}..${headSha}`], cwd));
+    patchId = gitPatchId(plainDiff(`${baseSha}..${headSha}`, cwd));
   }
   let kind = supplied.kind;
   if (!VERDICT_KINDS.has(kind)) {
