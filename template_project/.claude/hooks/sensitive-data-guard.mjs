@@ -1091,16 +1091,27 @@ async function evaluate({ rawInput, projectRoot, env }) {
       }
       // `git show REV:path` / `git cat-file -p REV:path` print the committed file.
       if (headBase === 'git') {
-        let k = headIdx + 1;
-        while (k < tokens.length && unquote(tokens[k]).startsWith('-')) k += /^-[Cc]$/.test(unquote(tokens[k])) ? 2 : 1;
-        const sub = unquote(tokens[k] ?? '');
+        let k = 0;
+        while (k < args.length && unquote(args[k]).startsWith('-')) k += /^(-[Cc]|--(git-dir|work-tree|namespace))$/.test(unquote(args[k])) ? 2 : 1;
+        const sub = unquote(args[k] ?? '');
+        const rest = args.slice(k + 1).map(unquote);
         // -e/-t/-s answer exists/type/size and print no content
-        const metadataOnly = sub === 'cat-file' && tokens.slice(k + 1).some((t) => /^-[ets]$/.test(unquote(t)));
+        const metadataOnly = sub === 'cat-file' && rest.some((t) => /^-[ets]$/.test(t));
         if (['show', 'cat-file'].includes(sub) && !metadataOnly) {
-          for (const token of tokens.slice(k + 1)) {
-            const spec = /^[^-:][^:]*:(.+)$/.exec(cleanPathToken(token));
-            const kind = spec && classifySecretFile(spec[1]);
-            if (kind && !pathAllowed(spec[1])) found.push({ label: `git ${sub} reads ${kind}`, value: spec[1], isPath: true });
+          const paths = [];
+          const dashes = rest.indexOf('--');
+          // `REV:path`, and the index forms `:path` / `:0:path` (`:(magic)`, `:!x`, `:/msg` are not files)
+          for (const word of dashes === -1 ? rest : rest.slice(0, dashes)) {
+            const spec = /^(?:[^-:][^:]*:|:(?![(!^/])(?:[0-3]:)?)(.+)$/.exec(cleanPathToken(word));
+            if (spec) paths.push(spec[1]);
+          }
+          // `git show REV -- path` prints that file's diff unless only a summary was asked for
+          const summaryOnly = rest.some((t) => /^(-s|--(no-patch|stat|numstat|shortstat|name-only|name-status|summary|quiet))(=|$)/.test(t))
+            && !rest.some((t) => /^(-p|--patch)$/.test(t));
+          if (sub === 'show' && dashes !== -1 && !summaryOnly) paths.push(...rest.slice(dashes + 1).map(cleanPathToken).filter((p) => !p.startsWith(':')));
+          for (const file of paths) {
+            const kind = classifySecretFile(file);
+            if (kind && !pathAllowed(file)) found.push({ label: `git ${sub} reads ${kind}`, value: file, isPath: true });
           }
         }
       }

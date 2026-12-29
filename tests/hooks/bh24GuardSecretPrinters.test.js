@@ -28,6 +28,10 @@ describe('sensitive-data-guard: jq and git printing a secret file', () => {
     'yq eval . secrets.yaml',
     'yq secrets.yaml',
     'echo $(jq -r .a secrets.json)',
+    'git show :.env',
+    'git show :0:.env',
+    'git --git-dir .git show HEAD:.env',
+    'git show HEAD -- .env',
   ])('blocks %s', async (command) => {
     expect(await verdict(command)).toBe(2);
   });
@@ -49,6 +53,9 @@ describe('sensitive-data-guard: jq and git printing a secret file', () => {
     'echo $(jq -r .key config.json)',
     'git cat-file -e HEAD:.env',
     'git cat-file -s HEAD:.env',
+    'git show --stat HEAD -- .env',
+    'git show HEAD -- .env.example',
+    'git show :/fix',
   ])('allows %s', async (command) => {
     expect(await verdict(command)).toBe(0);
   });
