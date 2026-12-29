@@ -777,7 +777,7 @@
     "r768": "test:tests/trace/b48/l3-progress-lifecycle-live.test.js#V5-02:168 in every state a source that changed after its proof has to be proved again before the result counts",
     "r769": "test:tests/trace/b48/l3-baseline.test.js#V5-02:223 dispatch time, repeated dispatches, blocked turn ends and owner messages are measured for both versions",
     "r770": "test:tests/trace/b48/l3-progress-lifecycle-live.test.js#V5-02:370 it keeps to the owner request, the project limit and the bounded number of asks",
-    "r771": "test:tests/trace/b48/l3-progress-lifecycle-live.test.js#V5-02:180 another gate that already blocked stays the answer, and a repeated stop without progress is released, not approved",
+    "r771": "test:tests/trace/b48/l3-progress-lifecycle-live.test.js#V5-02:180 another gate that already blocked stays the answer, and a repeated stop of the same owner prompt is released after one refusal, not approved",
     "r772": "test:tests/trace/b48/l3-stop-resume-live.test.js#V5-02:190 a helper reports into the stopped task but cannot lift the STOP or satisfy a requirement",
     "r773": "test:tests/trace/b48/l3-stop-resume-live.test.js#V5-02:393 under the STOP nothing starts, nothing is committed, and the limits set by the project hold again after it",
     "r774": "test:tests/trace/b48/l3-integrated-live.test.js#V5-02:451 only the words of the owner stop the task; the stop outlives a compaction and a resume continues the same Goal",
