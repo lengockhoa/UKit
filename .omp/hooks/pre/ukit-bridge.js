@@ -945,11 +945,12 @@ export async function runScriptChain(
     if (!scriptName || !scripts.includes(scriptName)) continue;
     invoked.push(scriptName);
     const verdict = translateExecResult(scriptName, item);
-    if (verdict.stdout?.trim()) context.push(verdict.stdout.trim());
     // Only a compressed summary stands in for the command's output; a hook notice is added beside it.
-    if (scriptName === 'compress-output.mjs') {
-      replacesOutput = verdict.stdout.split('\n').some((line) => line.trim() && !line.startsWith('{"systemMessage":'));
-    }
+    const replacement = scriptName === 'compress-output.mjs'
+      && verdict.stdout.split('\n').some((line) => line.trim() && !line.startsWith('{"systemMessage":'));
+    if (replacement) replacesOutput = true;
+    // The indent of its first line is part of the file the command printed.
+    if (verdict.stdout?.trim()) context.push(replacement ? verdict.stdout : verdict.stdout.trim());
     if (verdict.warning) pi.logger?.warn?.(`[UKit] ${verdict.warning}`);
     if (verdict.block) {
       return { block: true, reason: verdict.reason, context, invoked };
@@ -1350,8 +1351,8 @@ export async function runToolResult(pi, event, { projectRoot, context: extension
   // tripped the verification-loop blocker after a single failure.
   const result = await runScriptChain(pi, scriptsForToolResult(toolName), payload, { projectRoot });
 
-  const hookOutput = result.context.join('\n').trim();
-  if (!hookOutput) return undefined;
+  const hookOutput = result.context.join('\n');
+  if (!hookOutput.trim()) return undefined;
   if (toolName === 'Bash' && result.replacesOutput) {
     return {
       content: [{ type: 'text', text: hookOutput }],
