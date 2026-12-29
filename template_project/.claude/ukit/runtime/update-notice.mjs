@@ -60,6 +60,16 @@ async function writeJson(file, value) {
   } catch { /* best-effort */ }
 }
 
+const shownSessions = (seen) => (Array.isArray(seen.sessions) ? seen.sessions : [seen.sessionId]).filter(Boolean);
+
+/** Every session that saw this notice is remembered (last 20): sessions that run side by side do not repeat it to each other. */
+async function writeSeen(file, key, sessionId, at) {
+  const seen = (await readJson(file)) || {};
+  const sessions = (seen.key === key ? shownSessions(seen) : []).filter((s) => s !== sessionId);
+  if (sessionId) sessions.push(sessionId);
+  await writeJson(file, { key, sessionId: sessionId || null, sessions: sessions.slice(-20), at });
+}
+
 export async function readInstalledVersion(projectRoot) {
   const meta = await readJson(path.join(projectRoot, '.claude', 'ukit', '.ukit', 'install.json'));
   return parseVersion(meta?.version) ? String(meta.version).trim() : null;
@@ -102,10 +112,10 @@ export async function getUpdateNotice({
     const seenFile = path.join(projectRoot, '.ukit', 'storage', 'cache', 'update-notice.json');
     const seen = (await readJson(seenFile)) || {};
     const key = `${installed}->${latest}`;
-    const sameSession = sessionId && seen.sessionId === sessionId;
+    const sameSession = sessionId && shownSessions(seen).includes(sessionId);
     const recent = !sessionId && now - (Number(seen.at) || 0) >= 0 && now - (Number(seen.at) || 0) < cfg.remindHours * HOUR;
     if (seen.key === key && (sameSession || recent)) return '';
-    if (markShown) await writeJson(seenFile, { key, sessionId: sessionId || null, at: now });
+    if (markShown) await writeSeen(seenFile, key, sessionId, now);
     return formatNotice(installed, latest);
   } catch {
     return '';
@@ -116,7 +126,7 @@ export async function getUpdateNotice({
 export async function markNoticeShown({ projectRoot, sessionId = '', text, now = Date.now() }) {
   const m = /UKit (\S+) \(bản cũ\) — npm đã có (\S+)\./.exec(String(text || ''));
   if (!m) return;
-  await writeJson(path.join(projectRoot, '.ukit', 'storage', 'cache', 'update-notice.json'), { key: `${m[1]}->${m[2]}`, sessionId: sessionId || null, at: now });
+  await writeSeen(path.join(projectRoot, '.ukit', 'storage', 'cache', 'update-notice.json'), `${m[1]}->${m[2]}`, sessionId, now);
 }
 
 /** Background refresher: one registry GET with a hard timeout; writes { checkedAt, latest } or keeps the old cache. */
