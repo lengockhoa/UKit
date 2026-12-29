@@ -25,36 +25,19 @@ def transform_coordinates(bbox, image_width, image_height, pdf_width, pdf_height
     return left, bottom, right, top
 
 
-def apply_page_rotation(page):
-    """Turn a /Rotate page into an upright one that looks the same.
+def shown_to_page(box, shown_width, shown_height, rotation):
+    """Map (left, bottom, right, top) on the page as shown to the page's own coordinates.
 
-    The page image that the boxes are measured on already has the rotation
-    applied, and text added to a rotated page would be drawn sideways.
+    The page image that the boxes are measured on has /Rotate applied; the page does not.
     """
-    rotation = page.rotation % 360
-    if not rotation:
-        return
-    from pypdf.generic import NameObject, RectangleObject
-
-    box = page.mediabox
-    left, bottom = float(box.left), float(box.bottom)
-    width, height = float(box.width), float(box.height)
-
-    def moved(x, y):
-        x, y = float(x) - left, float(y) - bottom
-        return {90: (y, width - x), 180: (width - x, height - y), 270: (height - y, x)}[rotation]
-
-    # pypdf moves the content and the page boxes, not the existing annotations
-    for reference in page.get("/Annots", []):
-        annotation = reference.get_object()
-        if "/Rect" not in annotation:
-            continue
-        x0, y0, x1, y1 = annotation["/Rect"]
-        (ax, ay), (bx, by) = moved(x0, y0), moved(x1, y1)
-        annotation[NameObject("/Rect")] = RectangleObject(
-            (min(ax, bx), min(ay, by), max(ax, bx), max(ay, by))
-        )
-    page.transfer_rotation_to_content()
+    left, bottom, right, top = box
+    if rotation == 90:
+        return shown_height - top, left, shown_height - bottom, right
+    if rotation == 180:
+        return shown_width - right, shown_height - top, shown_width - left, shown_height - bottom
+    if rotation == 270:
+        return bottom, shown_width - right, top, shown_width - left
+    return box
 
 
 def fill_pdf_form(input_pdf_path, fields_json_path, output_pdf_path):
@@ -71,21 +54,11 @@ def fill_pdf_form(input_pdf_path, fields_json_path, output_pdf_path):
     # Copy all pages to writer
     writer.append(reader)
     
-    upright = {}
-    for page_num in {
-        field["page_number"]
-        for field in fields_data["form_fields"]
-        if field.get("entry_text", {}).get("text")
-    }:
-        if getattr(reader.pages[page_num - 1], "rotation", 0) % 360:
-            upright[page_num] = writer.pages[page_num - 1]
-            apply_page_rotation(upright[page_num])
-    
     # Get PDF dimensions for each page
     pdf_dimensions = {}
     pdf_origins = {}
     for i, page in enumerate(reader.pages):
-        mediabox = upright.get(i + 1, page).mediabox
+        mediabox = page.mediabox
         pdf_dimensions[i + 1] = [mediabox.width, mediabox.height]
         # A page's mediabox need not start at (0, 0)
         pdf_origins[i + 1] = [mediabox.left, mediabox.bottom]
@@ -100,6 +73,9 @@ def fill_pdf_form(input_pdf_path, fields_json_path, output_pdf_path):
         image_width = page_info["image_width"]
         image_height = page_info["image_height"]
         pdf_width, pdf_height = pdf_dimensions[page_num]
+        rotation = (getattr(reader.pages[page_num - 1], "rotation", 0) or 0) % 360
+        if rotation % 180:
+            pdf_width, pdf_height = pdf_height, pdf_width
         
         transformed_entry_box = transform_coordinates(
             field["entry_bounding_box"],
@@ -108,7 +84,9 @@ def fill_pdf_form(input_pdf_path, fields_json_path, output_pdf_path):
         )
         
         origin_x, origin_y = pdf_origins[page_num]
-        left, bottom, right, top = transformed_entry_box
+        left, bottom, right, top = shown_to_page(
+            transformed_entry_box, pdf_width, pdf_height, rotation
+        )
         transformed_entry_box = (
             left + origin_x, bottom + origin_y, right + origin_x, top + origin_y
         )
@@ -136,6 +114,11 @@ def fill_pdf_form(input_pdf_path, fields_json_path, output_pdf_path):
             border_color=None,
             background_color=None,
         )
+        if rotation:
+            # Keeps the text upright on the page as shown
+            from pypdf.generic import NameObject, NumberObject
+
+            annotation[NameObject("/Rotate")] = NumberObject(rotation)
         annotations.append(annotation)
         # page_number is 0-based for pypdf
         writer.add_annotation(page_number=page_num - 1, annotation=annotation)

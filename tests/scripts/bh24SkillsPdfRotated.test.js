@@ -26,10 +26,6 @@ class Page(dict):
     def __init__(self, rotation):
         super().__init__({'/Annots': [Obj({'/Rect': [30, 720, 230, 780]})]})
         self.rotation, self.mediabox = rotation, Box(10, 20, 600, 800)
-    def transfer_rotation_to_content(self):
-        w, h = self.mediabox.width, self.mediabox.height
-        if self.rotation % 180: w, h = h, w
-        self.rotation, self.mediabox = 0, Box(0, 0, w, h)
 PAGES = []
 ADDED = []
 class PdfReader:
@@ -46,7 +42,7 @@ function fill(rotation) {
   fs.mkdirSync(path.join(dir, 'pypdf'));
   fs.writeFileSync(path.join(dir, 'pypdf', '__init__.py'), STUB);
   fs.writeFileSync(path.join(dir, 'pypdf', 'annotations.py'), 'def FreeText(**kwargs): return kwargs\n');
-  fs.writeFileSync(path.join(dir, 'pypdf', 'generic.py'), 'NameObject = str\nRectangleObject = list\n');
+  fs.writeFileSync(path.join(dir, 'pypdf', 'generic.py'), 'NameObject = str\nNumberObject = int\n');
   const [width, height] = rotation % 180 ? [800, 600] : [600, 800];
   const fields = {
     pages: [{ page_number: 1, image_width: width, image_height: height }],
@@ -59,7 +55,10 @@ pypdf.PAGES.append(pypdf.Page(int(sys.argv[4])))
 import fill_pdf_form_with_annotations as script
 open('f.json','w').write(sys.argv[3])
 script.fill_pdf_form('in.pdf', 'f.json', 'out.pdf')
-print(json.dumps([list(pypdf.ADDED[0]['rect']), list(pypdf.PAGES[0]['/Annots'][0]['/Rect'])]))`, dir, SCRIPTS, JSON.stringify(fields), String(rotation)], {
+page = pypdf.PAGES[0]
+box = page.mediabox
+print(json.dumps([list(pypdf.ADDED[0]['rect']), pypdf.ADDED[0].get('/Rotate', 0),
+    [page.rotation, box.left, box.bottom, box.width, box.height], list(page['/Annots'][0]['/Rect'])]))`, dir, SCRIPTS, JSON.stringify(fields), String(rotation)], {
     cwd: dir,
     encoding: 'utf8',
     timeout: 60_000,
@@ -71,10 +70,10 @@ print(json.dumps([list(pypdf.ADDED[0]['rect']), list(pypdf.PAGES[0]['/Annots'][0
 
 describe('pdf fill_pdf_form_with_annotations.py on a rotated page', () => {
   it.each([
-    [90, [40, 520, 240, 550], [700, 380, 760, 580]],
-    [180, [40, 720, 240, 750], [380, 40, 580, 100]],
-    [270, [40, 520, 240, 550], [40, 20, 100, 220]],
-  ])('/Rotate %i places the text where the page image shows the box and moves the links with the page', (rotation, text, link) => {
-    expect(fill(rotation)).toEqual([text, link]);
+    [90, [60, 60, 90, 260]],
+    [180, [370, 70, 570, 100]],
+    [270, [530, 580, 560, 780]],
+  ])('/Rotate %i maps the new box onto the page and leaves the page and its annotations alone', (rotation, text) => {
+    expect(fill(rotation)).toEqual([text, rotation, [rotation, 10, 20, 600, 800], [30, 720, 230, 780]]);
   });
 });
