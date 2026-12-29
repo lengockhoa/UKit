@@ -322,7 +322,7 @@ export function mergeOmpConfig(existingText, renderedText) {
     if (!span) continue;
     let end = span.end;
     while (end > span.start + 1 && lines[end - 1].trim() === '') end -= 1;
-    lines.splice(end, 0, ...indentFragment(YAML.stringify(Object.fromEntries(extra)), 2));
+    lines.splice(end, 0, ...YAML.stringify(Object.fromEntries(extra)).trimEnd().split('\n').map((line) => line && `  ${line}`));
   }
 
   // §7.6 splice — append extra top-level keys under the preserved marker.
