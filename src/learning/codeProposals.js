@@ -15,7 +15,9 @@ import { withFileLock, writeFileAtomic } from '../core/fileOps.js';
 import { activeFreeze } from '../../scripts/release/freeze.mjs';
 
 const TASKS_DIR_REL = path.join('docs', 'AI_HANDOFF', 'tasks');
-const ARCHIVE_DIR_REL = path.join('docs', 'AI_HANDOFF', 'archive');
+// `ARCHIVE/` is the canonical handoff root, `archive/` the older spelling; both exist in projects,
+// and only a case-insensitive filesystem treats them as one directory.
+const ARCHIVE_DIR_RELS = ['ARCHIVE', 'archive'].map((name) => path.join('docs', 'AI_HANDOFF', name));
 const ARTIFACT_REL = path.join('.ukit', 'storage', 'cache', 'failure-patterns.json');
 const DEFERRED_REL = path.join('.ukit', 'storage', 'cache', 'deferred-auto-tasks.json');
 const PLAN_REL = 'docs/plans/SELF_IMPROVE_CODE_LANE.md';
@@ -159,7 +161,7 @@ async function listMarkdownFiles(dir, depth = 0) {
 async function scanHandoffDirs(projectRoot) {
   const signatures = new Set();
   let maxSeq = 0;
-  for (const rel of [TASKS_DIR_REL, ARCHIVE_DIR_REL]) {
+  for (const rel of [TASKS_DIR_REL, ...ARCHIVE_DIR_RELS]) {
     const dir = path.join(projectRoot, rel);
     for (const file of await listMarkdownFiles(dir)) {
       const seqMatch = AUTO_NAME_RE.exec(path.basename(file));
