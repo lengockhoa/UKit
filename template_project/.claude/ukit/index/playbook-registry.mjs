@@ -94,10 +94,7 @@ const PERFORMANCE_TRIGGER_RE = /\b(slow|perf(?:ormance)?|takes? ~?\d|\d+ ?(?:ms|
 const PERF_IMPROVE_RE = /\bmake\s+(?:[\w-]+\s+){0,4}?faster\b|\bspeed(?:\s+it)?\s+up\b|\breduce\s+(?:the\s+)?(?:[\w-]+\s+){0,2}?(?:(?:run|build|test|load|startup|response|execution|wall)[- ]?time|runtime|duration|latency)\b|(?<![\p{L}\p{N}_])(?:làm\s+(?:\S+\s+){0,5}?nhanh\s+hơn|cho\s+nhanh\s+hơn|tăng\s+tốc|giảm\s+(?:bớt\s+)?thời\s+gian\s+(?:chạy|test|build|kiểm\s+thử|phản\s+hồi|tải)|rút\s+ngắn\s+thời\s+gian\s+(?:chạy|test|build|kiểm\s+thử|phản\s+hồi|tải))(?![\p{L}\p{N}_])/iu;
 // G22 review: a create verb in front of the speed phrase names a feature ("add a speed up button", "thêm tính năng tăng tốc video"), not a speed order.
 const SPEED_FEATURE_RE = /\b(?:add|build|implement|create)\s+(?:(?!to\b|for\b)[\w-]+\s+){0,3}?speed[- ]?up\b|(?<![\p{L}\p{N}_])(?:thêm|tạo|làm)\s+(?:tính\s+năng|nút|chức\s+năng)\s+(?:\S+\s+){0,2}?tăng\s+tốc/iu;
-const DECISION_TRIGGER_RE = /\b(should we|choose between|which is better|design fork|pick between|vs\b|versus\b)\b/i;
 const PROTOTYPE_TRIGGER_RE = /\b(spike|prototype|try (?:a|out|the)|proof[- ]of[- ]concept|poc\b|experiment with)\b/i;
-const MIGRATION_TRIGGER_RE = /\b(migrat\w*|move (?:the |this |all )?[\w-]*\b|new schema|port (?:the|to)|upgrade (?:the )?(?:schema|data))\b/i;
-const VERIFICATION_TRIGGER_RE = /\b(verify|check|confirm|prove|validate|assert)\b/i;
 const SKILL_EVAL_TRIGGER_RE = /\b(make (?:this|it)(?: [\w-]+)* a skill|(?:convert|turn|extract)[\w -]*skill|skill[- ]evaluation|did (?:this|the) [\w -]*(?:help|improve)|(?:new|the) [\w-]*skill (?:improve|help)|score (?:the|a) skill)\b/i;
 // BL-026 review fix: skill-authoring asks carry defect vocabulary when they
 // describe turning a past fix into a reusable skill — guards the bug-fix row.
@@ -147,7 +144,6 @@ function instructionAuditLead(text, competingIdx, { questionAsk = false } = {}) 
   }
   return !questionAsk && competingIdx.every((j) => j === -1) && INSTRUCTION_AUDIT_WEAK.some((re) => re.test(text));
 }
-const AUTONOMOUS_TRIGGER_RE = /\b(finish (?:this|the) backlog|bounded (?:long )?goal|finish the (?:task|list|queue))\b/i;
 const RELEASE_TRIGGER_RE = /\b(publish|ship it|release|bump (?:the )?version|deploy|cut a release|tag (?:the )?release)\b/i;
 // A negated mention ("do not release anything", "without publishing", "no deploy needed", "không publish") is a
 // boundary on the work, not a ship order: it must not claim the release row nor make the route ambiguous.
@@ -159,7 +155,6 @@ const RELEASE_AS_NOUN_RE = /\b(a|an|the|this|that|our|add|fix|update|implement|c
 const RUNS_IT_RE = /(?<![\p{L}\p{N}_])(?:re-?run|run|(?:re)?start|re-?trigger|trigger|execute|continue|resume|launch|invoke|kick\s+off|chạy|chay|tiếp\s+tục|tiep\s+tuc)\s+$/iu;
 const stripReleaseNoun = (text) => text.replace(RELEASE_AS_NOUN_RE, (whole, lead, article, at) => (
   RUNS_IT_RE.test(text.slice(0, at)) && /^(?:script|workflow|pipeline)\b/i.test(text.slice(at + whole.length)) ? whole : `${lead} ${article}`));
-const HANDOFF_CYCLE_TRIGGER_RE = /\b(handoff|multi[- ]?task cycle|task pipeline|execute the plan|worktree)\b/i;
 
 // --- Routing-orchestration signals (reference/clone/SQL/reuse/run-all) -------
 // Shared vocabulary for the discriminators below AND for the additive route
@@ -185,10 +180,6 @@ function hasParityIntent(text) {
   if (!PARITY_INTENT_RE.test(text)) return false;
   return !PARITY_QUESTION_RE.test(text) || PARITY_CHANGE_VERB_RE.test(text);
 }
-// SQL-work ask: the prompt lives in the database layer (a .sql file, a view,
-// column, table, stored function). Vietnamese table words break \b, hence the
-// lookarounds.
-const SQL_INTENT_RE = /(?:\.sql\b)|(?<![A-Za-z0-9_])(?:view|column|table|schema|cột|bảng|cot|bang|stored\s+(?:procedure|function))(?![A-Za-z0-9_])/i;
 // Bare UI-ambiguous words (view/column/table/schema/cột/bảng) only count as SQL work
 // next to SQL context: a DB word, a DDL phrase, a snake_case identifier, or a .sql file.
 // "View the logs" / "a column of buttons" stay ordinary UI language.
@@ -461,12 +452,6 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
   },
 ]);
 
-// workGroup → canonical playbookId (inverse lookup for registry records).
-const WORKGROUP_TO_PLAYBOOK = Object.freeze(Object.fromEntries(
-  PLAYBOOK_ROUTING_TABLE
-    .filter((row) => row.playbookId)
-    .map((row) => [row.workGroup, row.playbookId]),
-));
 const PLAYBOOK_TO_WORKGROUP = Object.freeze(Object.fromEntries(
   PLAYBOOK_ROUTING_TABLE
     .filter((row) => row.playbookId)
@@ -520,9 +505,6 @@ const FAULT_SYMPTOM_RE = /\b(?:error|exception|throws?|crash\w*|fail\w*|timeouts
 // Symptom wording of a misbehaving feature ("returns 500", "never responds", "doesn't save",
 // "wrong total", "không lưu được", "hiển thị sai"); also vetoes the standing-policy early return.
 const SYMPTOM_RE = /\b(?:returns?\s+(?:null|undefined|nothing|empty|[45]\d\d)\b|(?:never|not|n't|fails?\s+to)\s+(?:responds?|save[sd]?|work(?:s|ing)?|load(?:s|ed|ing)?|show(?:s|n)?|updates?)|doesn't\s+\w+|does\s+not\s+\w+|wrong|incorrect|empty|null|undefined|blank\s+(?:page|screen)|white\s+(?:page|screen)|produces?\s+(?:an?\s+)?(?:empty|blank|wrong))\b|(?<![\p{L}\p{N}_])(?:sai|trắng trang|không\s+(?:lưu|hoạt động|chạy|hiển thị|load|phản hồi|hiện)|hiển thị sai)(?![\p{L}\p{N}_])/iu;
-// Expected-behavior language ("should", "instead", "when/if", "before/after", "only", Vietnamese
-// nên/khi/bị/chặn/lại) marks a spec for existing behavior; a bare vague or delivery ask lacks it.
-const EXPECTED_BEHAVIOR_RE = /\b(?:should|must|instead|when|if|before|after|only|restrict|empty|null|undefined)\b|(?<![\p{L}\p{N}_])(?:nên|khi|chưa|bị|chặn|lại|trước khi|sau khi|chỉ)(?![\p{L}\p{N}_])/iu;
 // Local-fix defect signal from expected-behavior wording: drops the policy/preference words
 // (instead, only, when, if, after) that also appear in plain change orders.
 const LOCAL_FIX_BEHAVIOR_RE = /\b(?:should|must|before|restrict|empty|null|undefined)\b|(?<![\p{L}\p{N}_])(?:nên|khi|chưa|bị|chặn|lại|trước khi|sau khi)(?![\p{L}\p{N}_])/iu;

@@ -5240,9 +5240,6 @@ function effectiveRequestLedger(state = {}, ledger = {}, cwd = null) {
 // since (publishedReleaseDrifted). A failed/missing publish with no registry proof
 // stays missing. A registry that already serves the version counts as published, so a finished release is
 // never re-published just to satisfy the gate.
-const PUBLISH_ORDER_NEGATOR = /\b(?:do not|don't|dont|never|without|not yet|no|not|avoid|skip|exclud\w*|forbid\w*|prohibit\w*|khong|dung|chua)\b|--dry-run/;
-const PUBLISH_ORDER_IMPERATIVE = /^(?:please\s+|just\s+|now\s+|also\s+)*(?:run|do|execute|perform|go|ship|publish|release|push|tag|commit|verify|make|cut|chay)\b/;
-const PUBLISH_ORDER_HEADER = /prohibit|forbidden|out of scope|non-goal|scope control/;
 // Release intent comes ONLY from the user's own affirmative order. A prohibition list ("No release, npm publish or CI.",
 // "Do not: ... npm publish") keeps its negation across comma/and/or list items and under a prohibition header; only a
 // explicit command can end a negated non-release clause, but bare list verbs cannot. Explicit publication

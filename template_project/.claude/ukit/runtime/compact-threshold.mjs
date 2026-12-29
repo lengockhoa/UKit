@@ -47,15 +47,6 @@ function finiteNumber(value, fallback = 0) {
   return Number.isFinite(number) ? number : fallback;
 }
 
-// A malformed hard cap must fail back to a safe ceiling, never collapse to one token and
-// brick every Edit/Write/Bash call. Unlike token estimates, configuration is an operator
-// contract: accept only whole positive token counts.
-function positiveInteger(value, fallback) {
-  return typeof value === 'number' && Number.isFinite(value) && Number.isInteger(value) && value > 0
-    ? value
-    : fallback;
-}
-
 function uniqueStrings(values) {
   const seen = new Set();
   const unique = [];

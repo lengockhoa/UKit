@@ -18,7 +18,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { getPrompt, listPrompts, readPromptText, recordPrompt } from './journal.mjs';
 import { closedTask, loadGraph, mutateGraph, taskRevision } from './graph.mjs';
-import { appendEvent, readEvents, readEventsOfKinds, readKeyedEvents, readActive, ensureMission, missionDir, withMissionLock, reservedSafe, writeScopeRef } from './store.mjs';
+import { appendEvent, readEventsOfKinds, readKeyedEvents, readActive, ensureMission, missionDir, withMissionLock, reservedSafe, writeScopeRef } from './store.mjs';
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
 import { detectDrift } from './drift.mjs';
 import { activeTaskOf, buildWorkingMemory } from './working.mjs';
@@ -1230,7 +1230,7 @@ export async function preCompactStep({ projectRoot, payload, config } = {}) {
     if (!mid) return '';
     const git = gitInfo(projectRoot);
     const r = await withMissionLock(projectRoot, mid, async () => {
-      const g = await loadGraph({ projectRoot, missionId: mid });
+      const g = await loadGraph({ projectRoot, missionId: mid, readOnly: true });
       const prev = latestCheckpoint(projectRoot, mid);
       const cp = await writeCheckpoint({ projectRoot, missionId: mid, trigger: 'pre-compact', git, graph: g });
       const findings = detectDrift(g, { checkpoint: prev || cp });

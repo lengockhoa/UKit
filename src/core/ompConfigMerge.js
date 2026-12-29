@@ -72,15 +72,6 @@ function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-// Indent every line of a YAML fragment by `indent` spaces.
-function indentFragment(fragment, indent) {
-  const pad = ' '.repeat(indent);
-  return fragment
-    .split('\n')
-    .filter((line) => line !== '')
-    .map((line) => pad + line);
-}
-
 export function mergeOmpConfig(existingText, renderedText) {
   const report = emptyReport();
 

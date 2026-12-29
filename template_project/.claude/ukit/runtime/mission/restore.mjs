@@ -61,13 +61,13 @@ const stoppedJobLines = (jobs) => jobs.filter((x) => x.stillAlive || x.mayStillR
 export async function renderRestore({ projectRoot, missionId, sessionKey = 'default', git = {}, maxChars = 6000 } = {}) {
   try {
     maintainMissionLocked(projectRoot, missionId); // stat-only unless a pre-cap segment is oversized
-    const g = await loadGraph({ projectRoot, missionId });
+    const g = await loadGraph({ projectRoot, missionId, readOnly: true });
     const active = readActive(projectRoot);
     const cp = latestCheckpoint(projectRoot, missionId);
     const prompts = listPrompts(projectRoot, missionId);
     const items = readMemoryItems(projectRoot, missionId);
     const b = buildBuckets(g, items, prompts);
-    const working = await buildWorkingMemory({ projectRoot, missionId, graph: g });
+    const working = await buildWorkingMemory({ projectRoot, missionId, graph: g, items });
     const mism = identityMismatches({ active, missionId, sessionKey, git: git || {}, cp, projectRoot });
     const L = [];
     if (mism.length) L.push(`RECONCILE BEFORE MUTATING: ${mism.join('; ')}. Re-verify state (git status, task ownership) before any write.`);

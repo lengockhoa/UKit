@@ -1,4 +1,4 @@
-import { foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasFailureSymptomCue, hasImpactAnalysisCue, hasReleaseOrderCue, repairAsFix } from '../../template_project/.claude/ukit/index/lane-signals.mjs';
+import { foldLaneText, hasImpactAnalysisCue, hasReleaseOrderCue, repairAsFix } from '../../template_project/.claude/ukit/index/lane-signals.mjs';
 // Pure duplicates collapsed in v4: the shipped route-task.mjs is the single source for these helpers.
 import {
   ambiguousVerbOrder,
@@ -8,8 +8,6 @@ import {
   buildContinuousExecutionPolicy,
   buildExecutionModeCandidates,
   classifyAdvisorRequest,
-  countDelegationContextBreadth,
-  delegationRiskFloorSignals,
   deriveContextDocs,
   deriveContextMode,
   deriveDelegationRecommendation,
@@ -20,20 +18,12 @@ import {
   getSignalTexts,
   hasConcreteTaskSignal,
   hasDocsSpecificTaskSignal,
-  hasExplicitStatusUpdateSignal,
-  hasHandoffClearSignal,
   hasHandoffSignal,
   hasOpenEndedStatusSignal,
   hasStatusUpdateSignal,
   hasTaskQueueNextSignal,
-  isCodeIndexedTarget,
-  isDocsTarget,
-  isStandaloneNonIndexedTarget,
-  isStatusFileTarget,
-  isTasksFileTarget,
   isTestLikeFile,
   maskTonedNonVerbs,
-  mentionsTargetDoc,
   pathExists,
   readAutoRouteFlag,
   shouldEmitPrincipleIndex,
@@ -55,10 +45,9 @@ import { deriveVerificationPlan } from './verificationPlan.js';
 import { isSharedImpactFile } from './impactCatalog.js';
 import {
   CONTRACT_RISK_PROFILES,
-  EXECUTION_MODE_ORDER,
   buildExecutionContract,
 } from '../core/executionContracts.js';
-import { resolveModelRoles, readMergedRuntimeConfig, resolveConfigStage, resolveSubagentOrchestratorStage } from '../core/runtimeConfig.js';
+import { resolveModelRoles, readMergedRuntimeConfig, resolveConfigStage } from '../core/runtimeConfig.js';
 import { runShadowDecisions } from '../decision/shadow.js';
 import { decideAcceptance, resolveAcceptPolicy } from '../decision/accept.js';
 import { logAcceptOutcome } from '../../template_project/.claude/ukit/index/decision-accept-route.mjs';
@@ -1418,11 +1407,6 @@ function deriveExecutionMode({
   return applySafeUpwardBias(candidates, 'local-build');
 }
 
-function executionModeRank(mode = '') {
-  const index = EXECUTION_MODE_ORDER.indexOf(mode);
-  return index >= 0 ? index : EXECUTION_MODE_ORDER.length;
-}
-
 function buildApproachSelectorResult({
   executionMode = null,
   executionScores = null,
@@ -1707,16 +1691,6 @@ export const DELEGATION_ADVICE_DECISION_KEY = 'route.delegation-role.v1';
 // C89-006 consumes role+contextMode only as advisory unless host-verified).
 export const DELEGATION_ADVICE_ROLES = Object.freeze(['retriever', 'reasoner', 'reviewer']);
 export const DELEGATION_ADVICE_CONTEXT_MODES = Object.freeze(['isolated', 'curated']);
-
-// Delegation hint → {role, contextMode, reasonCode}. The owner hints all carry
-// reasoning work; the noisy debug lane needs isolation from the noisy loop,
-// the plan/feature lanes need the curated indexed bundle.
-const DELEGATION_HINT_ROLES = Object.freeze({
-  'ukit-small-task-maintainer': { role: 'reasoner', contextMode: 'isolated', reasonCode: 'small-task-maintenance' },
-  'subagent-driven-development': { role: 'reasoner', contextMode: 'curated', reasonCode: 'planned-batch-execution' },
-  'bug-debugger': { role: 'reasoner', contextMode: 'isolated', reasonCode: 'noisy-debug-loop' },
-  'feature-implementer': { role: 'reasoner', contextMode: 'curated', reasonCode: 'broad-implementation-lane' },
-});
 
 function deriveContextIntent({ promptText, commandText, targetFile, selectedIds }) {
   if (promptText.trim()) {
@@ -2016,15 +1990,5 @@ export async function checkWorklogBudget(rootDir) {
     };
   }
 }
-
-const DELEGATABLE_IMPLEMENTATION_SKILL_IDS = new Set([
-  'delivery',
-  'frontend',
-  'uiux',
-  'frontend-vue',
-  'backend-api',
-  'postgres',
-  'sql-optimization-patterns',
-]);
 
 export { applyRoleAdviceConsult, classifyAdvisorRequest, deriveTypedDelegationAdvice, formatModelRolesBlock, shouldEmitPrincipleIndex };

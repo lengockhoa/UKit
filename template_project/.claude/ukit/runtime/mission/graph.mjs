@@ -614,9 +614,22 @@ function noteLast(g, events) {
   }
 }
 
-export async function loadGraph({ projectRoot, missionId } = {}) {
+// Older runtimes linked requirements without a cap and left a graph.json of up to ~190 MB, which takes several times a restore
+// hook's deadline to parse. Nearly all of it is RELATES_TO links, which a restore and a checkpoint never read: above this size
+// they are cut from the text before parsing. Only for callers that never write the graph back.
+export const OVERSIZED_GRAPH_BYTES = 34 * 1024 * 1024;
+const RELATED_LINK = /\{"from":"[\w-]+","to":"[\w-]+","type":"RELATES_TO"(?:,"promptId":(?:"[\w-]*"|null))?\},?/g;
+function readWithoutLinks(projectRoot, missionId) {
   try {
-    let snap = readSnapshot(projectRoot, missionId);
+    const file = path.join(missionDir(projectRoot, missionId), 'graph.json');
+    if (fs.statSync(file).size <= OVERSIZED_GRAPH_BYTES) return null;
+    return JSON.parse(fs.readFileSync(file, 'utf8').replace(RELATED_LINK, '').replace(',],"workstreams":', '],"workstreams":'));
+  } catch { return null; } // read as it is
+}
+
+export async function loadGraph({ projectRoot, missionId, readOnly = false } = {}) {
+  try {
+    let snap = (readOnly && readWithoutLinks(projectRoot, missionId)) || readSnapshot(projectRoot, missionId);
     // V5-01: a graph.json that exists but cannot be read (torn/corrupt write) is a material failure. Fallback: the whole
     // event log is replayed (the snapshot is only a cache) and the exact condition is kept on g.recovery for callers.
     let recovery = null;

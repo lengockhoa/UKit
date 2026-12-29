@@ -24,7 +24,6 @@
 import {
   isPlainObject,
   asString,
-  asStringArray,
   asIsoTime,
   createAdapterContext,
   emitRecord,
