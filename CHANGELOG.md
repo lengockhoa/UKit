@@ -21,6 +21,12 @@ All notable changes to UKit are documented here.
 - **Worktrees**: landing carries force-added ignored files, and cleanup keeps a worktree that still holds files the landing left behind.
 - **Safe Patch**: mixed line endings are kept line by line, and a multi-line anchor is found in a CRLF file.
 - **Security scan**: version order for rpm, composer and SUSE/Red Hat releases is right, and a scan that could not load its rules or was cut off no longer closes findings.
+- **Subfolders**: `ukit mission` and the other state commands run from a subfolder use the project installed above it, and a passing run counts only for the folder it ran in.
+- **omp**: bash output stays beside a hook notice, the guard also checks the folder a bash call runs in, and model roles are read past blank lines and comments.
+- **Hung shells**: the watcher ends a waiting loop only when it can prove that the loop waits for itself; every other suspicious loop is reported and left running.
+- **Advisor**: a cancelled review says so, a repository without a first commit shows its changes, and refusals that arrive together are all counted.
+- **Project documentation and comparison**: files that are present are no longer reported as removed, renamed files show both names, and Python dependencies, route files and workspace versions are kept. `npm` and `bun` checks run the project's own scripts.
+- **Decision service**: the key and the state are not sent on to another address when the gateway answers with a redirect.
 - **Skills**: Office files with very large parts no longer take gigabytes of memory; PDF forms on rotated pages, flattening and the field list are right; the UI skill reads the stack of workspace members; skills arrive with the files they point to.
 
 ### Smaller package
