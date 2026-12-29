@@ -33,7 +33,13 @@ describe('restore over an oversized task graph', () => {
     expect(text).toContain('from checkpoint #1');
     expect(text).toMatch(/objective P-1: Add a CSV export/);
     expect(text).toContain('Also add a PDF export to the invoices page.');
-    expect(text).toMatch(/PENDING \(\d+ open tasks\)|ACTIVE TASK/);
+    expect(text).toMatch(/PENDING \(\d+ open tasks/);
     expect(text).toMatch(/NEXT: \S/);
+
+    // a cap far below the whole text still leaves the goal, the open work and the next step
+    const capped = await renderRestore({ projectRoot: root, missionId, sessionKey: 'other', maxChars: 900 });
+    expect(capped.text).toMatch(/objective P-1: Add a CSV export/);
+    expect(capped.text).toMatch(/PENDING \(\d+ open tasks/);
+    expect(capped.text).toMatch(/NEXT: \S/);
   });
 });

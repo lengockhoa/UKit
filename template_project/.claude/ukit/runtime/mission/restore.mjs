@@ -68,7 +68,7 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     const prompts = listPrompts(projectRoot, missionId);
     const items = readMemoryItems(projectRoot, missionId);
     const b = buildBuckets(g, items, prompts);
-    if (big && cp) Object.assign(b, { pending: cp.pending || [], stop: cp.stop || b.stop });
+    if (big && cp?.stop) b.stop = cp.stop;
     const working = big ? { nextAction: cp?.nextAction || 'continue the latest owner request below' } : await buildWorkingMemory({ projectRoot, missionId, graph: g, items });
     const mism = identityMismatches({ active, missionId, sessionKey, git: git || {}, cp, projectRoot });
     const L = [];
@@ -80,6 +80,13 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
       const recent = prompts.filter((p) => p.origin === 'user').slice(-5);
       if (recent.length) L.push('LATEST OWNER REQUESTS:');
       for (const p of recent) L.push(`- ${p.promptId}: ${clip(p.text, 240)}`);
+      // Open work, limits and the next step go here, ahead of the long goal and plan sections the size cap may cut.
+      const open = cp?.pending || [];
+      if (open.length) L.push(`PENDING (${open.length} open tasks${cp.activeTaskId ? `, active ${cp.activeTaskId}` : ''}):`);
+      for (const t of [...open.filter((x) => x.id === cp.activeTaskId), ...open.filter((x) => x.id !== cp.activeTaskId)].slice(0, 10)) L.push(`- ${t.id} ${t.status}: ${clip(t.title, 100)}`);
+      if (open.length > 10) L.push(`- +${open.length - 10} more (use recall)`);
+      for (const r of (cp?.restrictions || []).slice(0, 8)) L.push(`RESTRICTION ${r.id} (${r.promptId}): ${clip(r.text, 140)}`);
+      L.push(`NEXT: ${clip(working.nextAction, 200)}`);
     }
     // V5-01: the exact recovery condition of a material graph failure is named, never silently absorbed.
     if (g.recovery) L.push(`RECOVERY ${g.recovery.condition}: ${g.recovery.file} unreadable; task graph ${g.recovery.fallback} (${g.recovery.events ?? 0} journal event(s) replayed); the next graph write rewrites it`);
@@ -141,7 +148,7 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     const pb = activePlaybook(projectRoot, missionId);
     if (pb) L.push(pb);
 
-    const task = big ? (cp?.pending || []).find((t) => t.id === cp.activeTaskId) || null : activeTaskOf(g);
+    const task = big ? null : activeTaskOf(g);
     if (task) {
       L.push(`ACTIVE TASK ${task.id} [${task.status}]: ${clip(task.title, 160)}${task.paths?.length ? ` (paths: ${task.paths.slice(0, 5).join(', ')})` : ''}`);
       for (const ac of working?.ac || []) L.push(`- ${ac.id} ${ac.status}: ${clip(ac.text, 140)}`);
@@ -161,12 +168,12 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
       for (const d of items.decisions.slice(-8)) L.push(`- ${d.id} [${d.status || 'accepted'}] ${clip(d.text, 140)}`);
     }
     const pend = b.pending.filter((t) => t.id !== task?.id).slice(0, 10);
-    if (pend.length || b.failures.length) {
+    if (!big && (pend.length || b.failures.length)) {
       L.push(`PENDING (${b.pending.length} open tasks)${b.failures.length ? ' / FAILURES' : ''}:`);
       for (const t of pend) L.push(`- ${t.id} ${t.status}: ${clip(t.title, 100)}`);
       if (b.pending.length > pend.length + (task ? 1 : 0)) L.push(`- +${b.pending.length - pend.length - (task ? 1 : 0)} more (use recall)`);
       for (const f of b.failures.slice(-5)) L.push(`- FAILURE ${f.id}: ${clip(f.text, 120)}`);
-    }
+    } else if (big) for (const f of b.failures.slice(-5)) L.push(`- FAILURE ${f.id}: ${clip(f.text, 120)}`);
     // V5-01 (183/303): required material still missing keeps its source prompt, so a new session knows the exact dependency.
     for (const m of masterBindings(projectRoot, missionId, prompts).slice(-3)) L.push(`MASTER ${m.file} (${m.promptId}, sha256 ${m.sha256.slice(0, 12)}): ${m.state === 'bound' ? 'unchanged since capture' : m.state === 'changed' ? `CHANGED since capture; admit it first: ukit mission capture --master ${m.file}` : `file is gone; the admitted text is kept (ukit mission raw ${m.promptId})`}`);
     for (const m of listMaterials(projectRoot, missionId).filter((x) => x.status === 'missing').slice(0, 5)) L.push(`MISSING MATERIAL ${m.ref} (referenced by ${m.promptId}): place it in the project root; the next capture ingests it into this task`);
@@ -175,7 +182,7 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     // V5-20: the language path (binding, per-prompt direct/normalized/pending, call count) is derived from disk, so a
     // reconnect or a post-compaction session keeps the same selection and never re-translates a normalized prompt.
     try { const ll = renderLanguageLine(languageState({ projectRoot, missionId, prompts })); if (ll) L.push(ll); } catch { /* advisory */ }
-    if (!plan) L.push(`NEXT: ${clip(working?.nextAction, 200)}`);
+    if (!plan && !big) L.push(`NEXT: ${clip(working?.nextAction, 200)}`);
     L.push(`Recall: ukit mission recall "<query>" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt ${prompts[0]?.promptId || 'P-1'} stays recoverable)`);
 
     let text = redactText(L.join('\n')).text;
