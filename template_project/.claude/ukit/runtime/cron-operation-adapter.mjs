@@ -11,10 +11,16 @@ function responseText(response) {
   }
   return '';
 }
+// Claude Code hands hooks `{id}` and prints `Cancelled job <id>`; anything more in the object proves nothing.
+function deletedJob(response, id) {
+  if (response && typeof response === 'object' && Object.keys(response).join() === 'id') return response.id === id;
+  const text = responseText(response);
+  return text === `Cancelled job ${id}` || text === `Cancelled ${id}`;
+}
 const capabilities = {
   CronDelete: { domain: 'scheduled-job', role: 'mutation', normalize(input, response) {
     const target = typeof input?.id === 'string' && ID.test(input.id) ? input.id.toLowerCase() : null;
-    return { target, accepted: Boolean(target && responseText(response) === `Cancelled ${input.id}`) };
+    return { target, accepted: Boolean(target && deletedJob(response, input.id)) };
   } },
   CronList: { domain: 'scheduled-job', role: 'state', normalize(_input, response) {
     const body = response?.details && Object.hasOwn(response.details, 'jobs') ? response.details : response;
