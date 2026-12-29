@@ -1688,6 +1688,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
         ? cached.metadata.profile.trim()
         : (detectOutputProfile(cachedDisplayCommand)?.id ?? 'generic');
       await appendOutputHistory(projectRoot, {
+        sessionId: sessionConfig.sessionId,
         timestamp: Date.now(),
         command: cachedCommand,
         profile: cachedProfile,
@@ -1736,6 +1737,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
   const historyMatch = await findOutputHistoryEntry(projectRoot, result.command, result.summary, result.tokensBefore);
   if (historyMatch?.summary) {
     await appendOutputHistory(projectRoot, {
+      sessionId: sessionConfig.sessionId,
       timestamp: Date.now(),
       command: historyMatch.command,
       profile: historyMatch.profile,
@@ -1791,6 +1793,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
     }
   }
   await appendOutputHistory(projectRoot, {
+    sessionId: sessionConfig.sessionId,
     timestamp: Date.now(),
     command: result.command,
     profile: result.profile,
