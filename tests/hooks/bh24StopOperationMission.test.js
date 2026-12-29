@@ -12,6 +12,7 @@ afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 const say = (prompt) => captureStep({ projectRoot: root, payload: { prompt, session_id: 's1', ukit_harness: 'claude' } });
 const stop = (extra = {}) => evaluateMissionGate({ merged: { decision: null, ...extra }, projectRoot: root, payload: { session_id: 's1' } });
 const proven = { gateRelease: 'native-operation-verified', operationClosable: true };
+const provenCommit = { ...proven, provenGit: ['commit'] };
 
 describe('a natively verified operation closes its mission order', () => {
   it('reads the silent operation release of the completion evaluator', () => {
@@ -39,5 +40,30 @@ describe('a natively verified operation closes its mission order', () => {
     await say('add a CSV export to the report page');
     await say('commit the current changes');
     expect((await stop(proven)).decision).toBe('block');
+  });
+
+  const passed = () => {
+    const dir = path.join(root, '.ukit', 'storage', 'cache', 'exec-ledger');
+    fs.mkdirSync(dir, { recursive: true });
+    const ts = new Date().toISOString();
+    fs.writeFileSync(path.join(dir, 's1.json'), JSON.stringify({ receipts: [{ kind: 'verification', success: true, command: 'npm test', verdict: { kind: 'test-verified', ts } }] }));
+  };
+
+  it('closes "commit and run the tests" once both are done', async () => {
+    await say('commit the current changes and run the tests');
+    expect((await stop(provenCommit)).decision).toBe('block');
+    passed();
+    expect((await stop(provenCommit)).decision).toBeNull();
+  });
+
+  it('keeps an order with more than git and a test run open', async () => {
+    await say('commit, run the tests and email the report to Bob');
+    passed();
+    expect((await stop(provenCommit)).decision).toBe('block');
+  });
+
+  it('closes a Vietnamese "commit và push" with a polite tail', async () => {
+    await say('commit và push giúp tôi');
+    expect((await stop({ ...proven, provenGit: ['commit', 'push'] })).decision).toBeNull();
   });
 });

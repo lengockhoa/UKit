@@ -3235,7 +3235,8 @@ async function newestPassingVerification(projectRoot, sid = null) {
         const ts = Date.parse(r.verdict?.ts || r.ts || '') || 0;
         // `closing`: a test of this session after its last write, i.e. the check the completion gate has just accepted.
         const wrote = receipts.slice(0, i).reduce((at, w) => (w?.kind === 'write' && w.success === true ? Math.max(at, Number(w.ts) || Date.parse(w.ts || '') || 0) : at), 0); const closing = wrote > 0 && !written && newest === `${sid}.json` && /^(?:test|live)-verified$/.test(r.verdict?.kind || '');
-        return { ts, wrote, closing, ref: `receipt:${crypto.createHash('sha1').update(`${r.command || ''}|${ts}`).digest('hex').slice(0, 12)}` };
+        const tested = !written && newest === `${sid}.json` && /^(?:test|live)-verified$/.test(r.verdict?.kind || '');
+        return { ts, wrote, closing, tested, ref: `receipt:${crypto.createHash('sha1').update(`${r.command || ''}|${ts}`).digest('hex').slice(0, 12)}` };
       }
       return null; // newest verification failed/unproven: no evidence
     }
@@ -3345,12 +3346,13 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     // question or only asks for a report) asked for an answer, not a change: advise, never block or count against the loop-breaker.
     const readOnlyRelease = typeof merged.gateRelease === 'string' && /no-mutation|planning-only/.test(merged.gateRelease);
     let questionTurn = false;
-    let foreign = new Set(); let oneOrder = () => false; let askedNow = null; let beyondGit = (text) => text;
+    let foreign = new Set(); let oneOrder = () => false; let askedNow = null; let beyondGit = (text) => text; let gitAndTest = () => false;
     try {
       const prompts = (await import('./mission/journal.mjs')).listPrompts(projectRoot, mid, { origin: 'user' });
       const cm = await import('./mission/classify.mjs');
       oneOrder = cm.restsOnOneOrder;
       beyondGit = cm.beyondProvenGit;
+      gitAndTest = cm.isGitAndTestRun;
       const scope = cm.otherSessionReqs({ prompts, reqs: g.state.reqs, sid });
       foreign = scope.foreign;
       const lastUser = (scope.ownPrompts.length ? scope.ownPrompts : prompts).slice(-1)[0];
@@ -3384,8 +3386,10 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     const beyond = open.map((r) => beyondGit(r.text, merged.provenGit)); const rest = beyond.filter(Boolean);
     // What is left of an order after its proven git steps ("fix it", "rebase") is not proven by git: it needs its test.
     const gitPlus = rest.length > 0 && beyond.some((t, i) => t !== open[i].text);
+    // "commit and run the tests": git's proof and a passing test of this session, asked for before it ran, close it.
+    const ranBoth = operated && Boolean(receipt?.tested) && open.every((r) => (r.ts || 0) <= receipt.ts && gitAndTest(r.text, merged.provenGit));
     if (operated && !gitPlus) receipt = { ts: now, wrote: now, closing: true, ref: `operation:${askedNow}` };
-    const single = Boolean(receipt?.closing) && !hasPlan && open.length <= 4 && open.every((r) => (r.ts || 0) <= receipt.wrote) && (rest.length ? oneOrder(rest) : operated);
+    const single = ranBoth || (Boolean(receipt?.closing) && !hasPlan && open.length <= 4 && open.every((r) => (r.ts || 0) <= receipt.wrote) && (rest.length ? oneOrder(rest) : operated));
     if (receipt) {
       let head = null;
       try { head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: projectRoot, encoding: 'utf8', timeout: 700 }).stdout?.trim() || null; } catch { /* no git */ }
