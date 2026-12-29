@@ -25,12 +25,12 @@ afterEach(() => {
 });
 
 // The bash resolver is told it is on win32 and finds no bash: an empty PATH and no Git directories.
-function sessionStart(sessionId, { noBash = true } = {}) {
+function sessionStart(sessionId, { noBash = true, limit = 8 } = {}) {
   const env = { ...process.env, CLAUDE_PROJECT_DIR: root };
   if (noBash) Object.assign(env, { UKIT_HOOK_SHELL_PLATFORM: 'win32', PATH: '', Path: '', LOCALAPPDATA: '', UKIT_BASH_BIN: '', CLAUDE_CODE_GIT_BASH_PATH: '' });
   return spawnSync(process.execPath, [
     path.join(root, '.claude', 'ukit', 'runtime', 'hook-chain-runner.mjs'), '--emit-verdict', '-',
-    `${path.join(root, '.claude', 'hooks', 'project-important.mjs')}:8`,
+    `${path.join(root, '.claude', 'hooks', 'project-important.mjs')}:${limit}`,
     `${path.join(root, '.claude', 'hooks', 'later.sh')}:8`,
   ], {
     input: JSON.stringify({ hook_event_name: 'SessionStart', source: 'startup', session_id: sessionId, cwd: root }),
@@ -61,6 +61,27 @@ describe('SessionStart without bash', () => {
     const doc = JSON.parse(sessionStart('s1').stdout);
     expect(doc.hookSpecificOutput.additionalContext).toContain(`\n${line}\n${MARK}\n`);
     expect(doc.systemMessage).not.toContain('written by the owner');
+  });
+
+  // The runner kills a step that runs past its limit and drops its output, so the warning proves it answered first.
+  it('answers with the warning before its limit when the renderer is slow', () => {
+    fs.writeFileSync(path.join(root, '.claude', 'ukit', 'runtime', 'project-important.mjs'),
+      `export async function renderProjectImportantForProject() {\n  await new Promise((resolve) => setTimeout(resolve, 60_000));\n  return { rendered: '${MARK}' };\n}\n`, 'utf8');
+    const run = sessionStart('s1', { noBash: false, limit: 3 });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stdout).toContain('PROJECT_IMPORTANT.md was not injected');
+    expect(run.stdout).not.toContain(MARK);
+  });
+
+  it('says once per session that the rules step is missing', () => {
+    fs.rmSync(path.join(root, '.claude', 'hooks', 'project-important.mjs'));
+    const first = sessionStart('s1', { noBash: false });
+    expect(first.status, first.stderr).toBe(0);
+    expect(JSON.parse(first.stdout).systemMessage).toContain('project-important.mjs is missing');
+    expect(sessionStart('s1', { noBash: false }).stdout).not.toContain('systemMessage');
+
+    fs.rmSync(path.join(root, 'PROJECT_IMPORTANT.md'));
+    expect(sessionStart('s2', { noBash: false }).stdout).not.toContain('is missing, so PROJECT_IMPORTANT.md');
   });
 
   it('with bash the output is the plain rules and nothing else', () => {

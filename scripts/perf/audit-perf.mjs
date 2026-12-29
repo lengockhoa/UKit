@@ -700,7 +700,7 @@ function buildFindings(context) {
   const pi = perHook.get('project-important.mjs') ?? perHook.get('project-important.sh');
   if (pi && pi.p95 !== null) {
     const piClusters = records.filter((record) => record.hookCounts
-      && record.hookCounts['project-important.sh']);
+      && (record.hookCounts['project-important.mjs'] || record.hookCounts['project-important.sh']));
     const piEvents = [...new Set(piClusters.map((record) => record.event || '(no event)'))].join(', ');
     findings.push(finding({
       id: 'hook-project-important-tail',

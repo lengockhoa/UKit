@@ -206,15 +206,26 @@ function parameters(args) {
 
 const commandName = (value) => slashed(value).split('/').pop().replace(NATIVE_EXT, '').toLowerCase();
 
+// `robocopy src dest /MIR` removes from dest what src lacks: a delete only when dest is plainly the whole project,
+// a drive, the home folder or `.git`. An ordinary mirror into a build or backup folder stays a copy.
+function mirrorWipes(args) {
+  const flags = args.filter((a) => /^\/[A-Za-z]+(?::.*)?$/.test(a)).map((a) => a.toLowerCase());
+  if (!flags.some((f) => f === '/mir' || f === '/purge') || flags.includes('/l')) return '';
+  const dest = slashed((args[1] ?? '').replace(/^"|"$/g, ''));
+  const git = /^(?:\.\/)?\.git\/?$/i.test(dest);
+  if (!git && (flags.includes('/xd') || !/^(?:\.{1,2}\/?|~\/?|[A-Za-z]:\/?)$/.test(dest))) return '';
+  return `; rm -rf ${quote(dest)}`;
+}
+
 /** `cmd /c …`: the few built-ins that read, write or delete. */
 function describeCmd(text) {
   return text.split(/&&|\|\||[&|]/).map((part) => {
     const [head = '', ...rest] = part.trim().split(/\s+/);
-    const name = head.toLowerCase();
+    const name = head.replace(/\^/g, '').toLowerCase(); // cmd drops the caret: `^rd` is `rd`
     const targets = rest.filter((a) => !/^\/[A-Za-z?](?::\w*)?$/.test(a)).map((a) => quote(slashed(a.replace(/^"|"$/g, ''))));
     if (/^(?:del|erase|rd|rmdir)$/.test(name)) return [rest.some((a) => /^\/s$/i.test(a)) ? 'rm -rf' : 'rm', ...targets].join(' ');
     if (name === 'type') return ['cat', ...targets].join(' ');
-    if (/^(?:copy|xcopy|robocopy)$/.test(name)) return ['cp', ...targets].join(' ');
+    if (/^(?:copy|xcopy|robocopy)$/.test(name)) return ['cp', ...targets].join(' ') + (name === 'robocopy' ? mirrorWipes(rest) : '');
     if (/^(?:move|ren|rename)$/.test(name)) return ['mv', ...targets].join(' ');
     return slashed(part.trim());
   }).join('; ');
@@ -290,6 +301,13 @@ function describeStage(stage, ctx) {
         return done([rest[0]?.group ? '' : describe(rest.map((a) => a.value).join(' '), ctx.state, ctx.depth + 1)]);
       }
     }
+  }
+
+  // `Get-ChildItem .git | % { Remove-Item $_.FullName }` deletes what was listed
+  if (ctx.listed.paths.length && /^(?:%|foreach|foreach-object)$/.test(name)) {
+    const removal = args.flatMap((w) => w.group ?? []).find((s) => CMDLETS.get(commandName(s.words[0]?.value ?? '')) === 'delete'
+      && s.words.some((w) => /^\$(?:_|psitem)(?:\.fullname)?$/i.test(w.value)));
+    if (removal) return done(['rm', ctx.listed.recurse || parameters(removal.words.slice(1)).flags.has('recurse') ? '-rf' : '', ...ctx.listed.paths]);
   }
 
   const { named, flags, positional, splat } = parameters(args);
@@ -379,19 +397,33 @@ function describeStage(stage, ctx) {
     default: {
       if (called || /[\\/]/.test(head.value)) name = commandName(head.value);
       const shown = called || NATIVE_EXT.test(head.value) ? name : native(head);
-      return done([shown, ...args.map((w) => (w.group ? '"$SUB"' : w.items.length > 1 ? quote(w.items.join(','), w.vars) : native(w)))]);
+      const line = done([shown, ...args.map((w) => (w.group ? '"$SUB"' : w.items.length > 1 ? quote(w.items.join(','), w.vars) : native(w)))]);
+      return commandName(head.value) === 'robocopy' ? line + mirrorWipes(args.map((w) => w.value)) : line;
     }
   }
+}
+
+// The `.env` and `.git` paths a listing at the head of a pipeline names. Only these: deleting other listed files is
+// everyday cleanup, and `-Exclude .git` names what is kept.
+function protectedListing(stage) {
+  const [head, ...args] = stage.words;
+  const none = { paths: [], recurse: false };
+  if (!head || !/^(?:get-childitem|gci|ls|dir|get-item|gi)$/.test(commandName(head.value))) return none;
+  if (args.some((w) => !w.quoted && /^-ex/i.test(w.value))) return none;
+  const named = args.filter((w) => !w.group && !w.value.startsWith('-')).flatMap(paths);
+  return { paths: named.filter((p) => /(?:^|[/'"])\.(?:env|git)(?=$|[/'".*])/i.test(p)), recurse: parameters(args).flags.has('recurse') };
 }
 
 function describeList(statements, state, depth) {
   const out = [];
   let input = [];
   let dropped = false;
+  let listed;
   for (const stage of statements) {
     const piped = stage.sep === '|';
     if (!piped) input = [];
-    const ctx = { state, depth, piped, input };
+    if (!piped) listed = protectedListing(stage);
+    const ctx = { state, depth, piped, input, listed };
     const before = input.length;
     const text = describeStage(stage, ctx);
     // the paths a stage names flow to the next one: `Get-Item .env | Remove-Item`
