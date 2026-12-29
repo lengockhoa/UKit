@@ -1,11 +1,13 @@
 import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
+import os from 'node:os';
 import path from 'node:path';
 import { buildRuntimePaths } from '../runtimePaths.js';
 import { readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { runHygiene } from './hygiene.js';
 import { redactWritePayload } from './writeGuard.js';
+import { isSensitiveDataGateEnabled } from '../sensitiveValueScanner.js';
 import { readRecordStore } from './recordStore.js';
 
 // ---- Memory v2 facade (SPEC §3/§11) ----
@@ -342,14 +344,60 @@ function createSearchableText(type, content) {
   ].filter(Boolean).join('\n');
 }
 
+// An export gets pasted elsewhere. The write gate only flags long credential values, so `password` values of any
+// length are masked here, and the home folder (which carries the account name) is written as `~`.
+// Quoted values, closed or not, and `=` values are masked; a bare `password: word` only when it has a digit or
+// a symbol, so prose such as `password: required` stays. A call such as `password = getPassword()` is code.
+const EXPORT_PASSWORD_RE = /(?<![A-Za-z0-9])((?:password|passwd|pwd)(?:["']?\s*:\s*|\s*=(?!=)\s*))(?!\[REDACTED|[$<{%]|(?:process\.env|os\.environ|env|config|options|this|self)\.|[A-Za-z_$][\w$.]*\([\w$., ]*\))(?:"(?=[^"\\\n]|\\[\s\S])[^"\\\n]*(?:\\[\s\S][^"\\\n]*)*(?:"|\\?$)|'(?=[^'\\\n]|\\[\s\S])[^'\\\n]*(?:\\[\s\S][^'\\\n]*)*(?:'|\\?$)|([^\s"'&;,)\]}]{4}[^\s"'&;,)\]}]*))/gim;
+
+// The whole bare token is taken before it is judged, so a long run of `password:` is read once.
+function maskPassword(hit, prefix, bare) {
+  const plainWord = bare !== undefined && !prefix.trimEnd().endsWith('=') && !/[0-9!@#^*]/.test(bare);
+  return plainWord ? hit : `${prefix}[REDACTED:password]`;
+}
+
+// The regex engine can run out of stack on a value of many megabytes; such a value is masked whole.
+function maskPasswords(value) {
+  try {
+    return value.replace(EXPORT_PASSWORD_RE, maskPassword);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    return '[REDACTED:password]';
+  }
+}
+
+function scrubExport(data, { config, homeDir = os.homedir() }) {
+  const home = String(homeDir).replace(/[\\/]+$/, '');
+  const homeRe = home.length > 1
+    ? new RegExp(`(?<=^|[^\\p{L}\\p{N}_.~-]|(?:^|\\s)-[A-Za-z])(?<!\\/[^\\s\\/"'=:,;()\\[\\]{}<>|]{1,255})${home.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_.-])`, 'gmu')
+    : null;
+  const secrets = isSensitiveDataGateEnabled(config);
+  const walk = (value) => {
+    if (typeof value === 'string') {
+      const masked = secrets ? maskPasswords(value) : value;
+      return homeRe ? masked.replace(homeRe, '~') : masked;
+    }
+    if (Array.isArray(value)) return value.map(walk);
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, walk(item)]));
+    }
+    return value;
+  };
+  return walk(data);
+}
+
 // `requireReadable` is for the backup lane (`ukit memory export`): an unreadable
 // store loads as no records, and an export of that looks like an empty memory.
-export async function exportMemory(projectRoot, { homeDir, requireReadable = false } = {}) {
+// `scrub: false` is for comparing a new note with stored ones: like with like, and nothing is printed.
+export async function exportMemory(projectRoot, { homeDir, requireReadable = false, scrub = true } = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   // FR-023/025: export is a bulk read lane — redact at the store boundary so
   // every caller (CLI, future lanes) gets defense-in-depth, not just the CLI.
   const config = await loadRuntimeConfig(projectRoot, { homeDir });
-  const redact = (data) => redactWritePayload({ meta: data }, { config }).payload.meta;
+  const redact = (data) => {
+    const gated = redactWritePayload({ meta: data }, { config }).payload.meta;
+    return scrub ? scrubExport(gated, { config, homeDir }) : gated;
+  };
   const active = await v2Active(projectRoot, { homeDir });
   if (requireReadable) {
     const { unreadLegacyFiles } = await import('./migrate.js');

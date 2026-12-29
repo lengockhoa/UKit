@@ -492,7 +492,8 @@ export function createGraph(snap) {
         const reqIds = []; const taskIds = []; const acIds = [];
         const cands = extracted.requirements.length ? extracted.requirements : [{ text: prompt.text, kind: 'feature', priority: 'normal', files: [] }];
         // The same request again in its own session while all of its work is open adds nothing; after verification it reopens the work.
-        const openTwin = (c) => reqsNow.some((r) => live(r) && !r.parent && !otherTask.includes(r.promptId) && steerKeyOf(r.text) === steerKeyOf(c.text) && g.tasksForReq(r.id).some((t) => OPEN_STEER.has(t.status)));
+        let openKeys; // built once, not once per new requirement
+        const openTwin = (c) => (openKeys ||= new Set(reqsNow.filter((r) => live(r) && !r.parent && !otherTask.includes(r.promptId) && g.tasksForReq(r.id).some((t) => OPEN_STEER.has(t.status))).map((r) => steerKeyOf(r.text)))).has(steerKeyOf(c.text));
         if (type !== 'supersedes' && cands.every(openTwin)) return { relation, reqIds: [], taskIds: [], acIds: [], workstream: target?.ws, deduped: true };
         let cursor = 0;
         for (const c of cands) {

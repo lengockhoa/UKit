@@ -46,21 +46,51 @@ export const SECRET_RULES = [
   /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
   /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi,
   /\bssh-(?:rsa|ed25519|dss)\s+[A-Za-z0-9+/=]{20,}/g,
-  /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@[^\s]+/gi,
-  /\b[A-Za-z_][A-Za-z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)[A-Za-z0-9_]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"']+)/g,
+  /\b(?<!\b[a-z][a-z0-9+.-]*?)[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@[^\s]+/gi,
+  /\b[A-Za-z_](?=[A-Za-z0-9_]*?(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL))[A-Za-z0-9_]*\s*=\s*(?:"(?:[^"\\\r\n]|\\(?:\r\n|[\s\S]))*(?:"|\\?)|'(?:[^'\\\r\n]|\\(?:\r\n|[\s\S]))*(?:'|\\?)|[^\s"']+)/g,
+  /\b[A-Za-z_](?=[A-Za-z0-9_]*?(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL))[A-Za-z0-9_]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"']+)/g,
   /["']?\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|secret|password|passwd|npm[_-]?token)["']?\s*:\s*["'][^"'\s]{6,}["']/gi,
   /\/\/[^\s/]+\/:_authToken=\S+/g,
+  /(?<![A-Za-z0-9])(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret)["']?\s*[=:]\s*(?:"(?:[^"\\\r\n]|\\(?:\r\n|[\s\S]))*(?:"|\\?)|'(?:[^'\\\r\n]|\\(?:\r\n|[\s\S]))*(?:'|\\?)|[^\s"',;&]+)/gi,
   /(?<![A-Za-z0-9])(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret)["']?\s*[=:]\s*(?:"[^"]*"|'[^']*'|[^\s"',;&]+)/gi,
   /\bBasic\s+[A-Za-z0-9+/]{8,}={0,2}/g,
 ];
 
-export function redactSecrets(value) {
-  let out = String(value ?? '');
-  for (const re of SECRET_RULES) {
+// Hits of every secret rule are masked together. Each rule reads the original text, so none can hide a quote from
+// another (a quoted value ending in a backslash, a URL ending in a quote). It also reads the text as the
+// plain-quote rules alone would have left it, one after another, so nothing that way hid comes back.
+function maskSecrets(text, rules, marker) {
+  const blank = /\s/.test(marker) ? (hit) => '# '.padEnd(hit.length, '#') : (hit) => '#'.repeat(hit.length);
+  const spans = [];
+  let seen = text;
+  for (const re of rules) {
+    let inSeen = false; // did the last input, `seen`, hold a hit?
+    // a rule anchored at the start would take everything before a complete key block: it reads `seen` only
+    const inputs = re.source.startsWith('^') ? [seen] : seen === text ? [text] : [text, seen];
+    for (const input of inputs) {
+      inSeen = false;
+      re.lastIndex = 0;
+      for (const hit of input.matchAll(re)) {
+        spans.push([hit.index, hit.index + hit[0].length]);
+        inSeen = true;
+      }
+    }
     re.lastIndex = 0;
-    out = out.replace(re, '[đã ẩn]');
+    // the escape-aware rules are left out of `seen`
+    if (inSeen && !re.source.includes('\\r\\n|')) seen = seen.replace(re, blank);
   }
-  return out;
+  spans.sort((a, b) => a[0] - b[0]);
+  let out = '';
+  let end = 0;
+  for (const [from, to] of spans) {
+    if (from >= end) out += text.slice(end, from) + marker;
+    end = Math.max(end, to);
+  }
+  return out + text.slice(end);
+}
+
+export function redactSecrets(value) {
+  return maskSecrets(String(value ?? ''), SECRET_RULES, '[đã ẩn]');
 }
 
 // Captured text is redacted BEFORE it is shortened so a cut can never expose part of a secret.

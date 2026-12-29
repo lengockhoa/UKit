@@ -313,6 +313,27 @@ export function createRecorder({ root, config, queueSize, writer, clock, samplin
     }
   }
 
+  // While the write was in flight, emit() may have evicted this record (full
+  // queue) or discard() emptied the queue: the head is then a different record.
+  function dequeue(record) {
+    if (state.queue[0] === record) state.queue.shift();
+  }
+
+  async function settledWithin(promise, ms) {
+    let timer;
+    try {
+      return await Promise.race([
+        promise.then(() => true, () => true),
+        new Promise((resolve) => {
+          timer = setTimeout(() => resolve(false), Math.max(0, ms));
+          if (timer.unref) timer.unref();
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function pump(deadlineMs) {
     const started = time.nowMs();
     const deadline = Number.isFinite(deadlineMs) ? started + deadlineMs : null;
@@ -328,7 +349,7 @@ export function createRecorder({ root, config, queueSize, writer, clock, samplin
       const record = state.queue[0];
       const outcome = await writeBounded(record, remaining);
       if (outcome === 'ok') {
-        state.queue.shift();
+        dequeue(record);
         state.written += 1;
         result.written += 1;
         continue;
@@ -341,7 +362,7 @@ export function createRecorder({ root, config, queueSize, writer, clock, samplin
       // Writer failure: drop the failed record (never silently requeue a
       // poison record into an infinite retry), abort the batch, report a
       // typed error — the caller's task is unaffected.
-      state.queue.shift();
+      dequeue(record);
       state.dropped_write += 1;
       state.write_failures += 1;
       state.last_error = outcome;
@@ -359,11 +380,18 @@ export function createRecorder({ root, config, queueSize, writer, clock, samplin
   async function flush({ deadlineMs } = {}) {
     // Serialize concurrent flushes: a second caller waits for the in-flight
     // pump (bounded by that pump's own deadline), then drains what remains.
-    if (state.pumping) {
-      try {
-        await state.pumping;
-      } catch {
-        /* pump() never rejects; belt-and-suspenders */
+    // `while`: several callers may wait for one pump, and only one may take over.
+    // Each caller keeps its own deadline, however many pumps it waits behind.
+    const started = time.nowMs();
+    const until = Number.isFinite(deadlineMs) ? started + deadlineMs : null;
+    while (state.pumping) {
+      if (until === null) {
+        await state.pumping.catch(() => {}); // pump() never rejects; belt-and-suspenders
+      } else if (!await settledWithin(state.pumping, until - time.nowMs())) {
+        return {
+          status: 'partial', reason: 'deadline', written: 0, dropped: 0,
+          remaining: state.queue.length, elapsed_ms: Math.max(0, time.nowMs() - started),
+        };
       }
     }
     // Drain pending self-telemetry into the same flush: ONE aggregate per
@@ -392,7 +420,7 @@ export function createRecorder({ root, config, queueSize, writer, clock, samplin
         payload: { reason_code: 'CONFIG_INVALID', dropped_count: 1 },
       }, policyAtFlush);
     }
-    const run = pump(deadlineMs);
+    const run = pump(until === null ? deadlineMs : Math.max(0, until - time.nowMs()));
     state.pumping = run;
     try {
       const result = await run;

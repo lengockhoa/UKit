@@ -986,7 +986,7 @@ export async function runMemory({ projectRoot, cwd = projectRoot, homeDir = os.h
     // 3.5.4 gate: size, secrets, near-duplicate of pending/approved candidates.
     const { config: gateConfig } = await inspectRuntimeConfig(projectRoot, { homeDir });
     const pending = await listPendingPatternCandidates(projectRoot, projectId, { homeDir });
-    const exported = await exportMemory(projectRoot, { homeDir });
+    const exported = await exportMemory(projectRoot, { homeDir, scrub: false });
     const approved = (exported.projects.find((p) => p.id === projectId)?.conventions ?? [])
       .map((t, i) => ({ id: `approved convention #${i + 1}`, text: t }));
     const gate = checkProposalText({
