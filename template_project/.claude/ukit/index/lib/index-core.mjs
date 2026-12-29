@@ -4375,15 +4375,22 @@ function buildTestsMap(fileRecords) {
   const sources = fileRecords.filter((x) => CODE_EXTENSIONS.has(x.ext) && !isLikelyTestFilePath(x.filePath));
   // Every source meets every test: take each path apart once, not once per pair.
   const testParts = tests.map((test) => testPathParts(test.filePath));
+  const allSourceParts = sources.map((source) => sourcePathParts(source.filePath));
+  // user.test.ts belongs to user.ts: a test with a same-named source in its own language is not another language's test.
+  const owned = new Set(sources.map((source, i) => `${languageFamily(source.filePath)}:${allSourceParts[i].stem}`));
 
-  return sources.map((source) => {
-    const sourceParts = sourcePathParts(source.filePath);
+  return sources.map((source, sourceIndex) => {
+    const sourceParts = allSourceParts[sourceIndex];
+    const family = languageFamily(source.filePath);
+    // SQL and Rust are commonly tested from a host language.
+    const keepsForeignTests = family === '.sql' || family === '.rs';
     const matches = tests
       .map((test, i) => ({
         filePath: test.filePath,
         score: scoreTestMatch(sourceParts, testParts[i]),
       }))
-      .filter((match) => match.score > 0)
+      .filter((match, i) => match.score > 0 && (keepsForeignTests
+        || testParts[i].family === family || !owned.has(`${testParts[i].family}:${testParts[i].stem}`)))
       .sort((a, b) => b.score - a.score || a.filePath.localeCompare(b.filePath))
       .map((match) => match.filePath)
       .slice(0, 10);
@@ -6403,6 +6410,11 @@ function sourcePathParts(sourceFilePath) {
   return { base, parentDir, stem, asFile: `/${stem}.`, asDir: `/${stem}/` };
 }
 
+function languageFamily(filePath) {
+  const ext = path.extname(filePath).toLowerCase();
+  return /^\.(?:[cm]?jsx?|tsx?|vue|svelte)$/.test(ext) ? 'js' : ext;
+}
+
 function testPathParts(testFilePath) {
   const lower = testFilePath.toLowerCase();
   // Python names a test test_foo, Java/C#/PHP FooTest(s): that marker is not part of the stem.
@@ -6411,7 +6423,7 @@ function testPathParts(testFilePath) {
   const named = ext === '.py' ? base.replace(/^test_/, '')
     : /^\.(?:java|cs|php)$/.test(ext) ? base.replace(/(?<=[a-z0-9])Tests?$/, '')
       : base;
-  return { lower, stem: normalizeTestStem(named) };
+  return { lower, stem: normalizeTestStem(named), family: languageFamily(testFilePath) };
 }
 
 function scoreTestMatch(
