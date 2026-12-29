@@ -60,21 +60,33 @@ async function scrubLearnedBlock(projectRoot, ids, records = []) {
   }
 }
 
-// Purge does not rewrite the copies kept for recovery (a backup is verified by its checksums), so say
-// which files under the memory folder still hold the removed text.
-async function warnKeptCopies(memoryRoot, records) {
-  const needles = records.flatMap((record) => (typeof record.text === 'string' && record.text.length >= 8
-    ? [record.text, JSON.stringify(record.text).slice(1, -1)] : [record.id]));
-  const entries = await fs.readdir(memoryRoot, { recursive: true, withFileTypes: true }).catch(() => []);
+// Recovery copies under a memory folder: backups, the pre-migration backup, quarantine and damaged files.
+// Everything else there is live data and is never named for deletion.
+function isKeptCopy(relative) {
+  const parts = relative.split(path.sep);
+  return parts[0] === 'backups' || parts[0].startsWith('v1-backup-') || parts.includes('quarantine')
+    || parts.at(-1).includes('.corrupt-');
+}
+
+// Purge does not rewrite those copies (a backup is verified by its checksums), so say which of them
+// still hold the removed text. The whole stored string is matched, never a record id and never a
+// part of a longer text, so a copy that only holds some other record is not named.
+async function warnKeptCopies(memoryRoots, records) {
+  const needles = records.flatMap((record) => (typeof record.text === 'string' && record.text
+    ? [JSON.stringify(record.text)] : []));
+  if (needles.length === 0) return;
   const holding = [];
-  for (const entry of entries) {
-    if (!entry.isFile()) continue;
-    const file = path.join(entry.parentPath ?? entry.path, entry.name);
-    const content = await fs.readFile(file, 'utf8').catch(() => '');
-    if (needles.some((needle) => content.includes(needle))) holding.push(file);
+  for (const memoryRoot of new Set(memoryRoots)) {
+    const entries = await fs.readdir(memoryRoot, { recursive: true, withFileTypes: true }).catch(() => []);
+    for (const entry of entries) {
+      const file = path.join(entry.parentPath ?? entry.path, entry.name);
+      if (!entry.isFile() || !isKeptCopy(path.relative(memoryRoot, file))) continue;
+      const content = await fs.readFile(file, 'utf8').catch(() => '');
+      if (needles.some((needle) => content.includes(needle))) holding.push(file);
+    }
   }
   if (holding.length > 0) {
-    console.log(`[UKit] The text is still in ${holding.length} file(s) under the memory folder (backups, quarantined or damaged copies); delete them to remove it completely:`);
+    console.log(`[UKit] The text is still in ${holding.length} recovery copies under the memory folder (backups, quarantined or damaged files). Deleting a copy removes it for good, together with everything else that copy holds:`);
     for (const file of holding) console.log(`  ${file}`);
   }
 }
@@ -584,7 +596,7 @@ async function runUserMemory(homeDir, args, projectRoot = process.cwd()) {
     if (handled.status !== 'ok') return;
     console.log(`[UKit] Purged ${id} (tombstone recorded).`);
     reportShared(handled.matches);
-    await warnKeptCopies(buildUserPaths({ homeDir }).memoryRoot, handled.matches);
+    await warnKeptCopies([buildUserPaths({ homeDir }).memoryRoot, buildRuntimePaths(projectRoot).memoryRoot], handled.matches);
     return;
   }
   // op === 'stats'
@@ -1286,10 +1298,13 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     );
     // An archived episode is not in the live store; its copy must go too. A
     // refused purge (disabled lane, corrupt store) leaves the archive alone.
+    const archived = [];
     const purgedFromArchive = (res.status === 'ok' || res.status === 'not-found')
-      && await purgeArchivedEpisode(projectRoot, memoryId);
+      && await purgeArchivedEpisode(projectRoot, memoryId, archived);
+    const memoryRoot = buildRuntimePaths(projectRoot).memoryRoot;
     if (res.status === 'not-found' && purgedFromArchive) {
       console.log(`[UKit] Purged ${memoryId} from the episode archive.`);
+      await warnKeptCopies([memoryRoot], archived);
       return;
     }
     const handled = handleMutationResult(res, {
@@ -1309,7 +1324,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     await fs.rm(bm25IndexPath(projectRoot), { force: true });
     console.log(`[UKit] Purged ${memoryId} (tombstone recorded).`);
     reportShared(res.matches);
-    await warnKeptCopies(buildRuntimePaths(projectRoot).memoryRoot, res.matches);
+    await warnKeptCopies([memoryRoot], [...res.matches, ...archived]);
     return;
   }
 
