@@ -41,7 +41,7 @@ import { extractRequirements, isBareGoOn, otherSessionReqs, isRestrictionReq as 
 import { bareAnswerOf } from '../pending-confirmation.mjs';
 import { askedEffects, isBareYes } from './effect-ban.mjs';
 import { detectMaterials, refreshMaterials } from './materials.mjs';
-import { bindDelivery, detectLanguage, getNormalized, isShortPrompt, languageInstruction } from './language.mjs';
+import { FINAL, bindDelivery, detectLanguage, getNormalized, isShortPrompt, languageInstruction } from './language.mjs';
 
 export const COMBINED_RESTORE_CAP = 6000;
 const MISSION_RESTORE_CAP = 3500;
@@ -250,7 +250,13 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     let lang = '';
     try {
       const b = bindDelivery({ projectRoot, missionId: r.missionId, config: config ?? readConfig(projectRoot) });
-      lang = languageInstruction({ lang: r.prompt.lang, cached: Boolean(getNormalized(projectRoot, r.missionId, r.prompt.textSha256)), promptId: r.prompt.promptId, delivery: b.delivery, short: whole.complete && isShortPrompt(whole.text) });
+      // The report duties are given in full once per context epoch of a hook session; the CLI capture (Codex: no hooks,
+      // so no epoch reset at compaction) always gets them in full.
+      const sid = payload?.hook_event_name === 'UserPromptSubmit' ? (payload.session_id ?? payload.sessionId) : null;
+      const epoch = sid && b.delivery === 'vi' ? await import('../epoch-once.mjs').catch(() => null) : null;
+      const again = Boolean(epoch?.wasGiven(projectRoot, sid, 'final-report', FINAL));
+      lang = languageInstruction({ lang: r.prompt.lang, cached: Boolean(getNormalized(projectRoot, r.missionId, r.prompt.textSha256)), promptId: r.prompt.promptId, delivery: b.delivery, short: whole.complete && isShortPrompt(whole.text), again });
+      if (epoch && !again) epoch.markGiven(projectRoot, sid, 'final-report', FINAL);
     } catch { /* advisory */ }
     let newer = '';
     try { newer = newerMasters(projectRoot, r.missionId, r.prompt); } catch { /* advisory */ }

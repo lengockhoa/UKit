@@ -85,7 +85,8 @@ describe('captureStep injection', () => {
     expect(out).toContain('read the original directly');
     expect(out).toContain('do not translate or rewrite the ask first');
     expect(out).not.toContain('normalize --prompt');
-    expect(out).toContain('Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label "Còn dở"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying.');
+    // bh24 x6-text C2: the duties were shortened (about 1,000 -> 380 characters); the sections, the banned label and the scope of Cần làm thêm stay.
+    expect(out).toContain('Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (not "Còn dở"; only owner-only inputs, decisions, irreversible steps). Do every safe step yourself');
   });
   it('English prompt only adds the delivery line', async () => {
     const c = await setup();

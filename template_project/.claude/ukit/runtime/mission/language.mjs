@@ -459,7 +459,10 @@ export function checkOwnerReport({ reply, delivery = 'vi', requiredLiterals = []
   return { ok: findings.length === 0, findings };
 }
 
-const FINAL = 'Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label "Còn dở"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. An ask only to run, check, explain or report something changes no file: put what you find in the report. Never hand back a step you can run, read or check yourself (asking the owner to run a command or send you its output), and never stop after one sub-step while the ask still has safe steps left. If what was asked already works, run it, show how to use it and change no code. A decision only the owner can make: ask one plain question - what each choice leads to, your recommendation and why - with no word to type back and no internal id (R-1, AC-2). A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.';
+// The owner-report duties, given in full once per context epoch of a session (epoch-once.mjs); later prompts of the
+// same epoch get FINAL_AGAIN, which keeps the language and section names. ASCII apart from the Vietnamese labels.
+export const FINAL = 'Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (not "Còn dở"; only owner-only inputs, decisions, irreversible steps). Do every safe step yourself, ask no one to run or paste; checks and already-working asks edit nothing. Owner choice: one plain question, your pick, no ids. Gaps: pick the sensible default, state it in one line and finish the task.';
+export const FINAL_AGAIN = 'Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm, under the report rules given earlier in this context.';
 
 // G22 short-prompt lane: a short one-task Vietnamese prompt (the laptop flow: many short consecutive prompts) is read
 // directly — the normalize round-trip only pays off for long masters whose tail requirements must survive compaction.
@@ -469,8 +472,9 @@ export function isShortPrompt(text) {
   return t.length > 0 && t.length <= SHORT_PROMPT_MAX_CHARS && t.split(/\r?\n/).filter((l) => l.trim()).length <= 3;
 }
 
-// Short English instruction injected through the capture additionalContext path.
-export function languageInstruction({ lang, cached, promptId, delivery = 'vi', short = false }) {
+// Short English instruction injected through the capture additionalContext path. `again`: the full report duties
+// were already given in this context epoch of the session (the caller checks epoch-once.mjs).
+export function languageInstruction({ lang, cached, promptId, delivery = 'vi', short = false, again = false }) {
   // Owner direction (2026-12-11): Vietnamese in, Vietnamese out, English inside — but NEVER translate the
   // ask first. A translated working copy loses project terms and the prompt's context, so the original
   // is always read directly as the source of truth; `cached`/`short` are kept for callers, not used.
@@ -480,6 +484,6 @@ export function languageInstruction({ lang, cached, promptId, delivery = 'vi', s
     parts.push(`Owner prompt ${promptId} is Vietnamese: read the original directly — it is the source of truth for every requirement, term and name (do not translate or rewrite the ask first); think, plan, code and brief workers in English; code comments and test names are English too, unless the owner asks for another language or the file already uses one; complete it this turn.`);
     if (cached) parts.push(`An earlier English note for ${promptId} exists (ukit mission recall ${promptId}); use it only next to the original, never instead of it.`);
   }
-  if (delivery === 'vi') parts.push(FINAL);
+  if (delivery === 'vi') parts.push(again ? FINAL_AGAIN : FINAL);
   return parts.join(' ');
 }
