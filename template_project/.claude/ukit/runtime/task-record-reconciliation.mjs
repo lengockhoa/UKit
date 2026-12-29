@@ -5,7 +5,9 @@ import crypto from 'node:crypto';
 const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
 const fail = (reason) => { throw new Error(reason); };
 const statusLine = /^- Status: `([^`\r\n]+)`\r?$/gm;
-const verdicts = (text) => [...text.matchAll(/^VERDICT:\s*([^\r\n]+)/gm)].map((m) => m[1].trim());
+// The verdict is the word on its own line; the next line counts only when it is a verdict word, so an empty
+// "VERDICT:" placeholder never takes the following heading for its value.
+const verdicts = (text) => [...text.matchAll(/^VERDICT:(?:[^\S\r\n]*|\s*(?=(?:APPROVED|CHANGES|REJECT|BLOCK|PASS|FAIL)))([^\s][^\r\n]*)/gm)].map((m) => m[1].trim());
 
 export function reconcileTaskRecord(source, destination, proof, evidence) {
   if (typeof source !== 'string' || typeof destination !== 'string' || !proof || !(evidence instanceof Map)) fail('invalid-proof');
