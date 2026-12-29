@@ -1,6 +1,6 @@
 ---
 name: duraone
-description: DuraOne coding style (Nuxt 3 + Sanic + PostgreSQL; FE_DuraOne, BE_DuraOne). ALWAYS use for any DuraOne-stack work: Vue pages/components/composables, API endpoints, SQL view/function/procedure, naming, Sanic backend, forms, grids, dropdowns, datetime, validation. Read the matching reference BEFORE coding.
+description: DuraOne coding style (Nuxt 3 + Sanic + PostgreSQL; FE_DuraOne, BE_DuraOne). ALWAYS use for any DuraOne-stack work - Vue pages/components/composables, API endpoints, SQL view/function/procedure, naming, Sanic backend, forms, grids, dropdowns, datetime, validation. Read the matching reference BEFORE coding.
 ---
 
 # DuraOne Skill — Phong Cách Code Cá Nhân
