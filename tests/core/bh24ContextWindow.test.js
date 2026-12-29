@@ -1,0 +1,126 @@
+// An owner's compact.contextWindowTokens: what scales with it and what stays the owner's.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { deriveHostBudget, loadShippedCompactBudget } from '../../src/core/compact/contextBudget.js';
+import { applyCodexWindow, formatContextWindowReport, mergeCodexWindow, removeCodexWindow } from '../../src/core/codexWindowConfig.js';
+import { SHIPPED_WINDOW, resolveContextTiers } from '../../template_project/.claude/ukit/runtime/context-capacity.mjs';
+import { windowOverrides } from '../../template_project/.claude/ukit/runtime/compact-report.mjs';
+
+const shipped = JSON.parse(fs.readFileSync(new URL('../../template_project/ukit/storage/config.json', import.meta.url), 'utf8')).compact;
+const withWindow = (tokens, over = {}) => ({ ...shipped, contextWindowTokens: tokens, ...over });
+
+describe('the numbers', () => {
+  it('SHIPPED_WINDOW repeats the shipped config.json', () => {
+    for (const [key, value] of Object.entries(SHIPPED_WINDOW)) expect(shipped[key], key).toBe(value);
+  });
+  it('the defaults did not change', () => {
+    for (const compact of [undefined, null, {}, shipped]) {
+      expect(deriveHostBudget(compact)).toMatchObject({ contextWindowTokens: 200_000, autoCompactWindow: 180_000, ompCompactionThresholdTokens: 170_000, stopTokens: 250_000 });
+    }
+    expect(deriveHostBudget(shipped)).toEqual(loadShippedCompactBudget());
+    expect(resolveContextTiers({ compact: shipped })).toEqual({ bestTokens: 100_000, okTokens: 150_000, mandatoryTokens: 200_000, stopTokens: 250_000 });
+  });
+  it.each([
+    [400_000, [200_000, 300_000, 400_000, 500_000], 360_000, 340_000],
+    [1_000_000, [500_000, 750_000, 1_000_000, 1_250_000], 900_000, 850_000],
+  ])('a window of %i scales the tiers and both host numbers', (tokens, tiers, host, omp) => {
+    expect(Object.values(resolveContextTiers({ compact: withWindow(tokens) }))).toEqual(tiers);
+    expect(deriveHostBudget(withWindow(tokens))).toMatchObject({ contextWindowTokens: tokens, autoCompactWindow: host, ompCompactionThresholdTokens: omp });
+    expect(deriveHostBudget({ contextWindowTokens: tokens })).toMatchObject({ autoCompactWindow: host });
+  });
+  it('a number the owner changed stays; the others scale', () => {
+    const compact = withWindow(400_000, { stopTokens: 380_000, hostAutoCompactTokens: 300_000 });
+    expect(resolveContextTiers({ compact })).toMatchObject({ bestTokens: 200_000, stopTokens: 380_000, mandatoryTokens: 380_000 });
+    expect(deriveHostBudget(compact)).toMatchObject({ autoCompactWindow: 300_000, ompCompactionThresholdTokens: 300_000 });
+  });
+  it('a smaller window limits the hosts and leaves the tiers', () => {
+    expect(resolveContextTiers({ compact: withWindow(150_000) })).toMatchObject({ bestTokens: 100_000, stopTokens: 250_000 });
+    expect(deriveHostBudget(withWindow(150_000))).toMatchObject({ contextWindowTokens: 150_000, autoCompactWindow: 150_000 });
+  });
+  it('the host number stays at or under its ceiling of 1,000,000', () => {
+    expect(deriveHostBudget(withWindow(2_000_000)).autoCompactWindow).toBe(1_000_000);
+  });
+  it.each([
+    [{ hardCapTokens: 185_000, tokenThreshold: 115_000, autoCompactWindowRatio: 0.8 }],
+    [{ contextWindowTokens: 250_000, hardCapTokens: 235_000 }],
+    [{ hardCapTokens: 500_000, tokenThreshold: 150_000, autoCompactWindowRatio: 0.7 }],
+  ])('numbers an older version shipped are not an owner\'s choice: %j', (pins) => {
+    expect(deriveHostBudget({ ...shipped, ...pins })).toMatchObject({ contextWindowTokens: 200_000, autoCompactWindow: 180_000, ompCompactionThresholdTokens: 170_000 });
+  });
+});
+
+describe('.codex/config.toml', () => {
+  const budget = deriveHostBudget(withWindow(400_000));
+  it('the block goes before the first table, and taking it out gives the owner\'s bytes back', () => {
+    for (const own of ['', 'model = "x"\n\n[a]\nb = 1\n', '\uFEFFmodel = "x"\r\n[a]\r\n', 'no_newline = 1']) {
+      const { text, kept } = mergeCodexWindow(own, budget);
+      expect(kept).toEqual([]);
+      expect(text.indexOf('model_context_window = 400000')).toBeGreaterThan(0);
+      expect(text).toContain('model_auto_compact_token_limit = 360000');
+      if (own.includes('[a]')) expect(text.indexOf('model_context_window')).toBeLessThan(text.indexOf('[a]'));
+      expect(text.startsWith('\uFEFF')).toBe(own.startsWith('\uFEFF'));
+      if (own.includes('\r\n')) expect(text.replaceAll('\r\n', '')).not.toContain('\n');
+      expect(mergeCodexWindow(text, budget).text).toBe(text);
+      expect(mergeCodexWindow(text, null).text).toBe(own);
+    }
+  });
+  it.each(['model_context_window = 5\n', '"model_context_window"=5\n', '[profiles.a]\n  model_context_window = 5\n'])('a key the owner set is never written twice: %j', (own) => {
+    const { text, kept } = mergeCodexWindow(own, budget);
+    expect(kept).toEqual(['model_context_window']);
+    expect(text.match(/model_context_window/g)).toHaveLength(1);
+    expect(text).toContain('model_auto_compact_token_limit = 360000');
+  });
+
+  let dir;
+  let file;
+  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-window-')); file = path.join(dir, '.codex', 'config.toml'); });
+  afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+  it('nothing is created without Codex or with the shipped window', async () => {
+    expect((await applyCodexWindow({ projectRoot: dir, budget })).status).toBe('no-codex');
+    fs.mkdirSync(path.dirname(file));
+    expect((await applyCodexWindow({ projectRoot: dir, budget: loadShippedCompactBudget() })).status).toBe('unchanged');
+    expect(fs.existsSync(file)).toBe(false);
+  });
+  it('written once, changed with the window, gone with the last of UKit\'s lines', async () => {
+    fs.mkdirSync(path.dirname(file));
+    expect((await applyCodexWindow({ projectRoot: dir, budget })).status).toBe('written');
+    expect((await applyCodexWindow({ projectRoot: dir, budget })).status).toBe('unchanged');
+    await applyCodexWindow({ projectRoot: dir, budget: deriveHostBudget(withWindow(300_000)) });
+    expect(fs.readFileSync(file, 'utf8')).toContain('model_context_window = 300000');
+    expect((await removeCodexWindow(dir)).status).toBe('removed');
+    expect(fs.existsSync(file)).toBe(false);
+  });
+});
+
+describe('settings that keep the window from working', () => {
+  let dir;
+  let home;
+  const put = (root, name, env) => { fs.mkdirSync(path.join(root, '.claude'), { recursive: true }); fs.writeFileSync(path.join(root, '.claude', name), JSON.stringify({ env })); };
+  const found = (over = {}) => windowOverrides({ projectRoot: dir, homeDir: home, env: {}, windowTokens: 400_000, ...over });
+  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-over-')); home = path.join(dir, 'home'); });
+  afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+
+  it('names the key and the file, never the value', () => {
+    put(home, 'settings.json', { CLAUDE_CODE_DISABLE_1M_CONTEXT: 'VALUE-7', OTHER: 'x' });
+    expect(found()).toEqual([{ key: 'CLAUDE_CODE_DISABLE_1M_CONTEXT', where: 'your own ~/.claude/settings.json' }]);
+    const lines = formatContextWindowReport({ budget: deriveHostBudget(withWindow(400_000)), codex: { status: 'unchanged', kept: [] }, overrides: found() });
+    expect(lines.join()).toContain('CLAUDE_CODE_DISABLE_1M_CONTEXT is set in your own ~/.claude/settings.json');
+    expect(lines.join()).not.toContain('VALUE-7');
+  });
+  it('is quiet when the key is off, or the window is the shipped one', () => {
+    put(home, 'settings.json', { CLAUDE_CODE_DISABLE_1M_CONTEXT: '0' });
+    expect(found()).toEqual([]);
+    put(home, 'settings.json', { CLAUDE_CODE_DISABLE_1M_CONTEXT: '1' });
+    expect(found({ windowTokens: 200_000 })).toEqual([]);
+    expect(found({ env: { CLAUDE_CODE_DISABLE_1M_CONTEXT: '1' }, homeDir: '/nowhere' })).toHaveLength(1);
+  });
+  it('settings.local.json with another window is named', () => {
+    put(dir, 'settings.json', { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '360000' });
+    put(dir, 'settings.local.json', { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '230000' });
+    expect(found()).toEqual([{ key: 'CLAUDE_CODE_AUTO_COMPACT_WINDOW', where: '.claude/settings.local.json' }]);
+    put(dir, 'settings.local.json', { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '360000' });
+    expect(found()).toEqual([]);
+  });
+});

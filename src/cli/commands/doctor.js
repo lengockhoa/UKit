@@ -9,6 +9,9 @@ import { binaryNameFor, sha256File } from '../../native/prebuilds.js';
 import { buildPathConfig } from '../../core/paths.js';
 import { buildRuntimePaths } from '../../core/runtimePaths.js';
 import { inspectRuntimeConfig } from '../../core/runtimeConfig.js';
+import { deriveHostBudget } from '../../core/compact/contextBudget.js';
+import { describeWindowOverride } from '../../core/codexWindowConfig.js';
+import { windowOverrides } from '../../../template_project/.claude/ukit/runtime/compact-report.mjs';
 import { loadManifest } from '../../manifest/loadManifest.js';
 import { detectStack } from '../../stack/detectStack.js';
 import { detectProviders } from '../../context/detectProviders.js';
@@ -761,6 +764,17 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
       severity: 'warning',
       remediationClass: 'advisory',
       remedy: 'Remove it manually: rm opencode.json',
+    });
+  }
+
+  const { contextWindowTokens } = deriveHostBudget(runtimeConfigInspection.config?.compact);
+  for (const override of windowOverrides({ projectRoot, homeDir, windowTokens: contextWindowTokens })) {
+    projectChecks.push({
+      label: describeWindowOverride(override, contextWindowTokens),
+      passed: true,
+      severity: 'warning',
+      remediationClass: 'advisory',
+      remedy: `Remove ${override.key} there if you want the window UKit sets. UKit does not change that file.`,
     });
   }
 

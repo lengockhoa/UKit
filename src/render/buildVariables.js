@@ -1,4 +1,4 @@
-import { loadShippedCompactBudget } from '../core/compact/contextBudget.js';
+import { deriveHostBudget } from '../core/compact/contextBudget.js';
 
 const CODEGRAPH_SECTION = `
 ## CodeGraph Integration (active)
@@ -21,9 +21,9 @@ function scriptCommand(packageManager, name) {
 
 export function buildTemplateVariables({ projectContext, stackContext, packageVersion, providerContext, withCodegraph = false, runtimeConfig }) {
   // Derived, never hand-written: .claude/settings.json is read by Claude Code itself and so
-  // cannot consult .ukit/storage/config.json at runtime. Baking the window in here keeps
-  // compact.hardCapTokens the single number that retunes both.
-  const { autoCompactWindow, contextWindowTokens, ompCompactionThresholdTokens } = loadShippedCompactBudget();
+  // cannot consult .ukit/storage/config.json at runtime. Baking the window in here makes
+  // compact.contextWindowTokens in the project's config the single number that retunes all hosts.
+  const { autoCompactWindow, contextWindowTokens, ompCompactionThresholdTokens } = deriveHostBudget(runtimeConfig?.compact);
 
   // FR-004 — fail closed: `allow` only on an explicit user opt-in
   // (`orchestration.allowUnsafeEval === true`). Missing, unreadable, or

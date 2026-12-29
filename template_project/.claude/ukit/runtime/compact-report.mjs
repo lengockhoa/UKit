@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { SHIPPED_WINDOW } from './context-capacity.mjs';
 import { cwdInProject, listRollouts } from './mission/codex-rollout.mjs';
 import { resolveLanguagePolicy } from './mission/language.mjs';
 
@@ -386,6 +387,31 @@ export function formatReport(r, { lang = 'vi', full = false } = {}) {
     t.end,
     ...(full ? [] : [t.more]),
   ];
+}
+
+/**
+ * Settings outside UKit's own that keep Claude Code from using the project's window: [{key, where}], names only.
+ * The project's settings.json wins over the user's; settings.local.json wins over it. CLAUDE_CODE_DISABLE_1M_CONTEXT
+ * counts wherever it is, but only matters for a window over 200,000.
+ */
+export function windowOverrides({ projectRoot, homeDir = os.homedir(), env = process.env, windowTokens = SHIPPED_WINDOW.contextWindowTokens } = {}) {
+  const read = (file) => {
+    try { return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))?.env ?? {}; } catch { return {}; }
+  };
+  const user = path.join(env.CLAUDE_CONFIG_DIR || path.join(homeDir, '.claude'), 'settings.json');
+  const local = read(path.join(projectRoot, '.claude', 'settings.local.json'));
+  const project = read(path.join(projectRoot, '.claude', 'settings.json'));
+  const found = [];
+  if (windowTokens > SHIPPED_WINDOW.contextWindowTokens) {
+    const key = 'CLAUDE_CODE_DISABLE_1M_CONTEXT';
+    const place = [['.claude/settings.local.json', local], ['.claude/settings.json', project], ['your own ~/.claude/settings.json', read(user)], ['the shell environment', env]]
+      .find(([, values]) => values[key] !== undefined);
+    if (place && !/^(|0|false|no|off)$/i.test(String(place[1][key]))) found.push({ key, where: place[0] });
+  }
+  for (const key of ['CLAUDE_CODE_AUTO_COMPACT_WINDOW', 'CLAUDE_CODE_MAX_CONTEXT_TOKENS']) {
+    if (local[key] !== undefined && String(local[key]) !== String(project[key])) found.push({ key, where: '.claude/settings.local.json' });
+  }
+  return found;
 }
 
 export function reportLanguage(projectRoot) {

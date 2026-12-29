@@ -13,7 +13,7 @@ Switching to a model with a different context window is a **config-only edit in 
 | `okTokens` | `150000` | Yellow `100k-150k`: one-line advisory (delegate broad reads, short replies). |
 | `mandatoryTokens` | `200000` | Orange `150k-200k`: staying under 200k is required (land, defer to disk, delegate, nothing new inline). `200k-250k` is an escalating red warning. |
 | `stopTokens` | `250000` | STOP: `context-hardcap-gate` blocks new work (exit 2) except persist-to-disk writes (`docs/STATUS.md`, `docs/AI_HANDOFF/**`, `.ukit/**`). Legacy `hardCapTokens`, when still set, maps here and wins. |
-| `contextWindowTokens` | `200000` | Rendered as `CLAUDE_CODE_MAX_CONTEXT_TOKENS`; clamps the host numbers below only. It never lowers the four tiers. |
+| `contextWindowTokens` | `200000` | Rendered as `CLAUDE_CODE_MAX_CONTEXT_TOKENS`; a smaller value only clamps the host numbers below and never lowers the four tiers; a larger one scales every number of this table the owner did not change. |
 | `hostAutoCompactTokens` | `180000` | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (Claude Code subtracts its summary buffer, so it fires around 150k-167k). Inside the 150k-200k band, always `< stopTokens`. |
 | `ompCompactionThresholdTokens` | `170000` | omp `compaction.thresholdTokens` (project `.omp/config.yml` overrides `~/.omp`). |
 
@@ -31,6 +31,17 @@ Everything the host needs is derived - do **not** hand-edit:
 
 All are rendered/read from the keys above via `src/core/compact/contextBudget.js`; edit
 the numbers and rerun **`ukit install`**.
+
+### A Project's Own Window (owners)
+
+Set `compact.contextWindowTokens` in the project's `.ukit/storage/config.json` and run `ukit install`; updates keep
+it. Above 200000 all other numbers grow in proportion (400000 gives 200k/300k/400k/500k, host 360000, omp 340000);
+a number the owner changed stays. It reaches Claude Code (`.claude/settings.json`), omp (`.omp/config.yml`, unless
+the owner edited the threshold there) and Codex: `model_context_window` and `model_auto_compact_token_limit` in a
+marked block at the top of `.codex/config.toml`, which Codex reads only in a trusted project. The model must really
+accept the window. `CLAUDE_CODE_DISABLE_1M_CONTEXT` in the user's own Claude settings can defeat it: install and
+`ukit doctor` name the key, UKit never edits that file. `SHIPPED_WINDOW` in `context-capacity.mjs` repeats the
+shipped numbers; change both together.
 
 Ordering invariant: `100k <= bestTokens <= okTokens <= mandatoryTokens <= stopTokens` and
 `hostAutoCompact < stopTokens`, so the host compacts before the gate ever blocks.

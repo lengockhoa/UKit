@@ -1,24 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { SHIPPED_WINDOW, scaleCompactToWindow, withoutShippedPins } from '../../../template_project/.claude/ukit/runtime/context-capacity.mjs';
 
 // The shipped compact.* numbers are the ONLY place the context budget is written down.
 // UKit-owned tiers (bestTokens/okTokens/mandatoryTokens/stopTokens) are policy and do not
-// depend on any model window; legacy hardCapTokens -> stopTokens and tokenThreshold ->
+// depend on any model window (they grow only with an owner's own contextWindowTokens above
+// 200000); legacy hardCapTokens -> stopTokens and tokenThreshold ->
 // bestTokens when an install still sets them. Everything the HOST needs
 // (CLAUDE_CODE_MAX_CONTEXT_TOKENS + CLAUDE_CODE_AUTO_COMPACT_WINDOW in .claude/settings.json,
 // compaction.thresholdTokens in .omp/config.yml) is rendered from here.
 const SHIPPED_CONFIG_URL = new URL('../../../template_project/ukit/storage/config.json', import.meta.url);
 
 // Only reachable if the package ships without its own templates.
-const EMERGENCY_BUDGET = {
-  bestTokens: 100_000,
-  okTokens: 150_000,
-  mandatoryTokens: 200_000,
-  stopTokens: 250_000,
-  contextWindowTokens: 200_000,
-  hostAutoCompactTokens: 180_000,
-  ompCompactionThresholdTokens: 170_000,
-};
+const EMERGENCY_BUDGET = SHIPPED_WINDOW;
 
 // Host auto-compaction numbers. Compaction must ALWAYS be automatic (the owner never runs
 // /compact), so the host has to fire inside the 150k-200k band, well before stopTokens.
@@ -48,9 +42,11 @@ function positiveInteger(value, fallback) {
 
 const GATEWAY_HEADROOM_TOKENS = 20_000;
 const GATEWAY_WINDOW_FLOOR = 100_000;
+// CLAUDE_CODE_AUTO_COMPACT_WINDOW takes no more than this.
+const HOST_WINDOW_CEILING = 1_000_000;
 
 export function deriveCompactBudget(compact = {}) {
-  const source = compact && typeof compact === 'object' ? compact : {};
+  const source = scaleCompactToWindow(compact && typeof compact === 'object' ? compact : {});
   const stopTokens = positiveInteger(source.hardCapTokens, positiveInteger(source.stopTokens, EMERGENCY_BUDGET.stopTokens));
   const mandatoryTokens = Math.min(positiveInteger(source.mandatoryTokens, EMERGENCY_BUDGET.mandatoryTokens), stopTokens);
   const okTokens = Math.min(positiveInteger(source.okTokens, EMERGENCY_BUDGET.okTokens), mandatoryTokens);
@@ -67,7 +63,7 @@ export function deriveCompactBudget(compact = {}) {
   // the host's documented minimum). UKit does not write CLAUDE_CODE_MAX_OUTPUT_TOKENS, so nothing else to cap.
   const gatewayLimit = positiveInteger(source.gatewayLimitTokens, 0);
   const gatewayCap = gatewayLimit > 0 ? Math.max(GATEWAY_WINDOW_FLOOR, gatewayLimit - GATEWAY_HEADROOM_TOKENS) : Infinity;
-  const autoCompactWindow = Math.min(hostRaw, contextWindowTokens, stopTokens - 1, gatewayCap);
+  const autoCompactWindow = Math.min(hostRaw, contextWindowTokens, stopTokens - 1, gatewayCap, HOST_WINDOW_CEILING);
   const ompCompactionThresholdTokens = Math.min(
     positiveInteger(source.ompCompactionThresholdTokens, EMERGENCY_BUDGET.ompCompactionThresholdTokens),
     autoCompactWindow,
@@ -84,6 +80,12 @@ export function deriveCompactBudget(compact = {}) {
     autoCompactWindow,
     ompCompactionThresholdTokens,
   };
+}
+
+// What install renders for the hosts from the project's own config.json. Numbers that an older
+// version shipped and an update kept do not count as the owner's.
+export function deriveHostBudget(compact) {
+  return deriveCompactBudget(withoutShippedPins(compact));
 }
 
 let cachedBudget = null;

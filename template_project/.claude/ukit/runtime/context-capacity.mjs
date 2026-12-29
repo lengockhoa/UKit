@@ -152,7 +152,8 @@ export function resolveContextCapTokens({ env, config, modelMetadata } = {}) {
 
 // ── UKit-owned context tiers ──
 // UKit owns these four numbers (compact.bestTokens / okTokens / mandatoryTokens / stopTokens)
-// and they do NOT depend on any model's context window:
+// and they do NOT depend on any model's context window. They are written for the shipped 200k
+// window; an owner who sets a larger compact.contextWindowTokens gets them scaled with it:
 //   < best        green   silent
 //   best..ok      yellow  one-line advisory (delegate broad reads, short replies)
 //   ok..mandatory orange  staying under mandatoryTokens is required: land, persist, delegate
@@ -175,8 +176,41 @@ function positiveInt(value) {
     : null;
 }
 
+// Token numbers written for the shipped window. They must equal the shipped config.json
+// (tests/core/bh24ContextWindow.test.js compares them).
+export const SHIPPED_WINDOW = Object.freeze({
+  ...DEFAULT_CONTEXT_TIERS,
+  contextWindowTokens: 200_000,
+  hostAutoCompactTokens: 180_000,
+  ompCompactionThresholdTokens: 170_000,
+});
+// Values older versions wrote into every config.json: they are not an owner's choice.
+const OLD_SHIPPED_PINS = { hardCapTokens: [500_000, 235_000, 185_000], tokenThreshold: [150_000, 115_000], autoCompactWindowRatio: [0.7, 0.8] };
+
+export function withoutShippedPins(compact) {
+  const own = compact && typeof compact === 'object' ? { ...compact } : {};
+  // 3.5.10-3.5.14 shipped this window together with this cap.
+  if (own.contextWindowTokens === 250_000 && own.hardCapTokens === 235_000) delete own.contextWindowTokens;
+  for (const [key, values] of Object.entries(OLD_SHIPPED_PINS)) if (values.includes(own[key])) delete own[key];
+  return own;
+}
+
+// With a window above the shipped one, every number the owner did not change grows with it.
+// A smaller window changes nothing here: it only limits what the host is told.
+export function scaleCompactToWindow(compact) {
+  const own = withoutShippedPins(compact);
+  const window = positiveInt(own.contextWindowTokens);
+  if (window === null || window <= SHIPPED_WINDOW.contextWindowTokens) return compact ?? {};
+  for (const [key, shipped] of Object.entries(SHIPPED_WINDOW)) {
+    if (key !== 'contextWindowTokens' && (positiveInt(own[key]) ?? shipped) === shipped) {
+      own[key] = Math.round(shipped * (window / SHIPPED_WINDOW.contextWindowTokens));
+    }
+  }
+  return own;
+}
+
 export function resolveContextTiers(config = {}) {
-  const compact = config?.compact ?? {};
+  const compact = scaleCompactToWindow(config?.compact);
   const stop = positiveInt(compact.hardCapTokens) ?? positiveInt(compact.stopTokens) ?? DEFAULT_CONTEXT_TIERS.stopTokens;
   const mandatory = Math.min(positiveInt(compact.mandatoryTokens) ?? DEFAULT_CONTEXT_TIERS.mandatoryTokens, stop);
   const ok = Math.min(positiveInt(compact.okTokens) ?? DEFAULT_CONTEXT_TIERS.okTokens, mandatory);
