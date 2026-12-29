@@ -430,10 +430,16 @@ function isPreToolUse(payloadText) {
   try { return JSON.parse(payloadText || '{}').hook_event_name === 'PreToolUse'; } catch { return false; }
 }
 
-function denyDocument(printed, told) {
+// The refusing step's own stdout is read, not the joined output: an earlier step's plain text would stop it parsing.
+// `step` is null when no single step refused (a fail-closed gate never ran); the joined output is read then.
+function denyDocument(printed, told, step) {
   let own = null;
-  try { own = JSON.parse(printed); } catch { own = null; }
-  const reason = told.trim() || own?.hookSpecificOutput?.permissionDecisionReason || own?.reason || own?.systemMessage
+  for (const text of [step?.stdout, printed]) {
+    try { own = JSON.parse(text); break; } catch { own = null; }
+  }
+  const said = own?.hookSpecificOutput?.permissionDecisionReason || own?.reason || own?.systemMessage;
+  // a step with no stderr gave its reason in that JSON; what UKit adds comes after it
+  const reason = (step && !step.stderr ? [said, told.trim()].filter(Boolean).join('\n') : told.trim() || said)
     || 'UKit blocked this call (exit 2).';
   return JSON.stringify({
     ...(typeof own?.systemMessage === 'string' ? { systemMessage: own.systemMessage } : {}),
@@ -1169,7 +1175,8 @@ try {
       }
     }
     const refused = process.exitCode === 2 && isPreToolUse(payloadText);
-    process.stdout.write(refused ? denyDocument(printed, told) : printed);
+    const step = !chain.skippedFailClosed && last?.code === 2 ? last : null;
+    process.stdout.write(refused ? denyDocument(printed, told, step) : printed);
   }
   // TASK-006 (F-RC-2): the verdict is on the wire — exit now. Waiting for a
   // natural exit lets an abandoned in-proc step's ref'd handles pin the loop
