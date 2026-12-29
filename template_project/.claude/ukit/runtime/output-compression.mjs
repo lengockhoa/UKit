@@ -619,8 +619,10 @@ export async function maybeSweepTeeCache(dir, {
 }
 
 // The same summary can stand for different raw output (the difference was in a dropped line),
-// and the summary text names the log, so one path has to serve every such run: the newest run
-// goes on top and earlier ones stay below, because earlier messages still cite this log.
+// and the summary text names the log, so one log serves several such runs: the newest run goes on
+// top and earlier ones stay below, because earlier messages still cite this log. A full log takes
+// no new run (that would push a cited one out); the caller then starts a log under a new name.
+// The number of logs is bounded by the tee sweep.
 const TEE_EARLIER_RUN_MARK = '\n===== earlier run with the same summary =====\n';
 const TEE_MAX_RUNS_PER_LOG = 5;
 
@@ -638,7 +640,8 @@ async function addRunToTeeLog(absolutePath, rawText) {
       } catch (error) {
         if (error?.code !== 'ENOENT') throw error;
       }
-      const stored = [rawText, ...earlier].slice(0, TEE_MAX_RUNS_PER_LOG).join(TEE_EARLIER_RUN_MARK);
+      if (earlier.length >= TEE_MAX_RUNS_PER_LOG) return 0;
+      const stored = [rawText, ...earlier].join(TEE_EARLIER_RUN_MARK);
       await fs.writeFile(tempPath, stored, 'utf8');
       await fs.rename(tempPath, absolutePath);
       return Buffer.byteLength(stored, 'utf8');

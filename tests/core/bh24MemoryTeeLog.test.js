@@ -47,4 +47,14 @@ describe('a tee log shared by runs with the same summary', () => {
     const [entry] = JSON.parse(await fs.readFile(historyPath, 'utf8')).entries;
     expect(entry.rawBytes).toBe(Buffer.byteLength(stored));
   });
+
+  it('starts a new log instead of pushing a cited run out of a full one', async () => {
+    root = await fs.mkdtemp(path.join(os.tmpdir(), 'bh24-tee-'));
+    const cited = [];
+    for (let i = 0; i < 8; i += 1) cited.push(citedLog(await compressHookPayload(payload(`run${i}`), { projectRoot: root })));
+    for (const [i, log] of cited.entries()) {
+      expect(await fs.readFile(path.join(root, log), 'utf8')).toContain(`image:latest   run${i}\n`);
+    }
+    expect(new Set(cited).size).toBe(2);
+  });
 });
