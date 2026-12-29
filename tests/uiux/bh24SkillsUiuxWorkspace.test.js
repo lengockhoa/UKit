@@ -42,6 +42,15 @@ describe('uiux design discovery in a workspace', () => {
     expect(discoverDesignContext(project(files)).framework).toBe(framework);
   });
 
+  it('keeps the Tailwind of an app beside a UI package that only has Radix', () => {
+    const root = project({
+      'package.json': manifest({}, { workspaces: ['apps/*', 'packages/*'] }),
+      'apps/web/package.json': manifest({ next: '15.0.0', tailwindcss: '4.0.0' }),
+      'packages/ui/package.json': manifest({ '@radix-ui/react-dialog': '1.0.0' }),
+    });
+    expect(discoverDesignContext(root)).toMatchObject({ styling: 'tailwind', componentLibraries: ['radix', 'tailwind'] });
+  });
+
   it('does not mix the versions or CSS libraries of two apps', () => {
     const root = project({
       'package.json': manifest({}, { workspaces: ['apps/*'] }),

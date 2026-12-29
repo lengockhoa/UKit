@@ -5,7 +5,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { discoverDesignContext } from '../../template_project/.claude/ukit/uiux/context.mjs';
 import { analyzeFile, buildInventory, invCachePath } from '../../template_project/.claude/ukit/uiux/inventory.mjs';
 import { auditInPage } from '../../template_project/.claude/ukit/uiux/audit-script.mjs';
 import { initDesignMemory, memoryPath } from '../../template_project/.claude/ukit/uiux/memory.mjs';

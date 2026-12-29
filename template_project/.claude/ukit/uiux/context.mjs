@@ -46,6 +46,7 @@ const major = (range) => { const m = /(\d+)/.exec(String(range ?? '')); return m
 const depsOf = (pkg) => ({ ...pkg?.dependencies, ...pkg?.devDependencies });
 const frameworkIn = (deps) => FRAMEWORKS.find(([, pk]) => pk.some((p) => deps[p]))?.[0];
 const META = [['next', 'react'], ['nuxt', 'vue'], ['sveltekit', 'svelte']];
+const RIVAL_CSS = ['tailwind', 'bootstrap', 'unocss', 'bulma', 'foundation'];
 const VERSIONED = ['tailwindcss', 'bootstrap', 'vue', 'react', 'next', 'nuxt'];
 const cssId = (name) => LIB_PKGS.find(([, re]) => re.test(name))?.[0] ?? (/^(styled-components|@emotion\/(react|styled)|@vanilla-extract\/css)$/.test(name) ? name : null);
 
@@ -97,7 +98,7 @@ function workspaceMembers(root, pkg, fileOnly) {
 
 /**
  * The root's own dependencies; when they name no framework, those of the workspace members are added.
- * Members are separate apps: versions and CSS libraries they disagree on are left out.
+ * Members are separate apps: versions and rival CSS frameworks they disagree on are left out.
  */
 function projectDeps(root, pkg, fileOnly) {
   const deps = depsOf(pkg); const mixed = new Set();
@@ -106,11 +107,11 @@ function projectDeps(root, pkg, fileOnly) {
   const found = new Set(members.map(frameworkIn).filter(Boolean));
   for (const [meta, base] of META) if (found.has(meta)) found.delete(base);
   if (found.size > 1) return { deps, mixed, conflict: true };
-  const libSets = members.map((m) => new Set(Object.keys(m).map(cssId).filter(Boolean))).filter((set) => set.size);
+  const libSets = members.map((m) => new Set(Object.keys(m).map(cssId).filter((id) => RIVAL_CSS.includes(id)))).filter((set) => set.size);
   for (const member of members) {
     for (const [name, range] of Object.entries(member)) {
       const id = cssId(name);
-      if (!id || libSets.every((set) => set.has(id))) deps[name] ??= range;
+      if (!RIVAL_CSS.includes(id) || libSets.every((set) => set.has(id))) deps[name] ??= range;
     }
   }
   for (const name of VERSIONED) if (new Set([deps, ...members].map((d) => major(d[name])).filter((v) => v != null)).size > 1) mixed.add(name);
@@ -204,7 +205,7 @@ export function scanDesignContext(root) {
   let browserslist = null;
   if (pkg.browserslist) browserslist = typeof pkg.browserslist === 'string' ? pkg.browserslist : JSON.stringify(pkg.browserslist);
   else if (exists('.browserslistrc')) browserslist = head(root, '.browserslistrc').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).join(', ').slice(0, 200) || '.browserslistrc';
-  const competingCss = ['tailwind', 'bootstrap', 'unocss', 'bulma', 'foundation'].filter((l) => componentLibraries.includes(l)).length >= 2;
+  const competingCss = RIVAL_CSS.filter((l) => componentLibraries.includes(l)).length >= 2;
   const designMemory = MEMORY_CANDIDATES.find(exists) ?? null;
   const scripts = pkg.scripts ?? {};
   const devScripts = ['dev', 'start', 'preview', 'storybook'].filter((s) => scripts[s]);
