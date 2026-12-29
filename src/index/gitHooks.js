@@ -64,7 +64,7 @@ export async function removeIndexRefreshHooks({ projectRoot }) {
       const existing = await readHook(hookPath);
       if (!existing || !hasCompleteManagedBlock(existing)) return 'unchanged';
 
-      const next = removeManagedBlocks(existing);
+      const next = removeManagedBlockFragments(existing);
       await writeHook(hookPath, next.trim().length === 0 ? '#!/bin/sh\n' : next);
       await fs.chmod(hookPath, 0o755);
       return 'removed';
@@ -99,7 +99,7 @@ function buildManagedBlock() {
     // Non-numeric or empty env values are sanitized to the default (same
     // ''|*[!0-9]* guard as completion-gate.sh) — otherwise `sleep $((...))`
     // aborts the killer subshell and the refresh runs unbounded.
-    'case "$UKIT_HOOK_DEADLINE_MS" in \'\'|*[!0-9]*) UKIT_HOOK_DEADLINE_MS=30000 ;; esac',
+    'case "${UKIT_HOOK_DEADLINE_MS:-}" in \'\'|*[!0-9]*) UKIT_HOOK_DEADLINE_MS=30000 ;; esac',
     'export UKIT_HOOK_DEADLINE_MS',
     'node "$SCRIPT" >/dev/null 2>&1 &',
     'UKIT_REFRESH_PID=$!',
@@ -123,7 +123,7 @@ function isShellHook(content) {
 
 // The block goes at the end, where the owner's own PATH setup still applies to `node`. A hook that
 // can stop before its end (exit, exec, errexit, a husky wrapper) would never reach it there, so it
-// goes right after the shebang instead. A false positive only moves the block up.
+// goes to the top instead (see `topOffset`). A false positive only moves the block up.
 function canStopEarly(content) {
   if (/^#![^\n]*[ \t]-[a-zA-Z]*e/.test(content)) return true;
   return content.split('\n').some((line) => {
@@ -135,25 +135,58 @@ function canStopEarly(content) {
   });
 }
 
+// What a hook does to find `node`; husky 8's `husky.sh` also re-runs the whole hook, so a block
+// above it would start the refresh twice.
+const PATH_SETUP = /\bPATH=|(?:^|&&|;)\s*(?:\.|source)\s|\beval\s+["']?\$\(/;
+
+// Where a block that cannot go at the end goes: below the shebang and the owner's leading PATH
+// setup, never inside an `if`/`case`/loop/function, and never below a line that can stop the hook.
+function topOffset(own) {
+  let offset = own.startsWith('#!') ? (own.indexOf('\n') + 1 || own.length) : 0;
+  let errexit = /^#![^\n]*[ \t]-[a-zA-Z]*e/.test(own);
+  let best = offset;
+  let depth = 0;
+  let setup = false;
+  for (const line of own.slice(offset).split(/(?<=\n)/)) {
+    offset += line.length;
+    const code = line.trim().replace(/(^|\s)#.*$/, '');
+    if (/^set\s+(?:-[a-zA-Z]*e|-o\s+errexit)/.test(code)) errexit = true;
+    if (/(?:^|[;&|{}()]|\b(?:then|else|do)\s)\s*(?:exit|exec(?!\s+\d*[<>]))(?![\w-])/.test(code)) break;
+    const sources = /^(?:\.|source)\s.*(?:husky|\/h["']?$)/.test(code);
+    if (sources && !/husky\.sh/.test(code)) break;
+    if (PATH_SETUP.test(code)) setup = true;
+    // Under errexit any other command can end the hook.
+    else if (errexit && depth === 0 && code && !/^(?:set|export|unset|if|[A-Za-z_]\w*=)\b/.test(code)) break;
+    const words = code.replace(/"[^"]*"|'[^']*'/g, '');
+    depth += (words.match(/(?:^|[;&|]\s*)(?:if|case|for|while|until)\b|\{(?=\s|$)/g) || []).length;
+    depth -= (words.match(/(?:^|[;&|]\s*)(?:fi|esac|done)\b|(?:^|;)\s*\}/g) || []).length;
+    if (setup && depth <= 0 && !/(?:\\|&&|\|\|?)$/.test(code)) {
+      best = offset;
+      setup = false;
+    }
+  }
+  return best;
+}
+
 /** `content` with exactly one current block, placed so that it runs. */
 function placeManagedBlock(content) {
   const block = buildManagedBlock();
   const own = removeManagedBlockFragments(content);
-  const shebangEnd = own.startsWith('#!') ? (own.indexOf('\n') + 1 || own.length) : 0;
   const early = canStopEarly(own);
+  const top = early ? topOffset(own) : 0;
 
   // Already current and reachable: leave it where the owner has it.
   if (content.includes(`${block}\n`) || content.endsWith(block)) {
-    const atTop = content.startsWith(`${own.slice(0, shebangEnd)}${block}`);
+    const atTop = content.startsWith(`${own.slice(0, top)}${block}`);
     if (content.split(BEGIN).length === 2 && (!early || atTop)) return content;
   }
 
   // Without a final newline the block gets none either, so removal restores the exact bytes.
   const open = own.length > 0 && !own.endsWith('\n');
   if (!early) return open ? `${own}\n${block}` : `${own}\n${block}\n`;
-  const head = own.slice(0, shebangEnd);
+  const head = own.slice(0, top);
   if (head && !head.endsWith('\n')) return `${head}\n${block}`;
-  return `${head}${block}\n${own.slice(shebangEnd)}`;
+  return `${head}${block}\n${own.slice(top)}`;
 }
 
 function hasCompleteManagedBlock(content) {
@@ -166,9 +199,11 @@ function hasCompleteManagedBlock(content) {
 function removeManagedBlocks(content) {
   let out = content;
   for (;;) {
-    const start = out.indexOf(BEGIN);
-    const end = start < 0 ? -1 : out.indexOf(END, start + BEGIN.length);
+    const first = out.indexOf(BEGIN);
+    const end = first < 0 ? -1 : out.indexOf(END, first + BEGIN.length);
     if (end < 0) return out;
+    // The BEGIN nearest to the END: an earlier one lost its END, and the lines after it are the owner's.
+    const start = out.lastIndexOf(BEGIN, end);
     const tail = out.slice(end + END.length);
     const rest = tail.replace(/^\r?\n/, '');
     let head = out.slice(0, start);
@@ -196,7 +231,7 @@ function removeManagedBlockFragments(content) {
     .join('');
 }
 
-const GENERATED_LINE = /^(?:\($|\)$|ROOT=|SCRIPT=|\[ -f "\$SCRIPT"|case "\$UKIT|export UKIT|node "\$SCRIPT"|UKIT_|\( sleep |exit "\$UKIT)/;
+const GENERATED_LINE = /^(?:\($|\)$|ROOT=|SCRIPT=|\[ -f "\$SCRIPT"|case "\$\{?UKIT|export UKIT|node "\$SCRIPT"|UKIT_|\( sleep |exit "\$UKIT)/;
 
 /**
  * C90-03: resolve the hooks dir through git, never from `.git` layout — linked

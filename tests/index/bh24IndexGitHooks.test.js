@@ -97,4 +97,46 @@ describe('index refresh git hooks next to the owner\'s own hook', () => {
     expect(await blocks()).toBe(1);
     expect(await read()).toContain('echo mine\nexit 0\n');
   });
+
+  // The hook gets a PATH without node: the refresh runs only if the owner's own PATH line is above the block.
+  it.runIf(process.platform !== 'win32').each([
+    ['a PATH line then exit 0', 'export PATH="NODE_DIR:$PATH"\nexit 0\n'],
+    ['PATH set inside if', 'if true; then\n  PATH="NODE_DIR:$PATH"\nfi\nexit 0\n'],
+    ['errexit and PATH', 'set -e\nexport PATH="NODE_DIR:$PATH"\nfalse\n'],
+    ['nounset', 'set -u\nPATH="NODE_DIR:$PATH"\ntrue\n'],
+    ['husky 8', '. "$(dirname -- "$0")/husky.sh"\ntrue\n'],
+  ])('starts the refresh exactly once with %s', async (name, body) => {
+    const nodeDir = path.dirname(process.execPath);
+    const script = path.join(root, '.claude', 'ukit', 'index');
+    await fs.mkdir(script, { recursive: true });
+    await fs.writeFile(path.join(script, 'refresh-index.mjs'),
+      "import fs from 'node:fs';\nfs.appendFileSync(new URL('../../../ran', import.meta.url), 'x');\n");
+    // husky 8's wrapper runs the hook again and exits.
+    await fs.writeFile(path.join(root, '.git', 'hooks', 'husky.sh'),
+      'if [ -z "${husky_skip_init:-}" ]; then\n  export husky_skip_init=1\n  sh -e "$0" "$@"\n  exit $?\nfi\n');
+    await fs.writeFile(hook, `#!/bin/sh\n${body.replace('NODE_DIR', nodeDir)}`, { mode: 0o755 });
+    await install();
+
+    const env = { ...process.env, PATH: `${name === 'husky 8' ? `${nodeDir}:` : ''}/usr/bin:/bin` };
+    delete env.UKIT_HOOK_DEADLINE_MS;
+    spawnSync(hook, [], { cwd: root, env });
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+
+    expect(await fs.readFile(path.join(root, 'ran'), 'utf8')).toBe('x');
+  });
+
+  it('keeps the owner\'s line between a block without its end marker and a complete block', async () => {
+    await install();
+    const block = (await read()).slice((await read()).indexOf(BEGIN));
+    const damaged = block.split('\n').slice(0, 4).join('\n');
+    await fs.writeFile(hook, `#!/bin/sh\n${damaged}\necho mine\n${block}`);
+
+    await install();
+    expect(await read()).toContain('echo mine\n');
+    expect(await blocks()).toBe(1);
+
+    await fs.writeFile(hook, `#!/bin/sh\n${damaged}\necho mine\n${block}`);
+    await remove();
+    expect(await read()).toBe('#!/bin/sh\necho mine\n');
+  });
 });
