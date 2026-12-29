@@ -44,6 +44,11 @@ knows by name to 200000; names of a gateway get the window with it set (measured
 `ukit doctor` mention the key, UKit never edits that file. `SHIPPED_WINDOW` in `context-capacity.mjs` repeats the
 shipped numbers; change both together.
 
+Two numbers do not count as the owner's window; UKit then uses 200000 and install and doctor say so: anything under
+100000 (Claude Code's own minimum), and 250000 next to `hardCapTokens`, `tokenThreshold` or `autoCompactWindowRatio`
+(3.5.10-3.5.17 wrote it, and an update kept it). Codex gets its block only for the window, not for the other numbers.
+The old compact numbers in the user's `~/.ukit/storage/config.json` come from UKit's seed file and are ignored.
+
 Ordering invariant: `100k <= bestTokens <= okTokens <= mandatoryTokens <= stopTokens` and
 `hostAutoCompact < stopTokens`, so the host compacts before the gate ever blocks.
 

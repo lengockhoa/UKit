@@ -6,6 +6,7 @@ import { buildUserPaths } from './userPaths.js';
 import { loadShippedCompactBudget } from './compact/contextBudget.js';
 import { buildConfigContracts } from './executionContracts.js';
 import { mergeTunedOverlay } from '../learning/tunedOverlay.js';
+import { withoutShippedPins } from '../../template_project/.claude/ukit/runtime/context-capacity.mjs';
 import { resolveDirectorBinding } from '../../template_project/.claude/ukit/runtime/mission/route-fallback.mjs';
 
 const require = createRequire(import.meta.url);
@@ -141,6 +142,8 @@ function stripProjectManagedKeys(userRaw) {
       console.warn(`[UKit] Ignoring project-managed key "${key}" in user-level config (~/.ukit/storage/config.json).`);
     }
   }
+  // Every user file is seeded with compact numbers of an old version. Merged in, they would pass for numbers of the project.
+  if (isPlainObject(stripped.compact)) stripped.compact = withoutShippedPins(stripped.compact);
   return stripped;
 }
 

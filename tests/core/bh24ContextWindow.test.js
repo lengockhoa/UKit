@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { deriveHostBudget, loadShippedCompactBudget } from '../../src/core/compact/contextBudget.js';
+import { deriveHostBudget, describeIgnoredWindow, loadShippedCompactBudget } from '../../src/core/compact/contextBudget.js';
 import { applyCodexWindow, formatContextWindowReport, mergeCodexWindow, removeCodexWindow } from '../../src/core/codexWindowConfig.js';
+import { loadRuntimeConfig } from '../../src/core/runtimeConfig.js';
 import { SHIPPED_WINDOW, resolveContextTiers } from '../../template_project/.claude/ukit/runtime/context-capacity.mjs';
 import { windowOverrides } from '../../template_project/.claude/ukit/runtime/compact-report.mjs';
 
@@ -46,8 +47,38 @@ describe('the numbers', () => {
     [{ hardCapTokens: 185_000, tokenThreshold: 115_000, autoCompactWindowRatio: 0.8 }],
     [{ contextWindowTokens: 250_000, hardCapTokens: 235_000 }],
     [{ hardCapTokens: 500_000, tokenThreshold: 150_000, autoCompactWindowRatio: 0.7 }],
-  ])('numbers an older version shipped are not an owner\'s choice: %j', (pins) => {
+    [{ contextWindowTokens: 250_000, hardCapTokens: 500_000, tokenThreshold: 150_000, autoCompactWindowRatio: 0.7 }],
+    [{ contextWindowTokens: 250_000, hardCapTokens: 300_000 }],
+  ])('a number an older version shipped is not an owner\'s choice: %j', (pins) => {
     expect(deriveHostBudget({ ...shipped, ...pins })).toMatchObject({ contextWindowTokens: 200_000, autoCompactWindow: 180_000, ompCompactionThresholdTokens: 170_000 });
+  });
+  it('250,000 without the older keys is the owner\'s', () => {
+    expect(deriveHostBudget(withWindow(250_000))).toMatchObject({ contextWindowTokens: 250_000 });
+    expect(describeIgnoredWindow(withWindow(250_000))).toBeNull();
+  });
+  it('a window under 100,000 is not used and the owner is told', () => {
+    for (const tokens of [1_000, 99_999, 0, -5]) {
+      expect(deriveHostBudget(withWindow(tokens))).toEqual(loadShippedCompactBudget());
+      expect(describeIgnoredWindow(withWindow(tokens))).toContain('is below 100,000');
+    }
+    expect(deriveHostBudget(withWindow(100_000))).toMatchObject({ contextWindowTokens: 100_000 });
+    expect(describeIgnoredWindow(withWindow(100_000))).toBeNull();
+  });
+  it('a window an older version wrote is named together with the way to really use it', () => {
+    const ignored = describeIgnoredWindow(withWindow(250_000, { hardCapTokens: 500_000 }));
+    expect(ignored).toContain('came from an older UKit version');
+    expect(formatContextWindowReport({ budget: loadShippedCompactBudget(), codex: { status: 'unchanged', kept: [] }, overrides: [], ignored })).toEqual([ignored]);
+  });
+  it('the older numbers every user file holds do not hide the project\'s window', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-user-layer-'));
+    try {
+      const put = (root, value) => { fs.mkdirSync(path.join(root, '.ukit', 'storage'), { recursive: true }); fs.writeFileSync(path.join(root, '.ukit', 'storage', 'config.json'), JSON.stringify(value)); };
+      put(path.join(dir, 'home'), JSON.parse(fs.readFileSync(new URL('../../template_user/storage/config.json', import.meta.url), 'utf8')));
+      put(path.join(dir, 'project'), { compact: withWindow(250_000) });
+      const { compact } = await loadRuntimeConfig(path.join(dir, 'project'), { homeDir: path.join(dir, 'home') });
+      expect(describeIgnoredWindow(compact)).toBeNull();
+      expect(deriveHostBudget(compact)).toMatchObject({ contextWindowTokens: 250_000 });
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 });
 
@@ -81,6 +112,8 @@ describe('.codex/config.toml', () => {
     expect((await applyCodexWindow({ projectRoot: dir, budget })).status).toBe('no-codex');
     fs.mkdirSync(path.dirname(file));
     expect((await applyCodexWindow({ projectRoot: dir, budget: loadShippedCompactBudget() })).status).toBe('unchanged');
+    // Other compact numbers of the owner are not a window for Codex.
+    expect((await applyCodexWindow({ projectRoot: dir, budget: deriveHostBudget({ ...shipped, stopTokens: 150_000, mandatoryTokens: 140_000 }) })).status).toBe('unchanged');
     expect(fs.existsSync(file)).toBe(false);
   });
   it('written once, changed with the window, gone with the last of UKit\'s lines', async () => {

@@ -63,6 +63,9 @@ describe('compact.contextWindowTokens through installs', { timeout: 180_000 }, (
     expect(await hosts()).toEqual(LARGE);
     await install();
     expect(await hosts()).toEqual(LARGE);
+    await setWindow(1_000);
+    expect((await install()).contextWindow.ignored).toContain('is below 100,000');
+    expect(await hosts()).toEqual(DEFAULTS);
     await setWindow(200_000);
     await install();
     expect(await hosts()).toEqual(DEFAULTS);

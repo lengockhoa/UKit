@@ -176,6 +176,8 @@ function positiveInt(value) {
     : null;
 }
 
+const positiveNumber = (value) => typeof value === 'number' && value > 0;
+
 // Token numbers written for the shipped window. They must equal the shipped config.json
 // (tests/core/bh24ContextWindow.test.js compares them).
 export const SHIPPED_WINDOW = Object.freeze({
@@ -187,10 +189,23 @@ export const SHIPPED_WINDOW = Object.freeze({
 // Values older versions wrote into every config.json: they are not an owner's choice.
 const OLD_SHIPPED_PINS = { hardCapTokens: [500_000, 235_000, 185_000], tokenThreshold: [150_000, 115_000], autoCompactWindowRatio: [0.7, 0.8] };
 
+// 3.5.10-3.5.17 shipped this window, and an update from before 3.5.10 added it to the older numbers it kept. No
+// version that ships 200,000 has written those older keys, so next to one of them the window is UKit's as well.
+const OLD_SHIPPED_WINDOW = 250_000;
+// Claude Code's own minimum for its compaction window; a smaller number is a slip, not a window.
+export const MIN_WINDOW = 100_000;
+
+/** Why compact.contextWindowTokens does not count as the owner's window: 'too-small', 'old-version', or null. */
+export function ignoredWindow(compact) {
+  const tokens = compact?.contextWindowTokens;
+  if (typeof tokens !== 'number') return null;
+  if (tokens < MIN_WINDOW) return 'too-small';
+  return tokens === OLD_SHIPPED_WINDOW && Object.keys(OLD_SHIPPED_PINS).some((key) => positiveNumber(compact[key])) ? 'old-version' : null;
+}
+
 export function withoutShippedPins(compact) {
   const own = compact && typeof compact === 'object' ? { ...compact } : {};
-  // 3.5.10-3.5.14 shipped this window together with this cap.
-  if (own.contextWindowTokens === 250_000 && own.hardCapTokens === 235_000) delete own.contextWindowTokens;
+  if (ignoredWindow(own)) delete own.contextWindowTokens;
   for (const [key, values] of Object.entries(OLD_SHIPPED_PINS)) if (values.includes(own[key])) delete own[key];
   return own;
 }

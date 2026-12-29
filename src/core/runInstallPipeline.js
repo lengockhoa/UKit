@@ -24,7 +24,7 @@ import { cleanupEmptyParents, copyFileSafe, hasSymlinkedParent, removeFileOrLink
 import { findOpencodeArtifacts, opencodeSteerMessage } from './opencodeSteer.js';
 import { loadRuntimeConfig } from './runtimeConfig.js';
 import { applyCodexWindow } from './codexWindowConfig.js';
-import { deriveHostBudget } from './compact/contextBudget.js';
+import { deriveHostBudget, describeIgnoredWindow } from './compact/contextBudget.js';
 import { windowOverrides } from '../../template_project/.claude/ukit/runtime/compact-report.mjs';
 import { installCodexPlugin } from './codexPlugin.js';
 import { buildUserPaths } from './userPaths.js';
@@ -859,6 +859,7 @@ async function runPipeline({
     const budget = deriveHostBudget(runtimeConfig?.compact);
     const contextWindow = {
       budget,
+      ignored: describeIgnoredWindow(runtimeConfig?.compact),
       codex: await applyCodexWindow({ projectRoot: pathConfig.projectRoot, budget })
         .catch((error) => ({ status: 'failed', reason: error?.message ?? String(error), kept: [] })),
       overrides: windowOverrides({ projectRoot: pathConfig.projectRoot, homeDir, windowTokens: budget.contextWindowTokens }),

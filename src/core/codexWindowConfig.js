@@ -4,7 +4,7 @@ import { linkedFileInProject, writeFileAtomic } from './fileOps.js';
 import { loadShippedCompactBudget } from './compact/contextBudget.js';
 
 // Codex reads the window from its own config.toml. UKit writes there only when the owner's
-// compact.contextWindowTokens (or a number that follows from it) differs from the shipped one, as one
+// compact.contextWindowTokens differs from the shipped one, never for another compact number alone, as one
 // marked block of top-level keys at the start of the project's file, and takes it out again when the
 // numbers are the shipped ones or on uninstall. Codex reads a project config only in a trusted project.
 const START = '# UKit context window: from compact.contextWindowTokens in .ukit/storage/config.json (do not edit)';
@@ -58,8 +58,7 @@ async function update(projectRoot, budget) {
 }
 
 export async function applyCodexWindow({ projectRoot, budget }) {
-  const shipped = loadShippedCompactBudget();
-  const same = budget.contextWindowTokens === shipped.contextWindowTokens && budget.ompCompactionThresholdTokens === shipped.ompCompactionThresholdTokens;
+  const same = budget.contextWindowTokens === loadShippedCompactBudget().contextWindowTokens;
   return update(projectRoot, same ? null : budget);
 }
 
@@ -75,12 +74,13 @@ export function describeWindowOverride({ key, where }, windowTokens) {
 
 export function formatContextWindowReport(report) {
   if (!report) return [];
-  const { budget, codex, overrides } = report;
+  const { budget, codex, overrides, ignored } = report;
   const n = (value) => value.toLocaleString('en-US');
   const lines = overrides.map((override) => describeWindowOverride(override, budget.contextWindowTokens));
   if (codex.status === 'written') {
     lines.unshift(`Context window ${n(budget.contextWindowTokens)} tokens, automatic compaction at about ${n(budget.ompCompactionThresholdTokens)} in Codex. It reads them from .codex/config.toml once you trust the project there.`);
   }
+  if (ignored) lines.unshift(ignored);
   if (codex.kept.length) lines.push(`.codex/config.toml already sets ${codex.kept.join(' and ')}; UKit left it as it is.`);
   if (codex.status === 'failed') lines.push(`Could not write the context window for Codex: ${codex.reason}`);
   return lines;

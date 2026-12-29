@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { SHIPPED_WINDOW, scaleCompactToWindow, withoutShippedPins } from '../../../template_project/.claude/ukit/runtime/context-capacity.mjs';
+import { MIN_WINDOW, SHIPPED_WINDOW, ignoredWindow, scaleCompactToWindow, withoutShippedPins } from '../../../template_project/.claude/ukit/runtime/context-capacity.mjs';
 
 // The shipped compact.* numbers are the ONLY place the context budget is written down.
 // UKit-owned tiers (bestTokens/okTokens/mandatoryTokens/stopTokens) are policy and do not
@@ -41,7 +41,6 @@ function positiveInteger(value, fallback) {
 }
 
 const GATEWAY_HEADROOM_TOKENS = 20_000;
-const GATEWAY_WINDOW_FLOOR = 100_000;
 
 export function deriveCompactBudget(compact = {}) {
   const source = scaleCompactToWindow(compact && typeof compact === 'object' ? compact : {});
@@ -60,7 +59,7 @@ export function deriveCompactBudget(compact = {}) {
   // Optional gateway limit: the window must sit >= 20k under what the gateway really accepts (floor 100k,
   // the host's documented minimum). UKit does not write CLAUDE_CODE_MAX_OUTPUT_TOKENS, so nothing else to cap.
   const gatewayLimit = positiveInteger(source.gatewayLimitTokens, 0);
-  const gatewayCap = gatewayLimit > 0 ? Math.max(GATEWAY_WINDOW_FLOOR, gatewayLimit - GATEWAY_HEADROOM_TOKENS) : Infinity;
+  const gatewayCap = gatewayLimit > 0 ? Math.max(MIN_WINDOW, gatewayLimit - GATEWAY_HEADROOM_TOKENS) : Infinity;
   const autoCompactWindow = Math.min(hostRaw, contextWindowTokens, stopTokens - 1, gatewayCap);
   const ompCompactionThresholdTokens = Math.min(
     positiveInteger(source.ompCompactionThresholdTokens, EMERGENCY_BUDGET.ompCompactionThresholdTokens),
@@ -84,6 +83,20 @@ export function deriveCompactBudget(compact = {}) {
 // version shipped and an update kept do not count as the owner's.
 export function deriveHostBudget(compact) {
   return deriveCompactBudget(withoutShippedPins(compact));
+}
+
+// One line for install and doctor when the number in config.json is not used, else null.
+export function describeIgnoredWindow(compact) {
+  const n = (value) => value.toLocaleString('en-US');
+  const used = n(SHIPPED_WINDOW.contextWindowTokens);
+  switch (ignoredWindow(compact)) {
+    case 'too-small':
+      return `compact.contextWindowTokens is below ${n(MIN_WINDOW)}, the smallest window that works; UKit uses ${used} instead`;
+    case 'old-version':
+      return `compact.contextWindowTokens ${n(compact.contextWindowTokens)} came from an older UKit version; UKit uses ${used}. To really use ${n(compact.contextWindowTokens)}, remove hardCapTokens, tokenThreshold and autoCompactWindowRatio from compact in .ukit/storage/config.json and run ukit install`;
+    default:
+      return null;
+  }
 }
 
 let cachedBudget = null;
