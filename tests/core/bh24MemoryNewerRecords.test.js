@@ -61,4 +61,10 @@ describe('records a newer UKit wrote into a shared store', () => {
     expect(find(doc, 'mem_000000000004')).toBeUndefined();
     expect(find(doc, 'mem_000000000002')).toBeUndefined();
   });
+
+  it('keeps one quarantine copy of a store however often it refuses it', async () => {
+    await fs.writeFile(file, JSON.stringify({ schemaVersion: 3, records: [] }));
+    for (let i = 0; i < 3; i += 1) await expect(mutateRecordStore(file, add)).rejects.toThrow('unsupported schema');
+    expect(await fs.readdir(path.join(dir, 'quarantine'))).toHaveLength(1);
+  });
 });

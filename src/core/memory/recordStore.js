@@ -276,6 +276,13 @@ async function quarantineStoreFile(recordsPath) {
     `${path.basename(recordsPath)}-${Date.now()}.json`,
   );
   try {
+    // A refused write is retried again and again: one copy per content is enough.
+    const bytes = await fs.readFile(recordsPath);
+    const names = await fs.readdir(path.dirname(quarantinePath)).catch(() => []);
+    for (const name of names.filter((n) => n.startsWith(`${path.basename(recordsPath)}-`))) {
+      const kept = path.join(path.dirname(quarantinePath), name);
+      if (bytes.equals(await fs.readFile(kept))) return kept;
+    }
     await copyFileRawExclusive(recordsPath, quarantinePath);
     await fs.chmod(quarantinePath, 0o600).catch(() => {});
   } catch {
