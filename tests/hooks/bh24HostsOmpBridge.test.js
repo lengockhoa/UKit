@@ -1,0 +1,95 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import { runToolCall, runToolResult } from '../../template_project/.omp/hooks/pre/ukit-bridge.js';
+
+let projectRoot;
+
+beforeEach(() => {
+  projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'bh24-hosts-omp-'));
+});
+
+afterEach(() => {
+  fs.rmSync(projectRoot, { recursive: true, force: true });
+});
+
+// The runner receives [runner, payload, ...scripts]; `answer` decides each script's result.
+function fakePi(answer) {
+  return {
+    logger: { warn: () => {} },
+    sendMessage: () => {},
+    exec: async (_command, args) => {
+      const payload = JSON.parse(args[1]);
+      const results = [];
+      for (const scriptPath of args.slice(2)) {
+        const scriptName = path.basename(scriptPath);
+        const entry = answer(scriptName, payload) ?? {};
+        const code = entry.code ?? 0;
+        results.push({ scriptName, code, stdout: entry.stdout ?? '', stderr: entry.stderr ?? '', killed: false });
+        if (code !== 0) break;
+      }
+      return { code: 0, stdout: JSON.stringify({ results }), stderr: '', killed: false };
+    },
+  };
+}
+
+const bashResult = {
+  toolName: 'bash',
+  toolCallId: 't1',
+  sessionId: 's1',
+  input: { command: 'cat notes.txt' },
+  content: [{ type: 'text', text: 'REAL-OUTPUT-42' }],
+  details: { exitCode: 0 },
+  isError: false,
+};
+
+describe('omp Bash tool_result', () => {
+  it.each([
+    ['compress-output.mjs'],
+    ['record-execution.mjs'],
+  ])('keeps the command output when %s only prints a notice', async (noisy) => {
+    const pi = fakePi((name) => (name === noisy ? { stdout: '{"systemMessage":"NOTICE"}\n' } : null));
+    const result = await runToolResult(pi, bashResult, { projectRoot, context: {} });
+    const text = result.content.map((part) => part.text).join('\n');
+    expect(text).toContain('REAL-OUTPUT-42');
+    expect(text).toContain('NOTICE');
+  });
+
+  it('still replaces the output with a compressed summary', async () => {
+    const pi = fakePi((name) => (name === 'compress-output.mjs' ? { stdout: '- Cmd: cat notes.txt\n- SUMMARY\n' } : null));
+    const result = await runToolResult(pi, bashResult, { projectRoot, context: {} });
+    const text = result.content.map((part) => part.text).join('\n');
+    expect(text).toContain('SUMMARY');
+    expect(text).not.toContain('REAL-OUTPUT-42');
+  });
+});
+
+describe('omp bash cwd', () => {
+  // Stands in for protect-files: refuses when the payload says the command runs inside .git.
+  const guard = (name, payload) => (
+    name === 'protect-files.mjs' && path.basename(payload.cwd ?? '') === '.git'
+      ? { code: 2, stderr: 'protected' }
+      : null
+  );
+  const call = (input) => runToolCall(
+    fakePi(guard),
+    { toolName: 'bash', input, toolCallId: 'x', sessionId: 's1' },
+    { projectRoot, context: { cwd: projectRoot } },
+  );
+
+  it.each([
+    ['relative'],
+    ['absolute'],
+  ])('refuses a write the file guard rejects from a %s cwd', async (form) => {
+    const cwd = form === 'absolute' ? path.join(projectRoot, '.git') : '.git';
+    const result = await call({ command: 'echo x > config', cwd });
+    expect(result.block).toBe(true);
+  });
+
+  it('leaves a command in an ordinary folder alone', async () => {
+    const result = await call({ command: 'echo x > notes.txt', cwd: 'sub' });
+    expect(result.block).toBeFalsy();
+  });
+});

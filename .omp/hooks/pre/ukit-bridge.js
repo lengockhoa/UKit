@@ -6,6 +6,7 @@
 // result fields that omp consumes.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -933,12 +934,17 @@ export async function runScriptChain(
     return { block: false, context, invoked };
   }
 
+  let replacesOutput = false;
   for (const item of chainResult.results) {
     const scriptName = item?.scriptName;
     if (!scriptName || !scripts.includes(scriptName)) continue;
     invoked.push(scriptName);
     const verdict = translateExecResult(scriptName, item);
     if (verdict.stdout?.trim()) context.push(verdict.stdout.trim());
+    // Only a compressed summary stands in for the command's output; a hook notice is added beside it.
+    if (scriptName === 'compress-output.mjs') {
+      replacesOutput = verdict.stdout.split('\n').some((line) => line.trim() && !line.startsWith('{"systemMessage":'));
+    }
     if (verdict.warning) pi.logger?.warn?.(`[UKit] ${verdict.warning}`);
     if (verdict.block) {
       return { block: true, reason: verdict.reason, context, invoked };
@@ -951,7 +957,7 @@ export async function runScriptChain(
     }
   }
 
-  return { block: false, context, invoked };
+  return { block: false, context, invoked, replacesOutput };
 }
 
 function scriptsForToolCall(claudeToolName) {
@@ -1146,7 +1152,20 @@ export async function runToolCall(pi, event, { projectRoot, context: extensionCo
     projectRoot,
     failClosedOnTransportError,
   });
-  const merged = { ...result, context: [...priorContext, ...(result.context || [])] };
+  let verdict = result;
+  // omp's bash takes a `cwd` of its own. The file guard resolves relative targets from the payload cwd, so it gets
+  // a second look from the folder the command really runs in; the first verdict is never loosened by it.
+  const runIn = toolName === 'Bash' && typeof event.input?.cwd === 'string' && event.input.cwd.trim();
+  if (runIn && !result.block && !result.ask) {
+    const home = runIn === '~' || runIn.startsWith('~/') ? path.join(os.homedir(), runIn.slice(1)) : runIn;
+    const base = metadata.cwd || projectRoot;
+    const cwd = path.resolve(base, home);
+    if (cwd !== path.resolve(base)) {
+      const again = await runScriptChain(pi, ['protect-files.mjs'], { ...payload, cwd }, { projectRoot, failClosedOnTransportError });
+      if (again.block || again.ask) verdict = again;
+    }
+  }
+  const merged = { ...verdict, context: [...priorContext, ...(result.context || [])] };
   if (!merged.block) sendContext(pi, merged.context, 'steer');
   return { ...merged, toolName };
 }
@@ -1186,7 +1205,7 @@ export async function runToolResult(pi, event, { projectRoot, context: extension
 
   const hookOutput = result.context.join('\n').trim();
   if (!hookOutput) return undefined;
-  if (toolName === 'Bash') {
+  if (toolName === 'Bash' && result.replacesOutput) {
     return {
       content: [{ type: 'text', text: hookOutput }],
       details: event.details,
