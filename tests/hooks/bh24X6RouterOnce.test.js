@@ -3,8 +3,8 @@
 // the epoch keep the lane instruction and name the file that holds the brief (Claude Code /rewind has no hook, so the
 // earlier text may be gone). Short lines (skill list, handback, delegation note) are written on every prompt.
 // Another session, a new epoch, and a tool-call route (its output never reaches the model) do not use the short form.
-// Category: integration (4 cases, temp project + temp HOME per case, removed after each).
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+// Category: integration (4 cases; one prepared project per file, copied to a temp project + temp HOME per case, all removed).
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,20 +14,26 @@ import { resetEpoch } from '../../template_project/.claude/ukit/runtime/epoch-on
 const PROMPT = fs.readFileSync(path.resolve('tests/fixtures/p1/pilot-ellipsize-feature-prompt.txt'), 'utf8');
 const BRIEF = /Give the worker scope/;
 const SHORT = 'Worker brief and verification: as given earlier in this context; no longer in view? Read .ukit/storage/cache/given/s1/tier-lane-brief.md';
-let dir; let home; let k = 0;
+let snap; let dir; let home; let k = 0;
 
+// One prepared project for the file; each case gets its own copy of it.
+beforeAll(() => {
+  snap = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bh24-x6-onces-')));
+  fs.cpSync(path.resolve('template_project/.claude'), path.join(snap, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(snap, '.claude/settings.json'), JSON.stringify({ model: 'opus' }));
+  fs.cpSync(path.resolve('template_user/playbooks'), path.join(snap, '.ukit/playbooks'), { recursive: true });
+  const stage = { stage: 'default' };
+  fs.mkdirSync(path.join(snap, '.ukit/storage'), { recursive: true });
+  fs.writeFileSync(path.join(snap, '.ukit/storage/config.json'), JSON.stringify({ routing: { routeSchema: stage, rigor: stage, fastPath: stage, escalation: stage } }));
+  fs.mkdirSync(path.join(snap, 'src'));
+  fs.writeFileSync(path.join(snap, 'src/text.js'), 'export const a = 1;\n');
+  fs.writeFileSync(path.join(snap, 'package.json'), JSON.stringify({ name: 'p', type: 'module', scripts: { test: 'node --test' } }));
+});
+afterAll(() => { fs.rmSync(snap, { recursive: true, force: true, maxRetries: 5 }); });
 beforeEach(() => {
   dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bh24-x6-once-')));
   home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bh24-x6-onceh-')));
-  fs.cpSync(path.resolve('template_project/.claude'), path.join(dir, '.claude'), { recursive: true });
-  fs.writeFileSync(path.join(dir, '.claude/settings.json'), JSON.stringify({ model: 'opus' }));
-  fs.cpSync(path.resolve('template_user/playbooks'), path.join(dir, '.ukit/playbooks'), { recursive: true });
-  const stage = { stage: 'default' };
-  fs.mkdirSync(path.join(dir, '.ukit/storage'), { recursive: true });
-  fs.writeFileSync(path.join(dir, '.ukit/storage/config.json'), JSON.stringify({ routing: { routeSchema: stage, rigor: stage, fastPath: stage, escalation: stage } }));
-  fs.mkdirSync(path.join(dir, 'src'));
-  fs.writeFileSync(path.join(dir, 'src/text.js'), 'export const a = 1;\n');
-  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'p', type: 'module', scripts: { test: 'node --test' } }));
+  fs.cpSync(snap, dir, { recursive: true });
 });
 afterEach(() => { for (const d of [dir, home]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5 }); });
 
