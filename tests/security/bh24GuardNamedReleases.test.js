@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { matchInventory } from '../../template_project/.claude/ukit/security/intel.mjs';
 
-const found = (ecosystem, distro, release) => matchInventory(
+const found = (ecosystem, distro, release, id = 'X-1', opts) => matchInventory(
   { components: [{ name: 'openssl', ecosystem, version: '1.0.0-1', purl: `pkg:rpm/x/openssl@1.0.0-1?distro=${distro}`, distro }] },
-  [{ id: 'X-1', ids: ['X-1'], source: 'osv', affected: [{ package: { ecosystem: release, name: 'openssl' }, ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: '2.0.0-1' }] }] }] }],
+  [{ id, ids: [id], source: 'osv', affected: [{ package: { ecosystem: release, name: 'openssl' }, ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: '2.0.0-1' }] }] }] }],
+  opts,
 ).map((f) => (f.title.startsWith('Check the service pack: ') ? `check ${f.severity}` : f.severity));
 
 describe('advisory releases that are not named by their number', () => {
@@ -32,5 +33,10 @@ describe('advisory releases that are not named by their number', () => {
     ['Ubuntu', 'ubuntu-18.04', 'Ubuntu:Pro:FIPS:18.04:LTS', null]
   ])('%s %s against %s gives %s', (ecosystem, distro, release, severity) => {
     expect(found(ecosystem, distro, release)).toEqual(severity ? [severity] : []);
+  });
+
+  it('keeps the severity of a known-exploited advisory whose service pack is unknown', () => {
+    const kev = { enrichment: { kev: { 'CVE-2000-1': '2024-01-01' } } };
+    expect(found('SUSE', 'sles-15', 'SUSE:Linux Enterprise Server 15 SP5', 'CVE-2000-1', kev)).toEqual(['check high']);
   });
 });

@@ -325,7 +325,7 @@ export function matchInventory(inventory, advisories, opts = {}) {
         let sev = a.severity ?? 'medium'; if (kevKnown && (sev === 'low' || sev === 'medium')) sev = 'high';
         out.push({
           providerId: 'intel', ruleId: a.id, category: a.kind === 'eol' ? 'SUP-EOL' : kevKnown ? 'SUP-KEV' : 'SUP-VULN-DEPS',
-          title: `${hit ? '' : pack ? 'Check the service pack: ' : 'Check the rpm epoch: '}${a.summary || `${a.id} affects ${c.name}`}`.slice(0, 200), severity: a.withdrawn ? 'info' : hit || likely ? sev : 'low', confidence: !hit ? 'low' : c.versionKind === 'declared' ? 'medium' : 'high',
+          title: `${hit ? '' : pack ? 'Check the service pack: ' : 'Check the rpm epoch: '}${a.summary || `${a.id} affects ${c.name}`}`.slice(0, 200), severity: a.withdrawn ? 'info' : hit || likely || (pack && kevKnown) ? sev : 'low', confidence: !hit ? 'low' : c.versionKind === 'declared' ? 'medium' : 'high',
           file: c.source, cwe: [], cve: a.cve, ghsa: a.ghsa, aliases: a.aliases, kev: kevKnown, kevDateAdded: kevInfo ?? null, epss,
           package: { ecosystem: c.ecosystem, name: c.name, version: c.version, fixedIn }, component: c.component, purl: c.purl, versionKind: c.versionKind, ...(c.priorVersion ? { fingerprintVersion: c.priorVersion } : {}),
           withdrawn: a.withdrawn, disputed: a.disputed, advisoryModified: a.modified, advisoryKind: a.kind, advisoryEcosystem: eco,
