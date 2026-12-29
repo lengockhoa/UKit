@@ -84,4 +84,14 @@ describe('test discovery leaves no test target out', () => {
     expect(parsed.results.map((r) => r.file)).toEqual(['src/main.rs']);
     expect(parsed.notes).toEqual([expect.stringContaining('src/bin/gui.rs')]);
   });
+
+  it('names a gated binary of a package without a library', () => {
+    const dir = fixture({
+      'Cargo.toml': '[package]\nname = "demo"\n[[bin]]\nname = "gui"\npath = "src/bin/gui.rs"\nrequired-features = ["ui"]\n',
+      'src/bin/gui.rs': 'fn main() {}\n#[test]\nfn g() {}\n',
+      'report.txt': '',
+    });
+    const parsed = ADAPTERS.cargo.parseReport({ root: dir }, ['src/main.rs'], path.join(dir, 'report.txt'));
+    expect(parsed.notes).toEqual([expect.stringContaining('src/bin/gui.rs')]);
+  });
 });

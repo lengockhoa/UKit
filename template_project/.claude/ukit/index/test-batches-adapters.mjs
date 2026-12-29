@@ -536,10 +536,17 @@ const cargo = {
     // cargo leaves such a binary out without a word when its features are off.
     const ran = new Set(parsed.summaries.map((s) => s.file));
     const crates = walkCrates(ctx.root);
-    const notes = cargoTargets(ctx, files).filter((t) => t.kind === 'bin' && !ran.has(t.file)).filter((t) => {
+    const bins = new Map(); // file -> its package
+    for (const t of cargoTargets(ctx, files).filter((x) => x.kind === 'bin')) {
       const crate = crates.find((c) => c.name === t.crate);
-      return cargoProduct(crate, toPosix(path.relative(crate.dir, path.resolve(ctx.root, t.file))), 'bin').gated;
-    }).map((t) => `${t.file}: its tests did not run, the binary needs features (required-features) that were not enabled`);
+      // Without a library the one listed target stands for every binary, so a gated one under src/bin is looked up here.
+      const all = fs.existsSync(path.join(crate.dir, 'src', 'lib.rs')) ? [t.file] : [t.file, ...binsWithTests(crate.dir).map((f) => rel(ctx.root, f))];
+      for (const file of all) bins.set(file, crate);
+    }
+    const notes = [...bins].filter(([file, crate]) => {
+      const sub = toPosix(path.relative(crate.dir, path.resolve(ctx.root, file)));
+      return !ran.has(file) && !ran.has(sub) && cargoProduct(crate, sub, 'bin').gated;
+    }).map(([file]) => `${file}: its tests did not run, the binary needs features (required-features) that were not enabled`);
     return { ok: true, results: parsed.results, fileErrors: parsed.fileErrors, ...(notes.length ? { notes } : {}) };
   },
 };
