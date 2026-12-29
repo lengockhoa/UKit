@@ -787,7 +787,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
   // `.env.X`, `.env["X"]`, `.env | .X` naming a credential field. `has("X")` only asks whether it is there, and a
   // name such as MAX_OUTPUT_TOKENS is a count.
   const jqPullsSecret = (filter) => /^\(?\s*\.env\b/.test(filter)
-    && JQ_SECRET_FIELD_RE.test(filter.replace(/\b(?:has|in)\(\s*"[^"]*"\s*\)/g, '').replace(/\b[A-Za-z_]*MAX[A-Za-z_]*_TOKENS\b/g, ''));
+    && JQ_SECRET_FIELD_RE.test(filter.replace(/\b(?:has|in)\(\s*"[^"]*"\s*\)/g, '').replace(/\b\w+\b/g, (w) => (/^[A-Za-z_]+$/.test(w) && w.endsWith('_TOKENS') && w.slice(0, -7).includes('MAX') ? '' : w)));
   // the whole block, as `.env`, `(.env)` or `.env | .`: every token in it
   const jqDumpsEnv = (filter) => /^[\s(]*\.env\??[\s)]*(\|[\s(]*\.[\s)]*)*$/.test(filter);
   const isSettingsFile = (f) => /(^|\/)settings(\.local)?\.json$/.test(f) && !pathAllowed(f);
