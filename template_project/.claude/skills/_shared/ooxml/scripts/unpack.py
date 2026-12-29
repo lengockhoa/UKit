@@ -7,6 +7,9 @@ import defusedxml.minidom
 import zipfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pack import serialize
+
 # Get command line arguments
 assert len(sys.argv) == 3, "Usage: python unpack.py <office_file> <output_dir>"
 input_file, output_dir = sys.argv[1], sys.argv[2]
@@ -26,7 +29,7 @@ for xml_file in xml_files:
         dom = defusedxml.minidom.parseString(data.decode("utf-8"))
     except UnicodeDecodeError:
         dom = defusedxml.minidom.parseString(data)
-    xml_file.write_bytes(dom.toprettyxml(indent="  ", encoding="ascii"))
+    xml_file.write_bytes(serialize(dom, "ascii", indent="  "))
 
 # For .docx files, suggest an RSID for tracked changes
 if input_file.endswith(".docx"):
