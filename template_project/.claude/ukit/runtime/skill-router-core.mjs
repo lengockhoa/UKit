@@ -633,7 +633,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       process.stdout.write(`[ukit-skill-router] Handback: start each worker prompt with "[ukit-task ${taskId}]" so its result binds to this task\n`);
       if (summary.playbookId === 'feature-implementation') {
         // UKit v4: delegation is guidance, never a source-edit refusal or a run-ending blocker.
-        process.stdout.write('[ukit-skill-router] Delegation preferred: dispatch the Tier 2 worker for the coding; inline writes are not refused, but only a worker handback counts as delegated. Verify with a bare runner command (no pipe/tail/grep) and read its exit status.\n');
+        process.stdout.write('[ukit-skill-router] Delegation preferred: dispatch the Tier 2 worker for the coding; inline writes are not refused, but only a worker handback counts as delegated.\n');
       }
     }
   }

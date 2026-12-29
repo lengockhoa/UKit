@@ -18,12 +18,11 @@ Goal: $ARGUMENTS
 - Recoverable obstacles (failing test, lint, review finding, reviewer timeout) are yours to resolve within scope; they are never a reason to stop.
 
 ## Sol is a direct advisor — no gate
-- **Sol grants nothing and blocks nothing.** No `ĐỒNG Ý` is needed before source edits and no `ĐẠT` before completion. `PHẢN BIỆN`, `CẦN SỬA`, exhausted rounds, timeout or reviewer error are information only. Completion rests on the owner's goal and the mandatory acceptance evidence (tests, `/goal`, completion contract, release policy) — never on a Sol verdict.
-- Sol and you share the same ground truth: Sol is told to work with you toward the goal, agree when the work is sound, turn what it cannot see into a concrete `verify` check instead of an objection, and challenge your stated decisions only with contrary evidence.
-- Sol receives the owner's prompts verbatim (original + later directives, from the mission journal; secrets and sensitive files withheld by the existing policy), the goals list, the project rules (CLAUDE.md/AGENTS.md/PROJECT_IMPORTANT.md), the current plan or diff and the evidence you pass. Its findings come back to you with content: issue, evidence, root cause, a concrete `verify` check and the version they were raised on (`raisedOn`).
+- **Sol grants nothing and blocks nothing.** No `ĐỒNG Ý` is needed before source edits and no `ĐẠT` before completion; `PHẢN BIỆN`, `CẦN SỬA`, exhausted rounds, timeout or reviewer error are information only. Completion rests on the owner's goal and the mandatory acceptance evidence (tests, `/goal`, completion contract, release policy).
+- Sol receives the owner's prompts verbatim (secrets and sensitive files withheld), the goals list, the project rules, the current plan or diff and the evidence you pass — nothing else. Each finding carries issue, evidence, root cause, a `verify` check and the version it was raised on (`raisedOn`).
 
 ## Protocol
-1. **Understand + invite Sol early.** Write a short plan to `.ukit/storage/sol-review/plan-<short>.md` (requirements as the owner stated them, approach, files, tests, risks, and the **decisions/constraints you already know from the source** with file:line — Sol only sees the bundle, so state what it cannot see instead of letting it guess), then run `node .claude/ukit/runtime/sol-review.mjs plan --session <session_id> --plan-file <file>` **in the background** and keep working on independent parts meanwhile — never wait idle, never start a duplicate. (`<session_id>` must be this session's id; a mismatching `--session` is refused.)
+1. **Understand + invite Sol early.** Write a short plan to `.ukit/storage/sol-review/plan-<short>.md` (requirements as the owner stated them, approach, files, tests, risks, and the **decisions/constraints you already know from the source** with file:line, because Sol sees only that bundle), then run `node .claude/ukit/runtime/sol-review.mjs plan --session <session_id> --plan-file <file>` **in the background** and keep working on independent parts meanwhile — never wait idle, never start a duplicate. (`<session_id>` must be this session's id; a mismatching `--session` is refused.)
 2. **Implement + verify.** Do the work (delegate bounded code to `feature-implementer` if it shrinks context), run the targeted tests/checks.
 3. **Handle every important finding before you conclude** (the runner reports each with its id `R-xxxxxxxx`):
    - correct → apply it to the plan, code or tests;
@@ -32,7 +31,7 @@ Goal: $ARGUMENTS
    - raised on an older plan/diff (marked stale) → re-check on the current version; drop it if it no longer applies;
    - needs an owner-only decision → ask exactly that, keep working on the rest.
    Record your decision with `--counter-file` on the next call: `[{ "id": "R-…", "decision": "ACCEPTED|PARTIALLY_ACCEPTED|REJECTED_WITH_EVIDENCE|ALREADY_RESOLVED|OUT_OF_SCOPE|OPTIONAL_IMPROVEMENT|NEEDS_EVIDENCE", "evidence": "…", "action": "…" }]` (rejections/resolutions need concrete evidence). This ledger keeps Sol's view, your decision and the evidence.
-4. **Milestone review.** At meaningful milestones (diff ready, before claiming done) run `node .claude/ukit/runtime/sol-review.mjs final --session <session_id> --evidence-file <test/command output>` (staged, unstaged and new files) — background is fine. Always pass the verification output: without it Sol can only say "not enough evidence"; with it Sol judges the real behaviour. A real defect Sol shows and you confirm: fix it and rerun the relevant checks.
+4. **Milestone review.** At meaningful milestones (diff ready, before claiming done) run `node .claude/ukit/runtime/sol-review.mjs final --session <session_id> --evidence-file <test/command output>` (staged, unstaged and new files) — background is fine. Always pass the verification output; without it Sol can only say "not enough evidence". A defect you confirm: fix it and rerun the relevant checks.
 5. **Finish.** Done = the goal met with its mandatory evidence. Report per important finding Sol's view, your decision and the evidence; if Sol was unavailable or did not review the final version, say so plainly — that is a reporting fact, not a blocker.
 6. Status/cancel: `node .claude/ukit/runtime/sol-review.mjs status|cancel --session <session_id>`.
 
@@ -48,8 +47,6 @@ Goal: $ARGUMENTS
 - Owner STOP wins: this session's running review jobs are cancelled and late results ignored; an upgrade or resume never restarts a STOPped task.
 - Malformed, late, wrong-task or stale verdicts are rejected by the runner and never change task state — do not hand-edit the state file.
 - Older tasks that waited only on Sol (`BLOCKED_WITH_EVIDENCE`, `DECISION_PENDING`, missing approval) are no longer held: their findings and history remain as advice; continue from the checkpoint. Other blockers stay.
-- Never tell the owner to retype `/ukit:sol-review`, copy a path or type a fixed phrase.
 - Do not change Codex auth, provider, base URL, profile or the Codex plugin's review gate. Native `/codex:*` commands are separate and keep their own behavior.
 
-## Advisor calls outside this mode
-`node .claude/ukit/runtime/sol-review.mjs advise --stage <stage> --question "<q>"` — same read-only advisor on every host with the Codex CLI. See the "Sol Advisor" section of CLAUDE.md/AGENTS.md.
+Advisor calls outside this mode (`advise`): "Sol Advisor" in CLAUDE.md/AGENTS.md.
