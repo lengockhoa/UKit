@@ -1,0 +1,68 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanRoots, setup } from './_wp3-helpers.js';
+import { dispatchStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
+import { goalStatus } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
+import { literalsOf } from '../../template_project/.claude/ukit/runtime/mission/language.mjs';
+import { reconcile } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
+import { appendEvent, drainSpool, readEvents, withMissionLock } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
+
+afterEach(cleanRoots);
+
+const config = { orchestration: { maxConcurrentSubagents: 2, criticalFreeMb: 0 } };
+const step = (c, id, event = 'PreToolUse') => dispatchStep({ projectRoot: c.projectRoot, config, payload: { hook_event_name: event, tool_name: 'Agent', session_id: c.sessionKey, tool_use_id: id, tool_input: { description: `job ${id}`, prompt: `look at the module ${id}`, subagent_type: 'general-purpose' }, ...(event === 'PostToolUse' ? { tool_response: 'done' } : {}) } });
+const whileLocked = async (c, fn) => (await withMissionLock(c.projectRoot, c.missionId, fn, { deadlineMs: 2000 })).value;
+const running = (c) => goalStatus(c.projectRoot, c.missionId, c.sessionKey).dispatches.filter((d) => d.status === 'running').map((d) => d.toolUseId).sort();
+
+describe('a launch that misses the mission lock still runs, so it is still counted', () => {
+  it('holds a slot for the next launch and frees it when it ends', async () => {
+    const c = await setup();
+    await step(c, 'a');
+    const b = await whileLocked(c, () => step(c, 'b'));
+    expect(b.ok).toBe(false);
+    expect(b.verdict).toBeUndefined();
+    expect((await step(c, 'c')).overCap).toBe(true);
+    expect(running(c)).toEqual(['a', 'b']);
+    await step(c, 'b', 'PostToolUse');
+    await step(c, 'a', 'PostToolUse');
+    expect(running(c)).toEqual([]);
+  });
+
+  it('counts the first launches of a session, before any goal is visible', async () => {
+    const c = await setup();
+    await whileLocked(c, () => step(c, 'd'));
+    await whileLocked(c, () => step(c, 'e'));
+    expect((await step(c, 'f')).overCap).toBe(true);
+    expect(running(c)).toEqual(['d', 'e']);
+  });
+});
+
+describe('spool', () => {
+  it('keeps every event spooled by concurrent writers', async () => {
+    const c = await setup();
+    await whileLocked(c, () => Promise.all(Array.from({ length: 12 }, (_, i) => appendEvent(c.projectRoot, c.missionId, { kind: 'goal.work', dedupeKey: `w${i}`, data: {} }, { deadlineMs: 0 }))));
+    await drainSpool(c.projectRoot, c.missionId);
+    expect(readEvents(c.projectRoot, c.missionId).filter((e) => e.kind === 'goal.work')).toHaveLength(12);
+  });
+});
+
+describe('literals', () => {
+  it('does not read a hyphenated word as a flag', () => {
+    expect(literalsOf('real-time e-mail, hỏi sol-advisor, Claude-Code pre-push')).toEqual([]);
+  });
+
+  it('still reads real flags', () => {
+    expect(literalsOf('run --watch -v cmd=--x (-y) [--all] "q" \'--r\'')).toEqual(['--watch', '-v', '--x', '-y', '--all', 'q', '--r']);
+    expect(literalsOf('--start')).toEqual(['--start']);
+  });
+});
+
+describe('reconcile of an unreceipted publish', () => {
+  it('asks the registry, not git, about `npm publish --tag next`', () => {
+    const asked = [];
+    const answer = (what) => { asked.push(what); return { consulted: true, exists: true, detail: what }; };
+    const st = { candidate: null, releases: [], jobs: [], milestones: [], blockers: {}, evidence: [], mutations: [{ id: 'm1', status: 'unknown', action: 'npm publish --tag next', target: 'pkg@1.2.3' }] };
+    const r = reconcile(st, { destination: { packageName: 'pkg', git: (t) => answer(`git ${t}`), gitRemote: (t) => answer(`remote ${t}`), registry: (s) => answer(`registry ${s}`) } });
+    expect(asked).toEqual(['registry pkg@1.2.3']);
+    expect(r.actions.join(' ')).toContain('confirmMutation m1 success');
+  });
+});

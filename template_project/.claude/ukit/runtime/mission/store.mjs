@@ -399,13 +399,20 @@ export function appendEventsLocked(projectRoot, mid, inputs) {
   return results;
 }
 
-function spool(projectRoot, mid, input) {
+// Read-modify-write under its own short lock (never the mission lock), so two spooling processes cannot overwrite each
+// other. A lock that cannot be had still spools.
+async function spool(projectRoot, mid, input) {
   const file = path.join(missionDir(projectRoot, mid), 'pending.jsonl');
+  try { fs.mkdirSync(path.dirname(file), { recursive: true }); } catch { return false; }
+  const r = await withAsyncLock(file, { deadlineMs: 500 }, () => writeSpool(file, input)).catch(() => null);
+  return r?.ok ? r.value : writeSpool(file, input);
+}
+
+function writeSpool(file, input) {
   try {
     const lines = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
     lines.push(JSON.stringify({ ...input, spooledAt: Date.now() }));
     const kept = lines.slice(-SPOOL_CAP);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
     // Write-then-rename: a drain renaming pending.jsonl never claims a truncated or half-written file. If the drain
     // claimed the old file between our read and this rename, the re-written lines are replayed and deduped by id.
     const tmpFile = `${file}.${process.pid}.${Date.now()}.tmp`;
@@ -421,7 +428,7 @@ export async function appendEvent(projectRoot, mid, input, { locked = false, dea
     if (locked) return applyEventLocked(projectRoot, mid, input);
     const r = await withMissionLock(projectRoot, mid, () => applyEventLocked(projectRoot, mid, input), { deadlineMs });
     if (r.ok) return r.value;
-    return { ok: false, spooled: spool(projectRoot, mid, input), reason: r.reason };
+    return { ok: false, spooled: await spool(projectRoot, mid, input), reason: r.reason };
   } catch { return { ok: false, reason: 'error' }; }
 }
 
@@ -476,7 +483,7 @@ export async function appendEvents(projectRoot, mid, inputs, { deadlineMs = 600,
     }, { deadlineMs });
     if (r.ok && r.value === CONFLICT) return { ok: false, conflict: true, events: [], spooled: 0 };
     if (r.ok) return { ok: true, events: r.value, spooled: 0 };
-    let spooled = 0; for (const input of list) if (spool(projectRoot, mid, input)) spooled += 1;
+    let spooled = 0; for (const input of list) if (await spool(projectRoot, mid, input)) spooled += 1;
     return { ok: false, events: [], spooled, reason: r.reason };
   } catch { return { ok: false, events: [], spooled: 0, reason: 'error' }; }
 }
@@ -492,8 +499,9 @@ export async function drainSpool(projectRoot, mid, { deadlineMs = 600 } = {}) {
     const file = path.join(dir, 'pending.jsonl');
     const leftover = () => fs.readdirSync(dir).filter((n) => CLAIMED_SPOOL.test(n));
     if (!fs.existsSync(file) && !leftover().length) return 0;
-    const r = await withMissionLock(projectRoot, mid, () => {
-      if (fs.existsSync(file)) fs.renameSync(file, path.join(dir, `pending.draining-${Date.now()}-${process.pid}.jsonl`));
+    const r = await withMissionLock(projectRoot, mid, async () => {
+      const claim = () => { if (fs.existsSync(file)) fs.renameSync(file, path.join(dir, `pending.draining-${Date.now()}-${process.pid}.jsonl`)); };
+      await withAsyncLock(file, { deadlineMs: 500 }, claim); // busy: a writer is mid-spool, the next drain takes it
       let n = 0;
       for (const name of leftover().sort()) {
         const p = path.join(dir, name);

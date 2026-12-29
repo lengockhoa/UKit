@@ -1022,7 +1022,7 @@ function destinationConsult(m, destination, version) {
   const text = `${m.action ?? ''} ${m.target ?? ''}`;
   // A removal succeeds when the target is ABSENT: the presence probes below would read it backwards.
   if (/\b(?:delete|remove|unpublish|deprecate|retract)\b|(?:^|\s)(?:-d|--delete)(?=\s|$)/i.test(text)) return null;
-  const tag = /(?:\bgit\s+tag|\btag)\s+(\S+)/i.exec(text)?.[1];
+  const tag = /(?:\bgit\s+tag|(?<![\w-])tag)\s+(\S+)/i.exec(text)?.[1]; // not `--tag next` / `dist-tag add`
   // A pushed tag lives on the remote: a local tag proves only that it was created here, never that the push happened.
   if (tag) return (/\bpush/i.test(text) ? destination.gitRemote : destination.git)?.(tag, { cwd: destination.cwd });
   if (/publish/i.test(text)) {

@@ -15,7 +15,7 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
-import { appendEvent, appendEventsLocked, drainSpool, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, missionDir, writeJsonAtomicFile, withMissionLock } from './store.mjs';
+import { appendEvent, appendEvents, appendEventsLocked, drainSpool, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, missionDir, writeJsonAtomicFile, withMissionLock } from './store.mjs';
 import { listPrompts, acceptedRevision, masterMoved } from './journal.mjs';
 import { startJob, endJob, standingOwnerStop, readPlan } from './plan.mjs';
 import { redactText } from './redact.mjs';
@@ -129,7 +129,7 @@ function applyGoalEvent(st, e) {
   const d = e.data || {};
   if (e.kind === 'goal.activate') { st.goal = { goalId: d.goalId, promptId: d.promptId || null, ts: e.ts, ...(d.support ? { support: d.support } : {}) }; st.dispatches.clear(); st.jobs.clear(); st.work = []; st.workTotal = 0; }
   else if (e.kind === 'goal.close') { st.goal = null; st.dispatches.clear(); st.jobs.clear(); st.work = []; st.workTotal = 0; }
-  else if (!st.goal || d.goalId !== st.goal.goalId) return;
+  else if (!st.goal || (d.goalId !== st.goal.goalId && d.goalId !== null)) return; // null: recorded unadmitted, goal not yet visible
   else if (e.kind === 'goal.stop') { st.goal.stopped = { ts: e.ts, checkpoint: d.checkpoint ?? null }; for (const x of st.dispatches.values()) if (x.status === 'running') x.stopRequested = true; for (const x of st.jobs.values()) if (x.status === 'running') x.stopRequested = true; }
   else if (e.kind === 'goal.resume') st.goal.stopped = null;
   else if (e.kind === 'dispatch') st.dispatches.set(d.toolUseId, { ...d, status: 'running', ts: e.ts });
@@ -316,7 +316,7 @@ function originPrompt(projectRoot, missionId, sessionKey, events) {
   return p?.promptId || null;
 }
 
-export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, hostProc = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, taskId = null, taskRevision = null, taskNamed = false, routeFallback = null, routeBlocked = null, heavy = null, heavyCap = null, files = null, controllerGeneration = null, worktree = null, isolated = null, parentAgent = null, capBound = null, packet = null, userOwnedDirty = null, pathProblems = null, nativeGoal = null, resources = null, director = null, modelApplied = null, effortApplied = null, modelFrom = null, invalidConfig = null, criticalFreeMb = null, memoryProbe = null, hostLimit = null, now = Date.now() } = {}) {
+export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, hostProc = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, taskId = null, taskRevision = null, taskNamed = false, routeFallback = null, routeBlocked = null, heavy = null, heavyCap = null, files = null, controllerGeneration = null, worktree = null, isolated = null, parentAgent = null, capBound = null, packet = null, userOwnedDirty = null, pathProblems = null, nativeGoal = null, resources = null, director = null, modelApplied = null, effortApplied = null, modelFrom = null, invalidConfig = null, criticalFreeMb = null, memoryProbe = null, hostLimit = null, recordIfBusy = false, now = Date.now() } = {}) {
   try {
     if (!projectRoot || !missionId) return { ok: false, reason: 'invalid' };
     // Session-level controller lease (opt-in via `ukit mission controller acquire`): only the lease holder may dispatch.
@@ -403,7 +403,23 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
       if (activated) { const ev = res[0]; if (!ev.ok) return { ok: false, reason: ev.reason }; activated = !ev.duplicate; out.activated = activated; }
       return out;
     });
-    if (!r.ok || !out) return { ok: false, reason: r.reason || 'lock' };
+    if (!r.ok || !out) {
+      const why = r.reason || 'lock';
+      if (!recordIfBusy || why !== 'busy') return { ok: false, reason: why };
+      // The hook fails open: this launch runs although it was never admitted. Record (or spool) it, so it holds its slot.
+      const view = foldCached(projectRoot, missionId, sessionKey, { persist: false });
+      const batch = [];
+      if (!view.goal) {
+        const closes = readEventsOfKinds(projectRoot, missionId, ['goal.close']);
+        const promptId = originPrompt(projectRoot, missionId, sessionKey, closes);
+        const goalId = `G-${crypto.createHash('sha1').update(`${sessionKey}|${promptId}|${now}`).digest('hex').slice(0, 10)}`;
+        batch.push({ kind: 'goal.activate', dedupeKey: `goal:${sessionKey}:${promptId || 'none'}:${closes.filter((e) => e.sessionKey === sessionKey).length}`, sessionKey, engine, data: { goalId, promptId, sessionKey, engine, ts: now, support: goalSupport(engine, nativeOf(nativeGoal)) } });
+      }
+      const fileList = Array.isArray(files) ? files.map((f) => clean(f, 200)).filter(Boolean).slice(0, 20) : [];
+      batch.push({ kind: 'dispatch', dedupeKey: `dispatch:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: view.goal?.goalId ?? null, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, unadmitted: why, ...(engine ? { host: clean(engine, 20) } : {}), ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(key ? { key: clean(key, 40) } : {}), ...(heavy ? { heavy: clean(heavy, 20) } : {}), ...(fileList.length ? { files: fileList } : {}), ...(taskId && Number.isInteger(taskRevision) ? { taskId: clean(taskId, 20), taskRevision } : {}), ...(hostProc?.start ? { hostProc: { pid: hostProc.pid, start: clean(hostProc.start, 40), status: 'verified' } } : {}) } });
+      await appendEvents(projectRoot, missionId, batch, { deadlineMs: 50 });
+      return { ok: false, reason: why };
+    }
     // startJob only sees STOP through an existing plan; check the journal directly so a plan-less mission also refuses.
     if (out.ownerStop) { out.jobStarted = false; out.jobReason = 'owner-stop'; }
     else if (out.invalidConfig) { out.jobStarted = false; out.jobReason = 'invalid-config'; }
@@ -432,6 +448,7 @@ export async function dispatchAsync({ projectRoot, missionId, toolUseId, session
   try {
     const tid = clean(toolUseId, 80);
     if (!projectRoot || !missionId || !tid) return { ok: false, reason: 'invalid' };
+    await drainSpool(projectRoot, missionId, { deadlineMs: 1500 }); // a launch recorded while the lock was busy
     const all = readKeyedEvents(projectRoot, missionId, tid, { kinds: GOAL_KINDS, open: 'dispatch' });
     const evs = ownEvents(all, sessionKey);
     const disp = evs.find((e) => e.kind === 'dispatch');
@@ -466,6 +483,7 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
   try {
     const tid = clean(toolUseId, 80);
     if (!projectRoot || !missionId || !tid || !OUTCOME[status]) return { ok: false, reason: 'invalid' };
+    await drainSpool(projectRoot, missionId, { deadlineMs: 1500 }); // a launch recorded while the lock was busy
     const all = readKeyedEvents(projectRoot, missionId, tid, { kinds: GOAL_KINDS, open: 'dispatch' });
     const evs = ownEvents(all, sessionKey);
     const disp = evs.find((e) => e.kind === 'dispatch');
