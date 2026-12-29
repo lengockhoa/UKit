@@ -10,7 +10,10 @@ import { findTopicFor } from './memory-topics.mjs';
 import { eligible, resolveProjectIdentityMirror } from './memory-policy.mjs';
 import { resolveMemoryStage } from './memory-flags.mjs';
 
-const MAX_STORE_BYTES = 2 * 1024 * 1024;
+const MAX_CONFIG_BYTES = 2 * 1024 * 1024;
+// records.json has no write limit and a long-used project passes 2 MB; the other memory readers
+// take 8 MB, so an edit hint does not lose the file's notes before recall does.
+const MAX_STORE_BYTES = 8 * 1024 * 1024;
 const MAX_STAT = 8;
 const LINE_CHARS = 160;
 const KNOWN_ROOTS = new Set(['src', 'tests', 'test', 'docs', 'scripts', 'lib', 'app', 'template_project', 'packages', 'bin']);
@@ -181,10 +184,10 @@ export function renderEditHint({ target, neighbours, memory = [], maxChars = 600
   }
 }
 
-async function readJsonBounded(file) {
+async function readJsonBounded(file, maxBytes) {
   try {
     const st = await fsp.stat(file);
-    if (!st.isFile() || st.size > MAX_STORE_BYTES) return null;
+    if (!st.isFile() || st.size > maxBytes) return null;
     return JSON.parse(await fsp.readFile(file, 'utf8'));
   } catch {
     return null;
@@ -197,7 +200,7 @@ async function exists(root, rel) {
 
 async function loadRecordDocs(projectRoot, config) {
   if (resolveMemoryStage(config, 'eligibility') === 'off') return [];
-  const store = await readJsonBounded(path.join(projectRoot, '.ukit', 'storage', 'memory', 'v2', 'records.json'));
+  const store = await readJsonBounded(path.join(projectRoot, '.ukit', 'storage', 'memory', 'v2', 'records.json'), MAX_STORE_BYTES);
   const records = Array.isArray(store?.records) ? store.records : [];
   if (records.length === 0) return [];
   const identity = await resolveProjectIdentityMirror(projectRoot).catch(() => null);
@@ -216,7 +219,7 @@ export async function editHintFor({
 } = {}) {
   try {
     if (process.env.UKIT_EDIT_HINTS === '0' || !projectRoot || !target) return EMPTY;
-    const cfg = config ?? await readJsonBounded(path.join(projectRoot, '.ukit', 'storage', 'config.json'));
+    const cfg = config ?? await readJsonBounded(path.join(projectRoot, '.ukit', 'storage', 'config.json'), MAX_CONFIG_BYTES);
     if (cfg?.memory?.editHints?.enabled === false) return EMPTY;
     const rel = normalizePath(target, { needSlash: false });
     if (!rel || signal?.aborted) return EMPTY;
