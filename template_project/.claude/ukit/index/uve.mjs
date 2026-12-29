@@ -254,6 +254,18 @@ const RUNNER_CONFIG = /(^|\/)((vitest|vite|jest|playwright|babel|ava)\.(config|w
 const DJANGO_CONFIG = /(^|\/)(pytest\.ini|tox\.ini|setup\.cfg|pyproject\.toml|manage\.py|\.env[^/]*|\.envrc|Dockerfile|Makefile|(docker-)?compose[^/]*\.ya?ml|\.gitlab-ci\.yml|\.github\/workflows\/[^/]+\.ya?ml)$/;
 const DJANGO_DEPENDS = /(^|\/)(requirements[^/]*\.txt|requirements\/[^/]+\.txt|pyproject\.toml|setup\.(cfg|py)|Pipfile|tox\.ini|pytest\.ini)$/;
 const DJANGO_SETTINGS_RE = /(?:DJANGO_SETTINGS_MODULE["']?[\s\]),=:]+|--ds[= ])\s*["']?([A-Za-z_]\w*(?:\.\w+)*)/g;
+// The indexed files a dotted module named in `file` can be, looked up from that file's folder and every folder above it.
+function moduleFiles(graph, file, name) {
+  const module = name.replace(/\./g, '/');
+  const hits = [];
+  for (let dir = path.posix.dirname(file); ; dir = path.posix.dirname(dir)) {
+    for (const c of [`${module}.py`, `${module}/__init__.py`, `src/${module}.py`]) {
+      const hit = path.posix.join(dir, c);
+      if (graph.known.has(hit)) hits.push(hit);
+    }
+    if (dir === '.') return hits;
+  }
+}
 /** The settings files the project names. `unknown`: it uses Django and none is named, so any project file may be in every test. */
 function djangoSettings(root, graph, top) {
   const text = (f) => { try { return fs.readFileSync(path.join(root, f), 'utf8'); } catch { return ''; } };
@@ -269,16 +281,7 @@ function djangoSettings(root, graph, top) {
     const body = text(file);
     used ||= (depends && /pytest[-_]django/i.test(body)) || (/(^|\/)manage\.py$/.test(file) && /\bdjango\b/.test(body));
     if (!config) continue;
-    for (const m of body.matchAll(DJANGO_SETTINGS_RE)) {
-      const module = m[1].replace(/\./g, '/');
-      for (let dir = path.posix.dirname(file); ; dir = path.posix.dirname(dir)) {
-        for (const c of [`${module}.py`, `${module}/__init__.py`, `src/${module}.py`]) {
-          const hit = path.posix.join(dir, c);
-          if (graph.known.has(hit)) modules.add(hit);
-        }
-        if (dir === '.') break;
-      }
-    }
+    for (const m of body.matchAll(DJANGO_SETTINGS_RE)) for (const hit of moduleFiles(graph, file, m[1])) modules.add(hit);
   }
   // None is named: every file that sets INSTALLED_APPS may be the one.
   if (used && !modules.size) for (const f of graph.known) if (f.endsWith('.py') && /^[ \t]*(INSTALLED_APPS\b|settings\.configure\()/m.test(text(f))) modules.add(f);
@@ -364,12 +367,20 @@ function runnerSupport(root, graph, resolve) {
   const django = djangoSettings(root, graph, top);
   for (const file of django.modules) seen.add(file);
   seen.unknownSettings = django.unknown;
+  // pytest loads the plugins `addopts = -p module` names for every test.
+  for (const file of new Set([...graph.known, ...top])) {
+    if (!/(^|\/)(\.?pytest\.(ini|toml)|tox\.ini|setup\.cfg|pyproject\.toml)$/.test(file)) continue;
+    const body = readText(path.join(root, file)) ?? '';
+    if (body.includes('addopts')) for (const m of body.matchAll(/(?<![\w-])-p[ \t"',=]*([A-Za-z_]\w*(?:\.\w+)*)/g)) for (const hit of moduleFiles(graph, file, m[1])) seen.add(hit);
+  }
   const named = (from, text) => {
     for (const m of text.matchAll(/(['"`])((?:<rootDir>\/)?[\w@.][\w@./-]*)\1/g)) {
       const spec = m[2].replace('<rootDir>/', '');
-      if (!/[./]/.test(spec.replace(/^\.+\//, '/'))) continue; // a plain word is not a path
-      // A jest `preset` names a folder; jest reads the preset file inside it.
-      const hit = resolve(from, spec) ?? resolve('package.json', spec) ?? resolve(from, `./${path.posix.join(spec, 'jest-preset')}`);
+      const plain = !/[./]/.test(spec.replace(/^\.+\//, '/'));
+      if (plain && !m[2].startsWith('<rootDir>/')) continue; // a plain word is not a path
+      // A jest `preset` names a folder; jest reads the preset file inside it, and nothing else of a `<rootDir>/name`.
+      const preset = () => resolve(from, `./${path.posix.join(spec, 'jest-preset')}`);
+      const hit = plain ? preset() : resolve(from, spec) ?? resolve('package.json', spec) ?? preset();
       if (hit && !/\.(test|spec)\./.test(hit) && !/^package\.json$/.test(hit)) seen.add(hit);
     }
   };

@@ -6503,6 +6503,7 @@ function scoreTestMatch(
   if (
     sourceStem.length >= 4
     && testStem !== sourceStem
+    && sourceBase !== '__init__' // test_init.py is not the test of every package
     && (containsName(testStem, bare, testCased) || containsName(sourceStem, testStem, sourceCased)
       // A test that imports the file needs no word edge: userflow imports user.js.
       || ((testStem.includes(bare) || sourceStem.includes(testStem)) && testImportsSource()))
@@ -6890,7 +6891,7 @@ export function createSourceFingerprint(rootDir, discoveredFiles) {
 
   // Python import links also follow path settings, which are no indexed file: without them an edit there reads as fresh.
   if (normalizedEntries.some((entry) => entry.filePath.endsWith('.py'))) {
-    for (const name of ['pyproject.toml', 'setup.cfg', 'setup.py', 'pytest.ini', 'tox.ini']) {
+    for (const name of ['pyproject.toml', 'setup.cfg', 'setup.py', 'pytest.ini', '.pytest.ini', 'pytest.toml', '.pytest.toml', 'tox.ini']) {
       const stat = statSync(path.join(rootDir, name), { throwIfNoEntry: false });
       if (stat) hash.update(`${name}\0${stat.mtimeMs}\0${stat.size}\n`);
     }

@@ -16,8 +16,8 @@ const pairs = [
   ['js/user.js', 'js/users.test.js'],
 ];
 // Short test names that only appear in the middle of an unrelated source name, an empty one and a package marker.
-const unrelated = ['app/feedback.py', 'app/session.py', 'app/builder.py', 'java/Rapid.java', 'pkg/__init__.py'];
-const others = ['tests/test_db.py', 'tests/test_io.py', 'tests/test_ui.py', 'java/ApiTest.java', 'tests/test_.py', 'test/__init__.py'];
+const unrelated = ['app/feedback.py', 'app/session.py', 'app/builder.py', 'java/Rapid.java', 'pkg/__init__.py', 'lib/__init__.py'];
+const others = ['tests/test_db.py', 'tests/test_io.py', 'tests/test_ui.py', 'java/ApiTest.java', 'tests/test_.py', 'test/__init__.py', 'tests/test_init.py'];
 let root;
 let links;
 

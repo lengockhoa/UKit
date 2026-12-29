@@ -50,4 +50,17 @@ describe('files a test runner loads without a test naming them', () => {
 
     expect(support(files)).toContain('preset/jest-preset.js');
   });
+
+  it('includes a plugin named with -p in addopts', () => {
+    const files = { 'pytest.ini': '[pytest]\naddopts = -q -p fix.db\n', 'fix/__init__.py': '', 'fix/db.py': '' };
+
+    expect(support(files)).toContain('fix/db.py');
+  });
+
+  it('includes the preset file of a jest preset written as <rootDir>/name', () => {
+    const files = { 'package.json': '{"jest":{"preset":"<rootDir>/preset","roots":["<rootDir>/src"]}}', 'preset/jest-preset.js': 'module.exports = {};\n', 'src/index.js': '' };
+
+    expect(support(files)).toContain('preset/jest-preset.js');
+    expect(support(files)).not.toContain('src/index.js');
+  });
 });

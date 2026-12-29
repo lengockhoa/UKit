@@ -49,16 +49,21 @@ function frameworkNames(filePath, text) {
 }
 
 function extractPython(filePath, content) {
-  const text = String(content).replace(/^\uFEFF/, '').replace(/("""|''')[\s\S]*?\1/g, '');
+  // Strings and comments are read in order, so quotes inside one do not open a docstring. A backslash joins two lines.
+  // A statement after `;` or after `if ...:` / `try:` on the same line gets its own line.
+  const text = String(content).replace(/^\uFEFF/, '')
+    .replace(/("""|''')(?:\\[\s\S]|(?!\1)[^\\])*\1|'(?:\\[\s\S]|[^'\\\n])*'|"(?:\\[\s\S]|[^"\\\n])*"|#[^\n]*/g, (whole, triple) => (triple ? '' : whole))
+    .replace(/\\\r?\n/g, ' ')
+    .replace(/^[^'"#\n]*[;:][ \t]*(?:import|from)[ \t][^\n]*/gm, (line) => line.replace(/(?<=^[^'"#]*)(?:;|(?<=^[ \t]*(?:if|elif|else|try|except|finally|with|for|while|def|class)\b[^'"#;]*):)[ \t]*(?=(?:import|from)[ \t])/g, '\n'));
   const out = [];
   // A file that edits sys.path can reach a module from any folder: resolution has to know.
-  const syspath = /\bsys\.path\b/.test(text);
+  const syspath = /\bsys\.path\b|\bfrom[ \t]+sys[ \t]+import\b[^\n#]*\bpath\b/.test(text);
   const push = (raw, optional = false) => out.push({ from: filePath, to: raw, kind: 'py-import', raw, ...(optional ? { optional: true } : {}), ...(syspath ? { syspath: true } : {}) });
-  // `patch("pkg.mod.name")` and `import_module("pkg.mod")` load a module too. Which prefix is the module is not
+  // `patch("pkg.mod.name")`, `monkeypatch.setattr("pkg.mod.name", v)` and `import_module("pkg.mod")` load a module too. Which prefix is the module is not
   // written, so each one is a candidate.
-  const loaded = [...text.matchAll(/\b(?:patch|import_module|__import__)\s*\(\s*(['"])([A-Za-z_]\w*(?:\.\w+)*)\1/g)].map((m) => m[2]);
+  const loaded = [...text.matchAll(/\b(?:patch(?:\.dict|\.multiple)?|setattr|delattr|import_module|__import__|importorskip|run_module)\s*\(\s*(?:(?:target|in_dict|name|modname|mod_name)\s*=\s*)?(['"])([A-Za-z_]\w*(?:\.\w+)*)\1/g)].map((m) => m[2]);
   // pytest imports the modules a `pytest_plugins` declaration names.
-  for (const m of text.matchAll(/^pytest_plugins[ \t]*=[ \t]*(\[[^\]]*\]|\([^)]*\)|['"][^'"\n]*['"])/gm)) {
+  for (const m of text.replace(/#[^'"\n]*$|^[ \t]*#[^\n]*/gm, '').matchAll(/^pytest_plugins[ \t]*(?::[^=\n]+)?\+?=[ \t]*(\[[^\]]*\]|\([^)]*\)|['"][^'"\n]*['"])/gm)) {
     loaded.push(...[...m[1].matchAll(/['"]([A-Za-z_]\w*(?:\.\w+)*)['"]/g)].map((s) => s[1]));
   }
   loaded.push(...frameworkNames(filePath, text));
@@ -69,17 +74,17 @@ function extractPython(filePath, content) {
   for (const m of text.matchAll(/^[ \t]*import[ \t]+([^\n#;]+)/gm)) {
     for (const part of m[1].split(',')) {
       const mod = part.trim().split(/\s+/)[0];
-      if (/^\w+(?:\.\w+)*$/.test(mod)) push(mod);
+      if (/^[\p{L}\p{N}_]+(?:\.[\p{L}\p{N}_]+)*$/u.test(mod)) push(mod);
     }
   }
-  for (const m of text.matchAll(/^[ \t]*from[ \t]+(\.*(?:\w+(?:\.\w+)*)?)[ \t]+import[ \t]+(\([^)]*\)|[^\n#;]*)/gm)) {
+  for (const m of text.matchAll(/^[ \t]*from[ \t]+(\.*(?:[\p{L}\p{N}_]+(?:\.[\p{L}\p{N}_]+)*)?)[ \t]+import[ \t]+(\([^)]*\)|[^\n#;]*)/gmu)) {
     const mod = m[1];
     if (!mod) continue;
     push(mod);
     // `from pkg import name`: name may be a submodule. Candidate edge only; absent file = it was a symbol.
     for (const part of m[2].replace(/[()\\]/g, ' ').split(',')) {
       const name = part.trim().split(/\s+/)[0];
-      if (/^\w+$/.test(name)) push(mod.endsWith('.') ? `${mod}${name}` : `${mod}.${name}`, true);
+      if (/^[\p{L}\p{N}_]+$/u.test(name)) push(mod.endsWith('.') ? `${mod}${name}` : `${mod}.${name}`, true);
     }
   }
   return out;
@@ -155,7 +160,7 @@ function configAt(dir, ctx) {
   let out = ctx.configs.get(dir);
   if (out) return out;
   out = { configured: ctx.syspath.has(join(dir, 'conftest.py')), renames: [] };
-  for (const file of ['pyproject.toml', 'setup.cfg', 'setup.py', 'pytest.ini', 'tox.ini']) {
+  for (const file of ['pyproject.toml', 'setup.cfg', 'setup.py', 'pytest.ini', '.pytest.ini', 'pytest.toml', '.pytest.toml', 'tox.ini']) {
     const text = ctx.readText?.(join(dir, file));
     if (!text) continue;
     if (/pythonpath|package[-_]dir/i.test(text)) out.configured = true;
@@ -258,16 +263,20 @@ function resolvePy(edge, ctx) {
   const settings = pySettings(from === '.' ? '' : from, ctx);
   const { renames } = settings;
   const configured = settings.configured || edge.syspath === true;
+  // A folder that is itself a package (tests/app beside app) is not on the path, so its match does not end the search.
   let near = null;
+  const packaged = [];
   for (const r of roots) {
     const hits = tryFrom(r);
-    if (hits && hits.length) { near = hits; break; }
+    if (!hits?.length) continue;
+    if (r && ctx.files.has(join(r, '__init__.py'))) packaged.push(...hits);
+    else { near = [...packaged, ...hits]; break; }
   }
   if (near && !configured) return { hits: near };
   // pytest's `pythonpath`, sys.path edits, src layouts, a sub-project or a Django folder put other folders on the
   // path, often in ways no file states. So every folder that could hold the name counts: an extra run costs less
   // than a test reported unaffected. A folder that is itself a package is only a root when something edits the path.
-  const hits = [...(near ?? [])];
+  const hits = [...(near ?? packaged)];
   let local = false;
   const std = PY_STDLIB.has(top);
   if (configured || !std) {
