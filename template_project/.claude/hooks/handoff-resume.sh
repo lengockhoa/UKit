@@ -278,7 +278,8 @@ function boundedTaskScopeLines(all, runCycle, currentTask) {
     process.exit(0);
   }
 
-  const field = (name) => (text.match(new RegExp(`^${name}:\\s*(.+)$`, 'm'))?.[1] || '').trim();
+  // [ \\t]* not \\s*: an empty field must not read the next line as its value.
+  const field = (name) => (text.match(new RegExp(`^${name}:[ \\t]*(.+)$`, 'm'))?.[1] || '').trim();
 
   const phase = field('Phase');
   // `done` and `blocked` are both terminal (blocked = closed with instructions). Anything else means a step was in flight.
