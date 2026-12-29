@@ -211,19 +211,21 @@ async function aliasesFor(projectRoot, realRoot) {
   return [...names];
 }
 
-function findByRoot(registry, realRoot) {
+async function findByRoot(registry, realRoot) {
   for (const [projectId, entry] of Object.entries(registry.projects)) {
-    if (Array.isArray(entry?.roots) && entry.roots.includes(realRoot)) {
+    if (Array.isArray(entry?.roots) && entry.roots.includes(realRoot) && !(await isReplacedRoot(entry, realRoot))) {
       return projectId;
     }
   }
   return null;
 }
 
-function findByGitCommonDir(registry, commonDir) {
+async function findByGitCommonDir(registry, commonDir) {
   if (!commonDir) return null;
   for (const [projectId, entry] of Object.entries(registry.projects)) {
-    if (Array.isArray(entry?.gitCommonDirs) && entry.gitCommonDirs.includes(commonDir)) {
+    // A new repository made where this project used to be has the same `.git` path.
+    if (Array.isArray(entry?.gitCommonDirs) && entry.gitCommonDirs.includes(commonDir)
+      && !(await isReplacedRoot(entry, path.dirname(commonDir)))) {
       return projectId;
     }
   }
@@ -256,7 +258,7 @@ async function readStamp(projectRoot) {
   }
 }
 
-// The next two and isMovedRoot are mirrors of the resolver's rules in src/core/memory/projectIdentity.js.
+// The next three are mirrors of the resolver's rules in src/core/memory/projectIdentity.js.
 /**
  * What tells one directory from another. A rename keeps both values. A copy made beside the original
  * gets its own inode, but Linux may give a deleted directory's inode to a later one; the creation
@@ -278,6 +280,23 @@ async function rootMarkOf(root) {
 function isRecordedAs(entry, root, mark) {
   const born = entry.rootBirths?.[root];
   return entry.rootIds?.[root] === mark.ino && (!born || !mark.birth || born === mark.birth);
+}
+
+/**
+ * Is another directory now at a recorded root? Only on proof: the recorded one is at another root
+ * on record. A project cloned again or restored at its own path has no such proof and keeps its id.
+ */
+async function isReplacedRoot(entry, root) {
+  const recorded = entry?.rootIds?.[root];
+  if (!recorded) return false;
+  const own = await rootMarkOf(root);
+  if (!own || isRecordedAs(entry, root, own)) return false;
+  for (const other of entry.roots ?? []) {
+    if (other === root || entry.rootIds[other] !== recorded) continue;
+    const mark = await rootMarkOf(other);
+    if (mark && isRecordedAs(entry, other, mark)) return true;
+  }
+  return false;
 }
 
 async function isMovedRoot(entry, realRoot) {
@@ -306,7 +325,7 @@ export async function resolveProjectIdentityMirror(projectRoot, { homeDir } = {}
   if (registry === null) return unverified; // corrupt — never overwrite on read
 
   const realRoot = (await realpathOrNull(projectRoot)) ?? path.resolve(projectRoot);
-  const byRoot = findByRoot(registry, realRoot);
+  const byRoot = await findByRoot(registry, realRoot);
   if (byRoot) {
     return {
       projectId: byRoot,
@@ -319,7 +338,7 @@ export async function resolveProjectIdentityMirror(projectRoot, { homeDir } = {}
   }
 
   const commonDir = await resolveGitCommonDir(projectRoot);
-  const byGit = findByGitCommonDir(registry, commonDir);
+  const byGit = await findByGitCommonDir(registry, commonDir);
   if (byGit) {
     return {
       projectId: byGit,
