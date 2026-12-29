@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { routeTask } from '../../template_project/.claude/ukit/index/route-task.mjs';
+import { compressHookPayload } from '../../template_project/.claude/ukit/runtime/output-compression.mjs';
 
 const roots = [];
 afterEach(async () => {
@@ -40,5 +41,20 @@ describe('recent output is per session', () => {
     ['any row when the caller has no id', 'session-B', null],
   ])('keeps %s', async (_name, rowSession, sessionId) => {
     expect(await recentOutput(rowSession, sessionId)).toBe(true);
+  });
+});
+
+describe('rows from the real output writer', () => {
+  it('are shown to the session that ran the command and to no other', async () => {
+    const shown = async (sessionId) => {
+      const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-route-output-'));
+      roots.push(root);
+      await fs.copy(path.resolve('template_project/.claude/skills'), path.join(root, '.claude/skills'));
+      const stdout = Array.from({ length: 300 }, (_, i) => `row ${i} of the export`).join('\n');
+      await compressHookPayload({ session_id: 'session-B', tool_input: { command: 'node export-OTHER.js' }, tool_response: { stdout, stderr: '' } }, { projectRoot: root });
+      const result = await routeTask({ rootDir: root, sessionId, promptText: 'fix the crash in the payment module, pay() returns the wrong total' });
+      return /export-OTHER|of the export/.test(JSON.stringify(result));
+    };
+    expect([await shown('session-A'), await shown('session-B')]).toEqual([false, true]);
   });
 });
