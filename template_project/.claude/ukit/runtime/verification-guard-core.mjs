@@ -331,6 +331,14 @@ export async function evaluateVerificationGuard({ payload, projectRoot, runtimeD
   
   const NEW_SOURCE_FILE_RE = /\.(jsx?|tsx?|mjs|cjs|vue|svelte|css|scss|sass|less|html)$/i;
   
+  // Git puts a name with a space or a non-English letter in quotes, bytes as octal: `?? "src/m\303\240u.vue"`.
+  const plainPaths = (line) => line.replace(/"((?:\\.|[^"\\])*)"/g, (_, name) => name.replace(
+    /((?:\\[0-7]{3})+)|\\(.)/g,
+    (__, bytes, char) => (bytes
+      ? Buffer.from(bytes.slice(1).split('\\').map((code) => Number.parseInt(code, 8))).toString('utf8')
+      : { n: '\n', t: '\t' }[char] ?? char),
+  ));
+
   // Lines are trimmed, so ` M path` arrives as `M path`: the status prefix is one or two characters.
   // `git status --porcelain` positions: untracked entries start '??', index-staged
   // adds start 'A'. Both are "component-create" candidates for the wiring check.
@@ -351,7 +359,7 @@ export async function evaluateVerificationGuard({ payload, projectRoot, runtimeD
             resolve(null);
             return;
           }
-          resolve(String(stdout).split('\n').map((line) => line.trim()).filter(Boolean));
+          resolve(String(stdout).split('\n').map((line) => plainPaths(line.trim())).filter(Boolean));
         });
       } catch {
         resolve(null);

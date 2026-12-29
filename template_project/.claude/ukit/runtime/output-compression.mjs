@@ -51,6 +51,8 @@ function resolveHookHarness(payload) {
   return fromEnv || 'claude-code';
 }
 
+const holdsLog = (text, rawPath) => typeof rawPath === 'string' && rawPath !== '' && text.includes(`Tee log: ${rawPath}`);
+
 export function buildCompressedHookOutput(payload, summary, { rawPath = '' } = {}) {
   const text = String(summary ?? '');
   const harness = resolveHookHarness(payload);
@@ -58,8 +60,7 @@ export function buildCompressedHookOutput(payload, summary, { rawPath = '' } = {
   // a persisted tee log. A failed tee persist (rawPath '') or a summary that could not
   // fit the hint keeps the add-context behaviour so the raw output still reaches the
   // model — failing commands included.
-  const recoverable = typeof rawPath === 'string' && rawPath !== ''
-    && text.includes(`Tee log: ${rawPath}`);
+  const recoverable = holdsLog(text, rawPath);
   // omp puts this text in the place of the output, so without a log nothing may stand in for it.
   if (harness === 'omp') return recoverable ? text : '';
   if (harness !== 'claude-code' && harness !== 'claude') return text;
@@ -2157,6 +2158,11 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
       result.tokensAfter = estimateTokenCount(result.summary);
       result.savedTokens = Math.max(0, result.tokensBefore - result.tokensAfter);
     }
+  }
+  // Without a log to go back to, omp and Claude Code show the whole output: nothing was saved.
+  if (/^(?:omp|claude|claude-code)$/.test(resolveHookHarness(payload)) && !holdsLog(result.summary, rawOutputMetadata.rawPath)) {
+    result.tokensAfter = result.tokensBefore;
+    result.savedTokens = 0;
   }
   const storedSummary = scrub(result.summary);
   await appendOutputHistory(projectRoot, {

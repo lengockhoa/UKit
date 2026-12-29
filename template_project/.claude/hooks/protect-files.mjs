@@ -140,7 +140,8 @@ export function classifyTarget(raw, { projectRoot = '', cwd = '', memo = {} } = 
     let abs = text.startsWith('~/') ? path.join(os.homedir(), text.slice(2)) : text;
     if (!path.isAbsolute(abs) && !/^[A-Za-z]:[\\/]/.test(abs)) abs = path.resolve(cwd || projectRoot || process.cwd(), abs);
     candidates.push(normalise(abs));
-    const phys = physicalPath(abs, memo.seen);
+    // /dev/stderr resolves to the stream of this hook process, not to the one the command writes to.
+    const phys = DEV_ALLOWED.test(normalise(abs)) ? null : physicalPath(abs, memo.seen);
     if (phys) candidates.push(normalise(phys));
     const owner = memo.owner ??= readOwnerList(projectRoot);
     if (owner.length && projectRoot) {

@@ -801,6 +801,28 @@ async function evaluate({ rawInput, projectRoot, env }) {
     /\bPath\(\s*(['"])([^'"\n]{1,300})\1\s*\)\s*\.(?:read_text|read_bytes|open\((?!\s*['"][wax]))/g,
     /\brequire\(\s*(['"])([^'"\n]{1,300}\.json)\1/g,
   ];
+  // `os.system('cat .env')`, `execSync("cat .env")`, `subprocess.run(['cat', '.env'])`: the command such code runs.
+  // `/x/.exec('text')` only searches the text.
+  const CODE_RUNS = /(?:\bos(?:['"]\))?\.(?:system|popen)|\bsubprocess(?:['"]\))?\.(?:run|call)|\b(?:check_call|check_output|Popen|getoutput|getstatusoutput)|\b(?:execSync|execFile(?:Sync)?|spawn(?:Sync)?)|(?:^|[^\w.$]|child_process['"]\)\.)exec|(?:^|[^\w.$])system)\(/g;
+  // `import subprocess as s`, `from subprocess import run`: then `s.run(…)` and `run(…)` are meant too
+  const CODE_RUNS_NAMED = new RegExp(`${CODE_RUNS.source.slice(0, -3)}|\\b(?:run|call))\\(`, 'g');
+  const codeRuns = (code, counts) => {
+    const commands = [];
+    for (const m of code.matchAll(/\bsubprocess\s+(?:as|import)\b/.test(code) ? CODE_RUNS_NAMED : CODE_RUNS)) {
+      if (commands.length >= 20) break;
+      if (!counts(m.index + m[0].length - 1)) continue;
+      let rest = code.slice(m.index + m[0].length, m.index + m[0].length + 4000);
+      const words = [];
+      while (words.length < 30 && !/\s/.test(words[0] ?? '')) {
+        const next = /^\s*,?\s*(?:args\s*=\s*)?\[?\s*(?:'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)"|`((?:\\.|[^`\\])*)`)/.exec(rest);
+        if (!next) break;
+        words.push((next[1] ?? next[2] ?? next[3]).replace(/\\(['"`])/g, '$1'));
+        rest = rest.slice(next[0].length);
+      }
+      if (words.length) commands.push(words.length === 1 ? words[0] : words.map((w) => (/^[\w./:=@%+,~-]+$/.test(w) ? w : `'${w.replaceAll("'", "'\\''")}'`)).join(' '));
+    }
+    return commands;
+  };
   // The words of a `git <sub>` call whose file content it prints. A summary
   // (--stat and friends) hides it only when no patch is asked for as well.
   const gitPrintedWords = (sub, rest) => {
@@ -1255,10 +1277,23 @@ async function evaluate({ rawInput, projectRoot, env }) {
     return { texts, codes };
   };
   // Code text only: `s.replace("open('.env')", x)` names the call inside a string.
-  const codeReads = (code, runner) => {
+  const codeSpans = (code, runner) => {
     const strings = runner === 'python' ? /'''[\s\S]*?(?:'''|$)|"""[\s\S]*?(?:"""|$)|'(?:\\[\s\S]|[^'\\\n])*'?|"(?:\\[\s\S]|[^"\\\n])*"?|#[^\n]*/g
       : /'(?:\\[\s\S]|[^'\\\n])*'?|"(?:\\[\s\S]|[^"\\\n])*"?|`(?:\\[\s\S]|[^`\\])*`?|\/\/[^\n]*/g;
-    const spans = [...code.matchAll(strings)].map((m) => [m.index, m.index + m[0].length]);
+    return [...code.matchAll(strings)].map((m) => [m.index, m.index + m[0].length]);
+  };
+  // Whether a place in the code is code: not in a comment or a string, unless in the `${…}` or f-string `{…}` of one. Asked in order.
+  const codeAt = (code, spans) => {
+    let at = 0;
+    return (index) => {
+      while (at < spans.length && spans[at][1] <= index) at += 1;
+      const from = spans[at]?.[0] ?? index;
+      if (from >= index) return true;
+      const inner = code.slice(Math.max(from, index - 1000), index);
+      return (code[from] === '`' && inner.includes('${')) || (/['"]/.test(code[from]) && /[fF]/.test(code[from - 1] ?? '') && inner.includes('{'));
+    };
+  };
+  const codeReads = (code, spans) => {
     const files = [];
     for (const read of CODE_READS) {
       let s = 0;
@@ -1295,6 +1330,44 @@ async function evaluate({ rawInput, projectRoot, env }) {
     // suffix, so the next one (`sed -i p 'w copy' FILE`) is the script there. A suffix (`-i.bak`, `-i p p FILE`)
     // leaves a second copy under a name this guard may not know (`secrets.json.bak`), so it is not exempt.
     return !expands && SED_HARMLESS.test(stripQuotes(script)) && !SED_HARMLESS.test(stripQuotes(args[k + 1] ?? '')) && !args.slice(k + 1).some((t) => /^-|\s/.test(stripQuotes(t)));
+  };
+
+  const SCREEN = /^\/(?:dev\/(?:std(?:out|err)|tty|fd\/\d+)|proc\/self\/fd\/\d+)$/;
+  // stdout goes to a file: `openssl rsa -in a.key > b.key`
+  const savesOutput = (segment) => /(?:^|[^0-9&>])1?>>?\s*(?![&>\s]|\/dev\/(?:std|tty|fd))/.test(segment);
+  // An ex command that shows lines: `:p`, `%print`, `g/KEY/p`, `w !cat`, `w! /dev/stdout`; not `set paste`, `w!` or `%s/a/b/`
+  const EX_RANGE = String.raw`(?:[\d.$%,+-]|'[a-z<>])*`;
+  const EX_SHOWS = new RegExp(String.raw`(?:^|\|)[\s:]*${EX_RANGE}\s*(?:(?:g|v|global|vglobal)!?/(?:\\.|[^/\\])*/\s*)?(?:p|pr|pri|prin|print|P|Print|nu|num|numb|numbe|number|#|l|li|lis|list|w(?:rite)?(?:!?\s*/dev/(?:std|tty|fd)[^\s|]*|(?:!?\s+|!)!(?=\s*[^\s|]))|ec(?:h|ho|hom|homsg|hon)?\b.*\bgetline\b)\s*\d*\s*(?:$|\||(?<=[!/).]).*)`);
+  // The files an editor prints because its command line says so; opening one shows nothing to the caller.
+  const editorPrints = (args) => {
+    const w = args.map(stripQuotes);
+    const files = [];
+    let shows = false;
+    for (let k = 0; k < w.length; k += 1) {
+      if (/^(?:-[A-Za-z]*c|--cmd)$/.test(w[k])) { shows ||= EX_SHOWS.test((w[k + 1] ?? '').slice(0, 1000)); k += 1; }
+      else if (/^\+./.test(w[k])) shows ||= EX_SHOWS.test(w[k].slice(1, 1000));
+      else if (/^-[SuUiTtwW]$/.test(w[k])) k += 1;
+      else if (!/^[-+]/.test(w[k])) files.push(w[k]);
+    }
+    return shows ? files : [];
+  };
+  // The file `openssl base64 -in FILE`, `openssl rsa -in KEY` and the like write to the screen. A public half, a check,
+  // a digest or an encrypted copy shows no secret, and neither does `-out FILE`.
+  const opensslPrints = (args, inputs, segment) => {
+    const w = args.map(stripQuotes);
+    const sub = w[0] ?? '';
+    const has = (...names) => names.some((n) => w.includes(n));
+    const after = (name) => (w.includes(name) ? w[w.indexOf(name) + 1] ?? '' : null);
+    if (!/^(?:base64|enc|rsa|dsa|ec|pkey|pkcs8|pkcs12)$/.test(sub)) return [];
+    if ((after('-out') !== null && !SCREEN.test(after('-out'))) || savesOutput(segment)) return [];
+    if (sub === 'enc') {
+      const takesValue = /^-(?:in|out|pass|k|kfile|K|iv|S|md|iter|bufsize|saltlen|rand|writerand|engine|provider|propquery)$/;
+      const cipher = w.slice(1).some((a, k) => a.startsWith('-') && !takesValue.test(a) && !takesValue.test(w[k]) && !/^-(?:e|d|a|A|base64|p|P|v|z|none|salt|nosalt|nopad|debug|pbkdf2)$/.test(a));
+      if (cipher) return [];
+    } else if (sub === 'pkcs12') {
+      if (has('-export', '-nokeys', '-noout')) return [];
+    } else if (sub !== 'base64' && (has('-pubout', '-pubin', '-text_pub', '-RSAPublicKey_out', '-RSAPublicKey_in') || (has('-noout') && !has('-text')))) return [];
+    return after('-in') === null ? inputs : [after('-in')];
   };
 
   // What the words of one substitution body name. Every enclosing level meets the same inner bodies again, so each
@@ -1586,7 +1659,15 @@ async function evaluate({ rawInput, projectRoot, env }) {
         if (filter) found.push({ label: 'jq path reads a credential field of a settings file', value: filter, isPath: true });
       }
       // filters that print what they are fed or the files they name
-      const printed = /^(tee|tr|gtr|mapfile|readarray)$/.test(headBase) ? redirects.inputs : [];
+      // (a clipboard hands it to the next paste)
+      const printed = /^(tee|tr|gtr|mapfile|readarray|pbcopy|xclip|xsel|wl-copy|clip(\.exe)?)$/i.test(headBase) ? [...redirects.inputs] : [];
+      if (headBase === 'xclip') printed.push(...args.map(unquote).filter((a) => !a.startsWith('-')));
+      // `exec < .env` and `{ cat; } < .env` feed what runs next; zsh prints the file of a bare `< .env`
+      const onlyFeeds = redirects.inputs.length > 0 && redirects.words.every((t) => /^(exec|\})$/.test(t)) && !savesOutput(segment);
+      if (onlyFeeds) printed.push(...redirects.inputs);
+      if (/^(cp|gcp|install|ginstall)$/.test(headBase) && SCREEN.test(unquote(args.at(-1) ?? ''))) printed.push(...args.slice(0, -1).map(unquote).filter((a) => !a.startsWith('-')));
+      if (/^(n?vim?|vim?diff|ex|view|rvim|gvim)$/.test(headBase)) printed.push(...editorPrints(args));
+      if (/^openssl(\.exe)?$/.test(headBase)) printed.push(...opensslPrints(args, redirects.inputs, segment));
       if (headBase === 'dd') printed.push(...args.map(unquote).filter((a) => a.startsWith('if=')).map((a) => a.slice(3)), ...redirects.inputs);
       if (/^(perl|ruby)[\d.]*$/.test(headBase)) {
         const flags = args.map(unquote);
@@ -1598,10 +1679,10 @@ async function evaluate({ rawInput, projectRoot, env }) {
       for (const token of printed) {
         const cleaned = cleanPathToken(token);
         const kind = classifySecretFile(cleaned);
-        if (kind && !pathAllowed(cleaned)) found.push({ label: `${headBase} reads ${kind}`, value: cleaned, isPath: true });
+        if (kind && !pathAllowed(cleaned)) found.push({ label: `${onlyFeeds ? 'an input redirect' : headBase} reads ${kind}`, value: cleaned, isPath: true });
       }
       const codeFlag = /^(python[\d.]*|py)$/.test(headBase) ? /^-[A-Za-z]*c$/
-        : /^(node|nodejs)$/.test(headBase) ? /^(-[ep]{1,2}|--eval|--print)$/ : null;
+        : /^(node|nodejs|bun)$/.test(headBase) ? /^(-[ep]{1,2}|--eval|--print)$/ : null;
       if (codeFlag) {
         const at = args.findIndex((t) => codeFlag.test(unquote(t)));
         const code = at === -1 ? '' : unquote(args[at + 1] ?? '').replace(/\\(['"])/g, '$1');
@@ -1611,6 +1692,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
             if (kind && !pathAllowed(m[2])) found.push({ label: `${headBase} code reads ${kind}`, value: m[2], isPath: true });
           }
         }
+        for (const run of depth < MAX_SUBST_DEPTH ? codeRuns(code, codeAt(code, codeSpans(code, headBase.startsWith('py') ? 'python' : 'node'))) : []) found.push(...scanBashShapes(run, depth + 1).filter((f) => f.isPath));
       }
       // `git show REV:path` / `git cat-file -p REV:path` print the committed file.
       if (headBase === 'git') {
@@ -1732,7 +1814,9 @@ async function evaluate({ rawInput, projectRoot, env }) {
         for (const finding of scanBashShapes(text, depth + 1)) if (finding.isPath || !known.has(finding.label)) found.push(finding);
       }
       for (const { runner, text } of codes) {
-        for (const file of codeReads(text, runner)) {
+        const spans = codeSpans(text, runner);
+        for (const run of codeRuns(text, codeAt(text, spans))) found.push(...scanBashShapes(run, depth + 1).filter((f) => f.isPath));
+        for (const file of codeReads(text, spans)) {
           const kind = classifySecretFile(file);
           if (kind && !pathAllowed(file)) found.push({ label: `${runner} code reads ${kind}`, value: file, isPath: true });
         }

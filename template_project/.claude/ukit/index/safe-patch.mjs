@@ -103,7 +103,7 @@ async function applySafePatchLocked({ projectRoot = process.cwd(), filePath, anc
       const realRoot = await fs.realpath(path.resolve(projectRoot));
       const realTarget = await fs.realpath(resolved.absolute);
       const rel = path.relative(realRoot, realTarget);
-      if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) throw Object.assign(new Error(`Path escapes project root: ${filePath}`), { code: 'ESCAPE' });
+      if (!rel || rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) throw Object.assign(new Error(`Path escapes project root: ${filePath}`), { code: 'ESCAPE' });
     } catch (error) {
       if (error?.code === 'ESCAPE') throw error;
     }
