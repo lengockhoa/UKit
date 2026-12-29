@@ -30,6 +30,19 @@ describe('redaction reaches past quotes and spaces', () => {
     expect(redactSecrets(text)).not.toContain(value);
   });
 
+  it('hides both values when the first quoted one ends in a backslash', () => {
+    const name = ['TOK', 'EN'].join('');
+    const text = `set ${name}="C:\\dir\\" && set ${key.toUpperCase()}="my ${value}"`;
+    expect(redact(text)).toBe('set [REDACTED:secret]');
+    expect(redactSecrets(text)).not.toContain(value);
+  });
+
+  it('ends an unclosed quoted value at the line end in the session reader', () => {
+    const rest = 'a harmless line\n'.repeat(3);
+    const out = redactSecrets(`grep -n "${key}='" src/a.js\n${rest}`);
+    expect(out.endsWith(`\n${rest}`)).toBe(true);
+  });
+
   it.each([
     ['/Users/me/a.txt to build/out.js', '[REDACTED:path] to build/out.js'],
     ['C:\\Users\\me\\a.txt to build\\out.js', '[REDACTED:path] to build\\out.js'],

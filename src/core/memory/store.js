@@ -348,17 +348,23 @@ function createSearchableText(type, content) {
 // length are masked here, and the home folder (which carries the account name) is written as `~`.
 // Quoted values, closed or not, and `=` values are masked; a bare `password: word` only when it has a digit or
 // a symbol, so prose such as `password: required` stays. A call such as `password = getPassword()` is code.
-const EXPORT_PASSWORD_RE = /(?<![A-Za-z0-9])((?:password|passwd|pwd)(?:["']?\s*:\s*|\s*=(?!=)\s*))(?!\[REDACTED|[$<{%]|(?:process\.env|os\.environ|env|config|options|this|self)\.|[A-Za-z_$][\w$.]*\([\w$., ]*\))(?:"(?:[^"\\\n]|\\[\s\S])+(?:"|\\?$)|'(?:[^'\\\n]|\\[\s\S])+(?:'|\\?$)|(?<==\s*)[^\s"'&;,)\]}]{4,}|(?=[^\s"'&;,)\]}]*[0-9!@#^*])[^\s"'&;,)\]}]{4,})/gim;
+const EXPORT_PASSWORD_RE = /(?<![A-Za-z0-9])((?:password|passwd|pwd)(?:["']?\s*:\s*|\s*=(?!=)\s*))(?!\[REDACTED|[$<{%]|(?:process\.env|os\.environ|env|config|options|this|self)\.|[A-Za-z_$][\w$.]*\([\w$., ]*\))(?:"(?:[^"\\\n]|\\[\s\S])+(?:"|\\?$)|'(?:[^'\\\n]|\\[\s\S])+(?:'|\\?$)|([^\s"'&;,)\]}]{4,}))/gim;
+
+// The whole bare token is taken before it is judged, so a long run of `password:` is read once.
+function maskPassword(hit, prefix, bare) {
+  const plainWord = bare !== undefined && !prefix.trimEnd().endsWith('=') && !/[0-9!@#^*]/.test(bare);
+  return plainWord ? hit : `${prefix}[REDACTED:password]`;
+}
 
 function scrubExport(data, { config, homeDir = os.homedir() }) {
   const home = String(homeDir).replace(/[\\/]+$/, '');
   const homeRe = home.length > 1
-    ? new RegExp(`(?<=^|[^\\p{L}\\p{N}_.~-]|(?:^|\\s)-[A-Za-z])(?<!\\/[^\\s\\/"'=:]{1,255})${home.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_.-])`, 'gmu')
+    ? new RegExp(`(?<=^|[^\\p{L}\\p{N}_.~-]|(?:^|\\s)-[A-Za-z])(?<!\\/[^\\s\\/"'=:,;()\\[\\]{}<>|]{1,255})${home.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_.-])`, 'gmu')
     : null;
   const secrets = isSensitiveDataGateEnabled(config);
   const walk = (value) => {
     if (typeof value === 'string') {
-      const masked = secrets ? value.replace(EXPORT_PASSWORD_RE, '$1[REDACTED:password]') : value;
+      const masked = secrets ? value.replace(EXPORT_PASSWORD_RE, maskPassword) : value;
       return homeRe ? masked.replace(homeRe, '~') : masked;
     }
     if (Array.isArray(value)) return value.map(walk);

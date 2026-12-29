@@ -54,6 +54,8 @@ describe('ukit memory export leaves prose and other paths alone', () => {
       `{"${key}":"${value}"} is the fixture`,
       `local ${key}="${value} and on`,
       `served from /srv${homeDir}/app`,
+      `copied /tmp/a,${homeDir}/b`,
+      `[a /tmp/x](${homeDir}/y)`,
     ];
     for (const text of texts) {
       await addRecord(root, { type: 'procedure', scope: 'repo', text, createdBy: 'test', projectId: 'demo' }, { homeDir });
@@ -68,6 +70,8 @@ describe('ukit memory export leaves prose and other paths alone', () => {
       `{"${key}":[REDACTED:password]} is the fixture`,
       `local ${key}=[REDACTED:password]`,
       `served from /srv${homeDir}/app`,
+      'copied /tmp/a,~/b',
+      '[a /tmp/x](~/y)',
     ].sort());
   });
 });

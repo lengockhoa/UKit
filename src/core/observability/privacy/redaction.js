@@ -36,12 +36,20 @@ export const REDACTION_RULES = [
   // KEY=value assignments for well-known secret names (.env content)
   {
     tag: 'secret',
-    re: /\b[A-Za-z_][A-Za-z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)[A-Za-z0-9_]*\s*=\s*(?:"(?:[^"\\]|\\[\s\S])*(?:"|\\?$)|'(?:[^'\\]|\\[\s\S])*(?:'|\\?$)|[^\s"']+)/g,
+    re: /\b[A-Za-z_][A-Za-z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)[A-Za-z0-9_]*\s*=\s*(?:"(?:(?:[^"\\]|\\[\s\S])*"|(?:[^"\\\r\n]|\\(?:\r\n|[\s\S]))*\\?)|'(?:(?:[^'\\]|\\[\s\S])*'|(?:[^'\\\r\n]|\\(?:\r\n|[\s\S]))*\\?)|[^\s"']+)/g,
+  },
+  {
+    tag: 'secret',
+    re: /\b[A-Za-z_][A-Za-z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)[A-Za-z0-9_]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"']+)/g,
   },
   // bare credential assignments: password=…, token: …, "password":"…", ?access_token=…
   {
     tag: 'secret',
-    re: /(?<![A-Za-z0-9])(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret)["']?\s*[=:]\s*(?:"(?:[^"\\]|\\[\s\S])*(?:"|\\?$)|'(?:[^'\\]|\\[\s\S])*(?:'|\\?$)|[^\s"',;&]+)/gi,
+    re: /(?<![A-Za-z0-9])(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret)["']?\s*[=:]\s*(?:"(?:(?:[^"\\]|\\[\s\S])*"|(?:[^"\\\r\n]|\\(?:\r\n|[\s\S]))*\\?)|'(?:(?:[^'\\]|\\[\s\S])*'|(?:[^'\\\r\n]|\\(?:\r\n|[\s\S]))*\\?)|[^\s"',;&]+)/gi,
+  },
+  {
+    tag: 'secret',
+    re: /(?<![A-Za-z0-9])(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret)["']?\s*[=:]\s*(?:"[^"]*"|'[^']*'|[^\s"',;&]+)/gi,
   },
   // HTTP Basic credentials
   { tag: 'secret', re: /\bBasic\s+[A-Za-z0-9+/]{8,}={0,2}/g },
@@ -86,6 +94,32 @@ export function containsForbiddenContent(value) {
   return FORBIDDEN_CHARS_RE.test(value);
 }
 
+// Hits of every secret rule are masked together. Each rule reads the original text, so none can hide a quote from
+// another (a quoted value ending in a backslash, a URL ending in a quote). It also reads the text as the
+// plain-quote rules alone would have left it, one after another, so nothing that way hid comes back.
+function maskSecrets(text, rules, marker) {
+  const blank = /\s/.test(marker) ? (hit) => '# '.padEnd(hit.length, '#') : (hit) => '#'.repeat(hit.length);
+  const spans = [];
+  let seen = text;
+  for (const re of rules) {
+    for (const input of seen === text ? [text] : [text, seen]) {
+      re.lastIndex = 0;
+      for (const hit of input.matchAll(re)) spans.push([hit.index, hit.index + hit[0].length]);
+    }
+    re.lastIndex = 0;
+    // the escape-aware rules are left out of `seen`
+    if (!re.source.includes('\\r\\n|')) seen = seen.replace(re, blank);
+  }
+  spans.sort((a, b) => a[0] - b[0]);
+  let out = '';
+  let end = 0;
+  for (const [from, to] of spans) {
+    if (from >= end) out += text.slice(end, from) + marker;
+    end = Math.max(end, to);
+  }
+  return out + text.slice(end);
+}
+
 /**
  * Redact a single string. Returns the neutralized value — never throws.
  * `scanner` is the sensitiveValueScanner.scanText-compatible second
@@ -97,7 +131,9 @@ export function redactString(value, { scanner, maxChars }) {
 
   if (hasLineBreak(out)) return '[REDACTED:multiline]';
 
+  out = maskSecrets(out, REDACTION_RULES.filter((rule) => rule.tag === 'secret').map((rule) => rule.re), '[REDACTED:secret]');
   for (const { tag, re } of REDACTION_RULES) {
+    if (tag === 'secret') continue;
     re.lastIndex = 0;
     out = out.replace(re, `[REDACTED:${tag}]`);
   }
