@@ -99,7 +99,7 @@ async function applySafePatchLocked({ projectRoot = process.cwd(), filePath, anc
       classification: { status: 'inapplicable', reason: 'not-strict-utf8-text', scope: binaryLikeOrInvalid(beforeProfile) },
     });
   }
-  const anchorHits = countOccurrences(beforeProfile.text, anchor);
+  const anchorHits = countOccurrences(beforeProfile.text, normalizeNewlinesForProfile(anchor, beforeProfile));
   const anchorStatus = anchorHits.count === 1 ? 'unique' : anchorHits.count === 0 ? 'not-found' : 'ambiguous';
   if (anchorStatus !== 'unique') {
     throw new Error(`Anchor is ${anchorStatus}; expected unique anchor before patching.`);
