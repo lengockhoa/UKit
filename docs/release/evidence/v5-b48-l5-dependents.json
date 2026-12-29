@@ -36,7 +36,13 @@
   "tests/core/bh24RouteTrim.test.js",
   "tests/hooks/bh24GuardBriefReadTiming.test.js",
   "tests/mission/bh24PerfKindScan.test.js",
-  "tests/mission/bh24PerfOversizedGraph.test.js"
+  "tests/mission/bh24PerfOversizedGraph.test.js",
+  "tests/cli/bh24HostsMissionSubdir.test.js",
+  "tests/hooks/bh24RuntimeSolReview.test.js",
+  "tests/hooks/bh24StopOperationMission.test.js",
+  "tests/hooks/bh24StopProvenGitSteps.test.js",
+  "tests/index/bh24HostsRouteState.test.js",
+  "tests/index/bh24XtoolingRouterVerify.test.js"
  ],
  "platform": "darwin-arm64",
  "node": "v22.22.1",

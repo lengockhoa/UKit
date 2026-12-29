@@ -1979,8 +1979,9 @@ function testRunsElsewhere(command, toolInput, shellCwd, root) {
   };
   const own = real(root);
   if (!own) return false;
-  const ownTop = ask(own, '--show-toplevel');
-  const ownCommon = ownTop ? ask(own, '--git-common-dir') : null;
+  // The primary checkout is read from the file system: an ordinary test run in the project starts no git process.
+  const ownTop = primaryCheckout(own) ?? ask(own, '--show-toplevel');
+  let ownCommon;
   const under = (dir, base) => dir === base || dir.startsWith(base + path.sep);
   // true: another repository. false: this project. null: cannot be read.
   const outside = (word, from) => {
@@ -1989,11 +1990,12 @@ function testRunsElsewhere(command, toolInput, shellCwd, root) {
     const dir = real(path.resolve(from, text));
     if (!dir) return false;
     if (!ownTop) return !under(dir, own);
+    if (under(dir, ownTop)) return false;
     const top = ask(dir, '--show-toplevel');
     if (top === undefined) return !under(dir, own); // only the path can still prove it is this project
     if (!top || under(top, ownTop)) return false;
     const common = ask(dir, '--git-common-dir');
-    return !common || common !== ownCommon;
+    return !common || common !== (ownCommon ??= ask(own, '--git-common-dir'));
   };
   let at = typeof shellCwd === 'string' && path.isAbsolute(shellCwd) ? shellCwd : own;
   for (const key of ['workdir', 'cwd']) if (typeof toolInput?.[key] === 'string') at = path.resolve(at, toolInput[key]);

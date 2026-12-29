@@ -5,7 +5,7 @@
 // enumerates EVERY .ukit/storage/config.json read site transitively reachable from the real named
 // modules (execution-ledger.mjs + mission/journal.mjs) with the repaired walker (non-literal dynamic
 // imports incl. execution-ledger.mjs:3712/5962/5965, config-path-then-read indirection, multi-line
-// read calls): the true set is the four runtime sites the audit named (sol-advisor.mjs:47,
+// read calls): the true set is the four runtime sites the audit named (sol-advisor.mjs:48,
 // sol-review.mjs:41, safe-patch-core.mjs:56/58 readRuntimeSafePatchConfig — a const-then-read the
 // single-line heuristic missed — observability-emit.mjs:700 loadEmitConfig, reached only through the
 // non-literal dynamic import at execution-ledger.mjs:3712) PLUS the genuinely reachable index-lane
@@ -72,7 +72,7 @@ const LEDGER_SITE_FILES = [
 const LEDGER_KEY_SITES = [
   { file: 'template_project/.claude/ukit/runtime/safe-patch-core.mjs', lines: [56, 58] }, // const-then-read indirection
   { file: 'template_project/.claude/ukit/runtime/observability-emit.mjs', lines: [700] }, // non-literal dynamic import only (exec-ledger:3712)
-  { file: 'template_project/.claude/ukit/runtime/sol-advisor.mjs', lines: [47] },
+  { file: 'template_project/.claude/ukit/runtime/sol-advisor.mjs', lines: [48] },
   { file: 'template_project/.claude/ukit/runtime/sol-review.mjs', lines: [41] },
 ];
 const expectKeySites = (sites) => {

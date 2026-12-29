@@ -120,6 +120,7 @@ describe('techIntel compare with a part that was not read', () => {
   it('reads the export names of a module.exports object longer than 4000 characters', async () => {
     const { proj, put } = await world();
     const names = Array.from({ length: 600 }, (_, i) => `exported${i}`);
+    for (const d of ['one', 'two']) await put(`${d}/package.json`, '{"name":"x","main":"index.js"}');
     await put('one/index.js', `module.exports = { ${[...names, 'gone'].join(', ')} };`);
     await put('two/index.js', `module.exports = { ${names.join(', ')} };`);
     const diff = diffInventory(await recon(path.join(proj, 'one'), 'directory'), await recon(path.join(proj, 'two'), 'directory'));
@@ -128,6 +129,7 @@ describe('techIntel compare with a part that was not read', () => {
 
   it('says why when an export object has no end', async () => {
     const { proj, put } = await world();
+    await put('one/package.json', '{"name":"x","main":"index.js"}');
     await put('one/index.js', 'module.exports = { a,');
     const result = await recon(path.join(proj, 'one'), 'directory');
     expect(result.inventory.capped).toContain('export');

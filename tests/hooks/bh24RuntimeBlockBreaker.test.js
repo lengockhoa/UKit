@@ -9,10 +9,11 @@ const moduleUrl = pathToFileURL(path.resolve('template_project/.claude/ukit/runt
 const { adviseOnBlock, recordAllowedSuccess } = await import(moduleUrl);
 let tmp; let kids = [];
 beforeEach(() => {
+  vi.stubEnv('UKIT_BLOCK_BREAKER', ''); // the suite turns the breaker off for every other test
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bh24-breaker-'));
   fs.mkdirSync(path.join(tmp, '.ukit/storage'), { recursive: true });
 });
-afterEach(() => { vi.restoreAllMocks(); for (const k of kids) k.kill(); kids = []; fs.rmSync(tmp, { recursive: true, force: true }); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); for (const k of kids) k.kill(); kids = []; fs.rmSync(tmp, { recursive: true, force: true }); });
 
 describe('block-breaker under parallel refusals', () => {
   it('counts every one of six refusals made at once', async () => {
