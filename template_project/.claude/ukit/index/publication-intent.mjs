@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:d3ecc433e1d2cd601253bdfed37b023ca29b2fda775152b4cbc7d882720be43e';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:25126be0b7b406ed92510d3440b26b632d015ee0057063224d6267d4ec36143d';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -941,6 +941,32 @@ export function isPeerMessagePrompt(promptText = '') {
   return blocks > 0 && (rest === '' || (bannered && trailer.test(rest.trim())));
 }
 
+// A whole message that is a stop order in everyday words ("ok stop", "stop it", "dừng đã", "dung lai di", a reason
+// after it). Closed vocabulary, anchored at both ends: any other word ("stop the server", "dừng lại ở bước 3",
+// "dừng lại, sai rồi, làm lại") leaves the prompt to the readers below. It only adds stops, never lifts one.
+const PLAIN_STOP_LEAD = String.raw`(?:ok(?:ay)?|oke|wait|hey|no|just|enough|thanks|thank you|please|pls|plz|i said|(?:can|could) you(?: please)?|you (?:can|may)|vâng|vang|ừ|thôi|thoi|khoan(?: đã| da)?|em|bạn)`;
+const PLAIN_STOP_CORE = '(?:'
+  + String.raw`(?:sto+p+|stpo|sotp)(?: (?:it|that|this|here|now|right now|right there|immediately|working|all|all work|everything|for now|what you(?: are|'re|’re) doing|doing that))*`
+  + '|halt|pause|hold on|abort(?: (?:it|that|this|the task))?|cancel(?: (?:it|that|this|all|everything|the task))?'
+  + String.raw`|do(?: not|n't|n’t) continue`
+  + '|(?:(?:tạm|tam) )?(?:dừng|ngừng|ngưng)(?: (?:lại|laị|đã|đi|ngay|hết|tay|luôn|ở đây|làm việc|công việc(?: lại)?|(?:việc|task) (?:này|đó)(?: lại)?))*'
+  + '|(?:tam )?dung (?:lai|da|ngay|het|tay|viec nay)(?: (?:lai|da|di|ngay))*|tam dung|(?:tam )?ngung(?: (?:lai|da|di|ngay|het))*'
+  + '|(?:đừng|dung) (?:làm|lam) (?:(?:tiếp|tiep) )?(?:nữa|nua)|(?:không|khong) (?:làm|lam) (?:nữa|nua)'
+  + '|(?:huỷ|hủy|huy)(?: (?:đi|di|hết|het|task này|task nay))+'
+  + ')';
+const PLAIN_STOP_TAIL = String.raw`(?:đi|di|đã|em|nha|nhé|nhe|ngay|lại|lai|giúp(?: (?:anh|tôi|mình))?|giup(?: (?:anh|toi|minh))?|giùm(?: anh)?|please|pls|plz|now|thanks|thank you|wait(?: for me)?|(?:đợi|chờ|doi|cho) (?:anh|tôi|toi)|don't do anything else)`;
+const PLAIN_STOP_REASON = String.raw`(?:because|since|that(?:'s| is)|this is|it(?:'s| is)|you(?:'re| are)|i(?:'m| am| need| want| have| will|'ll)|vì|vi|tại (?:vì|vi|do)|sai(?: (?:rồi|roi|hướng(?: rồi)?|huong(?: roi)?))?|(?:anh|tôi|toi|mình|minh) (?:cần|can|muốn|muon|phải|phai|bận|ban|đi|di))`;
+const PLAIN_STOP = new RegExp(`^(?:${PLAIN_STOP_LEAD}[ ,!.]+)*${PLAIN_STOP_CORE}(?:[ ,!.]+(?:${PLAIN_STOP_TAIL}|${PLAIN_STOP_CORE}))*(?:(?:[ ,;!.]+|(?= ))(?<reason>${PLAIN_STOP_REASON}(?![\\p{L}\\p{N}])[^\\n?]{0,120}))?[ .!]*$`, 'u');
+// A reason that goes on to ask for work is a redirect, not a stop.
+const PLAIN_STOP_REDIRECT = /(?:[,;.!]|\b(?:then|and|so)|(?<![\p{L}])(?:rồi|roi|hãy))\s*(?:please )?(?:fix|run|add|write|use|do(?! not)|make|try|switch|check|update|create|remove|làm|lam|sửa|sua|chạy|chay|viết|thêm|đổi|chuyển)(?![\p{L}])|\b(?:i (?:want|need) you to|(?:anh|tôi) (?:cần|muốn) (?:em|bạn))(?![\p{L}])/u;
+function isPlainStopOrder(raw) {
+  if (raw.length > 200) return false;
+  const text = raw.toLowerCase().replace(/[ \t]+/g, ' ');
+  // "can you stop?" is an order put politely; every other question stays a question.
+  const match = PLAIN_STOP.exec(/^(?:can|could) you /.test(text) ? text.replace(/\s*\?+$/, '') : text);
+  return Boolean(match && !PLAIN_STOP_REDIRECT.test(match.groups.reason ?? ''));
+}
+
 export function classifyOwnerControl(promptText = '') {
   const raw = String(promptText ?? '').normalize('NFC').trim();
   // Text shape is never provenance here: an envelope-first/banner-first text already yields kind null because
@@ -948,6 +974,7 @@ export function classifyOwnerControl(promptText = '') {
   if (!raw || OWNER_CONTROL_HOOK_TEXT.test(raw)) return { kind: null };
   const stripped = raw.replace(/^[\s*#_-]+/, '');
   if (/^[>"'`\u201c\u2018]/.test(stripped)) return { kind: null };
+  if (isPlainStopOrder(stripped)) return { kind: 'stop' };
   const sentences = stripped.split(/[.!?\n]/);
   const [lead, ...rest] = sentences[0].split(/[:;]/);
   const first = lead.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -992,6 +1019,7 @@ export function ordersAdditiveChange(promptText = '') {
   return actionableClauses(publicationScope(promptText).text).actionable.some((clause) => ADDITIVE_ORDER_LEAD.test(clause));
 }
 
+const EVERY_SCHEDULE = /\b(?:cancel|delete|remove|huy|xoa)\s+(?:(?:all|every)\b|(?:tat ca|toan bo|het)\b)|\b(?:all|every|tat ca|toan bo)\s+(?:(?:the|of the|my|scheduled|cron|recurring|cac)\s+)*(?:crons?|jobs?|schedules?|wakeups?|lich)\b|\b(?:crons?|jobs?|wakeups?)\s+(?:het|di het)\b/;
 const STATE_OBJECT = /\b(?:shells?|jobs?|process(?:es)?|pids?|agents?|subagents?|wakeups?|tien trinh|tac vu nen|background (?:tasks?|work)|crons?)\b/;
 const STATE_LEAD = /\b(?:check|inspect|list|stop|cancel|kill|terminate|revoke|reclaim|kiem tra|liet ke|xac dinh|huy|thu hoi|ket thuc)\b/;
 const STATE_ACTION = /\b(?:stop|cancel|kill|terminate|revoke|reclaim|dung|huy|thu hoi|ket thuc)\b/;
@@ -1234,7 +1262,9 @@ function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
       completionSemantics: /\b(?:ensure|dam bao)\b/.test(text)
         || actionable.some((clause) => /\b(?:delete|remove|cancel|xoa|huy)\b/.test(clause)
           && /\b(?:if\s+(?:it\s+)?(?:still\s+)?exists|if\s+present|neu\s+(?:van\s+|con\s+)?ton tai)\b/.test(clause))
-        ? 'ensure-state' : 'execute-and-verify' } } : {}) };
+        ? 'ensure-state' : 'execute-and-verify',
+      // "Cancel all" with nothing scheduled has no job to delete: an empty native list is then the whole proof.
+      ...(id === null && EVERY_SCHEDULE.test(actionable.join(' ')) && !/\b(?:except|other than|tru|ngoai)\b/.test(text) ? { every: true } : {}) } } : {}) };
 }
 
 export function applyTaskSemantics(contract, semantic) {

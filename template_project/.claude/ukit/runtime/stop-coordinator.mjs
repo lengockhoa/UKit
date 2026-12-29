@@ -2730,6 +2730,8 @@ export async function detectUserInterruption(transcriptPath, {
       if (text.length <= INTERRUPT_MAX_TEXT) {
         const stopWord = CANCEL_RE.test(text) ? 'cancel' : PAUSE_RE.test(text) ? 'pause' : null;
         if (stopWord && !handsOutWork(text)) return { kind: stopWord };
+        // The shared classifier also reads orders these two patterns miss ("ok stop", "thôi, dừng ở đây").
+        if (!stopWord && classifyOwnerControl(text)?.kind === 'stop') return { kind: 'pause' };
         if (RESUME_RE.test(text)) return { kind: null };
       }
       // R6-7: a read-only question during a pause ("health check: is everything ok?") keeps the pause;

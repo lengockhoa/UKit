@@ -136,6 +136,9 @@ export function operationEvidenceStatus(goal, ledger = {}) {
     && (absent || (!Object.hasOwn(op || {}, 'presentTargets') && op?.target === goal.target));
   if (!observation?.success || observation.exitStatusUnproven || !observation.toolUseId || !Number.isSafeInteger(observation.sequence)
     || op.complete !== true || !stateMatches) return incomplete;
+  // Ordered to remove every job and none was ever tried: the empty native list just matched above is the proof.
+  if (goal.every === true && goal.domain === 'scheduled-job' && goal.target === null && goal.desiredState === 'absent'
+    && attempts.length === 0) return { complete: true, operationProof: 'desired-state-only' };
   // Execute-and-verify requires a successful, exit-proven native mutation for EVERY target.
   // Remote parity proves the resulting state, never that a masked/failed/missing operation executed.
   const executed = proofs.every((proof) => proof?.success === true && !proof.exitStatusUnproven
