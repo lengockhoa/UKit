@@ -190,14 +190,15 @@ function commandWords(raw) {
   return words;
 }
 
-// The switch that edits in place, alone or in a cluster (`-pi`, `-0pi`). The
-// letters after a switch that takes a value are that value, not switches: the
-// `i` of `-Mstrict`, `-Ilib` or `-rdigest` edits nothing.
+// The switch that edits in place, alone or in a cluster (`-pi`, `-0pi`, `-dpi`). Only the switches known to
+// take the rest of the word end a cluster: the `i` of `-Mstrict`, `-Ilib` or `-rdigest` edits nothing.
+// Any other letter is read as one more switch, so a cluster not understood here still counts.
 const IN_PLACE_FLAG = {
   sed: /^-[A-Za-z]*i|^--in-place/,
-  // `-C` and `-0x` values are taken whole, then the cluster goes on (`-CSDpi`).
-  perl: /^-(?:C[0-9SIOEioeALaD]*(?![0-9SIOEioeALaD])|0x[0-9A-Fa-f]+(?![0-9A-Fa-f])|[^-iCMmIeEFxVdD:=.])*i/,
-  ruby: /^-[^-ieEFIrCKXx:=]*i/,
+  // `-C` and `-0x` values are taken whole, then the cluster goes on (`-CSDpi`); `-d:Mod` and `-V:name` stop at `:`.
+  perl: /^-(?:C[0-9SIOEioeALaD]*(?![0-9SIOEioeALaD])|0x[0-9A-Fa-f]+(?![0-9A-Fa-f])|[^-iCMmIeEFx:=.])*i/,
+  // ruby's `-K` takes exactly one character (`-Kupi`)
+  ruby: /^-(?:K.|[^-ieEFIrCKXx:=])*i/,
 };
 
 /** Literal mutation targets of a shell command: [{ action, target }]. Unknown commands yield nothing. */
