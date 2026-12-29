@@ -185,6 +185,16 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard, 
           records: keep,
         };
       }
+      // An id can name several records (a readable one and one this version cannot read, or a duplicated
+      // id). Removing one of them would report success while the text of another stays.
+      if (op === 'forget' || op === 'purge') {
+        const id = payload?.id ?? payload?.recordId;
+        const matches = id ? [
+          ...records.filter((r) => r.id === id || r.id === recordIdFor(id)),
+          ...(prior.unread ?? []).filter((r) => r.id === id).map((r) => ({ ...r, unreadable: true })),
+        ] : [];
+        if (matches.length > 1) return { result: { status: 'rejected', reason: 'ambiguous-id', id, matches } };
+      }
       let existing = op === 'add' || op === 'restore' ? undefined : findRecord(records, payload);
       // Forget and purge must reach a record this version cannot read: its text is on disk all the same.
       if (!existing && (op === 'forget' || op === 'purge')) {

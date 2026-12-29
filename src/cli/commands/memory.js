@@ -138,6 +138,15 @@ const GATE_FIXES = {
   'near-duplicate': 'update the existing record instead, or replace it with supersedes',
 };
 function printGuardRejection(res) {
+  if (res.reason === 'ambiguous-id') {
+    console.log(`[UKit] rejected: ambiguous-id — "${res.id}" matches ${res.matches.length} records, so nothing was changed:`);
+    for (const r of res.matches) {
+      console.log(`  ${r.id} [${r.type}/${r.status}${r.unreadable ? ', written by a newer UKit' : ''}] ${String(r.text ?? '').slice(0, 80)}`);
+    }
+    console.log('  Run the command again with the id of one record (a mem_ id first). Records that share an id have to be edited in records.json by hand.');
+    process.exitCode = 1;
+    return;
+  }
   // Write-gate rejections (3.5.4): one line with the typed reason and what makes
   // it pass, and a non-zero exit so an agent cannot mistake it for success.
   if (res.code && GATE_FIXES[res.code]) {
@@ -1210,6 +1219,10 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     }
 
     const result = await forgetMemoryItem(projectRoot, memoryId, { homeDir });
+    if (result.rejected) {
+      printGuardRejection(result.rejected);
+      return;
+    }
     if (!result.removed) {
       throw new Error(`Memory item not found: ${memoryId}`);
     }
@@ -1248,12 +1261,14 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
       notFoundMessage: `Memory record not found: ${memoryId}`,
     });
     if (handled.status !== 'ok') return;
-    await deletePromptCacheEntries(projectRoot, { selectedIds: [memoryId] });
+    // The typed id may be the stored spelling of an older id; notes, cache and MEMORY.md cite the record's own.
+    const purgedIds = [...new Set([memoryId, res.record.id])];
+    await deletePromptCacheEntries(projectRoot, { selectedIds: purgedIds });
     // V5-17: a purged record's text must not survive as a cited note in docs/memory/topics.
-    await scrubAndWarn(projectRoot, [memoryId]);
+    await scrubAndWarn(projectRoot, purgedIds);
     // A record this version cannot read is only known from the purge result.
     const gone = doomed ?? res.record;
-    await scrubLearnedBlock(projectRoot, [memoryId], [gone]);
+    await scrubLearnedBlock(projectRoot, purgedIds, [gone]);
     if (typeof gone?.text === 'string' && gone.text) await purgeLegacyMirror(projectRoot, gone);
     await fs.rm(bm25IndexPath(projectRoot), { force: true });
     console.log(`[UKit] Purged ${memoryId} (tombstone recorded).`);

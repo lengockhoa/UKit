@@ -25,6 +25,7 @@ import { readJsonIfExists, writeJson } from '../fileOps.js';
 import { buildRuntimePaths } from '../runtimePaths.js';
 import { readRecordStore } from './recordStore.js';
 import { mutateMemory } from './mutateMemory.js';
+import { recordIdFor } from './records.js';
 import { createBackup } from './storeBackup.js';
 import { LEGACY_EPISODE_TEXT_RE } from './episodes.js';
 
@@ -128,7 +129,7 @@ export async function archiveLegacyEpisodes(projectRoot, { dryRun = false, homeD
 export async function purgeArchivedEpisode(projectRoot, id) {
   const archivePath = archivePathFor(projectRoot);
   const existing = await readArchive(archivePath);
-  const kept = existing.filter((r) => r?.id !== id);
+  const kept = existing.filter((r) => r?.id !== id && r?.id !== recordIdFor(id));
   if (kept.length === existing.length) return false;
   await writeJson(archivePath, {
     version: ARCHIVE_VERSION,
