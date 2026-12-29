@@ -48,7 +48,7 @@ describe('ingest cursors and a flush that partly fails', () => {
     await collect(root, stored, (n) => n === 4);
     await collect(root, stored, () => false);
     expect(new Set(stored).size).toBe(10);
-    expect(stored.length).toBe(13);
+    expect(stored.length).toBe(10);
   });
 
   it('stops growing the store when the same write keeps failing', async () => {
@@ -69,6 +69,35 @@ describe('ingest cursors and a flush that partly fails', () => {
     const stored = [];
     for (let run = 0; run < 4; run += 1) await collect(root, stored, (n) => n === 4);
     expect(new Set(stored).size).toBe(10);
-    expect(stored.length).toBe(13);
+    expect(stored.length).toBe(10);
+  });
+
+  // A context line adapts to several records, so a failed write can leave a row written in part.
+  it('does not skip records of a row that replaced the partly written one', async () => {
+    const root = project();
+    const file = path.join(root, '.ukit/storage/cache/retriever-lanes.jsonl');
+    const line = (names) => `${JSON.stringify({ ts: 1.7e12, mergedPaths: names })}\n`;
+    const written = [];
+    const run = async (fails) => {
+      let queue = [];
+      const recorder = {
+        emit: (record) => { queue.push(record); return { status: 'accepted' }; },
+        health: () => ({ queue_depth: queue.length, queue_bound: 1000 }),
+        discard: () => { queue = []; },
+      };
+      const flush = async () => {
+        const count = fails ? 2 : queue.length;
+        written.push(...queue.slice(0, count));
+        queue = [];
+        return { status: fails ? 'error' : 'ok', written: count };
+      };
+      await ingestStoredTelemetry({ projectRoot: root, recorder, sources: ['context'], flush });
+    };
+    fs.writeFileSync(file, line(['a1.js', 'a2.js', 'a3.js']));
+    await run(true);
+    expect(written).toHaveLength(2);
+    fs.writeFileSync(file, line(['b1.js', 'b2.js', 'b3.js']));
+    await run(false);
+    expect(written).toHaveLength(5);
   });
 });
