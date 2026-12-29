@@ -38,7 +38,7 @@ describe('the numbers', () => {
     expect(resolveContextTiers({ compact })).toMatchObject({ bestTokens: 250_000, stopTokens: 380_000, mandatoryTokens: 350_000 });
     expect(deriveHostBudget(compact)).toMatchObject({ autoCompactWindow: 300_000, ompCompactionThresholdTokens: 300_000 });
   });
-  it('a number the owner changed is still limited to a smaller window, and stays one under its stop (window 150k = stop 150k)', () => {
+  it('a number the owner changed is still limited to a smaller window', () => {
     expect(deriveHostBudget(withWindow(150_000, { hostAutoCompactTokens: 160_000 }))).toMatchObject({ autoCompactWindow: 149_999, ompCompactionThresholdTokens: 125_000 });
   });
   it.each(['400000', 400_000.5, true])('a window that is not a whole number is not used and the owner is told: %j', (tokens) => {

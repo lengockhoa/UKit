@@ -51,10 +51,10 @@ describe('auto-compact window vs hard cap', () => {
     expect(renderedWindow()).toBe(hostAutoCompactTokens);
   });
 
-  // Compaction is always automatic: the host must fire inside the 180k-240k band (the shipped 240k window: host 220k,
+  // Compaction is always automatic: the host must fire at or above the ok tier (the shipped 240k window: host 220k,
   // Claude Code compacts ~33k below its number), strictly before the stop tier blocks new work (a blocked session stops
   // growing, so a window above stopTokens could never be reached).
-  it('fires host auto-compact inside the 180k-240k band and strictly BEFORE the stop tier', () => {
+  it('fires host auto-compact inside the 150k-200k band and strictly BEFORE the stop tier', () => {
     const { okTokens, stopTokens } = readJson(CONFIG).compact;
     expect(renderedWindow()).toBeGreaterThanOrEqual(okTokens);
     expect(renderedWindow()).toBeLessThan(stopTokens);
