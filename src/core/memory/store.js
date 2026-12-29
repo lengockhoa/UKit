@@ -192,7 +192,8 @@ function recordsOutsideItems(records) {
         || (record.type === 'derived_fact'
           && ['legacy:decisions', 'legacy:project-profile'].includes(record.provenance))));
   return records
-    .filter((record) => record.status !== 'archived' && !listed(record))
+    // A record held for review is stored as archived; `memory list --pending` shows it, so the export does too.
+    .filter((record) => awaitsReview(record) || (record.status !== 'archived' && !listed(record)))
     .map((record) => ({
       id: record.id,
       type: record.type,
