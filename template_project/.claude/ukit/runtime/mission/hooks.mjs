@@ -78,8 +78,12 @@ function existingMissionId(projectRoot, sessionKey) {
 }
 
 function gitInfo(projectRoot) {
-  const run = (args) => { try { return execFileSync('git', args, { cwd: projectRoot, encoding: 'utf8', timeout: 700, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
-  return { head: run(['rev-parse', 'HEAD']), branch: run(['rev-parse', '--abbrev-ref', 'HEAD']), dirty: false, repoRoot: projectRoot };
+  // One spawn for both answers: this runs on every checkpoint and restore, inside a hook deadline.
+  let head = null; let branch = null;
+  try {
+    [head, branch] = execFileSync('git', ['rev-parse', 'HEAD', '--abbrev-ref', 'HEAD'], { cwd: projectRoot, encoding: 'utf8', timeout: 700, stdio: ['ignore', 'pipe', 'ignore'] }).trim().split(/\r?\n/);
+  } catch { /* no repository, no commit yet, or git too slow */ }
+  return { head: head || null, branch: branch || null, dirty: false, repoRoot: projectRoot };
 }
 
 async function ownerStopOf(payload, text) {
@@ -1225,7 +1229,17 @@ export async function todoMirrorStep({ projectRoot, payload, config } = {}) {
   } catch { return { ok: false, changed: false }; }
 }
 
-export async function preCompactStep({ projectRoot, payload, config } = {}) {
+// An event is written for observability only: a stalled volume must not keep the text from the session.
+const EVENT_WAIT_MS = 200;
+async function emitEvents(projectRoot, events) {
+  let timer;
+  const all = (async () => { for (const [type, payload] of events) await emitEvent(projectRoot, type, payload); })();
+  await Promise.race([all, new Promise((resolve) => { timer = setTimeout(resolve, EVENT_WAIT_MS); })]);
+  clearTimeout(timer);
+}
+
+// `onReady(text)` (here and in the restore): called with the text as soon as it exists, before anything else is written.
+export async function preCompactStep({ projectRoot, payload, config, onReady } = {}) {
   try {
     if (!missionEnabled(config ?? readConfig(projectRoot))) return '';
     const sessionKey = sessionKeyOf(payload);
@@ -1243,42 +1257,56 @@ export async function preCompactStep({ projectRoot, payload, config } = {}) {
     }, { deadlineMs: 800 });
     if (!r.ok || !r.value?.cp) return '';
     const { cp, findings } = r.value;
-    await emitEvent(projectRoot, 'CONTEXT_PRESSURE_DETECTED', { missionId: mid, trigger: String(payload?.trigger || 'pre-compact').slice(0, 20) });
-    await emitEvent(projectRoot, 'CHECKPOINT_SAVED', { missionId: mid, seq: cp.seq });
-    await emitEvent(projectRoot, 'COMPACT_STARTED', { missionId: mid, trigger: String(payload?.trigger || '').slice(0, 20) });
     const warn = findings.filter((f) => f.severity === 'warn');
     const note = `[mission ${mid}] checkpoint #${cp.seq} saved. In the summary keep: objective, active requirement ids (R-*), pending work separate from done, hypotheses marked unverified, owner STOP/blockers.${warn.length ? ` Drift: ${warn.slice(0, 3).map((f) => `${f.code} ${f.ref}`).join(', ')}.` : ''}`;
-    return redactText(note).text.slice(0, NOTE_CAP);
+    const text = redactText(note).text.slice(0, NOTE_CAP);
+    onReady?.(text);
+    await emitEvents(projectRoot, [
+      ['CONTEXT_PRESSURE_DETECTED', { missionId: mid, trigger: String(payload?.trigger || 'pre-compact').slice(0, 20) }],
+      ['CHECKPOINT_SAVED', { missionId: mid, seq: cp.seq }],
+      ['COMPACT_STARTED', { missionId: mid, trigger: String(payload?.trigger || '').slice(0, 20) }],
+    ]);
+    return text;
   } catch { return ''; }
 }
 
-export async function sessionRestoreStep({ projectRoot, payload, rescue = '', config } = {}) {
+/** The mission text with what the rescue bundle adds: lines the mission already states are dropped, the rest fills the cap. */
+export function joinRescue(mission, rescue) {
+  const rescueText = String(rescue || '');
+  if (!mission) return rescueText.slice(0, COMBINED_RESTORE_CAP);
+  const seen = new Set(mission.split('\n').map((l) => l.trim()).filter(Boolean));
+  const rescueUnique = rescueText.split('\n').filter((l) => !l.trim() || !seen.has(l.trim())).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  const room = COMBINED_RESTORE_CAP - mission.length - 1;
+  return (rescueUnique && room > 200 ? `${mission}\n${rescueUnique.slice(0, room)}` : mission).slice(0, COMBINED_RESTORE_CAP);
+}
+
+export async function sessionRestoreStep({ projectRoot, payload, rescue = '', config, onReady } = {}) {
   try {
-    const rescueText = String(rescue || '');
     let mission = '';
     if (missionEnabled(config ?? readConfig(projectRoot))) {
       const sessionKey = sessionKeyOf(payload);
       const mid = existingMissionId(projectRoot, sessionKey);
       if (mid) {
         const git = gitInfo(projectRoot);
-        const ended = payload?.source === 'compact' ? [] : await settleEndedHosts({ projectRoot, missionId: mid });
-        const r = await withMissionLock(projectRoot, mid, async () => {
-          const out = await renderRestore({ projectRoot, missionId: mid, sessionKey, git, maxChars: MISSION_RESTORE_CAP });
+        const compacted = payload?.source === 'compact';
+        const ended = compacted ? [] : await settleEndedHosts({ projectRoot, missionId: mid });
+        const render = { projectRoot, missionId: mid, sessionKey, git, maxChars: MISSION_RESTORE_CAP, full: compacted };
+        let r = await withMissionLock(projectRoot, mid, async () => {
+          const out = await renderRestore(render);
+          onReady?.(out.text);
           recordInjection(out.text.length, { projectRoot, missionId: mid, hash: out.hash, deduped: out.deduped });
           return out;
         }, { deadlineMs: 800 });
-        if (r.ok && r.value?.text) {
+        // Another process holds the mission: the files are replaced atomically, so the task can still be read and told.
+        if (!r.ok) r = { ok: true, value: await renderRestore({ ...render, readOnly: true }) };
+        if (r.value?.text) {
           mission = r.value.text;
           if (ended.length) mission = `${`[mission] host ended: ${ended.length} worker(s) stopped with the earlier host process and will not report; slot and files are free again. Check what is on disk, then redo what is missing: ${ended.slice(0, 4).map((d) => `${d.toolUseId} ${clip(d.description, 60)}${d.files.length ? ` (${d.files.slice(0, 3).join(', ')})` : ''}`).join('; ')}`.slice(0, 600)}\n${mission}`;
-          await emitEvent(projectRoot, 'SESSION_RESTORED', { missionId: mid, chars: mission.length, deduped: r.value.deduped === true });
+          onReady?.(mission);
+          await emitEvents(projectRoot, [['SESSION_RESTORED', { missionId: mid, chars: mission.length, deduped: r.value.deduped === true }]]);
         }
       }
     }
-    if (!mission) return rescueText.slice(0, COMBINED_RESTORE_CAP);
-    // Rescue bundle repeats facts the mission restore already states: drop exact duplicate lines, then fit the rest.
-    const seen = new Set(mission.split('\n').map((l) => l.trim()).filter(Boolean));
-    const rescueUnique = rescueText.split('\n').filter((l) => !l.trim() || !seen.has(l.trim())).join('\n').replace(/\n{3,}/g, '\n\n').trim();
-    const room = COMBINED_RESTORE_CAP - mission.length - 1;
-    return (rescueUnique && room > 200 ? `${mission}\n${rescueUnique.slice(0, room)}` : mission).slice(0, COMBINED_RESTORE_CAP);
+    return joinRescue(mission, rescue);
   } catch { return String(rescue || '').slice(0, COMBINED_RESTORE_CAP); }
 }

@@ -3,7 +3,7 @@
 //        bucket: decision | hypothesis | assumption | failure. Stored as events (decision.add, hypothesis.add, ...).
 //   readMemoryItems(projectRoot, missionId) -> {decisions[{id,text,status,promptId}], hypotheses[{id,text,acId}], assumptions[], failures[]}
 //        a rejected decision keeps status 'rejected' (never dropped). Text is redacted before it is stored.
-//   buildWorkingMemory({projectRoot, missionId, graph?, now?}) -> Promise<working>   (persisted to <mid>/working.json)
+//   buildWorkingMemory({projectRoot, missionId, graph?, foreign?, now?}) -> Promise<working>   (persisted to <mid>/working.json)
 //        working = {v, builtAt, graphRev, focus, activeTask:{id,title,status,paths}|null, ac:[{id,status,text}],
 //                   recentDecisions(<=5), files[], pendingOps[], nextAction, assumptions[]}
 import crypto from 'node:crypto';
@@ -71,11 +71,11 @@ export function activeTaskOf(graph, foreign = null) {
   return cur || graph.readySet().filter(own)[0] || null;
 }
 
-export async function buildWorkingMemory({ projectRoot, missionId, graph, items: read = null, now = Date.now() } = {}) {
+export async function buildWorkingMemory({ projectRoot, missionId, graph, items: read = null, foreign = null, now = Date.now(), persist = true } = {}) {
   try {
     const g = graph || await loadGraph({ projectRoot, missionId });
     const items = read || readMemoryItems(projectRoot, missionId); // `read`: the caller's own scan of the same journal
-    const task = activeTaskOf(g);
+    const task = activeTaskOf(g, foreign);
     const req = task ? g.state.reqs[task.reqIds?.[0]] : null;
     const acs = task ? (task.acIds || []).map((id) => g.state.acs[id]).filter(Boolean).map((a) => ({ id: a.id, status: a.status, text: g.acText(a) })) : [];
     const blocker = task ? g.state.blockers[task.id] : null;
@@ -88,6 +88,7 @@ export async function buildWorkingMemory({ projectRoot, missionId, graph, items:
     if (blocker) nextAction = `Resolve blocker ${blocker.code} on ${task.id}: ${blocker.reason}`.slice(0, 200);
     else if (task?.status === 'in_progress') nextAction = `Continue ${task.id}: ${task.title}`.slice(0, 200);
     else if (task) nextAction = `Start ${task.id}: ${task.title}`.slice(0, 200);
+    else if (foreign?.size && activeTaskOf(g)) nextAction = 'No open task of this session; the open tasks belong to another session';
     else nextAction = g.isComplete().complete ? 'Verify mission completeness' : 'Create tasks for uncovered requirements';
     const working = {
       v: 1, builtAt: now, graphRev: g.state.rev,
@@ -96,7 +97,7 @@ export async function buildWorkingMemory({ projectRoot, missionId, graph, items:
       ac: acs, recentDecisions: items.decisions.filter((d) => d.status !== 'rejected').slice(-5),
       files, pendingOps: pendingOps.slice(0, 15), nextAction, assumptions: items.assumptions.slice(-5),
     };
-    writeJsonAtomicFile(path.join(missionDir(projectRoot, missionId), 'working.json'), working);
+    if (persist) writeJsonAtomicFile(path.join(missionDir(projectRoot, missionId), 'working.json'), working);
     return working;
   } catch { return null; }
 }

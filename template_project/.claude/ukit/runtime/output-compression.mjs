@@ -7,7 +7,6 @@ import { pathToFileURL } from 'node:url';
 import {
   buildCompactMachineKey,
   buildRuntimePaths,
-  compressLine,
   compressMarkdownLines,
   estimateTokenCount,
   readJson,
@@ -55,16 +54,17 @@ function resolveHookHarness(payload) {
 export function buildCompressedHookOutput(payload, summary, { rawPath = '' } = {}) {
   const text = String(summary ?? '');
   const harness = resolveHookHarness(payload);
-  // omp always puts this text in place of the output: without a stored log the output itself must stay.
-  if (harness === 'omp') return text.includes('Tee log: ') && rawPath ? text : '';
-  if (harness !== 'claude-code' && harness !== 'claude') return text;
   // Quality first: only replace when the summary itself carries the recovery line for
   // a persisted tee log. A failed tee persist (rawPath '') or a summary that could not
   // fit the hint keeps the add-context behaviour so the raw output still reaches the
   // model — failing commands included.
   const recoverable = typeof rawPath === 'string' && rawPath !== ''
     && text.includes(`Tee log: ${rawPath}`);
-  if (!recoverable) return text;
+  // omp puts this text in the place of the output, so without a log nothing may stand in for it.
+  if (harness === 'omp') return recoverable ? text : '';
+  if (harness !== 'claude-code' && harness !== 'claude') return text;
+  // The log exists but the summary is as long as the output: beside it, it would only repeat it.
+  if (!recoverable) return rawPath && payload?.tool_response ? '' : text;
   const original = payload?.tool_response && typeof payload.tool_response === 'object'
     && !Array.isArray(payload.tool_response)
     ? payload.tool_response
@@ -154,7 +154,8 @@ const GENERIC_ANCHOR_PATTERNS = [
 ];
 // Run totals that carry no `Tests:` label or `=` rule; without them a summary shows no verdict.
 const RUN_TOTAL_PATTERNS = [
-  /^\s*\d+ (?:passed|failed|skipped|deselected|xfailed|xpassed|errors?|warnings?)\b.* in [\d.]+s\b/i, // pytest -q
+  /^\s*(?:=+ )?\d+ (?:passed|failed|skipped|deselected|xfailed|xpassed|errors?|warnings?)\b.* in [\d.]+s\b/i, // pytest
+  /^\s*\d+ (?:passed|failed|flaky|skipped|did not run|interrupted)(?: \([\d.]+\w+\))?\s*$/, // playwright
   /^\s*(?:Ran \d+ tests? in |OK(?: \([^)]*\))?$|FAILED \()/, // python unittest
   /^\s*(?:ok|FAIL)\s+\S+\s+(?:\(cached\)|[\d.]+s\b)/, // go test
   /^\s*(?:ℹ|#) (?:tests|pass|fail) \d+\s*$/, // node:test
@@ -314,14 +315,33 @@ async function readStdin() {
   return Buffer.concat(chunks).toString('utf8');
 }
 
+// A NUL is never text: UTF-16 output (a PowerShell 5 log, wsl.exe) has one after every character,
+// and no error, path or count could be read in it.
 function stripAnsi(value) {
-  return String(value ?? '').replace(ANSI_RE, '');
+  return String(value ?? '').replaceAll('\0', '').replace(ANSI_RE, '');
 }
 
 function splitLines(value) {
-  return stripAnsi(value)
-    .split(/\r?\n/)
-    .map((line) => line.trimEnd());
+  return joinLintPositions(stripAnsi(value)
+    .split(/\r?\n|\r/) // a lone CR redraws a progress line: an error after it is its own line
+    .map((line) => line.trimEnd()));
+}
+
+// eslint and stylelint print a file name, then `  12:5  error  text` rows. Alone, such a row does
+// not say which file it is in and equals the same row of another file, so each gets its file.
+const LINT_ROW_RE = /^\s+(?=\d+:\d+\s)/;
+function joinLintPositions(lines) {
+  if (!lines.some((line) => LINT_ROW_RE.test(line))) return lines;
+  let file = '';
+  return lines.map((line, index) => {
+    if (LINT_ROW_RE.test(line)) return file ? line.replace(LINT_ROW_RE, `${file}:`) : line;
+    file = '';
+    if (/^\S/.test(line) && /\.\w{1,10}$/.test(line) && LINT_ROW_RE.test(lines[index + 1] ?? '')) {
+      file = line;
+      return '';
+    }
+    return line;
+  });
 }
 
 function normalizeLineForDedupe(line) {
@@ -473,12 +493,11 @@ function buildRawOutputText({ command = '', stdout = '', stderr = '', exitCode =
   return `${sections.join('\n').trimEnd()}\n`;
 }
 
-function buildRecoveryHintSummary(summary, rawPath, { tokensBefore = 0, masked = false } = {}) {
+function buildRecoveryHintSummary(summary, rawPath, { tokensBefore = 0, masked = false, lineCount = 0 } = {}) {
   // TASK-003 fix round 1: a failed tee persist returns rawPath='' — never emit a
   // dangling `- Tee log: ` hint that points at nothing. Label avoids "Full output:"
   // because agents misread a path-shaped hint as an artifact:// pointer (omp).
   if (!rawPath) return null;
-  const recoveryLine = `- Tee log: ${rawPath}${masked ? ` ${MASKED_NOTE}` : ''}`;
   const summaryLines = String(summary ?? '')
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -486,35 +505,17 @@ function buildRecoveryHintSummary(summary, rawPath, { tokensBefore = 0, masked =
   if (summaryLines.length === 0) {
     return null;
   }
+  // A cut list looks like a short one, so the reader is told.
+  const partial = lineCount > summaryLines.length - 1;
+  const recoveryLine = `- Tee log: ${rawPath}${partial ? ' (whole output; above is only a part)' : ''}${masked ? ` ${MASKED_NOTE}` : ''}`;
 
-  const directCandidate = [...summaryLines, recoveryLine].join('\n');
-  if (estimateTokenCount(directCandidate) < tokensBefore) {
-    return directCandidate;
+  // Only a line that reports no failure and no total makes room for the hint. Without one the
+  // summary is as long as the output, and the output itself is kept.
+  for (let drop = summaryLines.length; drop >= 1; drop -= 1) {
+    if (drop < summaryLines.length && isVerdictLine(summaryLines[drop].replace(/^- (?:stderr: )?/, ''))) continue;
+    const candidate = [...summaryLines.slice(0, drop), ...summaryLines.slice(drop + 1), recoveryLine].join('\n');
+    if (estimateTokenCount(candidate) < tokensBefore) return candidate;
   }
-
-  const removalPatterns = [
-    /^-\s*stderr\s*\|/i,
-    /^-\s*FAIL(?:ED)?\b/i,
-    /^-\s*PASS\b/i,
-    /^-\s*(?:Test Files|Tests|Duration|Start at)\b/i,
-  ];
-
-  for (const pattern of removalPatterns) {
-    const index = summaryLines.findIndex((line, lineIndex) => lineIndex > 0 && pattern.test(line));
-    if (index < 0) continue;
-    const candidate = [...summaryLines.slice(0, index), ...summaryLines.slice(index + 1), recoveryLine].join('\n');
-    if (estimateTokenCount(candidate) < tokensBefore) {
-      return candidate;
-    }
-  }
-
-  for (let index = summaryLines.length - 1; index >= 1; index -= 1) {
-    const candidate = [...summaryLines.slice(0, index), ...summaryLines.slice(index + 1), recoveryLine].join('\n');
-    if (estimateTokenCount(candidate) < tokensBefore) {
-      return candidate;
-    }
-  }
-
   return null;
 }
 
@@ -720,6 +721,13 @@ function isTailSummaryLine(line, profile = null) {
   return matchesAnyPattern(normalized, classifierPatterns(profile, 'tail', GENERIC_TAIL_PATTERNS, 'tailPatterns'));
 }
 
+// Output and commands are quoted, so only blank runs are folded: `yarn test:unit` and `:app:build`
+// must stay as they are. A double blank stays too: in `git status --short`, `M  a.js` is staged
+// and `M a.js` (trimmed from ` M a.js`) is not.
+function foldLine(line) {
+  return String(line ?? '').trim().replace(/\s+/g, (blanks) => (blanks === '  ' ? blanks : ' '));
+}
+
 function buildCompactedSummaryLines(lines, { maxTokens = DEFAULT_MAX_OUTPUT_TOKENS, maxLines = DEFAULT_MAX_OUTPUT_LINES, forceFirstCount = 1 } = {}) {
   const hardTokenCap = Math.max(maxTokens, Math.ceil(maxTokens * 2));
   const sourceLines = Array.isArray(lines) ? lines : [];
@@ -729,7 +737,7 @@ function buildCompactedSummaryLines(lines, { maxTokens = DEFAULT_MAX_OUTPUT_TOKE
   let nonEmptyCount = 0;
 
   for (const line of sourceLines) {
-    const compressed = compressLine(line);
+    const compressed = foldLine(line);
     if (!compressed) continue;
 
     const dedupeKey = compressed.toLowerCase();
@@ -779,7 +787,7 @@ function truncateToTokenBudget(line, maxTokens) {
 function findMissingAnchors(summary, anchorLines) {
   const summaryText = String(summary ?? '').toLowerCase();
   return anchorLines.filter((line) => {
-    const compressed = compressLine(line).toLowerCase();
+    const compressed = foldLine(line).toLowerCase();
     return compressed && !summaryText.includes(compressed);
   });
 }
@@ -1202,7 +1210,7 @@ function selectCandidateLines(lines, profile = null) {
     const progressNoise = isProgressNoise(trimmed, profile);
     const importantLine = isImportantLine(trimmed, profile);
     const anchorLine = isAnchorLine(trimmed, profile);
-    const shouldDropOnFailure = hasFailureSignal && (/^\s*RUN\b/i.test(trimmed) || /^\s*✓\s+/i.test(trimmed) || /^stdout\s*\|/i.test(trimmed));
+    const shouldDropOnFailure = hasFailureSignal && (/^\s*(?:RUN|PASS)\b/i.test(trimmed) || /^\s*✓\s+/i.test(trimmed) || /^stdout\s*\|/i.test(trimmed));
 
     if (anchorLine && !shouldDropOnFailure) {
       anchors.push(trimmed);
@@ -1332,6 +1340,122 @@ function appendFailedTestNames(summary, lines) {
   return [summary, ...shown, ...(more > 0 ? [`- +${more} more failed tests`] : [])].join('\n');
 }
 
+// A line that says what went wrong.
+const CAUSE_PATTERNS = [
+  FAILURE_LINE_RE,
+  /(?:Error|Exception|Interrupt)(?: \[\w+\])?(?::|$)/, // TypeError: x, java.io.IOException: x
+  /\bpanic: |panicked at |^E {2,}\S|^expect\(|Failed asserting that|\bassertion\b.{0,200}\bfailed\b/i,
+  /undefined reference to |command not found|No such file or directory|Permission denied|Access is denied|is not recognized as /i,
+  /Segmentation fault|core dumped|^Killed\b|^Aborted\b|out of memory|\btimed out\b|Execution failed for /i,
+  /^CONFLICT \(|! \[(?:remote )?rejected\]|^\S*make(?:\[\d+\])?: \*\*\*|^npm (?:error|ERR!) (?!A complete log)|^#?\S* ?\[(?:ERROR|FATAL)\]/,
+];
+// `main.go:12:3: undefined: x`, `a.py:12:80: E501 line too long`: a finding without the word "error".
+const FINDING_RE = /^(?:vet: )?[^\s:()]*\.\w{1,10}(?::\d+(?::\d+)?|\(\d+,\d+\)):?\s+(?!(?:\w*warning|note|info)\b)\S/i;
+const PASSED_LINE_RE = /^(?:[✓✔√]|ok \d|PASS(?:ED)?\b|\[?(?:INFO|DEBUG)\b)|(?:\.\.\. ok|\bPASSED)$/;
+// Lines near a cause that locate it or show its values.
+const CAUSE_POSITION_RE = /[^\s"'():]\.\w{1,10}(?::\d+|\(\d+,\d+\)|", line \d+)/;
+const FOREIGN_FRAME_RE = /node_modules|\bnode:|-packages[\\/]|[\\/]lib[\\/]python|^at (?:java|javax|jdk|sun|kotlin|scala)\b|\.cargo[\\/]|[\\/]rustc[\\/]|[\\/]vendor[\\/]|[\\/]go[\\/]src[\\/]|<frozen /;
+const CAUSE_VALUE_RE = /^(?:(?:expected|received|actual|got|want|left|right|detail|hint)\b[^:]{0,40}:|[-+]\s*[^\s+-])/i;
+const CAUSE_REACH = 15;
+const MAX_CAUSE_CHARS = 300;
+
+function isVerdictLine(text) {
+  return [CAUSE_PATTERNS, FAILED_TEST_PATTERNS, RUN_TOTAL_PATTERNS, GENERIC_TAIL_PATTERNS].some((patterns) => matchesAnyPattern(text, patterns))
+    || FINDING_RE.test(text) || CAUSE_POSITION_RE.test(text) || /^\+\d+ more /.test(text);
+}
+
+// Each cause with up to two places in the project and six value lines, as rows of `texts`.
+function collectCauses(texts, passed) {
+  // In a run that passed, `a.js:3: TODO` is a listing, not a finding.
+  const isCause = texts.map((text) => text !== '' && !PASSED_LINE_RE.test(text)
+    && (matchesAnyPattern(text, CAUSE_PATTERNS) || (!passed && FINDING_RE.test(text))));
+  const blocks = [];
+  let traceStart = -1;
+  isCause.forEach((cause, index) => {
+    if (texts[index].startsWith('Traceback (most recent call last)')) traceStart = index;
+    if (!cause) return;
+    const rows = [index];
+    const isPlace = (at) => {
+      const text = texts[at].slice(0, 500);
+      return CAUSE_POSITION_RE.test(text) && !FOREIGN_FRAME_RE.test(text);
+    };
+    if (traceStart >= 0) { // Python prints the frames first, the failing one last
+      for (let at = index - 1; at > traceStart && rows.length < 3; at -= 1) {
+        if (texts[at].startsWith('File ') && isPlace(at)) rows.unshift(at);
+      }
+      traceStart = -1;
+    }
+    let places = 0;
+    let values = 0;
+    for (let at = index + 1; at <= index + CAUSE_REACH && at < texts.length && !isCause[at]; at += 1) {
+      if (values < 6 && CAUSE_VALUE_RE.test(texts[at])) { rows.push(at); values += 1; }
+      else if (places < 2 && isPlace(at)) { rows.push(at); places += 1; }
+    }
+    blocks.push({ cause: index, rows });
+  });
+  return blocks;
+}
+
+function cutAroundCause(text) {
+  if (text.length <= MAX_CAUSE_CHARS) return text;
+  const at = Math.max(0, ...CAUSE_PATTERNS.map((pattern) => text.search(pattern)));
+  const start = Math.max(0, Math.min(at - 60, text.length - MAX_CAUSE_CHARS));
+  return `${start > 0 ? '…' : ''}${text.slice(start, start + MAX_CAUSE_CHARS).toWellFormed()}${start + MAX_CAUSE_CHARS < text.length ? '…' : ''}`;
+}
+
+// Appended after the limits like the test names: the causes the summary dropped, the run totals and
+// the last lines, which say how the run ended. Causes that do not fit are counted.
+function appendCauses(summary, { stdoutLines, stderrLines, profile, maxTokens, maxLines, exitCode, cleanExit }) {
+  // Search hits, file lists and git listings quote other text; only their stderr is about the run.
+  const listing = ['search', 'paths', 'git'].includes(profile?.id);
+  const texts = [...(listing ? [] : stdoutLines), ...stderrLines].map((line) => line.trim());
+  const shown = summary.split('\n').map((line) => line.replace(/^- (?:stderr: )?/, ''));
+  const shownKeys = new Set(shown.map((line) => foldLine(line).toLowerCase()));
+  const isShown = (text) => shownKeys.has(foldLine(text).toLowerCase())
+    || (text.length > MAX_CAUSE_CHARS && shown.some((line) => line.length > 100 && foldLine(text).startsWith(line.slice(0, 100))));
+  const blocks = collectCauses(texts, cleanExit)
+    // The list of failed tests already names it; a reason after ` - ` is still worth its line.
+    .filter(({ cause }) => texts[cause].includes(' - ') || !matchesAnyPattern(texts[cause], FAILED_TEST_PATTERNS));
+  // The list of failed tests has counted its numbered rows already.
+  const named = summary.includes('\n- Failed test: ') ? /^(?:$|\d+\) )/ : /^$/;
+  const last = [];
+  if (!listing) {
+    const wanted = blocks.length === 0 && Number(exitCode) > 0 ? 8 : 3;
+    for (let at = texts.length - 1; at >= 0 && last.length < wanted; at -= 1) {
+      if (!isProgressNoise(texts[at], profile) && !named.test(texts[at]) && !matchesAnyPattern(texts[at], FAILED_TEST_PATTERNS)) last.unshift(at);
+    }
+  }
+  const totals = texts.flatMap((text, at) => (matchesAnyPattern(text, RUN_TOTAL_PATTERNS) ? [at] : [])).slice(-6);
+  // The end of the run first, then causes from the start: a flood of errors must not push it out.
+  const queue = [...blocks.slice(-2), { rows: last }, { rows: totals }, ...blocks.slice(0, -2)];
+  // A caller that asked for a very small summary gets no line over its limits.
+  const small = maxLines < 20 || maxTokens < 200;
+  let lineRoom = Math.max(maxLines - shown.length, small ? 0 : maxLines);
+  let charRoom = Math.max(maxTokens * 8 - summary.length, small ? 0 : 400);
+  const picked = new Set();
+  const pickedTexts = new Set();
+  let left = 0;
+  let findingsOnly = true;
+  let full = false;
+  for (const { cause, rows } of queue) {
+    const fresh = rows.filter((row) => !picked.has(row) && !pickedTexts.has(texts[row]) && !isShown(texts[row]));
+    if (fresh.length === 0) continue;
+    // A place or value without its cause above it could belong to any of them.
+    if (cause !== undefined && !fresh.includes(cause) && !picked.has(cause)) fresh.push(cause);
+    const size = fresh.reduce((sum, row) => sum + Math.min(texts[row].length, MAX_CAUSE_CHARS) + 3, 0);
+    full ||= fresh.length > lineRoom || size > charRoom;
+    if (full) {
+      if (cause !== undefined) { left += 1; findingsOnly &&= !matchesAnyPattern(texts[cause], CAUSE_PATTERNS); }
+      continue;
+    }
+    lineRoom -= fresh.length;
+    charRoom -= size;
+    for (const row of fresh) { picked.add(row); pickedTexts.add(texts[row]); }
+  }
+  const rows = [...picked].sort((a, b) => a - b).map((row) => `- ${cutAroundCause(texts[row])}`);
+  return [summary, ...rows, ...(left > 0 && !small ? [`- +${left} more ${findingsOnly ? 'findings' : 'error lines'}`] : [])].join('\n');
+}
+
 const GIT_STAT_TOTAL = /^\d+ files? changed\b/;
 const MAX_GIT_STAT_TOTALS = 40;
 
@@ -1360,6 +1484,7 @@ export function compressToolOutput({
   stdout = '',
   stderr = '',
   exitCode = null,
+  hostSaysPassed = false,
   maxTokens = DEFAULT_MAX_OUTPUT_TOKENS,
   maxLines = DEFAULT_MAX_OUTPUT_LINES,
   projectRoot = null,
@@ -1411,6 +1536,9 @@ export function compressToolOutput({
 
   summary = appendFailedTestNames(summary, allLines);
   summary = appendGitStatTotals(summary, commandText, allLines);
+  // `eslint . | cat`, `eslint . || true` and `eslint . & wait` end with 0 whatever eslint found; `2>&1` and `&&` do not hide it.
+  const cleanExit = (hostSaysPassed || (exitCode !== null && exitCode !== undefined && Number(exitCode) === 0)) && !/[|;]|(?<![&<>])&(?![&>])/.test(command);
+  summary = appendCauses(summary, { stdoutLines, stderrLines, profile, maxTokens, maxLines, exitCode, cleanExit });
 
   const tokensBefore = estimateTokenCount(rawText);
   const tokensAfter = estimateTokenCount(summary);
@@ -1578,12 +1706,12 @@ function teeLogHolds(projectRoot, rawPath, rawText) {
 
 // Reusable only when the stored summary is exactly what this run would print: the fresh summary,
 // or the fresh summary with the recovery line (which may trim lines to fit) for the stored path.
-async function findOutputHistoryEntry(projectRoot, command, summary, tokensBefore, logText) {
+async function findOutputHistoryEntry(projectRoot, command, summary, { tokensBefore, lineCount }, logText) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   const current = normalizeOutputHistoryDocument(await readJson(runtimePaths.outputHistoryPath, { entries: [] }));
   return current.entries.find((candidate) => candidate.command === String(command ?? '').trim()
     && (candidate.summary === summary
-      || candidate.summary === buildRecoveryHintSummary(summary, candidate.rawPath, { tokensBefore }))
+      || candidate.summary === buildRecoveryHintSummary(summary, candidate.rawPath, { tokensBefore, lineCount }))
     && teeLogHolds(projectRoot, candidate.rawPath, logText)) ?? null;
 }
 
@@ -1858,6 +1986,9 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
   const stdout = extractText(toolOutputSource, ['stdout', 'output', 'result']);
   const stderr = extractText(toolOutputSource, ['stderr', 'error']);
   const exitCode = extractExitCode(payload);
+  // Claude Code never sends an exit code here; it reports a failed command with another event.
+  const hostSaysPassed = exitCode === null && resolveHookHarness(payload).startsWith('claude') && payload.hook_event_name === 'PostToolUse'
+    && payload.tool_response?.interrupted === false && !payload.tool_response.returnCodeInterpretation;
   if (!stdout.trim() && !stderr.trim()) {
     return '';
   }
@@ -1900,6 +2031,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
     stdoutHash: buildCompactMachineKey('stdout', stripAnsi(stdout)),
     stderrHash: buildCompactMachineKey('stderr', stripAnsi(stderr)),
     exitCode,
+    hostSaysPassed,
     maxTokens: outputMaxTokens,
     maxLines: outputMaxLines,
   });
@@ -1954,13 +2086,15 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
     stdout,
     stderr,
     exitCode,
+    hostSaysPassed,
     maxTokens: outputMaxTokens,
     maxLines: outputMaxLines,
     projectRoot,
   });
 
   const storedCommand = scrub(result.command);
-  const historyMatch = await findOutputHistoryEntry(projectRoot, storedCommand, result.summary, result.tokensBefore, logText);
+  const lineCount = [stdout, stderr].reduce((sum, text) => sum + (text.trim() ? text.trimEnd().split('\n').length : 0), 0);
+  const historyMatch = await findOutputHistoryEntry(projectRoot, storedCommand, result.summary, { tokensBefore: result.tokensBefore, lineCount }, logText);
   if (historyMatch && historyMatch.summary.includes(MASKED_NOTE) === masked) {
     await appendOutputHistory(projectRoot, {
       sessionId: sessionConfig.sessionId,
@@ -1978,6 +2112,9 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
       recoveryReason: historyMatch.recoveryReason,
       truncated: historyMatch.truncated,
     });
+    if (!isChildOutput) {
+      await updateCompactPressureFromOutput(projectRoot, { ...historyMatch, timestamp: Date.now(), exitCode }, sessionConfig);
+    }
     return buildCompressedHookOutput(payload, String(historyMatch.summary), {
       rawPath: historyMatch.rawPath,
     });
@@ -2013,6 +2150,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
     const summaryWithRecoveryHint = buildRecoveryHintSummary(result.summary, rawOutputMetadata.rawPath, {
       tokensBefore: result.tokensBefore,
       masked,
+      lineCount,
     });
     if (summaryWithRecoveryHint) {
       result.summary = summaryWithRecoveryHint;
