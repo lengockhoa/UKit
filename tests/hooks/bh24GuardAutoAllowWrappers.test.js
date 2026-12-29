@@ -1,3 +1,4 @@
+// @test-serial compares real wall times: the release suite runs it alone
 import { describe, it, expect } from 'vitest';
 import { ruleForCommand } from '../../template_project/.claude/ukit/runtime/auto-allow-bash-core.mjs';
 
