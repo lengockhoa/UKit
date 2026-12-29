@@ -4121,6 +4121,9 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     persisted.taskIdOrigin = continuingTask ? (systemOriginTurn ? 'system' : 'continue') : 'fresh';
     // A handoff binding follows only the same routed task; cached routes must
     // never carry a prior task's run identity into a fresh owner prompt.
+    // Owner-prompt clock for the completion gate's one-refusal rule: stamped on every owner prompt (a bare "continue" is one),
+    // carried over by tool events and system-origin turns. Same on Claude Code, Codex and omp: all route the prompt here.
+    persisted.ownerPromptAt = (extractPrompt(payload) && !systemOriginTurn) ? Date.now() : (Number(previous.ownerPromptAt) || 0);
     if (handoffRunId) persisted.handoffRunId = handoffRunId;
     else if (continuingTask && previous.handoffRunId) persisted.handoffRunId = previous.handoffRunId;
     else delete persisted.handoffRunId;

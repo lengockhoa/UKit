@@ -1122,13 +1122,28 @@ const LIGHT_SOURCE_FILE = /\.(?:[cm]?[jt]sx?|py|go|rs|java|kt|rb|php|c|cc|cpp|h|
 const LIGHT_RUNNER = /^(?:\w+=\S*\s+)*(?:node(?:js)?|deno|bun|tsx|ts-node|python[\d.]*|ruby|php|perl|bash|sh|go\s+run|cargo\s+run|dotnet\s+run|java|npx\s+\S+|\.{0,2}\/\S+)(?=\s|$)/;
 const LIGHT_SERVICE = /^(?:\w+=\S*\s+)*(?:curl|wget|http|https|xh)\s/;
 const LIGHT_SYNTAX_ONLY = /(?:^|\s)(?:--check|--version|-v|--help|-h|-n|-m\s+(?:py_compile|compileall)|-c\s+['"]?\s*(?:import\s+sys|pass)\b)(?:\s|$)/;
-function lightCheckShape(command) {
+// Inline code that only reads (open().read(), readFileSync with nothing required or spawned) ran nothing of the change.
+function inlineCodeReadOnly(unit) {
+  const m = /^(?:\w+=\S*\s+)*(python[\d.]*|node(?:js)?)\s+(?:-\w+\s+)*-[ce]\s+(['"])([\s\S]*)/.exec(unit);
+  if (!m) return false;
+  const body = m[3];
+  if (m[1].startsWith('python')) return /\bopen\s*\(|\.read(?:_text|_bytes)?\s*\(/.test(body) && !/\bimport\b|\bexec\s*\(|\beval\s*\(|subprocess|\bos\.system/.test(body);
+  return /readFile|createReadStream/.test(body) && !/require\(\s*['"`](?!(?:node:)?(?:fs|path|os|util)['"`])|import\(|child_process|execSync|spawn|\beval\s*\(/.test(body);
+}
+function lightCheckShape(command, depth = 0) {
   const text = String(command || '').trim();
-  if (!text || text.length > 4000) return null;
+  if (!text || text.length > 4000 || depth > 1) return null;
+  // `bash -c '...'` is judged by what it runs.
+  const wrapped = /^(?:bash|sh|zsh)\s+-\w*c\s+(['"])([\s\S]*)\1\s*$/.exec(text);
+  if (wrapped) return lightCheckShape(wrapped[2], depth + 1);
+  // A fallback (`|| true`) or a background `&` hides the exit status of the code the check ran.
+  const bare = text.replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, '""').replace(/\d*>&\d*|&>/g, ' ');
+  if (/\|\||(?:^|[^&])&(?!&)/.test(bare)) return null;
   let shape = null;
   for (const stage of text.split(/&&|\|\||;|\||\n/)) {
     const unit = stage.trim();
     if (!unit) continue;
+    if (/^(?:\w+=\S*\s+)*(?:bash|sh|zsh)\s+-\w*c\b/.test(unit) || /^(?:\w+=\S*\s+)*node(?:js)?\s+(?:-\S+\s+)*-c(?:\s|$)/.test(unit) || inlineCodeReadOnly(unit)) continue;
     if (classifyVerifierCommand(unit).any) return 'verifier';
     if (LIGHT_SERVICE.test(unit) && /(?:https?:\/\/|localhost|127\.0\.0\.1|\[::1\])/.test(unit)) shape = 'service';
     else if (LIGHT_RUNNER.test(unit) && !LIGHT_SYNTAX_ONLY.test(unit)) shape ||= 'file';
@@ -5901,7 +5916,7 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   // Scheduled jobs, or git verbs the order can be compared with; a release or service order is not closed this way.
   const operationClosable = operationStatus?.complete === true && ownTree && effectiveLedger.writeAttempted !== true && goals.length > 0
     && (goals.every((goal) => goal.domain === 'scheduled-job') || (gitGoals.length === goals.length && gitVerbs.length > 0));
-  const missingEvidence = evidence.filter((item) => !evidenceSatisfied(item, effectiveLedger, state, { cwd, light: true }));
+  const missingEvidence = evidence.filter((item) => !evidenceSatisfied(item, effectiveLedger, state, { cwd, light: !operationalTask }));
   // The end was let through by a light check alone: the strict typed verdict is still missing, so this end is recorded
   // unverified (the mission gate and close-check never read it as verified acceptance).
   const lightVerified = evidence.includes('verification-evidence') && !missingEvidence.includes('verification-evidence')
@@ -6179,7 +6194,8 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   // VERIFIED: complete stays false, the unmet items travel in unmetEvidence) and without another message to the agent. Release,
   // publication and native-operation debt keep their own stricter rules; vibecode keeps its liveness breaker.
   const ownedDebt = missingEvidence.some((item) => ['release-publication', 'release-preflight', 'operation-verification'].includes(item));
-  if (!vibecode && !operationalTask && !ownedDebt && continuationCount >= 1) {
+  const refusedForThisPrompt = continuationCount >= 1 && Number(effectiveLedger?.lastContinuationAt || 0) >= Number(state?.ownerPromptAt || 0);
+  if (!vibecode && !operationalTask && !ownedDebt && refusedForThisPrompt) {
     return { continue: false, notify: false, complete: false, outcome: 'unverified', gateRelease: 'unverified-release',
       missingEvidence: [], unmetEvidence: missingEvidence, stateFingerprint, handbackKey,
       reason: `UKit completion gate released this end after one refusal for this prompt; recorded unverified (unmet: ${missingEvidence.join(', ')}).` };

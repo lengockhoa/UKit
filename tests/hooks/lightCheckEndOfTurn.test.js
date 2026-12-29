@@ -2,7 +2,7 @@
 // Owner decision: the end of a turn is never refused for repro-before / repro-after / root-cause after a successful source edit,
 // a check that ran after the last source edit (also chained or piped) lets the end through when it shows no failure, and the
 // completion gate refuses at most once per owner prompt. The strict typed verdict used by release and close-check is untouched.
-// Budget: small (13 cases), one temp project per case (non-git: the light check needs no git), removed in afterEach.
+// Budget: small (about 30 cases), one temp project per case (non-git: the light check needs no git), removed in afterEach.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -95,6 +95,51 @@ describe('at most one refusal per owner prompt', () => {
     expect((await verdict({ autonomyLevel: 'vibecode' }, { continuationCount: 1 })).continue).toBe(true);
     const publishing = await verdict({}, { continuationCount: 1 }, 'Fix the wrong value exported by src/a.js, then publish the new version to npm.');
     expect(publishing.missingEvidence).toContain('release-publication'); expect(publishing.continue).toBe(true);
+  });
+});
+
+describe('a check that hides the exit status or only reads is not a check', () => {
+  it.each([
+    ['|| true fallback', 'node src/a.js 2>/dev/null || true'],
+    ['|| echo fallback', 'node src/a.js || echo ok'],
+    ['background &', 'node src/a.js > /tmp/o.log 2>&1 &'],
+    ['node -c syntax only', 'node -c src/a.js'],
+    ['bash -c cat', "bash -c 'cat src/a.js'"],
+    ['python reading the file', "python3 -c \"print(open('src/a.js').read())\""],
+    ['node -e reading the file', "node -e \"console.log(require('fs').readFileSync('src/a.js','utf8'))\""],
+  ])('%s never satisfies the end', async (_name, command) => {
+    await edit(); await bash(command, '');
+    expect((await verdict()).missingEvidence).toEqual(['verification-evidence']);
+  });
+  it('2>&1 and a quoted || inside inline code are not fallbacks', async () => {
+    await edit(); await bash('node src/a.js 2>&1', '');
+    expect((await verdict()).complete).toBe(true);
+    await edit(); await bash("node -e \"import('./src/a.js').then(m=>console.log(m.a||0))\"", '2');
+    expect((await verdict()).complete).toBe(true);
+  });
+});
+
+describe('a commit / push turn keeps the operation rules', () => {
+  const gitState = { executionContract: { taskKind: 'MIXED', completionEvidence: ['write-evidence', 'verification-evidence'],
+    operationGoal: { domain: 'git-integrity', target: null, desiredState: 'verified', completionSemantics: 'execute-and-verify', requiredTargets: ['commit'], check: null } } };
+  it('a light check alone never ends it as verified: no gateRelease light-verified or native-operation-verified', async () => {
+    await edit(); await bash('node src/a.js', '');
+    const v = await verdict(gitState, {}, 'Fix the wrong value exported by src/a.js and commit the change.');
+    expect(v.complete).not.toBe(true);
+    expect(v.gateRelease).not.toBe('light-verified'); expect(v.gateRelease).not.toBe('native-operation-verified');
+    expect(v.missingEvidence).toContain('operation-verification');
+  });
+});
+
+describe('the one-refusal count belongs to the owner prompt', () => {
+  it('a refusal before the latest owner prompt (even a bare "continue") does not count; one after it does', async () => {
+    await edit();
+    const refused = Date.now() - 5000;
+    const ledger = { ...(await readExecutionLedger(root, { session_id: SESSION })), continuationCount: 1, lastContinuationAt: refused };
+    const v1 = evaluateCompletion({ state: { ...state(), ownerPromptAt: refused + 1000 }, ledger, cwd: root });
+    expect(v1.continue).toBe(true); expect(v1.gateRelease).not.toBe('unverified-release');
+    const v2 = evaluateCompletion({ state: { ...state(), ownerPromptAt: refused - 1000 }, ledger, cwd: root });
+    expect(v2).toMatchObject({ continue: false, complete: false, gateRelease: 'unverified-release' });
   });
 });
 

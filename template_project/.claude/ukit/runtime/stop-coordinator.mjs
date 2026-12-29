@@ -3384,7 +3384,9 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     if (!Object.values(g.state.reqs).some(live)) return merged;
     // Owner decision: a check that ran after the last source edit and shows no failure lets the turn end. The open items stay
     // unverified in the graph (strict receipts still close them for release and close-check); nothing is blocked or claimed.
-    if (merged.gateRelease === 'light-verified') return merged;
+    // Only the current prompt's items: an earlier prompt's open item keeps its own gate.
+    if (merged.gateRelease === 'light-verified' && askedNow
+      && Object.entries(g.state.reqs).every(([id, r]) => !live(r) || foreign.has(id) || r.promptId === askedNow)) return merged;
 
     // Ledger evidence: a passing verification receipt newer than the task's done claim verifies its ACs.
     let receipt = await newestPassingVerification(projectRoot, sid);
