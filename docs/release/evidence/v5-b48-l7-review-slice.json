@@ -162,6 +162,13 @@
       "adds": "env.OMP_SESSION_ID || env.PI_SESSION_ID",
       "contract": "a session of omp is recognised by the name omp gives its own shell; the verdict still opens and closes nothing",
       "test": "tests/decision/w66ConsentDefaultsAndHosts.test.js"
+    },
+    {
+      "commit": "1a5403ccfc59c8e9a1c107fddf059cba5a40141e",
+      "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+      "adds": ".replace(/^\\uFEFF/, '')",
+      "contract": "a Codex model catalog saved with a byte order mark is read, so the reviewer alias resolves; the review protocol is untouched",
+      "test": "tests/core/bh24CliHostJson.test.js"
     }
   ],
   "scope": {
