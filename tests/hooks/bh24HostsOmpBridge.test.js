@@ -15,13 +15,13 @@ afterEach(() => {
   fs.rmSync(projectRoot, { recursive: true, force: true });
 });
 
-// The runner receives [runner, payload, ...scripts]; `answer` decides each script's result.
+// The runner receives [runner, payload or @file, ...scripts]; `answer` decides each script's result.
 function fakePi(answer) {
   return {
     logger: { warn: () => {} },
     sendMessage: () => {},
     exec: async (_command, args) => {
-      const payload = JSON.parse(args[1]);
+      const payload = JSON.parse(args[1].startsWith('@') ? fs.readFileSync(args[1].slice(1), 'utf8') : args[1]);
       const results = [];
       for (const scriptPath of args.slice(2)) {
         const scriptName = path.basename(scriptPath);

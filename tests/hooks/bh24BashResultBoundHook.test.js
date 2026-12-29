@@ -2,7 +2,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runToolResult } from '../../template_project/.omp/hooks/pre/ukit-bridge.js';
 import { compressHookPayload } from '../../template_project/.claude/ukit/runtime/output-compression.mjs';
@@ -23,6 +23,9 @@ const configure = async (tokenPipeline) => {
 };
 
 describe('Claude Code', () => {
+  // Importing the omp bridge marks this process as omp; a Claude Code hook runs without that mark.
+  beforeEach(() => { vi.stubEnv('UKIT_HARNESS', undefined); });
+  afterEach(() => { vi.unstubAllEnvs(); });
   it('replaces only the text of a long file read and keeps stderr and the flags', async () => {
     const out = replaced(await claude('cat src/a.js', big, { stderr: 'warn' }));
     expect(out).toMatchObject({ stderr: 'warn', interrupted: false, isImage: false });

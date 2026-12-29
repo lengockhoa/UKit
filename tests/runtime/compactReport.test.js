@@ -90,7 +90,7 @@ describe('what is measured', () => {
   it('a tool name is printed without control characters', async () => {
     const r = await report(session({ end: END, tool: `B\u001b[31m\n\u202eX${'y'.repeat(300)}` }));
     const line = formatReport(r, { lang: 'en', full: true }).find((l) => l.startsWith('- Tools that returned'));
-    expect(line).toMatch(/: B Xy+ 100%\.$/);
+    expect(line).toMatch(/: B Xy+ 99%\.$/); // the rest is the text of the calls themselves
     expect(line.length).toBeLessThan(120);
   });
   it('notifications of helper agents are not the owner\'s words', async () => {

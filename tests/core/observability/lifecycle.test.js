@@ -108,7 +108,7 @@ describe('lifecycle — memoized recorder, exit flush, health (DF2-FR05)', () =>
     recorder.emit(rec(2));
     const evicted = recorder.emit(rec(3)); // queue bound 2 → oldest evicted
     expect(evicted).toEqual({ status: 'dropped', reason: 'queue-full' });
-    await recorder.flush();
+    await flushAllRecorders(); // the drain a process makes before it exits; it creates the folder a fresh project lacks
     const h = recorderHealth();
     expect(h.stage).toBe('default');
     expect(h.queue_depth).toBe(0);
