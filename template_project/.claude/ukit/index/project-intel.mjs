@@ -117,6 +117,8 @@ export function listFiles(root, { outDir = DEFAULT_OUT_DIR, scopes = [] } = {}) 
     if (!insideRoot(root, f)) { excluded.symlink++; continue; }
     let st;
     try { st = fs.lstatSync(path.join(root, f)); } catch { excluded.missing++; continue; }
+    // git lists a submodule or a nested repository as one directory entry; it is not a link.
+    if (st.isDirectory()) { excluded.nestedRepo = (excluded.nestedRepo || 0) + 1; continue; }
     if (st.isSymbolicLink() || !st.isFile()) { excluded.symlink++; continue; }
     // A symlinked/junction parent directory can still point outside: compare real paths.
     if (!realInside(realRoot, path.join(root, f))) { excluded.symlink++; continue; }
@@ -618,7 +620,9 @@ export function validate(docPath, opts = {}) {
 // -z: without it git quotes non-ASCII names ("\\304\\221..."), which then match no file. --relative: a root below the
 // work tree gets paths relative to itself, like ls-files. Returns [] for the untracked part on failure, null for diff.
 function changedSince(root, commit) {
-  const diff = git(root, ['diff', '--name-only', '--relative', '-z', commit]);
+  // --no-renames: with rename detection (git's default) a moved file is listed only under its new name, and the
+  // sections that cite the old one look reusable.
+  const diff = git(root, ['diff', '--name-only', '--no-renames', '--relative', '-z', commit]);
   if (diff === null) return null;
   const untracked = git(root, ['ls-files', '--others', '--exclude-standard', '-z']) || '';
   return [...new Set(`${diff}${untracked}`.split('\0').filter(Boolean))];

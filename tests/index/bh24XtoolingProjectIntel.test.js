@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { afterEach, describe, expect, test } from 'vitest';
-import { deriveComponents, extractDependencies, extractRefs, semanticDiff } from '../../template_project/.claude/ukit/index/project-intel.mjs';
+import { deriveComponents, extractDependencies, extractRefs, planUpdate, semanticDiff } from '../../template_project/.claude/ukit/index/project-intel.mjs';
 
 let dirs = [];
 afterEach(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); dirs = []; });
@@ -54,5 +55,18 @@ describe('project-intel facts', () => {
     expect(new Set(found.map((c) => c.id)).size).toBe(dirs_.length);
     expect(found.find((c) => c.path === '数据').id).toBe('数据');
     expect(deriveComponents(['tài-liệu'.normalize('NFD') + '/main.go'], {})[0].id).toBe('tài-liệu'.normalize('NFC'));
+  });
+
+  test('lists both names of a renamed file as changed, so sections citing the old one are not reused', () => {
+    const root = project({ 'src/old.js': 'export const a = 1;\nexport const b = 2;\n' });
+    const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd: root, encoding: 'utf8' });
+    git('init', '-q');
+    git('add', '-A');
+    git('commit', '-qm', 'one');
+    const baseline = path.join(project({}), 'baseline.md');
+    fs.writeFileSync(baseline, `---\ncommit: ${git('rev-parse', 'HEAD').trim()}\n---\n`);
+    git('mv', 'src/old.js', 'src/new.js');
+    git('commit', '-qm', 'two');
+    expect(planUpdate(baseline, { root }).changedSample.sort()).toEqual(['src/new.js', 'src/old.js']);
   });
 });
