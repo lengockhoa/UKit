@@ -622,7 +622,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
   }
   function writeTierLaneLines(summary, taskId) {
     if (summary?.playbookId === 'bug-fix') {
-      process.stdout.write('[ukit-skill-router] Bug-fix evidence (include in any worker prompt): before editing, run the failing repro once and keep its failing result; after the fix re-run that same command and keep the passing result; state the root cause with UKIT_EVIDENCE="class=root-cause;claim=<mechanism>" on a Bash call. A worker\'s own runs count for this task only through its host-linked session.\n');
+      process.stdout.write('[ukit-skill-router] Bug-fix advice (include in any worker prompt): reproduce before editing and re-run the same command after the fix when it is cheap, and name the root cause in the final reply. None of this is a reason to undo, stash or redo a fix that already works; one check run after the last edit that shows no failure is enough. A worker\'s own runs count for this task only through its host-linked session.\n');
     }
     const lane = summary?.tierLane;
     if (!lane?.instruction) {
@@ -4121,6 +4121,9 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     persisted.taskIdOrigin = continuingTask ? (systemOriginTurn ? 'system' : 'continue') : 'fresh';
     // A handoff binding follows only the same routed task; cached routes must
     // never carry a prior task's run identity into a fresh owner prompt.
+    // Owner-prompt clock for the completion gate's one-refusal rule: stamped on every owner prompt (a bare "continue" is one),
+    // carried over by tool events and system-origin turns. Same on Claude Code, Codex and omp: all route the prompt here.
+    persisted.ownerPromptAt = (extractPrompt(payload) && !systemOriginTurn) ? Date.now() : (Number(previous.ownerPromptAt) || 0);
     if (handoffRunId) persisted.handoffRunId = handoffRunId;
     else if (continuingTask && previous.handoffRunId) persisted.handoffRunId = previous.handoffRunId;
     else delete persisted.handoffRunId;

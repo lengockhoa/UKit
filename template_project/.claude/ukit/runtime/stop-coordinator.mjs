@@ -253,7 +253,7 @@ export function normalizeEvaluatorStdout(stdout) {
   // A message-less non-completion release (the finite handback was already delivered) is never a pass.
   if (parsed && parsed.outcome === 'blocked' && parsed.complete === false) return { kind: 'none', outcome: 'blocked', complete: false };
   // A silent pass on native operation proof: the mission gate needs to know, the user sees nothing.
-  return { kind: 'complete', ...(parsed?.gateRelease === 'native-operation-verified' ? { gateRelease: parsed.gateRelease } : {}),
+  return { kind: 'complete', ...(parsed?.gateRelease === 'native-operation-verified' || parsed?.gateRelease === 'light-verified' ? { gateRelease: parsed.gateRelease } : {}),
     ...(Array.isArray(parsed?.provenGit) ? { provenGit: parsed.provenGit } : {}), ...(parsed?.operationClosable === true ? { operationClosable: true } : {}) };
 }
 
@@ -3382,7 +3382,11 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     const lang = (await import('./mission/language.mjs')).bindDelivery({ projectRoot, missionId: mid, config }).delivery === 'vi' ? ` ${VI_REPLY}` : '';
     if (planOut) return planOut.decision === 'block' ? { ...planOut, reason: `${planOut.reason}${await closingMessage()}${lang}` } : planOut;
     if (!Object.values(g.state.reqs).some(live)) return merged;
-
+    // Owner decision: a check that ran after the last source edit and shows no failure lets the turn end. The open items stay
+    // unverified in the graph (strict receipts still close them for release and close-check); nothing is blocked or claimed.
+    // Only the current prompt's items: an earlier prompt's open item keeps its own gate.
+    if (merged.gateRelease === 'light-verified' && askedNow
+      && Object.entries(g.state.reqs).every(([id, r]) => !live(r) || foreign.has(id) || r.promptId === askedNow)) return merged;
 
     // Ledger evidence: a passing verification receipt newer than the task's done claim verifies its ACs.
     let receipt = await newestPassingVerification(projectRoot, sid);
