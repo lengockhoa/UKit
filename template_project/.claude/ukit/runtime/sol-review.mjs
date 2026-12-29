@@ -762,7 +762,7 @@ function gitOk(cwd, args) {
 }
 function git(cwd, args) { return gitOk(cwd, args).out; }
 // HEAD when it resolves; the repo's own empty tree for an unborn branch; null when HEAD is broken.
-function diffBase(cwd) {
+export function diffBase(cwd) {
   const ok = (args) => { try { execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000 }); return true; } catch { return false; } };
   const out = (args) => { try { return String(execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000 })).trim(); } catch { return ''; } };
   if (ok(['rev-parse', '--verify', '-q', 'HEAD^{commit}'])) return 'HEAD';
