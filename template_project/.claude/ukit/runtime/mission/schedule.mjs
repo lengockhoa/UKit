@@ -34,7 +34,8 @@ const WRITE_ORDER = /(?=(?:edit|modify|write|implement|fix|repair|update|refacto
 // "do not create files" alone still allows editing the ones that exist, so it bans nothing here.
 const BANS_EDIT = /\b(?:edit|modify|writ|chang|touch|updat)/i;
 // A brief with a line that opens with "Read-only." says the same (a title and a [ukit-task ...] line may stand above it).
-const READ_ONLY_OPENING = /^\s*(?:\[[^\]\n]*\]\s*)?read[- ]only\s*[.,;:]/im;
+// The leading blanks stay on one line: every line is tried on its own, and `^\s*` re-read a run of blank lines from each.
+const READ_ONLY_OPENING = /^[^\S\n\r\u2028\u2029]*(?:\[[^\]\n]*\]\s*)?read[- ]only\s*[.,;:]/im;
 export function withoutWriteBan(text = '') { return String(text).replace(TOTAL_BAN, (m) => (BANS_EDIT.test(m) ? ' ' : m)); }
 export function isReadOnlyBrief(text = '') {
   const rest = withoutWriteBan(text);
