@@ -2984,7 +2984,8 @@ export async function alreadyCoordinatedThisStop({ projectRoot, sessionKey, now,
       await fs.writeFile(statePath, `${JSON.stringify({ ...current, lastStop: { key: sessionKey, ts: now } }, null, 1)}\n`, 'utf8');
       return false;
     });
-    return outcome.ok ? outcome.value === true : replayOnlyBlocked && outcome.reason === 'busy';
+    // An unstamped lock had no holder (the disk refused the owner file): blocking here would block every later Stop.
+    return outcome.ok ? outcome.value === true : replayOnlyBlocked && outcome.reason === 'busy' && !outcome.unstamped;
   } catch {
     // Unavailable storage is not evidence of another evaluator. Preserve the
     // evaluator's existing bounded infrastructure-failure/loud-release lifecycle.
