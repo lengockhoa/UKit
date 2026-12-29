@@ -733,6 +733,8 @@ async function postWithDeadline(transport, url, headers, body, deadlineAt, now =
         headers: { 'content-type': 'application/json', ...headers },
         body,
         signal: controller.signal,
+        // The key and the state go to the configured endpoint only, never to where it redirects.
+        redirect: 'manual',
       }),
       controller.signal,
     );
@@ -1043,7 +1045,7 @@ export async function requestBatch(batch, {
         lastError = 'unavailable';
         lastStatus = 'auth-rejected';
         httpStatus = status;
-      } else if (status === 400 || status === 404 || status === 422) {
+      } else if (status === 400 || status === 404 || status === 422 || (status >= 300 && status < 400)) {
         lastError = 'unsupported';
         lastStatus = 'endpoint-rejected';
         httpStatus = status;

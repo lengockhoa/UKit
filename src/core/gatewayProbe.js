@@ -371,6 +371,7 @@ async function runStreamingProbe({ url, headers, body: requestBody, fetchImpl, t
       headers,
       body: requestBody,
       signal: controller.signal,
+      redirect: 'manual', // a redirect is a failed probe; the key stays with the configured host
     });
     if (!response?.ok) {
       return {
@@ -481,6 +482,7 @@ async function runNonStreamingProbe({ url, headers, body: requestBody, fetchImpl
       headers,
       body: requestBody,
       signal: controller.signal,
+      redirect: 'manual', // a redirect is a failed probe; the key stays with the configured host
     });
     const httpOk = Boolean(response?.ok);
     const requestIdPresent = getRequestId(response?.headers) !== null;
