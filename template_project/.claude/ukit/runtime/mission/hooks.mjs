@@ -17,7 +17,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { getPrompt, listPrompts, readPromptText, recordPrompt } from './journal.mjs';
-import { closedTask, loadGraph, mutateGraph, taskRevision } from './graph.mjs';
+import { closedTask, graphOversized, loadGraph, mutateGraph, taskRevision } from './graph.mjs';
 import { appendEvent, readEventsOfKinds, readKeyedEvents, readActive, ensureMission, missionDir, withMissionLock, reservedSafe, writeScopeRef } from './store.mjs';
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
 import { detectDrift } from './drift.mjs';
@@ -1229,6 +1229,8 @@ export async function preCompactStep({ projectRoot, payload, config } = {}) {
     const mid = existingMissionId(projectRoot, sessionKey);
     if (!mid) return '';
     const git = gitInfo(projectRoot);
+    // No checkpoint from a graph that cannot be read in time: the last one stands and the restore reads it.
+    if (graphOversized(projectRoot, mid)) return `[mission ${mid}] no new checkpoint (task graph too large). In the summary keep: objective, open requirements, pending work separate from done, owner STOP/blockers, next step.`;
     const r = await withMissionLock(projectRoot, mid, async () => {
       const g = await loadGraph({ projectRoot, missionId: mid });
       const prev = latestCheckpoint(projectRoot, mid);

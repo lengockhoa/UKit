@@ -11,7 +11,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadGraph } from './graph.mjs';
+import { createGraph, graphOversized, loadGraph } from './graph.mjs';
 import { listPrompts, masterBindings } from './journal.mjs';
 import { latestCheckpoint, buildBuckets } from './checkpoint.mjs';
 import { redactText } from './redact.mjs';
@@ -61,18 +61,26 @@ const stoppedJobLines = (jobs) => jobs.filter((x) => x.stillAlive || x.mayStillR
 export async function renderRestore({ projectRoot, missionId, sessionKey = 'default', git = {}, maxChars = 6000 } = {}) {
   try {
     maintainMissionLocked(projectRoot, missionId); // stat-only unless a pre-cap segment is oversized
-    const g = await loadGraph({ projectRoot, missionId });
+    const big = graphOversized(projectRoot, missionId); // then the graph is not read: it cannot be parsed in time
+    const g = big ? createGraph() : await loadGraph({ projectRoot, missionId });
     const active = readActive(projectRoot);
     const cp = latestCheckpoint(projectRoot, missionId);
     const prompts = listPrompts(projectRoot, missionId);
     const items = readMemoryItems(projectRoot, missionId);
     const b = buildBuckets(g, items, prompts);
-    const working = await buildWorkingMemory({ projectRoot, missionId, graph: g, items });
+    if (big && cp) Object.assign(b, { pending: cp.pending || [], stop: cp.stop || b.stop });
+    const working = big ? { nextAction: cp?.nextAction || 'continue the latest owner request below' } : await buildWorkingMemory({ projectRoot, missionId, graph: g, items });
     const mism = identityMismatches({ active, missionId, sessionKey, git: git || {}, cp, projectRoot });
     const L = [];
     if (mism.length) L.push(`RECONCILE BEFORE MUTATING: ${mism.join('; ')}. Re-verify state (git status, task ownership) before any write.`);
     L.push(`[mission ${missionId}] objective ${b.objective.promptId || '?'}: ${clip(b.objective.text, 240)}`);
-    L.push(`repo ${git.branch || cp?.git?.branch || '?'}@${short(git.head || cp?.git?.head) || '?'}${git.dirty ? ' dirty' : ''} | checkpoint ${cp ? `#${cp.seq} (${cp.trigger})` : 'none'} | graph rev ${g.state.rev}`);
+    L.push(`repo ${git.branch || cp?.git?.branch || '?'}@${short(git.head || cp?.git?.head) || '?'}${git.dirty ? ' dirty' : ''} | checkpoint ${cp ? `#${cp.seq} (${cp.trigger})` : 'none'} | graph rev ${big ? cp?.graphRev ?? '?' : g.state.rev}`);
+    if (big) {
+      L.push(`TASK GRAPH NOT READ (graph.json is too large to read in time; the next prompt rebuilds it). Tasks below are ${cp ? `from checkpoint #${cp.seq}` : 'unknown: no checkpoint'}; later owner prompts override them. Full state: ukit mission status`);
+      const recent = prompts.filter((p) => p.origin === 'user').slice(-5);
+      if (recent.length) L.push('LATEST OWNER REQUESTS:');
+      for (const p of recent) L.push(`- ${p.promptId}: ${clip(p.text, 240)}`);
+    }
     // V5-01: the exact recovery condition of a material graph failure is named, never silently absorbed.
     if (g.recovery) L.push(`RECOVERY ${g.recovery.condition}: ${g.recovery.file} unreadable; task graph ${g.recovery.fallback} (${g.recovery.events ?? 0} journal event(s) replayed); the next graph write rewrites it`);
 
@@ -133,7 +141,7 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     const pb = activePlaybook(projectRoot, missionId);
     if (pb) L.push(pb);
 
-    const task = activeTaskOf(g);
+    const task = big ? (cp?.pending || []).find((t) => t.id === cp.activeTaskId) || null : activeTaskOf(g);
     if (task) {
       L.push(`ACTIVE TASK ${task.id} [${task.status}]: ${clip(task.title, 160)}${task.paths?.length ? ` (paths: ${task.paths.slice(0, 5).join(', ')})` : ''}`);
       for (const ac of working?.ac || []) L.push(`- ${ac.id} ${ac.status}: ${clip(ac.text, 140)}`);

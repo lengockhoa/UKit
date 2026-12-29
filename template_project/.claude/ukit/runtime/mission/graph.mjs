@@ -614,6 +614,14 @@ function noteLast(g, events) {
   }
 }
 
+// Older runtimes linked requirements without a cap and left a graph.json of ~190 MB, which takes several times a restore
+// hook's deadline to parse. A restore checks the size first and answers from the last checkpoint and the ledger instead;
+// the next graph write reads it once and leaves it small.
+export const OVERSIZED_GRAPH_BYTES = 32 * 1024 * 1024;
+export function graphOversized(projectRoot, missionId) {
+  try { return fs.statSync(path.join(missionDir(projectRoot, missionId), 'graph.json')).size > OVERSIZED_GRAPH_BYTES; } catch { return false; }
+}
+
 export async function loadGraph({ projectRoot, missionId } = {}) {
   try {
     let snap = readSnapshot(projectRoot, missionId);
