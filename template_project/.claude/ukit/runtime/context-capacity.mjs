@@ -210,6 +210,8 @@ const OLD_SHIPPED_200K = Object.freeze({
   ompCompactionThresholdTokens: 170_000,
 });
 const OLD_SHIPPED_200K_TIERS = ['bestTokens', 'okTokens', 'mandatoryTokens', 'stopTokens'];
+// The window is left out: an owner of a new file may write 200,000 themselves.
+const OLDER_FILE_KEYS = [...OLD_SHIPPED_200K_TIERS, 'hostAutoCompactTokens', 'ompCompactionThresholdTokens'];
 
 /** True when `compact` (window and old pins already dropped) still carries the numbers shipped with the 200k window and nothing else the owner chose. */
 export function isOldShippedSet(compact) {
@@ -262,9 +264,12 @@ export function scaleCompactToWindow(compact) {
   const more = window - SHIPPED_WINDOW.contextWindowTokens;
   if (window === 0 || more === 0) return own;
   own.contextWindowTokens = window;
-  // A block that still carries a tier number only the 200k-window versions shipped was written by such a version, which
-  // never wrote the new numbers: a tier in it that equals a new shipped number was typed by the owner and is kept.
-  const olderFile = OLD_SHIPPED_200K_TIERS.some((key) => own[key] === OLD_SHIPPED_200K[key]);
+  // A block that still carries a number only older versions shipped (a 200k-window tier or host number, or an old pin) was
+  // written by such a version, which never wrote the new numbers: a tier in it that equals a new shipped number was typed
+  // by the owner and is kept. The runtime merge only ever adds the NEW numbers, so an old one is the file's own.
+  const input = compact && typeof compact === 'object' ? compact : {};
+  const olderFile = OLDER_FILE_KEYS.some((key) => input[key] === OLD_SHIPPED_200K[key])
+    || Object.entries(OLD_SHIPPED_PINS).some(([key, values]) => values.includes(input[key]));
   for (const [key, shipped] of Object.entries(SHIPPED_WINDOW)) {
     if (olderFile && OLD_SHIPPED_200K_TIERS.includes(key) && positiveInt(own[key]) !== null) continue;
     if (key !== 'contextWindowTokens' && (positiveInt(own[key]) ?? shipped) === shipped) {
