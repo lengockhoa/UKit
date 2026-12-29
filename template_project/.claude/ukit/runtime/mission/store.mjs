@@ -156,7 +156,12 @@ function rotate(base) {
   const live = `${base}.jsonl`;
   for (let i = segmentFiles(base).length; i < 100000; i += 1) {
     const target = `${base}.${String(i).padStart(4, '0')}.jsonl`;
-    try { fs.linkSync(live, target); fs.unlinkSync(live); return; } catch (e) { if (e.code !== 'EEXIST') return; }
+    try { fs.linkSync(live, target); fs.unlinkSync(live); return; } catch (e) {
+      if (e.code === 'EEXIST') continue;
+      // No hard links here (exFAT, FAT, some network mounts): rename, still never over an existing segment.
+      try { if (!fs.existsSync(target)) fs.renameSync(live, target); } catch { /* retried on the next append */ }
+      return;
+    }
   }
 }
 

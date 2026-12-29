@@ -60,6 +60,8 @@ export async function setPlan({ projectRoot, missionId, objective, scope = '', r
     status: MILESTONE_STATUS.has(m.status) ? m.status : 'pending', note: clean(m.note || '', 300),
     ...(Array.isArray(m.after) && m.after.length ? { after: m.after.slice(0, 20).map((x) => clean(x, 40)).filter(Boolean) } : {}),
   }));
+  // An update reaches the first milestone of an id only: a second one would stay pending and the plan never completes.
+  if (new Set(ms.map((m) => m.id)).size !== ms.length) return { ok: false, reason: 'duplicate-milestone-id' };
   return emit(projectRoot, missionId, 'plan.set', {
     v: PLAN_VERSION, objective: clean(objective, 600), scope: clean(scope, 600),
     revision: Number.isFinite(revision) ? revision : null, milestones: ms,
@@ -122,8 +124,9 @@ export async function startJob({ projectRoot, missionId, jobId, kind, candidate,
   const cand = candidate === undefined ? (st?.candidate?.id || '') : String(candidate || '');
   const k = clean(key, 60);
   if (st?.jobs.some((j) => j.jobId === jobId)) return { ok: false, reason: 'duplicate-job-id' };
-  // V5-02: a plan-less mission has no folded job list; a replayed host start must still not reserve the same job twice.
-  if (!st && readKeyedEvents(projectRoot, missionId, clean(jobId, 80), { field: 'jobId', kinds: /^job\.start$/, open: 'job.start' }).length) return { ok: false, reason: 'duplicate-job-id' };
+  // V5-02: the folded list keeps the last 40 jobs (none without a plan); the journal still has every start, so a replayed
+  // or reused id never reserves a second job whose result would be taken for the first one's.
+  if (readKeyedEvents(projectRoot, missionId, clean(jobId, 80), { field: 'jobId', kinds: /^job\.start$/, open: 'job.start' }).length) return { ok: false, reason: 'duplicate-job-id' };
   const prior = st?.jobs.filter((j) => sameJob(j, kind, cand, k)) || [];
   if (prior.some((j) => j.status === 'running')) return { ok: false, reason: 'already-running' };
   if (prior.some((j) => j.derived === 'deadline-passed')) return { ok: false, reason: 'unreconciled-timeout' };

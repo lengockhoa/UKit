@@ -330,7 +330,7 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   if (sub === 'job') {
     const op = args.shift();
     if (op === 'start') {
-      const min = Number(flag(args, '--deadline-min'));
+      const min = Number(flag(args, '--deadline-min') === true ? NaN : flag(args, '--deadline-min'));
       const str = (v) => (typeof v === 'string' ? v : '');
       const key = str(flag(args, '--key')); const hostId = str(flag(args, '--host-id')); const blocks = str(flag(args, '--blocks')); const scope = str(flag(args, '--scope')); const owner = str(flag(args, '--owner')); const command = str(flag(args, '--command'));
       const r = await plan.startJob({ ...ctx, jobId: args[0], kind: args[1], key, hostId, blocks, scope, owner, command, deadlineMs: Number.isFinite(min) && min > 0 ? min * 60000 : undefined });
@@ -876,7 +876,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       if (!missionId) { fail('controller needs an active mission.'); return; }
       const base = { projectRoot, missionId, sessionKey };
       if (op === 'status') { const st = ctl.controllerStatus(projectRoot, missionId); log(safe(st.held ? `[UKit] mission: controller ${st.owner} generation ${st.generation} ${st.active ? 'active' : 'expired'}${st.claim ? `; claim ${Object.entries(st.claim).map(([k, v]) => `${k} ${v}`).join(', ')}` : ''}${st.source?.head ? `; granted on ${st.source.branch || 'detached'}@${st.source.head.slice(0, 10)}` : ''}` : '[UKit] mission: no controller lease (unfenced).')); return; }
-      const min = Number(flag(rest, '--ttl-min'));
+      const ttl = flag(rest, '--ttl-min'); const min = ttl === true ? NaN : Number(ttl); // a bare flag is not "1"
       // V5-08 #122: --task/--project/--worktree assert which task, repository and worktree this session means to control; a mismatch is refused.
       const claim = {}; for (const k of ['task', 'project', 'worktree']) { const v = flag(rest, `--${k}`); if (typeof v === 'string' && v) claim[k] = v; }
       const r = op === 'acquire' ? await ctl.acquireController({ ...base, ...(Number.isFinite(min) && min > 0 ? { ttlMs: min * 60000 } : {}), ...(Object.keys(claim).length ? { claim } : {}) })
