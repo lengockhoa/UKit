@@ -317,7 +317,7 @@ function mergeSettingsObjects(existing, rendered, options = {}) {
   return merged;
 }
 
-// Re-serialized files keep the file's own newline style and BOM.
+// Re-serialized files keep the file's own newline style. settings.json gets no BOM back: nothing shows a host reads one.
 function keepNewlines(original, text) {
   return original.includes('\r\n') ? text.replace(/\r?\n/g, '\r\n') : text;
 }
@@ -338,10 +338,27 @@ export function mergeSettingsJson(existingContent, renderedContent, options = {}
 
 // Uninstall view of the shared file: what is left once UKit's own entries are taken out (the reverse of the ownership
 // model above). `null` = nothing of the owner's is in there, so the file can go. An unreadable file is kept as it is.
-export function ownerSettingsRemainder(currentContent, templateContent, { gatewayDefaults = {}, shippedDefaults = null } = {}) {
+// `originalContent` is the file as the first install found it: those exact bytes come back when the owner's part is unchanged.
+export function ownerSettingsRemainder(currentContent, templateContent, { gatewayDefaults = {}, shippedDefaults = null, originalContent = null } = {}) {
   const current = parseSettingsJson(currentContent);
   const template = parseSettingsJson(templateContent);
   if (!current || !template) return currentContent;
+  const left = ownerEntries(current, template, { gatewayDefaults, shippedDefaults });
+  const original = typeof originalContent === 'string' ? parseSettingsJson(originalContent) : null;
+  if (original && !hasUkitHook(original, template)
+    && JSON.stringify(canonicalize(ownerEntries(original, template, { gatewayDefaults, shippedDefaults }))) === JSON.stringify(canonicalize(left))) {
+    return originalContent;
+  }
+  return Object.keys(left).length > 0 ? keepNewlines(currentContent, `${JSON.stringify(left, null, 2)}\n`) : null;
+}
+
+function hasUkitHook(settings, template) {
+  const names = renderedHookBasenames(template.hooks);
+  return Object.values(isPlainObject(settings.hooks) ? settings.hooks : {})
+    .some((groups) => Array.isArray(groups) && groups.some((g) => Array.isArray(g?.hooks) && g.hooks.some((h) => isUkitManagedHook(h, names))));
+}
+
+function ownerEntries(current, template, { gatewayDefaults, shippedDefaults }) {
   const same = (a, b) => JSON.stringify(canonicalize(a)) === JSON.stringify(canonicalize(b));
   const left = {};
   for (const [key, value] of Object.entries(current)) {
@@ -374,7 +391,7 @@ export function ownerSettingsRemainder(currentContent, templateContent, { gatewa
       left[key] = value;
     }
   }
-  return Object.keys(left).length > 0 ? keepBom(currentContent, keepNewlines(currentContent, `${JSON.stringify(left, null, 2)}\n`)) : null;
+  return left;
 }
 
 function withoutGatewayEnv(settings) {
@@ -523,8 +540,7 @@ function resolveFileAction(entry, existingContent, ompOwnership = null, settings
       migrationMarker: settingsMigration?.marker ?? null,
       shippedDefaults: settingsMigration?.shippedDefaults ?? null,
     };
-    // The BOM goes back on here: mergeSettingsJson returns text that JSON.parse accepts.
-    const merged = keepBom(existingContent, mergeSettingsJson(existingContent, entry.renderedContent, mergeOptions));
+    const merged = mergeSettingsJson(existingContent, entry.renderedContent, mergeOptions);
     action = settingsJsonIgnoresGatewayEnvDiff(existingContent, entry.renderedContent, mergeOptions) ? 'unchanged' : 'update';
     const migratedKeys = mergeOptions.migrateDefaults ? settingsDefaultsMigrationKeys(existingContent, entry.renderedContent, mergeOptions) : [];
     return { ...entry, renderedContent: merged, exists, action, existingContent, ...(migratedKeys.length ? { settingsDefaultsMigrated: migratedKeys } : {}) };

@@ -706,11 +706,13 @@ async function runPipeline({
     // done once the settings entry was processed, so later user edits are never migrated again.
     let settingsDefaultsMigration = null;
     let settingsShippedDefaults = null;
+    let settingsOriginal = null;
     for (const entry of diffResults) {
       if (!/(^|[\\/])\.claude[\\/]settings\.json$/.test(String(entry.targetPath))) continue;
       if (!['create', 'update', 'unchanged'].includes(entry.action)) continue;
       if (entry.action !== 'unchanged' && !writes.some((w) => w.targetPath === entry.targetPath)) continue;
       settingsDefaultsMigration = SETTINGS_DEFAULTS_MIGRATION_ID;
+      settingsOriginal = entry.existingContent ?? null;
       if (entry.action === 'create') {
         // Fresh create: record what UKit wrote so later migrations can prove provenance.
         try {
@@ -874,6 +876,7 @@ async function runPipeline({
       ompConfigOwnership,
       settingsDefaultsMigration,
       settingsShippedDefaults,
+      settingsOriginal,
       operation: { ...operation, ...(journal.interrupted.length ? { resumes: journal.interrupted } : {}) },
       provenance: { ...provenance, owner: { source: 'project', kept: keptOwnerPaths } },
     });

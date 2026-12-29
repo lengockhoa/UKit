@@ -405,7 +405,7 @@ function loadSettings(root, override) {
   for (const candidate of candidates) {
     if (!fs.existsSync(candidate)) continue;
     try {
-      return { file: candidate, settings: JSON.parse(fs.readFileSync(candidate, 'utf8')), error: null };
+      return { file: candidate, settings: JSON.parse(fs.readFileSync(candidate, 'utf8').replace(/^\uFEFF/, '')), error: null };
     } catch (error) {
       // Corrupt settings.json (e.g. unresolved merge markers) must not crash
       // the audit — report the failure and continue with no hook groups.

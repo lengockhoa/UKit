@@ -15,10 +15,15 @@ export async function pathExists(targetPath) {
   }
 }
 
+// Host JSON (settings.json and friends) edited on Windows may start with a BOM; it is still readable.
+export function parseHostJson(text) {
+  return JSON.parse(String(text).replace(/^\uFEFF/, ''));
+}
+
 export async function readJsonIfExists(filePath) {
   try {
     const raw = await fs.readFile(filePath, 'utf8');
-    return JSON.parse(raw.replace(/^\uFEFF/, ''));
+    return parseHostJson(raw);
   } catch (error) {
     if (error?.code === 'ENOENT') {
       return null;

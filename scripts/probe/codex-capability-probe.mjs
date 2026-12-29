@@ -148,7 +148,7 @@ try {
   say('  .codex/README.md: ABSENT');
 }
 try {
-  const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+  const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8').replace(/^\uFEFF/, ''));
   const helper = settings?.skillRouter?.helperCommand ?? '(none)';
   say(`  .codex/settings.json skillRouter.helperCommand: ${helper}`);
 } catch {

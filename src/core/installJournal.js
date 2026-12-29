@@ -127,7 +127,10 @@ export function isDisposableConsumer(file) {
 export async function readJournal(installMetaPath) {
   try {
     const data = await readJsonIfExists(journalPathFor(installMetaPath));
-    return data && typeof data === 'object' ? data : null;
+    if (!data || typeof data !== 'object') return null;
+    // A hand-damaged list must not crash install or uninstall.
+    for (const key of ['pruned', 'planned']) if (key in data && !Array.isArray(data[key])) data[key] = [];
+    return data;
   } catch {
     // Unreadable journal: treat as interrupted with no details rather than blocking install.
     return { corrupt: true, status: 'in-progress', phase: 'unknown', pruned: [], planned: [] };

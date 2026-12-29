@@ -7,6 +7,7 @@ import path from 'node:path';
 
 import { PROJECT_IMPORTANT_FILENAME } from '../../template_project/.claude/ukit/runtime/project-important.mjs';
 import { findOpencodeArtifacts, opencodeSteerMessage } from './opencodeSteer.js';
+import { parseHostJson } from './fileOps.js';
 
 export * from '../../template_project/.claude/ukit/runtime/project-important.mjs';
 
@@ -57,7 +58,7 @@ export async function inspectProjectImportantWiring(projectRoot, options = {}) {
   let settingsWired = false;
   try {
     const raw = await readFile(settingsPath, 'utf8');
-    const settings = JSON.parse(raw);
+    const settings = parseHostJson(raw);
     const sessionStart = Array.isArray(settings?.hooks?.SessionStart) ? settings.hooks.SessionStart : [];
     const commands = sessionStart.flatMap((entry) => (
       Array.isArray(entry?.hooks) ? entry.hooks.map((h) => String(h?.command ?? '')) : []

@@ -91,6 +91,7 @@ export async function writeInstallMetadata({
   ompConfigOwnership = null,
   settingsDefaultsMigration = null,
   settingsShippedDefaults = null,
+  settingsOriginal = null,
   managedHashes = null,
   managedSections = null,
   operation = null,
@@ -208,6 +209,9 @@ export async function writeInstallMetadata({
     // Provenance of the settings.json defaults UKit wrote on a fresh create. Kept across runs.
     const shippedDefaults = settingsShippedDefaults ?? (previousData?.tool === 'ukit' ? previousData.settingsShippedDefaults : null);
     if (shippedDefaults) metadata.settingsShippedDefaults = shippedDefaults;
+    // settings.json as the FIRST install found it, so uninstall can give the same bytes back. Never re-captured.
+    const original = previousData?.tool === 'ukit' ? previousData.settingsOriginal : settingsOriginal;
+    if (original) metadata.settingsOriginal = original;
 
     // Per-section template hashes (section-merge baseline for managed templates). Kept across
     // runs; entries for files rewritten this run are replaced.

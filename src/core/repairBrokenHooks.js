@@ -213,7 +213,9 @@ export async function repairBrokenHooks({ projectRoot, homeDir = os.homedir() } 
     const writePath = linkStat.isSymbolicLink()
       ? await fs.realpath(settingsPath)
       : settingsPath;
-    await writeFileAtomic(writePath, `${JSON.stringify(settings, null, 2)}\n`);
+    // Keep CRLF, never write a BOM: nothing shows that a host reads settings.json with one.
+    const eol = raw.includes('\r\n') ? '\r\n' : '\n';
+    await writeFileAtomic(writePath, `${JSON.stringify(settings, null, 2)}\n`.replace(/\n/g, eol));
     files.push(settingsPath);
     removals.push(...found.map((entry) => ({ ...entry, settingsPath })));
   }

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 // Files and paths
 export const toPosix = (p) => String(p).split(path.sep).join('/').replace(/\\/g, '/');
 export const readText = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
-export const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
+export const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '')); } catch { return null; } };
 export const realOf = (p) => { try { return fs.realpathSync(p); } catch { return p; } };
 export const realPath = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
 

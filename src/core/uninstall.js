@@ -607,6 +607,7 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
       const text = ownerSettingsRemainder(currentText, template, {
         gatewayDefaults: GATEWAY_RESILIENCE_ENV_DEFAULTS,
         shippedDefaults: installData.settingsShippedDefaults ?? null,
+        originalContent: installData.settingsOriginal ?? null,
       });
       if (text === null && settingsEdited !== -1) {
         preservedOwnerEdited.splice(settingsEdited, 1);

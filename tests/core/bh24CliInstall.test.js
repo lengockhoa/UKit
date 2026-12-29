@@ -20,7 +20,7 @@ afterEach(async () => {
   while (created.length) await fs.rm(created.pop(), { recursive: true, force: true });
 });
 
-describe('settings.json keeps its BOM and CRLF line endings', () => {
+describe('settings.json keeps CRLF and drops the BOM', () => {
   const user = `${BOM}{\r\n  "permissions": { "allow": ["Bash(ls)"] }\r\n}\r\n`;
   const bareLf = /(?<!\r)\n/;
 
@@ -34,14 +34,14 @@ describe('settings.json keeps its BOM and CRLF line endings', () => {
       mergeStrategy: 'merge_env_overwrite_with_backup',
     }] });
     const out = entry.renderedContent;
-    expect(out.startsWith(BOM)).toBe(true);
+    expect(out.startsWith(BOM)).toBe(false);
     expect(out).not.toMatch(bareLf);
-    expect(JSON.parse(out.slice(1)).permissions.allow).toEqual(['Bash(ls)']);
+    expect(JSON.parse(out).permissions.allow).toEqual(['Bash(ls)']);
   });
 
   it('on uninstall', () => {
     const out = ownerSettingsRemainder(user, '{"hooks":{}}');
-    expect(out.startsWith(BOM)).toBe(true);
+    expect(out.startsWith(BOM)).toBe(false);
     expect(out).not.toMatch(bareLf);
   });
 
@@ -73,7 +73,7 @@ describe('uninstall after a first install was interrupted before its ledger', ()
     const root = await mktemp();
     const dir = path.join(root, '.claude', 'ukit', '.ukit');
     await fs.mkdir(dir, { recursive: true });
-    await fs.writeFile(path.join(dir, 'update.journal.json'), JSON.stringify({ status: 'in-progress', phase: 'prune' }));
+    await fs.writeFile(path.join(dir, 'install.journal.json'), JSON.stringify({ status: 'in-progress', phase: 'prune' }));
     return root;
   }
 

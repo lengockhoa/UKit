@@ -68,9 +68,9 @@ export async function retireLegacyStopHooks({ projectRoot, homeDir = os.homedir(
     await fs.writeFile(`${settingsPath}.ukit-v4-backup`, raw, 'utf8');
     const stat = await fs.lstat(settingsPath);
     const writePath = stat.isSymbolicLink() ? await fs.realpath(settingsPath) : settingsPath;
-    const bom = raw.startsWith('﻿') ? '﻿' : '';
+    // Keep CRLF, never write a BOM: nothing shows that a host reads settings.json with one.
     const eol = raw.includes('\r\n') ? '\r\n' : '\n';
-    await writeFileAtomic(writePath, `${bom}${JSON.stringify(settings, null, 2).replace(/\n/g, eol)}${eol}`);
+    await writeFileAtomic(writePath, `${JSON.stringify(settings, null, 2).replace(/\n/g, eol)}${eol}`);
     files.push(settingsPath);
     removals.push(...found.map((entry) => ({ ...entry, settingsPath })));
   }
