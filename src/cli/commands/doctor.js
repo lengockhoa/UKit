@@ -36,6 +36,7 @@ import { pruneRegistry } from '../../core/memory/registryPrune.js';
 import { loadPlaybooks } from '../../core/userPlaybooks.js';
 import { userMemoryStats } from '../../core/memory/userMemory.js';
 import { readRecordStore } from '../../core/memory/recordStore.js';
+import { unreadLegacyFiles } from '../../core/memory/migrate.js';
 import {
   inspectVerificationMap,
   doctorRecipeCheck,
@@ -738,6 +739,18 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
       severity: 'warning',
       remediationClass: 'advisory',
       remedy: 'run `ukit memory doctor`',
+    });
+  }
+
+  const legacyInUse = runtimeConfigInspection.config?.memoryV2?.enabled === false || !(await pathExists(memoryRecordsPath));
+  const damagedLegacy = await unreadLegacyFiles(projectRoot, { legacyInUse });
+  if (damagedLegacy.length > 0) {
+    projectChecks.push({
+      label: `cannot read ${damagedLegacy.join(', ')} - damaged, its memory is not in use`,
+      passed: false,
+      severity: 'warning',
+      remediationClass: 'advisory',
+      remedy: 'repair or move the file, then run `ukit memory migrate`',
     });
   }
 

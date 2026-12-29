@@ -34,3 +34,15 @@ describe('memory export with a record store it cannot read', () => {
     await expect(exportMemory(root, { ...options, requireReadable: true })).resolves.toMatchObject({ projects: [], sessions: [] });
   });
 });
+
+describe('memory export with a damaged legacy file', () => {
+  it('fails and names the file while the migration has not taken it', async () => {
+    const options = await projectWithStore('{"schemaVersion":2,"generation":1,"records":[]}');
+    const damaged = path.join(root, '.ukit/storage/memory/projects/b.json');
+    await fs.mkdir(path.dirname(damaged), { recursive: true });
+    await fs.writeFile(damaged, '{"id":"b", "conv');
+    await expect(exportMemory(root, { ...options, requireReadable: true })).rejects.toThrow('b.json');
+    await fs.rm(damaged);
+    await expect(exportMemory(root, { ...options, requireReadable: true })).resolves.toMatchObject({ sessions: [] });
+  });
+});

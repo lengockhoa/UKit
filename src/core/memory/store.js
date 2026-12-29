@@ -323,7 +323,15 @@ export async function exportMemory(projectRoot, { homeDir, requireReadable = fal
   // every caller (CLI, future lanes) gets defense-in-depth, not just the CLI.
   const config = await loadRuntimeConfig(projectRoot, { homeDir });
   const redact = (data) => redactWritePayload({ meta: data }, { config }).payload.meta;
-  if (await v2Active(projectRoot, { homeDir })) {
+  const active = await v2Active(projectRoot, { homeDir });
+  if (requireReadable) {
+    const { unreadLegacyFiles } = await import('./migrate.js');
+    const damaged = await unreadLegacyFiles(projectRoot, { legacyInUse: !active });
+    if (damaged.length > 0) {
+      throw new Error(`cannot read ${damaged.join(', ')} - damaged, so the export would leave that memory out. Nothing was exported; repair or move the file, then run it again.`);
+    }
+  }
+  if (active) {
     const v2 = await storeV2();
     const { state, records } = await v2.loadRecordsDetailed(projectRoot, { homeDir });
     if (requireReadable && ['corrupt', 'unsupported-schema', 'migrating'].includes(state)) {

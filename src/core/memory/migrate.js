@@ -97,12 +97,13 @@ async function copyDirRecursive(srcDir, destDir) {
 //   { user, userFile, projects:[{id,file,content}],
 //     sessions:[{file,session}], corruptFiles, corrupt:[fileName] }
 async function collectLegacySources(paths) {
-  const sources = { user: null, userFile: null, projects: [], sessions: [], corruptFiles: 0, corrupt: [] };
+  const sources = { user: null, userFile: null, projects: [], sessions: [], corruptFiles: 0, corrupt: [], corruptPaths: [] };
 
   const user = await readJsonTolerant(paths.userMemoryPath);
   if (user.corrupt) {
     sources.corruptFiles += 1;
     sources.corrupt.push(path.basename(paths.userMemoryPath));
+    sources.corruptPaths.push(paths.userMemoryPath);
   }
   if (user.value) {
     sources.user = user.value;
@@ -115,6 +116,7 @@ async function collectLegacySources(paths) {
     if (corrupt) {
       sources.corruptFiles += 1;
       sources.corrupt.push(name);
+      sources.corruptPaths.push(filePath);
       continue;
     }
     if (!content) continue;
@@ -133,6 +135,7 @@ async function collectLegacySources(paths) {
     if (corrupt) {
       sources.corruptFiles += 1;
       sources.corrupt.push(name);
+      sources.corruptPaths.push(filePath);
       continue;
     }
     if (!content) continue;
@@ -157,6 +160,17 @@ async function episodeTtlMsFor(projectRoot, { homeDir } = {}) {
     ? config.memoryV2.episodeTtlDays
     : 90;
   return ttlDays * DAY_MS;
+}
+
+/**
+ * unreadLegacyFiles(projectRoot, { legacyInUse }) → [path]
+ * Damaged legacy files whose content reaches no reader: the migration has not taken them
+ * (no marker), or v2 is not in use and the legacy files are what gets read.
+ */
+export async function unreadLegacyFiles(projectRoot, { legacyInUse = false } = {}) {
+  const paths = buildRuntimePaths(projectRoot);
+  if (!legacyInUse && await pathExists(path.join(paths.memoryV2Dir, MARKER_NAME))) return [];
+  return (await collectLegacySources(paths)).corruptPaths;
 }
 
 /**
