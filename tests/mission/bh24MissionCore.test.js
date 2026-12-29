@@ -109,4 +109,27 @@ describe('omp job ids are counters of one host process', () => {
     expect((await launch(c, c.sessionKey, 'yarn migrate', 'call-9')).jobStarted).toBe(true);
     expect(open(c, c.sessionKey)).toEqual(['yarn migrate']);
   });
+
+  it('lets a resumed session end the job of the session its host process replaced, but not a live neighbour\'s', async () => {
+    const c = await setup();
+    const host = { pid: 4242, start: 'proc:1', status: 'verified' };
+    await agentIn(c, c.sessionKey);
+    await bashJobStep({ projectRoot: c.projectRoot, config, hostProc: host, payload: { ...omp(c, c.sessionKey), hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_use_id: 'call-1', tool_input: { command: 'yarn build', async: true }, tool_response: { details: { async: { state: 'running', jobId: 'bg_1' } } } } });
+    await captureStep({ projectRoot: c.projectRoot, config, payload: { ...omp(c, 'resumed'), hook_event_name: 'UserPromptSubmit', prompt: 'continue' } });
+    const notice = { ...omp(c, 'resumed'), ukit_omp_jobs: [{ jobId: 'bg_1', type: 'bash', status: 'completed' }] };
+    await ompJobNoticeStep({ projectRoot: c.projectRoot, config, hostProc: null, payload: notice });
+    expect(open(c, c.sessionKey)).toEqual(['yarn build']);
+    await ompJobNoticeStep({ projectRoot: c.projectRoot, config, hostProc: host, payload: notice });
+    expect(open(c, c.sessionKey)).toEqual([]);
+    expect(readPlan(c.projectRoot, c.missionId).jobs.map((j) => j.status)).toEqual(['success']);
+  });
+
+  it('does not leave the older job running when the same id is launched again', async () => {
+    const c = await setup();
+    await agentIn(c, c.sessionKey);
+    await launch(c, c.sessionKey, 'yarn build', 'call-1');
+    await launch(c, c.sessionKey, 'yarn migrate', 'call-2');
+    expect(open(c, c.sessionKey)).toEqual(['yarn migrate']);
+    expect(readPlan(c.projectRoot, c.missionId).jobs.map((j) => j.status)).toEqual(['failure', 'running']);
+  });
 });

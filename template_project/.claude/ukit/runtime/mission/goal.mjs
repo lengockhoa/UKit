@@ -216,7 +216,7 @@ const countedJobId = (tid) => /^bg_\d+$/.test(tid);
 // taskId = the host's background task id (PostToolUse launch ack); its <task-notification> ends it.
 // pid = the real OS pid of the launched process (Codex has no host task id): recorded with its start time so a reused pid is never
 // mistaken for the job. `proc.status` is 'unknown' when the identity cannot be read (win32, process already gone).
-export async function jobStart({ projectRoot, missionId, sessionKey, engine = null, taskId, toolUseId = '', command = '', pid = null, probe, controllerGeneration = null, now = Date.now() } = {}) {
+export async function jobStart({ projectRoot, missionId, sessionKey, engine = null, taskId, toolUseId = '', command = '', pid = null, probe, controllerGeneration = null, hostProc = null, now = Date.now() } = {}) {
   try {
     const tid = clean(taskId, 80);
     if (!projectRoot || !missionId || !sessionKey || !tid) return { ok: false, reason: 'invalid' };
@@ -229,9 +229,11 @@ export async function jobStart({ projectRoot, missionId, sessionKey, engine = nu
     if (standingOwnerStop(listPrompts(projectRoot, missionId))) return { ok: true, skipped: 'owner-stop' };
     const counted = countedJobId(tid);
     if (g.jobs.some((x) => x.taskId === tid && (!counted || (toolUseId ? x.toolUseId === clean(toolUseId, 80) : x.status === 'running')))) return { ok: true, duplicate: true, goalId: g.goalId };
+    // A new bg_1 while this session still has one open: the counter restarted with a new host process, so the older job is over.
+    if (counted && g.jobs.some((x) => x.taskId === tid && x.status === 'running')) await jobEnd({ projectRoot, missionId, sessionKey, taskId: tid, status: 'failed' });
     const heavy = classifyHeavy(command); const accepted = acceptedRevision(projectRoot, missionId);
     let candidate = ''; try { candidate = readPlan(projectRoot, missionId)?.candidate?.id || ''; } catch { /* no plan */ }
-    const ev = await appendEvent(projectRoot, missionId, { kind: 'goal.job', dedupeKey: counted ? `goal.job:${sessionKey}:${tid}:${toolUseId || now}` : `goal.job:${tid}`, sessionKey, engine, data: { goalId: g.goalId, taskId: tid, toolUseId: clean(toolUseId, 80), kind: 'bash', command: clean(command, 160), startedAt: now, ...(candidate ? { candidate: clean(candidate, 80) } : {}), ...(accepted ? { accepted } : {}), ...(heavy ? { heavy } : {}), ...(pid ? { proc: processIdentity(pid, probe ? { probe } : {}) } : {}) } });
+    const ev = await appendEvent(projectRoot, missionId, { kind: 'goal.job', dedupeKey: counted ? `goal.job:${sessionKey}:${tid}:${toolUseId || now}` : `goal.job:${tid}`, sessionKey, engine, data: { goalId: g.goalId, taskId: tid, toolUseId: clean(toolUseId, 80), kind: 'bash', command: clean(command, 160), startedAt: now, ...(candidate ? { candidate: clean(candidate, 80) } : {}), ...(accepted ? { accepted } : {}), ...(heavy ? { heavy } : {}), ...(counted && hostProc?.start ? { hostProc: { pid: hostProc.pid, start: clean(hostProc.start, 40), status: 'verified' } } : {}), ...(pid ? { proc: processIdentity(pid, probe ? { probe } : {}) } : {}) } });
     if (!ev.ok) return { ok: false, reason: ev.reason };
     // V5-08: a concurrent start of the same host task lost the dedupe race; the winner owns the plan job (no second one).
     if (ev.duplicate) return { ok: true, duplicate: true, goalId: g.goalId };
@@ -275,15 +277,29 @@ export async function reconcileJobs({ projectRoot, missionId, sessionKey, probe 
   return out;
 }
 
-// hostNotice: for a counted id, a session that has prompts of its own is a sibling, not a resume: its notice speaks only of its own job.
-export async function jobEnd({ projectRoot, missionId, sessionKey, taskId, status = 'completed', hostNotice = false } = {}) {
+// The host process that launched this job no longer runs that session: it is gone, or it is the very process the notice comes
+// from (omp numbers jobs per process, so a new session id in that process inherits them). Unproven = still live.
+function jobSessionLeft(goal, job, current, probe) {
+  const proc = job.hostProc || goal.dispatches.filter((d) => d.hostProc).at(-1)?.hostProc;
+  if (!proc?.start) return false;
+  if (current?.start && proc.pid === current.pid && proc.start === current.start) return true;
+  return ['dead', 'reused'].includes(processLiveness(proc, probe ? { probe } : { probe: hostProbe }));
+}
+
+// hostNotice: for a counted id, a session that has prompts of its own speaks only of its own job, unless it never launched that
+// id and exactly one session that is over still has it open (a resumed omp session under a new id).
+export async function jobEnd({ projectRoot, missionId, sessionKey, taskId, status = 'completed', hostNotice = false, hostProc = null, probe } = {}) {
   try {
     const tid = clean(taskId, 80);
     if (!projectRoot || !missionId || !sessionKey || !tid || !OUTCOME[status]) return { ok: false, reason: 'invalid' };
     let owner = sessionKey;
     let g = goalStatus(projectRoot, missionId, owner);
     let job = g?.jobs.find((x) => x.taskId === tid);
-    if (!job && !(hostNotice && countedJobId(tid) && listPrompts(projectRoot, missionId).some((p) => p.sessionKey === sessionKey))) {
+    const sibling = !job && hostNotice && countedJobId(tid) && listPrompts(projectRoot, missionId).some((p) => p.sessionKey === sessionKey);
+    if (sibling) {
+      const left = predecessorGoals(projectRoot, missionId, { exclude: sessionKey }).filter((p) => p.goal.jobs.some((x) => x.taskId === tid && x.status === 'running' && jobSessionLeft(p.goal, x, hostProc, probe)));
+      if (left.length === 1) { owner = left[0].sessionKey; g = left[0].goal; job = g.jobs.find((x) => x.taskId === tid); }
+    } else if (!job) {
       // V5-08 #275: after a resume under a new session id the host still delivers the end of a job the previous session
       // launched (restore lists it as an open job). Such host task ids are mission-unique (goal.job dedupe), so the end is
       // attributed to the launching session's goal instead of being dropped and leaving the job running forever.
