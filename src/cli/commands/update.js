@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { preflightUpdate, createUpdateSnapshot, restoreUpdateSnapshot } from '../../core/updateSafety.js';
@@ -58,11 +59,18 @@ export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd()
     }
   }
 
+  // Nothing in the project changed yet, so the snapshot recovers nothing: kept, a few retries would push out
+  // the one a failed restore still needs.
+  const dropSnapshot = async () => {
+    if (snapshot) await fs.rm(snapshot.dir, { recursive: true, force: true }).catch(() => {});
+  };
+
   console.log(`[UKit] Running: npm install -g ${UKIT_PACKAGE_NAME}`);
 
   try {
     updateUkit();
   } catch (error) {
+    await dropSnapshot();
     console.log(`[UKit] npm update failed: ${error.message}`);
     console.log('[UKit] The project was not touched. The global package may be partially installed — run `ukit --version` to check, then retry `ukit update`.');
     process.exitCode = 1;
@@ -83,6 +91,7 @@ export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd()
   // A mismatch stops here; an unreachable registry only warns so offline updates keep working.
   const verification = safety.verifyInstalledPackage?.();
   if (verification?.status === 'mismatch') {
+    await dropSnapshot();
     console.log('[UKit] Update ABORTED — the installed package does not match the registry metadata:');
     for (const problem of verification.problems) console.log(`  - ${problem}`);
     console.log('[UKit] The project refresh was NOT run with the new code. Check your registry/proxy, then reinstall: npm install -g ' + UKIT_PACKAGE_NAME + (installedVersion ? ` (installed: ${installedVersion})` : ''));
@@ -176,6 +185,10 @@ export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd()
     }
     if (await rollbackGlobal()) return;
     // Never imply a full rollback: only project files were restored.
+    if (installedVersion === packageVersion) {
+      console.log(`[UKit] The CLI version did not change (${packageVersion}). To retry the project refresh: ukit install`);
+      return;
+    }
     console.log(`[UKit] The GLOBAL package was NOT rolled back — it is still ${installedVersion ?? 'the new version'}, while this project is on the previous files.`);
     console.log(`[UKit] To return to the old CLI as well: npm install -g ${UKIT_PACKAGE_NAME}@${packageVersion}`);
     console.log('[UKit] To retry the migration with the new CLI: ukit install');

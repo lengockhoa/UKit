@@ -102,6 +102,15 @@ async function listManagedFiles(projectRoot) {
 
 export async function createUpdateSnapshot({ projectRoot, previousGlobalVersion = null, now = Date.now() }) {
   const dir = path.join(projectRoot, SNAPSHOT_REL_DIR, String(now));
+  try {
+    return await writeSnapshot(projectRoot, dir, previousGlobalVersion, now);
+  } catch (error) {
+    await fs.rm(dir, { recursive: true, force: true }).catch(() => {}); // half a snapshot must not take a slot
+    throw error;
+  }
+}
+
+async function writeSnapshot(projectRoot, dir, previousGlobalVersion, now) {
   const filesDir = path.join(dir, 'files');
   await fs.mkdir(filesDir, { recursive: true });
   const files = [];
