@@ -310,7 +310,7 @@ export function importReport(text, { format = 'auto', now } = {}) {
     else if (fmt === 'pdf-text') raws = P['pdf-text'](text);
     else if (fmt === 'qualys' || fmt === 'csv') raws = fromCsv(text, fmt, warnings).map((r) => ({ ...r, scanner: fmt }));
     else if (fmt === 'text') raws = P.text(text);
-    else if (fmt === 'burp-html') { raws = P['burp-html'](text); if (!/<\/html>\s*$/i.test(text)) warnings.push(CUT_OFF); if (raws.truncated) warnings.push(`report has more than ${BURP_HTML_MAX_HEADS} issue headings; only the first ${BURP_HTML_MAX_HEADS} were read (compare results are incomplete)`); }
+    else if (fmt === 'burp-html') { raws = P['burp-html'](text); if (!/<\/html\s*>(?:[\s\x00\x1a]|<!--(?:(?!-->)[\s\S])*-->)*$/i.test(text)) warnings.push(CUT_OFF); if (raws.truncated) warnings.push(`report has more than ${BURP_HTML_MAX_HEADS} issue headings; only the first ${BURP_HTML_MAX_HEADS} were read (compare results are incomplete)`); }
     else if (['nessus', 'burp', 'zap-xml', 'rapid7', 'fortify'].includes(fmt) || (fmt === 'checkmarx' && text.trimStart()[0] === '<')) {
       const xml = parseXml(text); if (xml.truncated) warnings.push(CUT_OFF); raws = P[fmt](xml);
     }

@@ -59,6 +59,10 @@ describe('cut-off imported reports', () => {
 
   it('does not warn for a complete report', () => {
     expect(importReport(nessus).warnings).toEqual([]);
+    const burp = '<html><head><title>Burp Scanner Report</title></head><body><span class="BODH0" id="1">1. X</span></body>';
+    for (const end of ['</html>', '</html>\n<!-- saved -->\n', '</html >\x1a']) {
+      expect(importReport(burp + end, { format: 'burp-html' }).warnings).toEqual([]);
+    }
   });
 });
 
