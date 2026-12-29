@@ -60,9 +60,11 @@ export function candidateResults(projectRoot, missionId) {
   for (const e of readEventsOfKinds(projectRoot, missionId, ['verify.run', 'review.run', 'release.record'])) {
     const d = e.data ?? {}; const at = new Date(e.ts).toISOString();
     if (e.kind === 'verify.run') {
-      add(d.candidate, { type: 'runner', at, what: d.command, result: d.status, ...(Number.isInteger(d.observed?.executedTests) ? { executedTests: d.observed.executedTests } : {}), sha256: d.observed?.sha256 });
+      // The same words run in another folder are another check; a record naming none ran at the project root.
+      const where = d.folder ? { folder: d.folder } : {};
+      add(d.candidate, { type: 'runner', at, what: d.command, ...where, result: d.status, ...(Number.isInteger(d.observed?.executedTests) ? { executedTests: d.observed.executedTests } : {}), sha256: d.observed?.sha256 });
       const reused = Number.isInteger(d.observed?.reusedFiles) ? d.observed.reusedFiles : reusedTests(d.observed?.output);
-      if (reused) add(d.candidate, { type: 'cache', at, what: d.command, result: `${reused} test file(s) answered from stored evidence` });
+      if (reused) add(d.candidate, { type: 'cache', at, what: d.command, ...where, result: `${reused} test file(s) answered from stored evidence` });
     } else if (e.kind === 'review.run') add(d.candidate, { type: 'review', at, what: `${d.reviewer}: ${d.command}`, result: d.outcome || d.status, open: d.open, ...(d.findings?.length ? { findings: d.findings } : {}), ...(d.movedDuringReview ? { movedDuringReview: true } : {}) });
     else add(d.gitHead ? { head: d.gitHead, dirtySha: CLEAN } : null, { type: 'release', at, what: `${d.version} (${d.tag})`, result: d.verifiedRef ? `verified: ${d.verifiedRef}` : 'recorded, not verified', ...(d.consumerRef ? { consumer: d.consumerRef } : {}), ...(d.integrity ? { integrity: d.integrity } : {}) });
   }
@@ -73,7 +75,7 @@ export function renderResults(groups) {
   for (const g of groups) {
     L.push(`candidate ${g.candidate}`);
     for (const r of g.results) {
-      L.push(`  ${r.type.padEnd(7)} ${r.at} ${cut(r.what, 120)} -> ${r.result}${r.executedTests != null ? ` (${r.executedTests} tests executed)` : ''}${r.movedDuringReview ? ' (files changed while it ran)' : ''}`);
+      L.push(`  ${r.type.padEnd(7)} ${r.at} ${cut(r.what, 120)}${r.folder ? ` [in ${cut(r.folder, 120)}]` : ''} -> ${r.result}${r.executedTests != null ? ` (${r.executedTests} tests executed)` : ''}${r.movedDuringReview ? ' (files changed while it ran)' : ''}`);
       for (const f of r.findings ?? []) L.push(`          ${f.severity} ${f.at} ${f.what}`);
     }
   }
