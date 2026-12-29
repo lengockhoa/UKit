@@ -19,8 +19,8 @@ concurrency:
 
 jobs:
   record:
-    name: cargo and junit adapter records (macos arm64)
-    runs-on: macos-15
+    name: cargo and junit adapter records (macos intel)
+    runs-on: macos-15-intel
     timeout-minutes: 45
     defaults:
       run:
