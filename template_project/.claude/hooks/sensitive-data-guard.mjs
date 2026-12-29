@@ -1014,6 +1014,28 @@ async function evaluate({ rawInput, projectRoot, env }) {
         }
       }
 
+      // `jq . credentials.json` prints the file like cat. Dotenv names are skipped:
+      // jq cannot parse them, and `.env` is an ordinary filter.
+      if (headBase === 'jq' || headBase === 'yq') {
+        for (const token of tokens.slice(headIdx + 1)) {
+          const cleaned = cleanPathToken(token);
+          const kind = classifySecretFile(cleaned);
+          if (kind && kind !== 'dotenv/secret env file' && !pathAllowed(cleaned)) found.push({ label: `${effectiveHead} reads ${kind}`, value: cleaned, isPath: true });
+        }
+      }
+      // `git show REV:path` / `git cat-file -p REV:path` print the committed file.
+      if (headBase === 'git') {
+        let k = headIdx + 1;
+        while (k < tokens.length && unquote(tokens[k]).startsWith('-')) k += /^-[Cc]$/.test(unquote(tokens[k])) ? 2 : 1;
+        if (['show', 'cat-file'].includes(unquote(tokens[k] ?? ''))) {
+          for (const token of tokens.slice(k + 1)) {
+            const spec = /^[^-:][^:]*:(.+)$/.exec(cleanPathToken(token));
+            const kind = spec && classifySecretFile(spec[1]);
+            if (kind && !pathAllowed(spec[1])) found.push({ label: `git ${unquote(tokens[k])} reads ${kind}`, value: spec[1], isPath: true });
+          }
+        }
+      }
+
       // W2-D03: loop/read indirection — `for f in .env; do cat "$f"; done`
       // reads the file even though no protected token sits in a dump-verb
       // arg slot. Flag a protected literal in the `in` list (or the words
