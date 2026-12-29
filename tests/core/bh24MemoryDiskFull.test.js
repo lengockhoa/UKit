@@ -49,6 +49,18 @@ describe('memory writes on a full disk', () => {
     expect(await fs.readFile(path.join(projectRoot, 'docs/MEMORY.md'), 'utf8')).toBe('# Memory\nkeep me\n');
   });
 
+  it('a candidate that was stored is not reported as failed when only the old-format copy cannot be written', async () => {
+    const { projectRoot, homeDir } = await project();
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    fillDisk(/[\\/]projects[\\/]/);
+    await runMemory({ projectRoot, homeDir, argv: ['propose', 'Refunds need approval within seven days'] });
+    const id = log.mock.calls.flat().join('\n').match(/Proposed (pc_[0-9a-f]+)/)?.[1];
+    expect(id).toBeTruthy();
+    await runMemory({ projectRoot, homeDir, argv: ['approve', id] });
+    expect(warn.mock.calls.flat().join('\n')).toContain('could not be written');
+  });
+
   it('a failed anchor save leaves no temporary file', async () => {
     const { projectRoot } = await project();
     await fs.writeFile(path.join(projectRoot, 'a.js'), '1');
