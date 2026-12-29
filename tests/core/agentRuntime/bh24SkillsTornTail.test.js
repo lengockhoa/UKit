@@ -37,6 +37,16 @@ describe('event store after a torn append', () => {
     expect((await recoverContinuations(dir)).map((c) => c.continuationId)).toEqual(['a', 'b', 'c']);
   });
 
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('appends evidence to a write-only file', async () => {
+    const root = store();
+    await appendEvidence(root, { n: 1 });
+    fs.chmodSync(evidenceFilePath(root), 0o200);
+    const result = await appendEvidence(root, { n: 2 });
+    fs.chmodSync(evidenceFilePath(root), 0o600);
+    expect(result.ok).toBe(true);
+    expect((await readEvidence(root)).runs).toEqual([{ n: 1 }, { n: 2 }]);
+  });
+
   it('keeps the next evidence record after a torn append', async () => {
     const root = store();
     await appendEvidence(root, { n: 1 });
