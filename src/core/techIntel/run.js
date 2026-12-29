@@ -57,9 +57,12 @@ export async function runTechIntel(opts) {
     const stopCheck = () => ownerStopGovernsStart(projectRoot, [sessionId]);
     if (await stopCheck().catch(() => false)) return skip('stop-active');
 
+    // A target that holds the project also holds this run's own records; counting them would
+    // change the digest during the run and report every such run as target-changed.
+    const exclude = techPaths(await fs.realpath(projectRoot).catch(() => projectRoot)).root;
     const admits = [];
     for (const a of auths) {
-      const ad = await admitTarget(a.real);
+      const ad = await admitTarget(a.real, { exclude });
       if (!ad.ok) return skip(ad.code, ad.detail ?? '');
       admits.push(ad);
     }
@@ -99,13 +102,13 @@ export async function runTechIntel(opts) {
       for (let i = 0; i < auths.length; i += 1) {
         if (signal?.aborted) { await updateRun(projectRoot, runRec.runId, { state: 'cancelled' }); return skip('cancelled'); }
         if (!(await stillSamePath(auths[i].real, admits[i].kind === 'directory' ? 'directory' : 'file'))) { await updateRun(projectRoot, runRec.runId, { state: 'failed', code: 'target-changed' }); return skip('target-changed', 'path changed before read'); }
-        const r = await leanRecon({ real: auths[i].real, kind: admits[i].kind, finds, maxBytes: config.maxOutputBytes, deadlineMs: config.timeoutMs, stopCheck, toolRunner: opts.toolRunner, platform: opts.platform, trustedDirs: opts.trustedDirs });
+        const r = await leanRecon({ real: auths[i].real, kind: admits[i].kind, finds, maxBytes: config.maxOutputBytes, deadlineMs: config.timeoutMs, stopCheck, toolRunner: opts.toolRunner, platform: opts.platform, trustedDirs: opts.trustedDirs, exclude });
         if (r.aborted) { await updateRun(projectRoot, runRec.runId, { state: 'cancelled-by-stop' }); return skip('stop-active'); }
         results.push(r);
       }
       // TOCTOU: re-hash after the run
       for (let i = 0; i < auths.length; i += 1) {
-        const again = await admitTarget(auths[i].real);
+        const again = await admitTarget(auths[i].real, { exclude });
         if (!again.ok || again.digest !== admits[i].digest) { await updateRun(projectRoot, runRec.runId, { state: 'failed', code: 'target-changed' }); return skip('target-changed'); }
       }
       let combined = results[0];

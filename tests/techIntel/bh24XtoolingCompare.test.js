@@ -84,4 +84,14 @@ describe('techIntel compare', () => {
     expect(r.targetType).toBe('asar');
     expect(r.unknowns).toEqual([]);
   });
+
+  it('runs recon on the project root, whose storage the run itself writes into', async () => {
+    const { proj, home, put } = await world();
+    await put('index.js', 'exports.a = 1\n');
+    const run = () => runTechIntel({ projectRoot: proj, homeDir: home, op: 'recon', target: '.', gap: 'g', forceStatic: true, force: true, config: { timeoutMs: 8000 } });
+    const first = await run();
+    const second = await run();
+    expect([first.status, second.status, second.cacheHit]).toEqual(['completed', 'completed', true]);
+    expect(first.envelope.sections.find((s) => s.name === 'files').lines).toEqual(['1 files, 1 JS', 'index.js (14)']);
+  });
 });

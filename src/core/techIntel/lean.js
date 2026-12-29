@@ -210,7 +210,7 @@ async function walkDir(root, ctx) {
       if (entries.length >= LIM.maxFiles) { listingCapped(ctx.c); return; }
       const r = rel ? `${rel}/${d.name}` : d.name;
       if (d.isSymbolicLink()) continue;
-      if (d.isDirectory()) { if (!SKIP_DIRS.has(d.name)) await walk(path.join(dir, d.name), r, depth + 1); continue; }
+      if (d.isDirectory()) { if (!SKIP_DIRS.has(d.name) && path.join(dir, d.name) !== ctx.exclude) await walk(path.join(dir, d.name), r, depth + 1); continue; }
       if (!d.isFile()) continue;
       const full = path.join(dir, d.name);
       const st = await fs.lstat(full).catch(() => null);
@@ -280,7 +280,7 @@ async function reconEntries(ctx, entries, label) {
   // whole listing: a cut one makes compare report present files as added/removed
   c.inventory.files = entries.map((e) => e.path);
   c.obs('observation', 'inventory', `${label}: ${entries.length} files, ${js.length} JS`, 'listing');
-  c.line('files', `${entries.length} files, ${js.length} JS (listing capped)`);
+  c.line('files', `${entries.length} files, ${js.length} JS${entries.length > 40 ? ' (first 40 listed)' : ''}`);
   for (const e of entries.slice(0, 40)) c.line('files', `${e.path} (${e.size})`);
 
   const pkgEntry = entries.find((e) => e.path === 'package.json');
@@ -576,9 +576,10 @@ async function reconText(ctx, real, st) {
  * -> {targetType, sections, observations, unknowns, tools, bytesRead, inventory, aborted?}
  * Never throws; a stop yields `aborted: 'stop-active'`, a deadline yields partial results + unknown.
  */
-export async function leanRecon({ real, kind, finds = [], maxBytes = 6144, deadlineMs = 20000, stopCheck = async () => false, toolRunner = defaultToolRunner, platform = process.platform, trustedDirs = TRUSTED_DIRS }) {
+export async function leanRecon({ real, kind, finds = [], maxBytes = 6144, deadlineMs = 20000, stopCheck = async () => false, toolRunner = defaultToolRunner, platform = process.platform, trustedDirs = TRUSTED_DIRS, exclude = null }) {
   const c = newCollector({ maxBytes });
   const ctx = makeCtx({ finds, stopCheck, deadlineMs, toolRunner, platform, trustedDirs, collector: c });
+  ctx.exclude = exclude;
   let targetType = 'unknown';
   let aborted = null;
   let partial = false;
