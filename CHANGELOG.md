@@ -2,35 +2,33 @@
 
 All notable changes to UKit are documented here.
 
-## 5.2.99 - 2026-12-29
+## 5.3.0 - 2026-12-30
 
-### Faster
-- **Long missions**: the first prompt and the restore after a compaction no longer slow down with the size of the task store. Measured on this Mac: 3.7 s to 0.8 s with a 101 MiB store, 16-21 s to 3.3-4 s with 190 MiB. An oversized store is rewritten small, and the restore says what it left out.
-- **Long pastes and commands** no longer push the prompt router, the mission capture, the file guard or auto-allow past their deadline.
-- `ukit` loads only the module of the command that runs.
+### Compaction and tokens
+- **240k window**: the shipped context window is now 240,000 tokens. Context tiers: best up to 150k, OK up to 180k, mandatory trimming at 210k, stop at 240k. The host compacts on its own at 220k; omp and Codex use 200k. Projects that still carry the old shipped 200k or 250k values are moved to the new ones on `ukit update`; values you set yourself stay.
+- **Less text on every turn**: the prompt hook adds a median of 1.8k characters per prompt, down from 3.9k. The worker brief, the skill list, the playbook text and the final-report duties are given in full once per context epoch (start, compaction, rewind, omp branch change); later prompts get a short line that names the file with the full text. `CLAUDE.md` and `AGENTS.md` are about 6k characters smaller with no rule dropped.
+- **Hook entry cap**: the host cuts the output of each session start entry. The owner rules now have an entry of their own, the restored task is kept within 10,000 characters (open-task lines and a standing STOP stay whole), and a long handoff run no longer pushes the rules out.
+- **Report for the owner**: when a session keeps compacting, UKit says once an hour at most how often it happened and what each option would give. `ukit status --compact` prints the same report at any time. It never changes a setting.
+- **Window per project**: `compact.contextWindowTokens` in `.ukit/storage/config.json` (100,000 to 1,000,000) sets the context window and survives updates.
+- **Long results**: one Bash result kept word for word is limited to 8,000 characters; the whole text is stored first and the marker prints the command that shows the rest.
 
-### Fixes
-- **Test selection**: tests are no longer skipped when a git-ignored `.env` file, a linked or git-ignored package, a nearer `node_modules` folder, a Django settings module, a `conftest`/`pytest_plugins` entry or a further Python import form changes what they load. Python, Go and Rust tests are not handed to a JavaScript-only test script. Rust, JVM and PHPUnit tests are found in more forms, and a Rust test whose features are off no longer fails the whole batch: it is named as left out. What is remembered about the environment of a test changes only together with the verified state, so an interrupted or partly failed run no longer hides a test.
-- **Memory**: `purge` and `forget` act on exactly the named record and name the kept copies. `export` and `status` say when a store cannot be read; an export no longer writes a partial file. A project backup and a user backup can share a folder, and a backup refuses a folder whose manifest it cannot read. Vietnamese notes are found when the question is typed without accents. Entries that an already finished migration dropped do not come back.
-- **Install and uninstall**: comments, own entries and edited lists in `.omp/config.yml` are kept. A file with two keys of the same name, or with list, map or alias keys, is left as it is and the install says why. A linked `settings.json` stays a link. A rolled-back update is recorded as restored. For projects first installed with this version, uninstall keeps the owner's own settings even where they equal a UKit default. Uninstall names what it leaves in `.omp/config.yml` and `.claude/settings.local.json`.
-- **Git hooks**: the index refresh block also runs when the owner's hook exits early, a linked hook and the mode of the file stay as they are, and uninstall takes the block out, gives the file back and names a hook it could not clean.
-- **Secret files**: the guard also stops `git show`, `git diff`, `git log -p`, `git blame`, `git grep`, `jq`, `yq`, uploads with `curl`, `wget`, `scp` or `rsync`, and `python`/`node` one-liners that print or send a secret file. Everyday filters and metadata queries run. Secret values are masked in stored tool output, and renamed environment files stay out of the advisor's diff.
-- **Windows**: hook commands run in PowerShell, Git Bash and sh, a refused tool call stays refused when the exit status is lost, the guard reads PowerShell commands, and project rules reach a session without bash.
-- **Orders in the prompt**: publish, wait, ban and playbook choice are read better in English and Vietnamese; a report, a product name or a question is no longer taken for a publish order.
-- **Stop orders and proof of tests**: short stop orders in English and Vietnamese ("stop it please", "dừng lại đi em") stop the work, while a stop word followed by a correction does not. More test runners and forms of a test command are recognised as proof, and a run that skipped its tests is not.
-- **Missions and handoff**: a journal of several sessions keeps every event, a lock of a dead process is taken over, a reused job id ends the older job, and a hand-written `paused: yes` line pauses the run.
-- **Worktrees**: landing carries force-added ignored files, and cleanup keeps a worktree that still holds files the landing left behind.
-- **Safe Patch**: mixed line endings are kept line by line, and a multi-line anchor is found in a CRLF file.
-- **Security scan**: version order for rpm, composer and SUSE/Red Hat releases is right, and a scan that could not load its rules or was cut off no longer closes findings.
-- **Subfolders**: `ukit mission` and the other state commands run from a subfolder use the project installed above it, and a passing run counts only for the folder it ran in.
-- **omp**: bash output stays beside a hook notice, the guard also checks the folder a bash call runs in, and model roles are read past blank lines and comments.
-- **Hung shells**: the watcher ends a waiting loop only when it can prove that the loop waits for itself; every other suspicious loop is reported and left running.
-- **Advisor**: a cancelled review says so, a repository without a first commit shows its changes, and refusals that arrive together are all counted.
-- **Project documentation and comparison**: files that are present are no longer reported as removed, renamed files show both names, and Python dependencies, route files and workspace versions are kept. `npm` and `bun` checks run the project's own scripts.
-- **Decision service**: the key and the state are not sent on to another address when the gateway answers with a redirect.
-- **Skills**: Office files with very large parts no longer take gigabytes of memory; PDF forms on rotated pages, flattening and the field list are right; the UI skill reads the stack of workspace members; skills arrive with the files they point to.
+### Completion gate
+- A single verified order is no longer refused again and again at the end of a turn: the gate refuses at most once per owner prompt, and a passing check run after the last edit is accepted.
+- Orders joined in one prompt (also in Vietnamese) are still counted and caught, and a pure check sentence is not taken for a work order.
+- The refusal names earlier owner prompts that are still open, and a "go on" prompt with nothing to resume adopts the earlier work.
 
-### Smaller package
-- Code, schema files and scratch tests that nothing installed uses are no longer shipped.
+### Gate evidence
+- Output that was piped or filtered (`| tail`, `| grep`, a masked exit status) no longer counts as proof that a test passed. `node -p`, `--print` and `--eval` that only read a file are not a check either.
 
-Entries for 1.0.0 through 5.2.98 are archived in `docs/archive/CHANGELOG-*.md` (GitHub repository).
+### Other fixes
+- **Compressed output**: failures of every common test and build tool keep their name, place and final line; UTF-16 output keeps its errors; pictures and read files are left alone.
+- **Secret files and commands**: the guard also sees reads through variables, groups, pipes, heredocs, `exec`, printing editors, the clipboard and `openssl`; orders not to commit, push or publish also hold `gh release upload`, merges and other publish tools.
+- **omp**: a call that cannot be checked is refused and an earlier refusal stays.
+- **Install, update and uninstall**: line endings and the byte order mark of settings files are kept, and an invalid settings file is saved before it is replaced. `ukit diff` names the files an install would delete.
+- **Code index**: SQL, C#, Go, Java, PHP and Rust names, names with accents and imports through aliases are found.
+- **Records and memory**: log rows are neither read twice nor lost after a failed write, and a memory export includes every record.
+- **STOP orders**: a one-sentence "stop, do not ..." is read as a STOP and keeps its ban, and a STOP is answered even while the mission lock is busy.
+- **Speed**: a long prompt against thousands of recorded requirements takes tenths of a second instead of 4-6 s, and `ukit` loads only the module of the command that runs.
+- **Smaller package**: unused lifecycle timers and a crash writer of the observability store are gone.
+
+Entries for 1.0.0 through 5.2.99 are archived in `docs/archive/CHANGELOG-*.md` (GitHub repository).
