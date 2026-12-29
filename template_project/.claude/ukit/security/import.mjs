@@ -107,6 +107,8 @@ function fromCsv(text, fmt, w) {
   const hi = rows.findIndex((r) => r.length > 1 && r.filter((h) => Object.values(ALIAS).some((a) => a.includes(key(h)))).length >= 2);
   if (hi < 0) { w.push('csv: no recognizable header'); return []; }
   const head = rows[hi].map(key);
+  // a last row with missing columns and no newline after it was cut mid-row (a cut between rows cannot be told apart)
+  if (!rows.truncated && rows.length > hi + 1 && rows.at(-1).length < head.length && !/[\r\n]$/.test(text)) w.push(CUT_OFF);
   const col = (r, f) => { for (const a of ALIAS[f]) { const i = head.indexOf(a); if (i >= 0 && r[i]) return r[i]; } return ''; };
   return rows.slice(hi + 1).map((r) => {
     const title = col(r, 'title'); const all = r.join(' ');

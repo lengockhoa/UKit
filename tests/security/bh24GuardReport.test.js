@@ -62,6 +62,7 @@ describe('cut-off imported reports', () => {
   it.each([
     ['nessus', nessus.slice(0, nessus.indexOf('</ReportHost>'))],
     ['csv', 'Title,Severity\nWeak TLS,High\n"Old Open'],
+    ['csv', 'Title,Severity,Host\nWeak TLS,High,a\nOld Open,Hi'],
     ['burp-html', '<html><head><title>Burp Scanner Report</title></head><body><span class="BODH0" id="1">1. X</span>'],
   ])('warns for %s, so compare does not close findings on it', (format, text) => {
     expect(importReport(text, { format }).warnings.join(' ')).toContain('cut off');
