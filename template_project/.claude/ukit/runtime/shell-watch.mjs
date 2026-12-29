@@ -106,7 +106,7 @@ const LOOP_SRC = String.raw`(?:while[ \t]+@|until[ \t]+![ \t]*@|while[ \t]+\[\[?
 const SETUP_SRC = String.raw`(?:2>\/dev\/null|true|:|export [A-Za-z_]\w*=(?:'[^']*'|[^\s;&|'"$()\\]*)|(?:\\builtin )?(?:setopt|shopt -u)(?: \w+)+|\{ (?:\\builtin (?:unalias|unset -f) -- '\w+'; )+\} >\/dev\/null 2>&1)`;
 const SEP_SRC = String.raw`(?:[ \t]|&&|\|\||;|\\012)+`;
 const WRAPPER_SRC = String.raw`source [^\s;&|]*\.claude\/shell-snapshots\/snapshot-[\w-]+\.sh(?:${SEP_SRC}${SETUP_SRC})*${SEP_SRC}eval '`;
-const WRAPPER_END_SRC = String.raw`'(?: \\?< \/dev\/null)?(?: && pwd -P >\| \S+)?`;
+const WRAPPER_END_SRC = String.raw`'(?: \\?< \/dev\/null)?(?: && pwd -P >\| [^\s;&|\\]+)?`;
 const SHELL_SRC = String.raw`^(?:\S*\/)?(?:ba|z|da)?sh[ \t]+(?:-l[ \t]+)?-l?c(?:[ \t]+-l)?[ \t]+`;
 const WAIT_SCRIPT_RE = new RegExp(`${SHELL_SRC}(?:${LOOP_SRC}|${WRAPPER_SRC}${LOOP_SRC}${WRAPPER_END_SRC})$`);
 /** { re, sleep, seesAncestors } when `cmd` runs nothing but such a loop and its pgrep matches `cmd` itself, else null. */
