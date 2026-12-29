@@ -71,6 +71,7 @@ export function parseXml(text) {
       if (!m[5]) { stack.push(node); if (++depth > 200) throw new Error('xml-too-deep'); }
     } else if (m[6]) top.text += dec(m[6]);
   }
+  root.truncated = stack.length > 1; // elements still open at the end: the report was cut off
   return root;
 }
 const kids = (n, name) => (n?.children ?? []).filter((c) => c.name === name);
@@ -90,8 +91,10 @@ export function parseCsv(text) {
     else cell += c;
   }
   row.push(cell); if (row.some((x) => x !== '')) rows.push(row);
+  rows.truncated = q; // an unterminated quoted cell: the file was cut off
   return rows;
 }
+const CUT_OFF = 'report is cut off; findings after the cut are missing (compare results are incomplete)';
 const ALIAS = {
   title: ['title', 'name', 'pluginname', 'vulnerability', 'summary', 'issue', 'vulntitle', 'vulnerabilitytitle'], severity: ['severity', 'risk', 'risklevel', 'riskfactor', 'severitylevel', 'vulnerabilityseverity'],
   cve: ['cve', 'cveid', 'cves', 'cveids'], asset: ['host', 'ip', 'hostname', 'asset', 'url', 'path', 'location', 'ipaddress', 'dns', 'assetip', 'assetipaddress'], file: ['file', 'filename'],
@@ -99,6 +102,7 @@ const ALIAS = {
 };
 function fromCsv(text, fmt, w) {
   const rows = parseCsv(text);
+  if (rows.truncated) w.push(CUT_OFF);
   const key = (h) => h.toLowerCase().replace(/[^a-z0-9]/g, '');
   const hi = rows.findIndex((r) => r.length > 1 && r.filter((h) => Object.values(ALIAS).some((a) => a.includes(key(h)))).length >= 2);
   if (hi < 0) { w.push('csv: no recognizable header'); return []; }
@@ -306,8 +310,10 @@ export function importReport(text, { format = 'auto', now } = {}) {
     else if (fmt === 'pdf-text') raws = P['pdf-text'](text);
     else if (fmt === 'qualys' || fmt === 'csv') raws = fromCsv(text, fmt, warnings).map((r) => ({ ...r, scanner: fmt }));
     else if (fmt === 'text') raws = P.text(text);
-    else if (fmt === 'burp-html') { raws = P['burp-html'](text); if (raws.truncated) warnings.push(`report has more than ${BURP_HTML_MAX_HEADS} issue headings; only the first ${BURP_HTML_MAX_HEADS} were read (compare results are incomplete)`); }
-    else if (['nessus', 'burp', 'zap-xml', 'rapid7', 'fortify'].includes(fmt) || (fmt === 'checkmarx' && text.trimStart()[0] === '<')) raws = P[fmt](parseXml(text));
+    else if (fmt === 'burp-html') { raws = P['burp-html'](text); if (!/<\/html>\s*$/i.test(text)) warnings.push(CUT_OFF); if (raws.truncated) warnings.push(`report has more than ${BURP_HTML_MAX_HEADS} issue headings; only the first ${BURP_HTML_MAX_HEADS} were read (compare results are incomplete)`); }
+    else if (['nessus', 'burp', 'zap-xml', 'rapid7', 'fortify'].includes(fmt) || (fmt === 'checkmarx' && text.trimStart()[0] === '<')) {
+      const xml = parseXml(text); if (xml.truncated) warnings.push(CUT_OFF); raws = P[fmt](xml);
+    }
     else raws = P[fmt](JSON.parse(text));
     if (raws.length > 50000) warnings.push(`report has ${raws.length} findings; only the first 50000 were imported (compare results are incomplete)`);
     raws = raws.slice(0, 50000).filter((r) => r && (r.title || r.ruleId));

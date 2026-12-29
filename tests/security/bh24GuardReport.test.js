@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { main } from '../../template_project/.claude/ukit/security/security.mjs';
+import { importReport } from '../../template_project/.claude/ukit/security/import.mjs';
 import { PROVIDERS, runProvider } from '../../template_project/.claude/ukit/security/providers.mjs';
 
 const dirs = [];
@@ -39,5 +40,21 @@ describe('security scan report states', () => {
     const semgrep = Object.values(PROVIDERS).find((p) => p.id === 'semgrep');
     const r = await runProvider(semgrep, { root: tmp, bins: { semgrep: bin }, semgrepConfig: '.semgrep.yml' });
     expect(r.status).toBe('failed');
+  });
+});
+
+describe('cut-off imported reports', () => {
+  const item = '<ReportItem pluginID="1" pluginName="Weak TLS" severity="3"></ReportItem>';
+  const nessus = `<NessusClientData_v2><Report><ReportHost name="h">${item}</ReportHost></Report></NessusClientData_v2>`;
+  it.each([
+    ['nessus', nessus.slice(0, nessus.indexOf('</ReportHost>'))],
+    ['csv', 'Title,Severity\nWeak TLS,High\n"Old Open'],
+    ['burp-html', '<html><head><title>Burp Scanner Report</title></head><body><span class="BODH0" id="1">1. X</span>'],
+  ])('warns for %s, so compare does not close findings on it', (format, text) => {
+    expect(importReport(text, { format }).warnings.join(' ')).toContain('cut off');
+  });
+
+  it('does not warn for a complete report', () => {
+    expect(importReport(nessus).warnings).toEqual([]);
   });
 });

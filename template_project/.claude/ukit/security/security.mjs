@@ -527,7 +527,7 @@ async function runSub(ctx, sub, args) {
       if (!closable) c.closureRefused = 'after-report not comparable (parse warnings, different scanner/format)'; const ex = extraOf(root); const at = new Date().toISOString(); let closedN = 0;
       ex.findings = arr(ex.findings).map((f) => (f.imported && gone.has(f.fingerprint) && f.status !== 'verified' ? (closedN++, { ...f, status: 'verified', reassessed: { by: 'after-report', at, scanner: f.imported.scanner ?? null }, history: [...arr(f.history), { at, status: 'verified', by: 'import-compare', note: 'absent in independent after-report' }] }) : f));
       if (closedN) wj(path.join(secDir(root), 'extra.json'), ex);
-      j(ctx, c, `Closed ${c.closed.length}, still open ${c.stillOpen.length}, new ${c.new.length}, discrepancies with local evidence ${c.discrepancies.length}`); return 0;
+      j(ctx, c, `Closed ${c.closed.length}, still open ${c.stillOpen.length}, new ${c.new.length}, discrepancies with local evidence ${c.discrepancies.length}${c.closureRefused ? `\nNo finding was closed: ${c.closureRefused}` : ''}`); return 0;
     }
     case 'inventory': {
       const disc = discoverProject(root, { deadlineMs: 15000 }); const inv = buildInventory(root, { components: disc.components });
