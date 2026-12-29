@@ -66,6 +66,23 @@ describe('uninstall takes its block out of the git hooks', () => {
     expect(await fs.readFile(hook('post-merge'), 'utf8')).toBe(edited);
   });
 
+  it('says which hooks keep the block', async () => {
+    const { projectRoot, hook } = await repo();
+    const inner = path.join(projectRoot, 'packages', 'a');
+    await fs.mkdir(inner, { recursive: true });
+    await installIndexRefreshHooks({ projectRoot: inner });
+    const lines = [];
+    const log = console.log;
+    console.log = (line) => lines.push(line);
+    try {
+      await removeIndexRefreshBlocksForUninstall({ projectRoot: inner });
+    } finally {
+      console.log = log;
+    }
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain(await fs.realpath(hook('post-commit')));
+  });
+
   it('leaves a hooks folder outside the project alone', async () => {
     const { projectRoot } = await repo();
     const shared = await repo();

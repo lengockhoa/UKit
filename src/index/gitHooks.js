@@ -99,20 +99,28 @@ export async function removeIndexRefreshBlocksForUninstall({ projectRoot }) {
   const hooksDir = resolveHooksDir(projectRoot);
   const real = (p) => fs.realpath(p).catch(() => null);
   const [root, dir] = await Promise.all([real(projectRoot), real(hooksDir)]);
-  if (!root || !dir || !dir.startsWith(`${root}${path.sep}`)) return;
+  if (!root || !dir) return;
+  const inside = dir.startsWith(`${root}${path.sep}`);
+  const left = [];
 
   for (const hookName of HOOK_NAMES) {
     const hookPath = path.join(dir, hookName);
-    if (!await fs.lstat(hookPath).then((st) => st.isFile(), () => false)) continue;
     const existing = await readHook(hookPath);
     const inner = existing.split(BEGIN).slice(1).map((part) => part.split(END));
-    const untouched = inner.every(([body, after]) => after !== undefined
-      && body.split(/\r?\n/).every((line) => line === '' || OUR_LINES.has(line)));
-    if (!untouched) continue;
+    const ours = inside && await fs.lstat(hookPath).then((st) => st.isFile(), () => false)
+      && inner.every(([body, after]) => after !== undefined
+        && body.split(/\r?\n/).every((line) => line === '' || OUR_LINES.has(line)));
+    if (!ours) {
+      if (inner.length > 0) left.push(hookPath);
+      continue;
+    }
     const next = removeManagedBlocks(existing);
-    // Still exactly the file UKit created: it does nothing and goes.
     if (next === CREATED_HOOK) await fs.rm(hookPath, { force: true });
     else if (next !== existing) await writeHook(hookPath, next);
+  }
+
+  if (left.length > 0) {
+    console.log(`[UKit] UKit's index block stays in ${left.join(', ')} (edited, linked, or outside this project's own hooks); delete the lines between its markers if unwanted.`);
   }
 }
 
