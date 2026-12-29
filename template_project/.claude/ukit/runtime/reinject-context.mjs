@@ -329,7 +329,8 @@ async function main() {
     if (hookEvent === 'SessionStart') {
       if (!restored) return out.slice(0, CONTEXT_ROOM).replace(/[\uD800-\uDBFF]$/, '');
       const room = CONTEXT_ROOM - restored.length - 1;
-      return `${room > 0 ? out.slice(0, room).replace(/[\uD800-\uDBFF]$/, '') : ''}\n${restored}`.slice(0, CONTEXT_ROOM).replace(/[\uD800-\uDBFF]$/, '');
+      const hints = room > 0 ? out.slice(0, room).replace(/[\uD800-\uDBFF]$/, '') : '';
+      return (hints ? `${hints}\n${restored}` : restored).slice(0, CONTEXT_ROOM).replace(/[\uD800-\uDBFF]$/, '');
     }
     if (hookEvent !== 'PreCompact') return out;
     if (!missionNote) return capSummaryInstructions(out);
