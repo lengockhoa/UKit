@@ -32,7 +32,7 @@ const fsp = fsSync.promises;
 // `time` is deliberately NOT denylisted: it stays in the token-skip list so `time ls` resolves to `ls`.
 export const UKIT_DENY_SHELL_CONSTRUCT = 'for while until if then else elif fi do done case esac select function coproc { } [[ ]] ! builtin';
 export const UKIT_DENY_STATE_BUILTIN = 'cd pushd popd source . exec export set unset alias trap declare typeset local readonly let shopt umask ulimit wait return exit shift break continue';
-export const UKIT_DENY_WRAPPER = 'eval nice timeout xargs ssh su chroot docker sudo doas watch stdbuf noglob nohup setsid caffeinate pkexec runuser sg flock ionice parallel taskset setpriv chronic unshare systemd-run busybox';
+export const UKIT_DENY_WRAPPER = 'eval nice timeout xargs ssh su chroot docker sudo doas watch stdbuf noglob nohup setsid caffeinate pkexec runuser flock ionice parallel taskset setpriv chronic unshare systemd-run busybox';
 // UKIT:AUTO-ALLOW:DENYLIST:END
 
 const DENY_TOKENS = new Set(
