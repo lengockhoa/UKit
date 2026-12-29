@@ -16,7 +16,7 @@ describe('advisory version comparison', () => {
   });
 
   it('reports a composer install older than the patch release that fixes it', () => {
-    const aff = { package: { ecosystem: 'Packagist', name: 'v/p' }, ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '2.4.6' }, { fixed: '2.4.6-p3' }] }] };
+    const aff = { package: { ecosystem: 'Packagist', name: 'v/p' }, ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '2.4.0' }, { fixed: '2.4.6-p3' }] }] };
     expect(I.evalAffected('2.4.6', aff).affected).toBe(true);
     expect(I.evalAffected('2.4.6-p3', aff).affected).toBe(false);
   });
