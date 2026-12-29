@@ -437,6 +437,8 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
       if (!recordIfBusy || why !== 'busy') return { ok: false, reason: why };
       // The hook fails open: this launch runs although it was never admitted. Record (or spool) it, so it holds its slot.
       const view = foldCached(projectRoot, missionId, sessionKey, { persist: false });
+      // A STOP already on disk still refuses: reading it needs no mission lock.
+      if (standingOwnerStop(listPrompts(projectRoot, missionId)) || view.goal?.stopped) return { ok: false, reason: why, ownerStop: true };
       const batch = [];
       if (!view.goal) {
         const closes = readEventsOfKinds(projectRoot, missionId, ['goal.close']);

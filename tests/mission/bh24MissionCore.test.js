@@ -77,6 +77,17 @@ describe('spool', () => {
   });
 });
 
+describe('a launch that misses the mission lock after the owner said stop', () => {
+  it('is refused', async () => {
+    const c = await setup();
+    await step(c, 'a');
+    await captureStep({ projectRoot: c.projectRoot, config, payload: { hook_event_name: 'UserPromptSubmit', session_id: c.sessionKey, cwd: c.projectRoot, prompt: 'stop' } });
+    const b = await whileLocked(c, () => step(c, 'b'));
+    expect(b.verdict?.permissionDecision).toBe('deny');
+    expect(running(c)).toEqual(['a']);
+  });
+});
+
 describe('reconcile of an unreceipted publish', () => {
   it('asks the registry, not git, about `npm publish --tag next`', () => {
     const asked = [];
