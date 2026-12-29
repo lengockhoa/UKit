@@ -55,6 +55,18 @@ describe('a project with a number of its own keeps what it wrote', () => {
     expect(resolveContextTiers({ compact })).toEqual({ bestTokens: 125_000, okTokens: 150_000, mandatoryTokens: 175_000, stopTokens: 200_000 });
   });
 
+  it('a tier typed into an older file that equals a new shipped number is kept when the window changes', () => {
+    const compact = { ...OLD, contextWindowTokens: 400_000, stopTokens: 240_000 };
+    expect(isOldShippedSet(compact)).toBe(false);
+    expect(resolveContextTiers({ compact })).toEqual({ bestTokens: 100_000, okTokens: 150_000, mandatoryTokens: 200_000, stopTokens: 240_000 });
+    expect(deriveHostBudget(compact)).toMatchObject({ contextWindowTokens: 400_000, stopTokens: 240_000, autoCompactWindow: 180_000, ompCompactionThresholdTokens: 170_000 });
+  });
+
+  it('a new file with only the window changed still scales every shipped tier', () => {
+    const compact = { ...shipped, contextWindowTokens: 400_000 };
+    expect(resolveContextTiers({ compact })).toEqual({ bestTokens: 250_000, okTokens: 300_000, mandatoryTokens: 350_000, stopTokens: 400_000 });
+  });
+
   it('a block that is missing one old tier key is not recognised', () => {
     const { okTokens, ...rest } = OLD;
     expect(isOldShippedSet(rest)).toBe(false);

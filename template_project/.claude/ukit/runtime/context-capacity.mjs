@@ -262,7 +262,11 @@ export function scaleCompactToWindow(compact) {
   const more = window - SHIPPED_WINDOW.contextWindowTokens;
   if (window === 0 || more === 0) return own;
   own.contextWindowTokens = window;
+  // A block that still carries a tier number only the 200k-window versions shipped was written by such a version, which
+  // never wrote the new numbers: a tier in it that equals a new shipped number was typed by the owner and is kept.
+  const olderFile = OLD_SHIPPED_200K_TIERS.some((key) => own[key] === OLD_SHIPPED_200K[key]);
   for (const [key, shipped] of Object.entries(SHIPPED_WINDOW)) {
+    if (olderFile && OLD_SHIPPED_200K_TIERS.includes(key) && positiveInt(own[key]) !== null) continue;
     if (key !== 'contextWindowTokens' && (positiveInt(own[key]) ?? shipped) === shipped) {
       own[key] = key === 'hostAutoCompactTokens'
         ? Math.max(MIN_WINDOW, Math.round(shipped + more * HOST_WINDOW_SLOPE))
