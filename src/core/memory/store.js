@@ -1,11 +1,13 @@
 import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
+import os from 'node:os';
 import path from 'node:path';
 import { buildRuntimePaths } from '../runtimePaths.js';
 import { readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { runHygiene } from './hygiene.js';
 import { redactWritePayload } from './writeGuard.js';
+import { isSensitiveDataGateEnabled } from '../sensitiveValueScanner.js';
 import { readRecordStore } from './recordStore.js';
 
 // ---- Memory v2 facade (SPEC §3/§11) ----
@@ -342,6 +344,30 @@ function createSearchableText(type, content) {
   ].filter(Boolean).join('\n');
 }
 
+// An export gets pasted elsewhere. The write gate only flags long credential values, so `password=` of any
+// length is masked here, and the home folder (which carries the account name) is written as `~`.
+const EXPORT_PASSWORD_RE = /(?<![A-Za-z0-9])((?:password|passwd|pwd)\s*=\s*)(?!\[REDACTED|[$<{%]|(?:process\.env|os\.environ|env|config|options|this|self)\.)(?:"[^"\n]+"|'[^'\n]+'|[^\s"'&;,)\]}]{4,})/gi;
+
+function scrubExport(data, { config, homeDir = os.homedir() }) {
+  const home = String(homeDir).replace(/[\\/]+$/, '');
+  const homeRe = home.length > 1
+    ? new RegExp(`${home.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_.-])`, 'gu')
+    : null;
+  const secrets = isSensitiveDataGateEnabled(config);
+  const walk = (value) => {
+    if (typeof value === 'string') {
+      const masked = secrets ? value.replace(EXPORT_PASSWORD_RE, '$1[REDACTED:password]') : value;
+      return homeRe ? masked.replace(homeRe, '~') : masked;
+    }
+    if (Array.isArray(value)) return value.map(walk);
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, walk(item)]));
+    }
+    return value;
+  };
+  return walk(data);
+}
+
 // `requireReadable` is for the backup lane (`ukit memory export`): an unreadable
 // store loads as no records, and an export of that looks like an empty memory.
 export async function exportMemory(projectRoot, { homeDir, requireReadable = false } = {}) {
@@ -349,7 +375,7 @@ export async function exportMemory(projectRoot, { homeDir, requireReadable = fal
   // FR-023/025: export is a bulk read lane — redact at the store boundary so
   // every caller (CLI, future lanes) gets defense-in-depth, not just the CLI.
   const config = await loadRuntimeConfig(projectRoot, { homeDir });
-  const redact = (data) => redactWritePayload({ meta: data }, { config }).payload.meta;
+  const redact = (data) => scrubExport(redactWritePayload({ meta: data }, { config }).payload.meta, { config, homeDir });
   const active = await v2Active(projectRoot, { homeDir });
   if (requireReadable) {
     const { unreadLegacyFiles } = await import('./migrate.js');
