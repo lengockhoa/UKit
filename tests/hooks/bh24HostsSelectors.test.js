@@ -48,3 +48,19 @@ describe('secret files named the omp way', () => {
     expect(await verdict('Grep', { pattern: 'KEY', path: target })).toBe(0);
   });
 });
+
+// The guard runs under a hook deadline and a timeout lets the call through, so a long name must still get an answer.
+describe('long selector-like names', () => {
+  it.each([
+    ['many selectors before a letter', `.env;f${':1'.repeat(45)}x`],
+    ['many ranges before a letter', `.env;f:1${',1'.repeat(45)}x`],
+    ['many commas', `.env;${'a,'.repeat(5000)}b`],
+  ])('still blocks .env beside %s', async (_label, target) => {
+    expect(await verdict('Read', { path: target })).toBe(2);
+    expect(await verdict('Grep', { pattern: 'KEY', path: target })).toBe(2);
+  });
+
+  it('answers for a glob with a long run of stars', async () => {
+    expect(await verdict('Grep', { pattern: 'KEY', glob: `.${'*'.repeat(40)}x`, path: 'src' })).toBe(0);
+  });
+});
