@@ -1,0 +1,55 @@
+# Records the cargo entries of docs/release/evidence/v5-b48-l1-adapter-lab.json on a macOS arm64 runner with Rust (the
+# adapter hash in that file must come from a real run). Repo-only, not shipped.
+# MANUAL ONLY, like every workflow here: workflow_dispatch is the sole trigger. Read-only token, no secrets, no commit.
+# Download the artifact and commit the JSON by hand:  gh run download <run id> -n uve-adapter-lab
+name: uve-adapter-lab
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uve-adapter-lab-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cargo:
+    name: cargo adapter contract (macos arm64)
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      OUT: docs/release/evidence/v5-b48-l1-adapter-lab.json
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo --version
+      - name: Adapter contract
+        run: node scripts/bench/uve-adapter-lab.mjs contract --framework cargo --out "$OUT"
+      - name: Real project (dtolnay/semver)
+        if: success() || failure()
+        env:
+          SEMVER: ${{ runner.temp }}/semver
+        run: |
+          git clone -q https://github.com/dtolnay/semver "$SEMVER"
+          git -C "$SEMVER" checkout -q 9e60e4c214ce1d6df47e0db031eb5bf9453789d4
+          node scripts/bench/uve-adapter-lab.mjs project --framework cargo --root "$SEMVER" --native "cargo test --tests" --name semver --out "$OUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: uve-adapter-lab
+          path: docs/release/evidence/v5-b48-l1-adapter-lab.json
+          if-no-files-found: error
+          retention-days: 14
