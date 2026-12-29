@@ -44,3 +44,23 @@ describe('office scripts on a password-protected file', () => {
     expect(res.stderr).not.toContain('Traceback');
   });
 });
+
+describe('office scripts on a very large part', () => {
+  it('unpacks and packs it byte for byte instead of building a DOM', () => {
+    const run = (script, args) => spawnSync(cachedTestPythonSite().python, ['-I', '-B', '-c', RUN, path.dirname(stub), path.join(SKILLS, script), ...args], {
+      cwd: dir,
+      encoding: 'utf8',
+      timeout: 60_000,
+      env: { ...process.env, HOME: dir, USERPROFILE: dir },
+    });
+    const sheet = `<sheetData>${'<row/>'.repeat(1_800_000)}<!--kept--></sheetData>`;
+    fs.mkdirSync(path.join(dir, 'in'));
+    fs.writeFileSync(path.join(dir, 'in', 'sheet1.xml'), sheet);
+    const packed = run('_shared/ooxml/scripts/pack.py', ['in', 'big.xlsx', '--force']);
+    expect(packed.status, packed.stderr).toBe(0);
+    const unpacked = run('_shared/ooxml/scripts/unpack.py', ['big.xlsx', 'out']);
+    expect(unpacked.status, unpacked.stderr).toBe(0);
+    expect(unpacked.stdout).toContain('Not reformatted');
+    expect(fs.readFileSync(path.join(dir, 'out', 'sheet1.xml'), 'utf8')).toBe(sheet);
+  });
+});

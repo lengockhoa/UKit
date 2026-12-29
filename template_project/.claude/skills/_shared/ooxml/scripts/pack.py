@@ -18,6 +18,10 @@ from pathlib import Path
 
 TEXT_ELEMENTS = {"t", "delText", "instrText", "delInstrText"}
 
+# A DOM takes about 30 times the size of the part. Above this a part is kept
+# byte for byte, so a 50 MB sheet does not take gigabytes and many minutes.
+LARGE_PART = 10 * 1024 * 1024
+
 
 def main():
     parser = argparse.ArgumentParser(description="Pack a directory into an Office file")
@@ -197,6 +201,8 @@ def serialize(dom, encoding, indent=""):
 
 def condense_xml(xml_file):
     """Strip unnecessary whitespace and remove comments."""
+    if Path(xml_file).stat().st_size > LARGE_PART:
+        return
     # UTF-8 first: a hand-edited part may declare something else and hold UTF-8.
     # Otherwise bytes, so the parser honours the declared encoding (UTF-16 is legal).
     with open(xml_file, "rb") as f:

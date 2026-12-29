@@ -8,7 +8,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pack import package_problem, serialize
+from pack import LARGE_PART, package_problem, serialize
 
 # Get command line arguments
 assert len(sys.argv) == 3, "Usage: python unpack.py <office_file> <output_dir>"
@@ -26,6 +26,9 @@ zipfile.ZipFile(input_file).extractall(output_path)
 # Pretty print all XML files
 xml_files = list(output_path.rglob("*.xml")) + list(output_path.rglob("*.rels"))
 for xml_file in xml_files:
+    if xml_file.stat().st_size > LARGE_PART:
+        print(f"Not reformatted (too large): {xml_file.relative_to(output_path)}")
+        continue
     # UTF-8 first: a hand-edited part may declare something else and hold UTF-8.
     # Otherwise bytes, so the parser honours the declared encoding (UTF-16 is legal).
     data = xml_file.read_bytes()
