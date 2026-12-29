@@ -194,6 +194,7 @@ function newerMasters(projectRoot, missionId, prompt) {
 
 export async function captureStep({ projectRoot, payload, config } = {}) {
   try {
+    const startedAt = Date.now();
     if (!missionEnabled(config ?? readConfig(projectRoot))) return '';
     const text = [payload?.prompt, payload?.user_prompt].find((v) => typeof v === 'string') || '';
     if (!text.trim()) return '';
@@ -215,7 +216,11 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     if (ownerStop) {
       // The STOP takes effect first; saving what was said with it may wait for the mission lock.
       const stopped = await stopStep({ projectRoot, missionId: r.missionId, sessionKey, transcriptPath: payload?.transcript_path });
-      await recordStopLimits({ projectRoot, missionId: r.missionId, prompt: r.prompt });
+      // Waited for only while the hook deadline allows: a busy lock must not cost the owner the STOP answer.
+      let timer;
+      await Promise.race([recordStopLimits({ projectRoot, missionId: r.missionId, prompt: r.prompt }),
+        new Promise((resolve) => { timer = setTimeout(resolve, Math.max(100, 1650 - (Date.now() - startedAt))); })]);
+      clearTimeout(timer);
       return stopped;
     }
     let resumeNote = '';
