@@ -19,6 +19,15 @@ describe('commandEffects: publishers other than npm, and git tag as a listing', 
       'bun pm version patch --no-git-tag-version', 'cargo build', 'cargo test publish', 'mkdir bun publish', 'yarn workspaces foreach -A run build',
       'yarn workspaces foreach -An npm publish', 'yarn workspaces list'], '')).toEqual([]);
   });
+  it('a help page, a file list or --dry-run=true changes nothing', () => {
+    expect(wrong(['cargo publish --list', 'cargo publish -h', 'cargo publish -p x -h', 'bun publish -h', 'npm publish -h', 'git commit -h', 'git tag -h',
+      'npm publish --dry-run=true', 'npm publish --access public --dry-run=true'], '')).toEqual([]);
+  });
+  it('the same words as a value, or taken back, stop nothing', () => {
+    expect(wrong(['git commit -m -h', 'git commit -m --dry-run=true'], 'commit')).toEqual([]);
+    expect(wrong(['bun publish --tag -h', 'npm publish --dry-run=true --no-dry-run', 'npm publish --dry-run=false', 'npm publish -- --dry-run=true',
+      'npm publish --tag --dry-run=true', 'yarn publish --dry-run=true', '~/.cargo/bin/uv publish -n', 'git commit -h; npm publish'], 'publish')).toEqual([]);
+  });
   it('a tool behind such a word is still read', () => {
     expect(wrong(['docker exec bun git push'], 'push')).toEqual([]);
     expect(wrong(['docker run cargo npm publish'], 'publish')).toEqual([]);

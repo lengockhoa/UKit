@@ -1283,9 +1283,8 @@ async function evaluate({ rawInput, projectRoot, env }) {
     let inPlace = false;
     for (; k < args.length; k += 1) {
       const word = stripQuotes(args[k]);
-      if (/^(?:-[nErsuz]*i(?:\.\w+)?|--in-place(?:=\.\w+)?)$/.test(word)) {
+      if (/^(?:-[nErsuz]*i|--in-place)$/.test(word) || (added && /^(?:-[nErsuz]*i|--in-place=)\.\w+$/.test(word))) {
         inPlace = true;
-        if (/^\.\w+$/.test(stripQuotes(args[k + 1] ?? ''))) k += 1; // macOS: the backup suffix is its own word
       } else if (!/^-[nErsuz]+$/.test(word)) break;
     }
     if (!inPlace) return false;
@@ -1293,8 +1292,59 @@ async function evaluate({ rawInput, projectRoot, env }) {
     const script = args[k] ?? '';
     const expands = /\$'|`/.test(script) || /\$[\w({]/.test(script.includes('"') ? script : script.replace(/'[^']*'/g, ''));
     // GNU sed also reads options after the script; macOS sed takes the word after a bare `-i` as the backup
-    // suffix, so the next one (`sed -i p 'w copy' FILE`) is the script there
-    return !expands && SED_HARMLESS.test(stripQuotes(script)) && !args.slice(k + 1).some((t) => /^-|\s/.test(stripQuotes(t)));
+    // suffix, so the next one (`sed -i p 'w copy' FILE`) is the script there. A suffix (`-i.bak`, `-i p p FILE`)
+    // leaves a second copy under a name this guard may not know (`secrets.json.bak`), so it is not exempt.
+    return !expands && SED_HARMLESS.test(stripQuotes(script)) && !SED_HARMLESS.test(stripQuotes(args[k + 1] ?? '')) && !args.slice(k + 1).some((t) => /^-|\s/.test(stripQuotes(t)));
+  };
+
+  // What the words of one substitution body name. Every enclosing level meets the same inner bodies again, so each
+  // body is read once.
+  const bodyFound = new Map();
+  const bodyFindings = (body) => {
+    const known = bodyFound.get(body);
+    if (known) return known;
+    const found = [];
+    // Per segment: a grep-family PATTERN operand (`grep -x id_rsa`,
+    // `grep -E "^\.env"`) is a regexp, not a file; a `jq` path
+    // (`.env.FOO`) is a JSON path, not a dotenv file.
+    for (const bodySeg of splitTopLevel(body).segments) {
+      const segTokens = splitShellWords(bodySeg.trim()).filter((t) => stripQuotes(t) !== '');
+      if (!segTokens.length) continue;
+      const segHead = cleanPathToken(segTokens[0]).replace(/^.*\//, '');
+      const skip = new Set();
+      if (segHead === 'jq' || segHead === 'yq') {
+        const files = new Set(jsonQueryFileIndexes(segHead, segTokens.slice(1)).map((i) => i + 1));
+        // a redirect operand is read too: `$(jq .a < secrets.json)`
+        const fed = new Set(splitRedirects(bodySeg.trim()).inputs);
+        segTokens.forEach((t, i) => { if (i > 0 && !files.has(i) && !fed.has(t)) skip.add(i); });
+      }
+      if (PATTERN_VERBS.has(segHead)) {
+        const pi = patternOperandIndex(segTokens, 0);
+        if (pi !== -1) skip.add(pi);
+        for (const ri of regexpOperandIndexes(segTokens, 0)) skip.add(ri);
+      }
+      // No head is exempt here: digest/metadata verbs (shasum/stat/wc) and
+      // `ssh -v -i KEY … 2>&1` all echo the filename, which an outer
+      // `cat $(…)` or a later `cat $L` then reads (3.5.19 review rounds 4-5).
+      segTokens.forEach((rawTok, ti) => {
+        if (skip.has(ti)) {
+          // a jq/yq filter is not a file, but it can pull a credential out
+          // of a JSON document (`.env.API_TOKEN` in a settings file)
+          const filter = segHead === 'jq' || segHead === 'yq' ? cleanPathToken(rawTok) : '';
+          if (jqPullsSecret(filter) || (jqDumpsEnv(filter) && segTokens.some((t) => isSettingsFile(cleanPathToken(t))))) {
+            found.push({ label: 'jq path reads a credential field of a JSON document referenced in command substitution', value: filter, isPath: true });
+          }
+          return;
+        }
+        const files0 = /^--files0-from=(.+)$/.exec(stripQuotes(rawTok));
+        const cleaned = cleanPathToken(files0 ? files0[1] : rawTok);
+        const kind = classifySecretFile(cleaned);
+        if (!kind || pathAllowed(cleaned)) return;
+        found.push({ label: `${kind} referenced in command substitution`, value: cleaned, isPath: true });
+      });
+    }
+    bodyFound.set(body, found);
+    return found;
   };
 
   // One text is reached by several routes (a substitution body, then the same
@@ -1317,45 +1367,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
     if (depth < MAX_SUBST_DEPTH) {
       for (const body of substSources.flatMap((s) => extractSubstBodies(s))) {
         for (const inner of scanBashShapes(body, depth + 1)) found.push(inner);
-        // Per segment: a grep-family PATTERN operand (`grep -x id_rsa`,
-        // `grep -E "^\.env"`) is a regexp, not a file; a `jq` path
-        // (`.env.FOO`) is a JSON path, not a dotenv file.
-        for (const bodySeg of splitTopLevel(body).segments) {
-          const segTokens = splitShellWords(bodySeg.trim()).filter((t) => stripQuotes(t) !== '');
-          if (!segTokens.length) continue;
-          const segHead = cleanPathToken(segTokens[0]).replace(/^.*\//, '');
-          const skip = new Set();
-          if (segHead === 'jq' || segHead === 'yq') {
-            const files = new Set(jsonQueryFileIndexes(segHead, segTokens.slice(1)).map((i) => i + 1));
-            // a redirect operand is read too: `$(jq .a < secrets.json)`
-            const fed = new Set(splitRedirects(bodySeg.trim()).inputs);
-            segTokens.forEach((t, i) => { if (i > 0 && !files.has(i) && !fed.has(t)) skip.add(i); });
-          }
-          if (PATTERN_VERBS.has(segHead)) {
-            const pi = patternOperandIndex(segTokens, 0);
-            if (pi !== -1) skip.add(pi);
-            for (const ri of regexpOperandIndexes(segTokens, 0)) skip.add(ri);
-          }
-          // No head is exempt here: digest/metadata verbs (shasum/stat/wc) and
-          // `ssh -v -i KEY … 2>&1` all echo the filename, which an outer
-          // `cat $(…)` or a later `cat $L` then reads (3.5.19 review rounds 4-5).
-          segTokens.forEach((rawTok, ti) => {
-            if (skip.has(ti)) {
-              // a jq/yq filter is not a file, but it can pull a credential out
-              // of a JSON document (`.env.API_TOKEN` in a settings file)
-              const filter = segHead === 'jq' || segHead === 'yq' ? cleanPathToken(rawTok) : '';
-              if (jqPullsSecret(filter) || (jqDumpsEnv(filter) && segTokens.some((t) => isSettingsFile(cleanPathToken(t))))) {
-                found.push({ label: 'jq path reads a credential field of a JSON document referenced in command substitution', value: filter, isPath: true });
-              }
-              return;
-            }
-            const files0 = /^--files0-from=(.+)$/.exec(stripQuotes(rawTok));
-            const cleaned = cleanPathToken(files0 ? files0[1] : rawTok);
-            const kind = classifySecretFile(cleaned);
-            if (!kind || pathAllowed(cleaned)) return;
-            found.push({ label: `${kind} referenced in command substitution`, value: cleaned, isPath: true });
-          });
-        }
+        for (const finding of bodyFindings(body)) found.push(finding);
       }
     }
     for (let si = 0; si < segments.length; si += 1) {

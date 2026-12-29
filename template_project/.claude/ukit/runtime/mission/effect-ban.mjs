@@ -328,9 +328,16 @@ function publisherEffects(words) {
   const at = words.findIndex((w) => !LEADS.test(w));
   if (at < 0 || !PUBLISHER.test(words[at])) return [];
   const [sub, ...rest] = afterOptions(words.slice(at + 1).filter((w, i) => i > 0 || !w.startsWith('+')), PUBLISHER_VALUED); // cargo +stable
-  if (sub === 'publish') return /cargo/i.test(words[at]) && rest.includes('-n') ? [] : ['publish'];
+  // `-h` right after the verb is the help page; cargo also takes it, `-n` and `--list` (only names the files) further on.
+  const cargo = /(?:^|[\\/])cargo(?:\.\w+)?$/i.test(words[at]);
+  if (sub === 'publish') return rest[0] === '-h' || (cargo && rest.some((w) => /^(?:-n|-h|--list)$/.test(w))) ? [] : ['publish'];
   const bumps = sub === 'pm' && rest[0] === 'version' && rest.slice(1).some((w) => !w.startsWith('-')) && !rest.includes('--no-git-tag-version');
   return bumps ? ['commit', 'tag'] : [];
+}
+/** `npm publish --dry-run=true`: a rehearsal, unless another word takes it back or it is a value or a plain argument. */
+function rehearses(args) {
+  const at = args.indexOf('--dry-run=true');
+  return at >= 0 && !args.includes('--') && !NPM_VALUED.test(args[at - 1] ?? '') && args.filter((w) => w.includes('dry-run')).length === 1;
 }
 const FOREACH_VALUED = /^(?:--include|--exclude|--from|-j|--jobs)$/;
 const TAG_LISTS = /^(?:-l|-il|-li|--list|-n\d*|(?:--contains|--no-contains|--merged|--no-merged|--points-at)(?:=.*)?|--sort.*|-v|--verify)$/;
@@ -365,6 +372,7 @@ export function commandEffects(command, depth = 0) {
     const tool = words[at].replace(/^.*[\\/]/, '').replace(/\.(?:exe|cmd|bat)$/i, '').replace(/^\$\{?([a-z]+).*$/i, '$1').toLowerCase();
     if (tool === 'git') {
       const [sub, ...rest] = afterOptions(words.slice(at + 1), GIT_VALUED);
+      if (rest[0] === '-h') continue; // the help page
       if (sub === 'commit' || (sub === 'push' && !rest.includes('-n'))) out.add(sub);
       if (sub === 'tag' && writesTag(rest)) out.add('tag');
     } else if (tool === 'gh') {
@@ -379,7 +387,7 @@ export function commandEffects(command, depth = 0) {
         rest = run;
       }
       if (rest[0] === 'npm') rest = afterOptions(rest.slice(1), NPM_VALUED);
-      if (rest[0] === 'publish') out.add('publish');
+      if (rest[0] === 'publish' && rest[1] !== '-h' && !(/^p?npm$/.test(tool) && rehearses(rest))) out.add('publish');
       const bump = rest.slice(1).some((w) => !w.startsWith('-') || (tool === 'yarn' && /^--(?:major|minor|patch|premajor|preminor|prepatch|prerelease|new-version)/.test(w)));
       if (rest[0] === 'version' && bump && !rest.includes('--no-git-tag-version')) { out.add('commit'); out.add('tag'); }
     }

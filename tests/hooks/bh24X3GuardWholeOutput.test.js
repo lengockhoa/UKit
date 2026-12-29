@@ -18,9 +18,12 @@ describe('reading a file prints it whole', () => {
     "# don't touch\ngit diff src/app.js",
     "find src -name '*.js' | xargs cat",
     "rg -l foo src | xargs -n 1 sed -n '1,80p'",
+    'rg -l foo src | xargs --max-args 1 cat',
+    'rg -l foo src | xargs --max-procs 2 --delimiter , cat',
     "find src -name app.js -exec cat {} +",
     'timeout 5 cat src/app.js',
     'timeout -k 5 10s cat src/app.js',
+    'sudo -E timeout -k 5 10s env A=1 timeout 3 cat src/app.js',
     '(cat src/app.js)',
   ])('%s', (command) => {
     expect(isVerbatimOutputCommand(command)).toBe(true);
@@ -33,10 +36,16 @@ describe('reading a file prints it whole', () => {
     '(npm test)',
     "find src -name '*.js'",
     'rg -l foo src | xargs npx eslint',
+    'rg -l foo src | xargs --max-args 1 npx eslint',
     'find src -name cat',
   ])('%s is still summarised', (command) => {
     expect(isVerbatimOutputCommand(command)).toBe(false);
   });
+});
+
+it('a long run of wrappers is read in one pass', () => { // took 19 s, or all memory, when each one copied the rest
+  expect(isVerbatimOutputCommand(`${'timeout 5 '.repeat(10000)}cat src/app.js`)).toBe(true);
+  expect(isVerbatimOutputCommand(`${'timeout 5 '.repeat(10000)}npm test`)).toBe(false);
 });
 
 describe('output that a summary would lose', () => {

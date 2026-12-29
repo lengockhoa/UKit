@@ -1636,17 +1636,22 @@ function splitShellCommand(command) {
 function segmentWords(segment) {
   const words = segment.replace(/^[({\s]+/, '').split(/\s+/).filter(Boolean);
   const isAssign = (w) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(w);
-  while (words.length && isAssign(words[0])) words.shift();
-  // Transparent wrappers: `sudo cat f` / `time cat f` read exactly like `cat f`.
-  while (words.length > 1 && /^(?:sudo|time|command|env|nohup|builtin|exec)$/.test(words[0].replace(/^.*\//, ''))) {
-    words.shift();
-    while (words.length > 1 && (words[0].startsWith('-') || isAssign(words[0]))) words.shift();
+  const last = words.length - 1;
+  let at = 0; // where the command starts; an index, so a long run of wrappers is read once
+  for (;;) {
+    while (at <= last && isAssign(words[at])) at += 1;
+    // Transparent wrappers: `sudo cat f` / `time cat f` read exactly like `cat f`.
+    while (at < last && /^(?:sudo|time|command|env|nohup|builtin|exec)$/.test(words[at].replace(/^.*\//, ''))) {
+      at += 1;
+      while (at < last && (words[at].startsWith('-') || isAssign(words[at]))) at += 1;
+    }
+    if (!/^g?timeout$/.test(words[at] ?? '')) break;
+    let limit = at + 1;
+    while (limit <= last && !(/^[\d.]+[smhd]?$/.test(words[limit]) && !/^-[ks]$/.test(words[limit - 1]))) limit += 1;
+    if (limit > last) break;
+    at = limit + 1;
   }
-  if (/^g?timeout$/.test(words[0] ?? '')) {
-    const at = words.findIndex((w, i) => i > 0 && /^[\d.]+[smhd]?$/.test(w) && !/^-[ks]$/.test(words[i - 1]));
-    if (at > 0) return segmentWords(words.slice(at + 1).join(' '));
-  }
-  return words;
+  return words.slice(at);
 }
 
 const isReadHead = (word) => VERBATIM_READ_HEADS.has(String(word ?? '').replace(/^.*\//, ''));
@@ -1658,7 +1663,7 @@ function readsThroughLauncher(stage) {
   if (head === 'find') return words.some((w, i) => /^-(?:exec|execdir|ok|okdir)$/.test(w) && isReadHead(words[i + 1]));
   if (head !== 'xargs') return false;
   let at = 1;
-  while (words[at]?.startsWith('-')) at += /^-[nPILdEsJRSa]$/.test(words[at]) ? 2 : 1;
+  while (words[at]?.startsWith('-')) at += /^(?:-[nPILdEsJRSa]|--(?:max-args|max-procs|max-chars|delimiter|arg-file))$/.test(words[at]) ? 2 : 1;
   return isReadHead(words[at]);
 }
 
