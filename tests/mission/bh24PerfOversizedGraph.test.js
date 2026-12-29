@@ -54,3 +54,36 @@ describe('an oversized task graph', () => {
     expect(Math.max(...parse.mock.calls.map(([text]) => String(text).length))).toBeLessThan(1024 * 1024);
   });
 });
+
+describe('a write to an oversized task graph', () => {
+  it('leaves a small file that keeps the first 16 links of each requirement, in order', async () => {
+    const m = await mission();
+    const link = (to) => `{"from":"R-1","to":"R-${to}","type":"RELATES_TO","promptId":"P-1"},`;
+    const first = Array.from({ length: 20 }, (_, i) => link(i + 2)).join('');
+    const filler = link(2).repeat(Math.ceil(OVERSIZED_GRAPH_BYTES / link(2).length));
+    fs.writeFileSync(m.file, fs.readFileSync(m.file, 'utf8').replace('"edges":[', () => `"edges":[${first}${filler}`));
+    const parse = vi.spyOn(JSON, 'parse');
+    await mutateGraph({ projectRoot: m.root, missionId: m.missionId }, (g) => { g.addRequirement({ promptId: 'P-1', kind: 'prohibition', text: 'Keep the audit log' }); });
+    expect(Math.max(...parse.mock.calls.map(([text]) => String(text).length))).toBeLessThan(1024 * 1024);
+    vi.restoreAllMocks();
+    const written = JSON.parse(fs.readFileSync(m.file, 'utf8'));
+    const links = written.edges.filter((e) => e.from === 'R-1' && e.type === 'RELATES_TO').map((e) => e.to);
+    expect(links).toEqual(Array.from({ length: 16 }, (_, i) => `R-${i + 2}`));
+    expect(Object.values(written.reqs).some((r) => r.text === 'Keep the audit log')).toBe(true);
+    expect(fs.statSync(m.file).size).toBeLessThan(1024 * 1024);
+  });
+});
+
+describe('a restore cut at the cap of the hook', () => {
+  it('counts what it shows, names the restrictions left out and keeps the recall line', async () => {
+    const m = await mission();
+    const text = await restore(m, 'a');
+    expect(text.length).toBeLessThanOrEqual(3500);
+    const shown = text.match(/^- R-\d+ \(P-\d+\)/gm);
+    expect(text).toContain(`, showing ${shown.length};`);
+    expect(shown.length).toBeGreaterThanOrEqual(10);
+    expect(text).toMatch(/^RESTRICTIONS NOT SHOWN, read before acting \(ukit mission detail <R-id>\): R-\d+/m);
+    expect(text).toMatch(/^NEXT: /m);
+    expect(text).toMatch(/\nRecall: ukit mission recall .*stays recoverable\)$/);
+  });
+});

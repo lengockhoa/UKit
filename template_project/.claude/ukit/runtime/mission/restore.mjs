@@ -58,10 +58,51 @@ const stoppedJobLines = (jobs) => jobs.filter((x) => x.stillAlive || x.mayStillR
   ? `- STILL ALIVE after owner STOP: job ${j.taskId} pid ${j.pid} — kill it (UKit cannot) then \`ukit mission job end ${j.taskId} killed\``
   : `- MAY STILL RUN after owner STOP: job ${j.taskId} pid ${j.pid} (UKit cannot tell whether that pid is still this job) — check what it is; if it is the job, kill it, then \`ukit mission job end ${j.taskId} killed\``));
 
+// R-2 R-3 R-4 R-9 -> "R-2..R-4, R-9".
+function idRanges(ids) {
+  const out = [];
+  for (const n of ids.map((id) => Number(id.slice(2))).sort((a, b) => a - b)) {
+    const last = out[out.length - 1];
+    if (last && n === last[1] + 1) last[1] = n; else out.push([n, n]);
+  }
+  return out.map(([a, b]) => (a === b ? `R-${a}` : `R-${a}..R-${b}`)).join(', ');
+}
+
+// Text over the cap: the next step and the recall line stay, restrictions are listed first, the requirement header counts what
+// is really there and every restriction left out is named.
+function fitRestore({ L, maxChars, block, tail, reqs, total, restrictionIds }) {
+  const end = L.splice(L.length - tail).join('\n');
+  const before = L.slice(0, block.at);
+  const after = L.slice(block.at + block.size);
+  const restricts = (r) => r.kind === 'prohibition' || r.kind === 'constraint';
+  const ordered = [...reqs.filter(restricts), ...reqs.filter((r) => !restricts(r))];
+  const header = (n) => `ACTIVE REQUIREMENTS (${total}, showing ${n}; the full text: ukit mission detail <R-id>):`;
+  const hidden = (shown) => {
+    const ids = restrictionIds.filter((id) => !shown.includes(id));
+    return ids.length ? clip(`RESTRICTIONS NOT SHOWN, read before acting (ukit mission detail <R-id>): ${idRanges(ids)}`, 600) : '';
+  };
+  const room = maxChars - redactText(end).text.length - 1;
+  const lines = [];
+  const shown = [];
+  const section = () => (reqs.length ? [header(shown.length), ...lines, hidden(shown)] : [hidden(shown)]).filter(Boolean).join('\n');
+  const need = section().length;
+  let head = redactText(before.join('\n')).text;
+  if (head.length + need + 1 > room) head = `${head.slice(0, Math.max(0, room - need - 2))}…`;
+  for (const r of ordered) {
+    lines.push(`- ${r.id} (${r.promptId}) [${r.status}] ${clip(r.text, 140)}`);
+    shown.push(r.id);
+    if (redactText(`${head}\n${section()}`).text.length > room) { lines.pop(); shown.pop(); break; }
+  }
+  let body = redactText([head, section()].filter(Boolean).join('\n')).text;
+  const rest = redactText(after.join('\n')).text;
+  if (rest && room - body.length > 2) body += `\n${rest.length < room - body.length ? rest : `${rest.slice(0, room - body.length - 2)}…`}`;
+  return `${body}\n${redactText(end).text}`.slice(0, maxChars);
+}
+
 export async function renderRestore({ projectRoot, missionId, sessionKey = 'default', git = {}, maxChars = 6000 } = {}) {
   try {
     maintainMissionLocked(projectRoot, missionId); // stat-only unless a pre-cap segment is oversized
-    const g = await loadGraph({ projectRoot, missionId, readOnly: true });
+    const g = await loadGraph({ projectRoot, missionId });
     const active = readActive(projectRoot);
     const cp = latestCheckpoint(projectRoot, missionId);
     const prompts = listPrompts(projectRoot, missionId);
@@ -140,11 +181,13 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     }
 
     const reqs = b.activeReqIds.slice(0, 12).map((id) => g.state.reqs[id]).filter(Boolean);
+    const block = { at: L.length, size: 0 };
     if (reqs.length) {
       const total = b.activeReqCount ?? b.activeReqIds.length; // the id list is capped; a long master has more (V5-01)
       L.push(`ACTIVE REQUIREMENTS (${total}${total > 12 ? `, showing 12; the full text: ukit mission raw ${reqs.at(-1).promptId}` : ''}):`);
       for (const r of reqs) L.push(`- ${r.id} (${r.promptId}) [${r.status}] ${clip(r.text, 140)}`);
     }
+    block.size = L.length - block.at;
     const sup = Object.values(g.state.reqs).filter((r) => r.status === 'superseded').slice(0, 5);
     for (const r of sup) L.push(`- ${r.id} superseded by ${r.supersededBy} (history kept)`);
 
@@ -171,7 +214,10 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     L.push(`Recall: ukit mission recall "<query>" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt ${prompts[0]?.promptId || 'P-1'} stays recoverable)`);
 
     let text = redactText(L.join('\n')).text;
-    if (text.length > maxChars) text = `${text.slice(0, Math.max(0, maxChars - 1))}…`;
+    if (text.length > maxChars) {
+      const restrictionIds = Object.values(g.state.reqs).filter((r) => (r.kind === 'prohibition' || r.kind === 'constraint') && r.status !== 'superseded').map((r) => r.id);
+      text = fitRestore({ L, maxChars, block, tail: !plan ? 2 : 1, reqs, total: b.activeReqCount ?? b.activeReqIds.length, restrictionIds });
+    }
     const hash = crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
     const sess = active.sessions?.[reservedSafe(sessionKey)];
     if (sess?.lastInjectHash === hash) {
