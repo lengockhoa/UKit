@@ -51,9 +51,35 @@ function emitSystemMessage(text) {
   } catch { /* stdout already gone */ }
 }
 
+// Degrade in steps: `ready` holds the most important text built so far (the task, its restrictions and next step), so a
+// run that is cut short still hands that over instead of only a notice.
+let ready = '';
+let delivered = false;
+// Bookkeeping after the text is out may wait on a lock; the session must not wait with it for the whole deadline.
+const AFTER_DELIVERY_MS = 1200;
+const SHORTENED_NOTE = '[UKit] This restore was cut short: routing hints and recent command output are missing. Task state on disk: ukit mission status';
+
+function deliverReady() {
+  try {
+    let rest = Buffer.from(`${ready}\n`, 'utf8');
+    while (rest.length) rest = rest.subarray(fsSync.writeSync(1, rest));
+  } catch { /* stdout already gone */ }
+}
+
+async function deliver(text) {
+  delivered = true;
+  await new Promise((resolve) => { process.stdout.write(text, () => resolve()); });
+  if (HOOK_DEADLINE_MS > 0) setTimeout(() => process.exit(0), AFTER_DELIVERY_MS).unref();
+}
+
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10);
 if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
   setTimeout(() => {
+    if (delivered) process.exit(0);
+    if (ready) {
+      deliverReady();
+      process.exit(0);
+    }
     // BUG-C23-04: deadline expiry abandons the configured context reinjection —
     // a degrade, and §8(ii) requires it be announced before the exit.
     emitSystemMessage(
@@ -220,9 +246,10 @@ async function main() {
   if (hookEvent === 'SessionStart' && hookPayload.source !== 'compact') {
     // Fresh/resumed/cleared session after a rescue: only the on-disk restoration bundle applies.
     const rescue = await readRescueInjection(projectRoot, hookPayload.session_id);
+    ready = rescue && `${rescue}\n${SHORTENED_NOTE}`;
     // Resume also restores the mission graph (WP4); startup/clear keep the rescue-only behavior.
     const restored = hookPayload.source === 'resume' ? await missionRestore(projectRoot, hookPayload, rescue) : rescue;
-    if (restored) process.stdout.write(restored.slice(0, HOST_CONTEXT_CAP).replace(/[\uD800-\uDBFF]$/, ''));
+    if (restored) await deliver(restored.slice(0, HOST_CONTEXT_CAP).replace(/[\uD800-\uDBFF]$/, ''));
     return;
   }
   const sessionConfig = {
@@ -232,7 +259,18 @@ async function main() {
       : undefined,
   };
   let missionNote = '';
+  let restored = '';
   if (hookEvent === 'PreCompact') missionNote = await missionPreCompact(projectRoot, hookPayload);
+  if (hookEvent === 'SessionStart') {
+    // First, not last: everything after this is a hint, this is the task itself.
+    // Mission restore + rescue bundle share one <=6000-char budget (WP4), deduped against each other.
+    const rescue = await readRescueInjection(projectRoot, sessionConfig.sessionId);
+    ready = rescue && `${rescue}\n${SHORTENED_NOTE}`;
+    restored = await missionRestore(projectRoot, hookPayload, rescue);
+    ready = restored && `${restored}\n${SHORTENED_NOTE}`;
+  } else if (hookPayload.ukit_harness !== 'omp') {
+    ready = missionNote;
+  }
   if (hookEvent !== 'SessionStart') {
     // PreCompact checkpoint: persist the durable resume intent for the post-compaction session.
     try {
@@ -243,11 +281,8 @@ async function main() {
     // here too would inject the same context twice.
     if (hookEvent === 'PreCompact' && hookPayload.ukit_harness === 'omp') return;
   }
-  const finalizeOutput = async (out) => {
+  const finalizeOutput = (out) => {
     if (hookEvent === 'SessionStart') {
-      const rescue = await readRescueInjection(projectRoot, sessionConfig.sessionId);
-      // Mission restore + rescue bundle share one <=6000-char budget (WP4), deduped against each other.
-      const restored = await missionRestore(projectRoot, hookPayload, rescue);
       if (!restored) return out.slice(0, HOST_CONTEXT_CAP).replace(/[\uD800-\uDBFF]$/, '');
       const room = HOST_CONTEXT_CAP - restored.length - 1;
       return `${room > 0 ? out.slice(0, room).replace(/[\uD800-\uDBFF]$/, '') : ''}\n${restored}`.slice(0, HOST_CONTEXT_CAP).replace(/[\uD800-\uDBFF]$/, '');
@@ -284,14 +319,22 @@ async function main() {
   const bodyLines = [...staticLines, ...dynamicLines];
   const pressureState = await readCompactPressureState(projectRoot, sessionConfig);
 
-  // Reset the hard-cap tracker as early as possible: this hook fires on every real
-  // compaction, and it is the only signal that context actually shrank. It must happen
-  // before the promptCache early-return below, otherwise a cache hit would skip it and
+  // Reset the hard-cap tracker on every path, cache hit included: this hook fires on every
+  // real compaction, and it is the only signal that context actually shrank. Skipping it would
   // leave context-hardcap-gate.sh permanently tripped. Downstream writes
   // (writeThresholdCompactPlan) re-read from disk, so they build on the zeroed state and
   // keep their own stats increments intact. Session-scoped: sibling sessions keep their
   // own records.
-  await writeCompactPressureState(projectRoot, await resetCompactPressureState(pressureState, sessionConfig), sessionConfig);
+  const resetPressure = async () => writeCompactPressureState(projectRoot, await resetCompactPressureState(pressureState, sessionConfig), sessionConfig);
+  // State files are written only after the text is out: a busy lock or an unwritable cache folder
+  // must never cost the session its context. The files are independent, so one busy file does not hold up the rest.
+  const finish = async (out, bookkeeping) => {
+    await deliver(finalizeOutput(out));
+    const failed = (await Promise.allSettled(bookkeeping.map((step) => step()))).find((r) => r.status === 'rejected');
+    if (!failed) return;
+    if (!hookEvent) throw failed.reason;
+    console.error('[UKit] reinject-context: the context was delivered, but its state could not be saved:', failed.reason?.message || String(failed.reason));
+  };
   const anchorLines = dynamicLines.filter((line) => (
     line.startsWith('- Recent routed lane:')
     || line.startsWith('- Current approach:')
@@ -333,9 +376,12 @@ async function main() {
   });
 
   if (config.tokenPipeline?.promptCache) {
-    const cached = await readPromptCacheEntry(projectRoot, requestKey, { touch: true });
+    const cached = await readPromptCacheEntry(projectRoot, requestKey, { touch: false });
     if (cached?.content) {
-      process.stdout.write(await finalizeOutput(String(cached.content)));
+      await finish(String(cached.content), [
+        resetPressure,
+        () => readPromptCacheEntry(projectRoot, requestKey, { touch: true }),
+      ]);
       return;
     }
   }
@@ -366,7 +412,15 @@ async function main() {
   const compactedLines = compactedBody.text ? compactedBody.text.split(/\r?\n/) : [];
   const output = [header, ...compactedLines, footer].join('\n');
 
-  if (thresholdPlan.active) {
+  const compactSource = thresholdPlan.active
+    ? `threshold-${thresholdPlan.phase}-precompact`
+    : 'precompact-reinject';
+  const rawTokens = estimateTokenCount(rawText);
+  const outputTokens = estimateTokenCount(output);
+
+  const savePressure = async () => {
+    await resetPressure();
+    if (!thresholdPlan.active) return;
     await writeThresholdCompactPlan(projectRoot, {
       ...thresholdPlan,
       tokensBefore: compactedBody.tokensBefore,
@@ -374,15 +428,10 @@ async function main() {
       savedTokens: compactedBody.savedTokens,
       sessionId: sessionConfig.sessionId,
     }, sessionConfig);
-  }
+  };
 
-  const compactSource = thresholdPlan.active
-    ? `threshold-${thresholdPlan.phase}-precompact`
-    : 'precompact-reinject';
-  const rawTokens = estimateTokenCount(rawText);
-  const outputTokens = estimateTokenCount(output);
-
-  if (config.tokenPipeline?.promptCache) {
+  const savePromptCache = async () => {
+    if (!config.tokenPipeline?.promptCache) return;
     await writePromptCacheEntry(projectRoot, {
       requestKey,
       kind: compactSource,
@@ -397,9 +446,9 @@ async function main() {
         thresholdPhase: thresholdPlan.active ? thresholdPlan.phase : null,
       },
     });
-  }
+  };
 
-  await recordCompaction(projectRoot, {
+  const saveHistory = () => recordCompaction(projectRoot, {
     timestamp: Date.now(),
     source: compactSource,
     tokensBefore: rawTokens,
@@ -412,7 +461,7 @@ async function main() {
     },
   });
 
-  process.stdout.write(await finalizeOutput(output));
+  await finish(output, [savePressure, savePromptCache, saveHistory]);
 }
 
 function shouldCompress(config) {
@@ -1376,11 +1425,19 @@ const isDirectRunMain = () => {
 if (isDirectRunMain()) {
   main().catch((error) => {
     console.error('[UKit] Failed to build compact reinject context:', error?.message || String(error));
+    if (!delivered && ready) {
+      // The task state was already built: hand it over. Exit 0, because hosts drop the stdout of a failed hook.
+      deliverReady();
+      return;
+    }
     // BUG-C23-01: stderr alone is invisible to the hook consumer — the §8
     // announce contract requires a stdout systemMessage on the crash path too.
+    if (delivered) process.stdout.write('\n');
     emitSystemMessage(
-      'UKit reinject-context failed before it could rebuild the compact context block; '
-      + 'the session continues without reinjected context this pass. Run `ukit doctor` if this repeats.',
+      delivered
+        ? 'UKit reinject-context rebuilt the context block but could not save its state. Run `ukit doctor` if this repeats.'
+        : 'UKit reinject-context failed before it could rebuild the compact context block; '
+          + 'the session continues without reinjected context this pass. Run `ukit doctor` if this repeats.',
     );
     process.exitCode = 1;
   });

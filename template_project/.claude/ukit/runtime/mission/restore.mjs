@@ -107,16 +107,18 @@ function fitRestore({ L, maxChars, block, tail, reqs, total, restrictionIds }) {
   return `${body}\n${redactText(end).text}`.slice(0, maxChars);
 }
 
-export async function renderRestore({ projectRoot, missionId, sessionKey = 'default', git = {}, maxChars = 6000 } = {}) {
+// `full`: the caller knows the earlier copy left the model's context (compaction), so "unchanged" would be a pointer to nothing.
+// `readOnly`: the caller does not hold the mission lock, so nothing is written.
+export async function renderRestore({ projectRoot, missionId, sessionKey = 'default', git = {}, maxChars = 6000, full = false, readOnly = false } = {}) {
   try {
-    maintainMissionLocked(projectRoot, missionId); // stat-only unless a pre-cap segment is oversized
+    if (!readOnly) maintainMissionLocked(projectRoot, missionId); // stat-only unless a pre-cap segment is oversized
     const g = await loadGraph({ projectRoot, missionId });
     const active = readActive(projectRoot);
     const cp = latestCheckpoint(projectRoot, missionId);
     const prompts = listPrompts(projectRoot, missionId);
     const items = readMemoryItems(projectRoot, missionId);
     const b = buildBuckets(g, items, prompts);
-    const working = await buildWorkingMemory({ projectRoot, missionId, graph: g, items });
+    const working = await buildWorkingMemory({ projectRoot, missionId, graph: g, items, persist: !readOnly });
     const mism = identityMismatches({ active, missionId, sessionKey, git: git || {}, cp, projectRoot });
     const L = [];
     if (mism.length) L.push(`RECONCILE BEFORE MUTATING: ${mism.join('; ')}. Re-verify state (git status, task ownership) before any write.`);
@@ -231,15 +233,15 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     }
     const hash = crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
     const sess = active.sessions?.[reservedSafe(sessionKey)];
-    if (sess?.lastInjectHash === hash) {
-      // G22: the pointer may land in a fresh context window (same-id resume, compact without a new checkpoint), so it
+    if (!full && sess?.lastInjectHash === hash) {
+      // G22: the pointer may land in a fresh context window (same-id resume), so it
       // still names a standing owner STOP and the durable plan's next step — the two facts a new window must not lose.
       const keep = [standingStop ? `owner STOP in ${standingStop.promptId}: wait for a new owner prompt` : '',
         plan ? L.flatMap((l) => l.split('\n')).find((l) => l.startsWith('- next (')) || '' : '', pb ? pb.replace(/; re-read .*$/, '') : '']
         .filter(Boolean).map((x) => clip(x.replace(/^- /, ''), 220)).join('; ');
       return { text: `[mission ${missionId}] context unchanged since last restore (${hash})${keep ? `; ${keep}` : ''}; recall: ukit mission recall "<query>"`, hash, deduped: true, mismatches: mism };
     }
-    try {
+    if (!readOnly) try {
       // re-read under the store's lock: other sessions bind themselves while this restore is being built
       updateActive(projectRoot, (now) => { now.sessions[reservedSafe(sessionKey)] = { ...(now.sessions[reservedSafe(sessionKey)] || { missionId }), lastInjectHash: hash, lastInjectAt: Date.now() }; });
     } catch { /* dedupe is best effort */ }

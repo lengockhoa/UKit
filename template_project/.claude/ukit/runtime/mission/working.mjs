@@ -71,7 +71,7 @@ export function activeTaskOf(graph, foreign = null) {
   return cur || graph.readySet().filter(own)[0] || null;
 }
 
-export async function buildWorkingMemory({ projectRoot, missionId, graph, items: read = null, now = Date.now() } = {}) {
+export async function buildWorkingMemory({ projectRoot, missionId, graph, items: read = null, now = Date.now(), persist = true } = {}) {
   try {
     const g = graph || await loadGraph({ projectRoot, missionId });
     const items = read || readMemoryItems(projectRoot, missionId); // `read`: the caller's own scan of the same journal
@@ -96,7 +96,7 @@ export async function buildWorkingMemory({ projectRoot, missionId, graph, items:
       ac: acs, recentDecisions: items.decisions.filter((d) => d.status !== 'rejected').slice(-5),
       files, pendingOps: pendingOps.slice(0, 15), nextAction, assumptions: items.assumptions.slice(-5),
     };
-    writeJsonAtomicFile(path.join(missionDir(projectRoot, missionId), 'working.json'), working);
+    if (persist) writeJsonAtomicFile(path.join(missionDir(projectRoot, missionId), 'working.json'), working);
     return working;
   } catch { return null; }
 }

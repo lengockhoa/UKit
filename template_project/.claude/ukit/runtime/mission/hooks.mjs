@@ -78,8 +78,12 @@ function existingMissionId(projectRoot, sessionKey) {
 }
 
 function gitInfo(projectRoot) {
-  const run = (args) => { try { return execFileSync('git', args, { cwd: projectRoot, encoding: 'utf8', timeout: 700, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
-  return { head: run(['rev-parse', 'HEAD']), branch: run(['rev-parse', '--abbrev-ref', 'HEAD']), dirty: false, repoRoot: projectRoot };
+  // One spawn for both answers: this runs on every checkpoint and restore, inside a hook deadline.
+  let head = null; let branch = null;
+  try {
+    [head, branch] = execFileSync('git', ['rev-parse', 'HEAD', '--abbrev-ref', 'HEAD'], { cwd: projectRoot, encoding: 'utf8', timeout: 700, stdio: ['ignore', 'pipe', 'ignore'] }).trim().split(/\r?\n/);
+  } catch { /* no repository, no commit yet, or git too slow */ }
+  return { head: head || null, branch: branch || null, dirty: false, repoRoot: projectRoot };
 }
 
 async function ownerStopOf(payload, text) {
@@ -1261,13 +1265,17 @@ export async function sessionRestoreStep({ projectRoot, payload, rescue = '', co
       const mid = existingMissionId(projectRoot, sessionKey);
       if (mid) {
         const git = gitInfo(projectRoot);
-        const ended = payload?.source === 'compact' ? [] : await settleEndedHosts({ projectRoot, missionId: mid });
-        const r = await withMissionLock(projectRoot, mid, async () => {
-          const out = await renderRestore({ projectRoot, missionId: mid, sessionKey, git, maxChars: MISSION_RESTORE_CAP });
+        const compacted = payload?.source === 'compact';
+        const ended = compacted ? [] : await settleEndedHosts({ projectRoot, missionId: mid });
+        const render = { projectRoot, missionId: mid, sessionKey, git, maxChars: MISSION_RESTORE_CAP, full: compacted };
+        let r = await withMissionLock(projectRoot, mid, async () => {
+          const out = await renderRestore(render);
           recordInjection(out.text.length, { projectRoot, missionId: mid, hash: out.hash, deduped: out.deduped });
           return out;
         }, { deadlineMs: 800 });
-        if (r.ok && r.value?.text) {
+        // Another process holds the mission: the files are replaced atomically, so the task can still be read and told.
+        if (!r.ok) r = { ok: true, value: await renderRestore({ ...render, readOnly: true }) };
+        if (r.value?.text) {
           mission = r.value.text;
           if (ended.length) mission = `${`[mission] host ended: ${ended.length} worker(s) stopped with the earlier host process and will not report; slot and files are free again. Check what is on disk, then redo what is missing: ${ended.slice(0, 4).map((d) => `${d.toolUseId} ${clip(d.description, 60)}${d.files.length ? ` (${d.files.slice(0, 3).join(', ')})` : ''}`).join('; ')}`.slice(0, 600)}\n${mission}`;
           await emitEvent(projectRoot, 'SESSION_RESTORED', { missionId: mid, chars: mission.length, deduped: r.value.deduped === true });
