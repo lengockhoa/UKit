@@ -60,6 +60,19 @@
     "template_project/.claude/ukit/runtime/sol-advisor.mjs",
     "template_project/.claude/ukit/runtime/sol-review.mjs"
    ]
+  },
+  {
+   "commit": "998b8fb2e002131b39a32250c70980c618d4fefc",
+   "productFiles": [
+    "template_project/.claude/ukit/runtime/sol-review.mjs"
+   ]
+  },
+  {
+   "commit": "4bb083632b89b58177b7548174c0263af4140697",
+   "productFiles": [
+    "template_project/.claude/ukit/runtime/sol-advisor.mjs",
+    "template_project/.claude/ukit/runtime/sol-review.mjs"
+   ]
   }
  ],
  "changes": [
