@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:c75cd41d3441723a48a53752e476c7de9245e07f1d4a93e89450846c930d8299';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:3c88d3b45382be8cb570b902ecf6ef12d225c63e7a0259a758b770b34c206cf3';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -51,6 +51,7 @@ function sourcePathIn(text) {
 }
 
 function analyzeTaskIntentUncached({ promptText = '', targetFile = '', taskInstanceId = null, sessionId = null } = {}) {
+  promptText = squeezeBlankRuns(promptText);
   const original = String(promptText);
   const spans = [];
   let fence = null;
@@ -188,7 +189,7 @@ const PUBLISH_ORDER_NEGATOR = /\b(?:do not|don't|dont|never|without|not yet|no|n
 const PUBLISH_ORDER_IMPERATIVE = /^(?:please\s+|just\s+|now\s+|also\s+)*(?:run|do|execute|perform|thuc hien|go|ship|publish|release|push|tag|commit|verify|make|cut|chay)\b/;
 const PUBLISH_ORDER_HEADER = /prohibit|forbidden|out of scope|non-goal|scope control/;
 function defectRepairBranches(text) {
-  return [...text.matchAll(/(?:^|\n|\.\s+)[ \t]*(?:[-*]|\d+[.)])?\s*((?:neu\s+(?:gap|phat hien|tim thay|co)|if\b)[^.!?]*(?:\.(?!\w)|$))/g)]
+  return [...text.matchAll(/(?:^|\n|\.\s+)[ \t]*(?:(?:[-*]|\d+[.)])\s*)?((?:neu\s+(?:gap|phat hien|tim thay|co)|if\b)[^.!?]*(?:\.(?!\w)|$))/g)]
     .map((match) => match[1])
     .filter((branch) => !/\n\s*\n/.test(branch)
       && /^(?:neu\s+(?:gap|phat hien|tim thay|co)\s+(?:bug|loi)|if\s+[^,\n]*(?:bug|defect|error)\b)/.test(branch)
@@ -255,21 +256,54 @@ const DRY_RUN_WORKED_ON = /(\b(?:add|implement|support|fix|repair|document|remov
 const HELD_RELEASE = /((?:^|[.;,\n])[ \t]*(?:(?:please|ok|so|but|and|then|now)[ \t]+)*)(?:(?:the[ \t]+|this[ \t]+)?(?:npm[ \t]+)?(?:publish|publishing|release)[ \t]+(?:(?:must|has[ \t]+to|should|can)[ \t]+wait|waits|(?:is|stays|remains)[ \t]+(?:(?:still|now|currently)[ \t]+)?(?:on[ \t]+hold|paused|cancell?ed|postponed|frozen|suspended|blocked|delayed|called[ \t]+off))(?:[ \t]+for[ \t]+(?:me|now|today|my[ \t]+(?:ok|approval|go[- ]ahead)))?|(?:hold|pause|abort|cancel|postpone|suspend|freeze|delay)[ \t]+(?:the[ \t]+|this[ \t]+)?(?:npm[ \t]+)?(?:publish|publishing|release)(?:[ \t]+(?:for[ \t]+now|today))?)(?=[ \t]*(?:$|[.;,!\n]))/g;
 // "publish it after I approve", "publish later", "publish sau khi anh duyệt": the owner's own yes or another day comes
 // first. A condition on the work ("after the tests pass", "sau khi test xanh") stays an order.
-const DEFERRED_RELEASE = new RegExp('((?:^|[.;,\\n]|\\b(?:and|then|but|roi|va|nhung|thi)\\b)[ \\t]*(?:(?:please|ok|so|just|then|hay|cu|you can)[ \\t]+)*)'
+const DEFERRED_RELEASE = new RegExp('((?:^|[.;,\\n]|\\b(?:and|then|but|roi|va|nhung|thi)\\b)[ \\t]*(?:(?:please|ok|so|just|then|only|hay|cu|you can)[ \\t]+)*)'
   + '(?:(?:npm[ \\t]+)?(?:publish|release|ship)|phat hanh|xuat ban|day(?=[ \\t]+len[ \\t]+npm\\b))'
   + '(?:[ \\t]+(?:it|this|that|the (?:package|release|new version)|(?:len|to) npm|npm|ban (?:nay|moi)|v?\\d[\\w.-]*))*'
-  + '(?:(?:[ \\t]*,)?[ \\t]*(?:(?:but|and)[ \\t]+)?(?:(?:only[ \\t]+)?(?:after|once|when|whenever|if)[ \\t]+i(?:\'ve| have)?[ \\t]+(?:(?!(?:am|have)\\b)\\w+ly[ \\t]+)?(?:approv\\w*|say|said|tell|ok\\w*|review\\w*|confirm\\w*|agree\\w*|give|sign\\w*)\\b[^.;,\\n]*'
+  + '(?:(?:[ \\t]*,)?[ \\t]*(?:(?:but|and)[ \\t]+)?(?:(?:only[ \\t]+)?(?:after|once|when|whenever|if)[ \\t]+(?:i(?![\\w])|the[ \\t]+owner\\b)[^.;,\\n]*'
   + '|(?:only[ \\t]+)?(?:with|after)[ \\t]+my[ \\t]+(?:approval|ok|okay|permission|review|sign-?off|go-?ahead)\\b'
   + '|(?:after[ \\t]+asking|ask|check[ \\t]+with|(?:after[ \\t]+)?checking[ \\t]+with)[ \\t]+me(?:[ \\t]+first)?\\b|wait[ \\t]+for[ \\t]+me\\b'
   + '|(?:sau[ \\t]+khi|khi(?:[ \\t]+nao)?)[ \\t]+(?:anh|toi|minh)[ \\t]+(?:duyet|ok|dong y|bao|noi|cho phep|xac nhan)\\b[^.;,\\n]*'
   + '|(?:(?:later(?![ \\t]+(?:today|tonight|this))|tomorrow(?:[ \\t]+(?:morning|afternoon))?|next[ \\t]+(?:week|month|sprint)|on[ \\t]+(?:mon|tues|wednes|thurs|fri|satur|sun)day'
-  + '|(?:de[ \\t]+)?sau(?:[ \\t]+(?:nhe|nha|di|nay))?|de[ \\t]+mai|thi[ \\t]+thoi|not[ \\t]+(?:yet|now))(?=[ \\t]*(?:$|[.;,!?)\\n])))))', 'g');
+  + '|(?:de[ \\t]+)?sau(?:[ \\t]+(?:nhe|nha|di|nay))?|(?:vao[ \\t]+)?(?:ngay[ \\t]+mai|(?:tuan|thang)[ \\t]+(?:sau|toi))|de[ \\t]+mai|thi[ \\t]+thoi|not[ \\t]+(?:yet|now))(?=[ \\t]*(?:$|[.;,!?)\\n])))))', 'g');
 // "leave publishing to me", "để anh tự publish": the owner keeps that step.
-const OWNER_KEEPS_RELEASE = /\b(?:(?:leave|keep)\s+(?:the\s+)?(?:npm\s+)?(?:publish|publishing|release)(?:\s+(?:step|part))?\s+(?:to|for)\s+(?:me|us)\b|i(?:'ll| will)\s+(?:do\s+(?:the\s+)?(?:npm\s+)?publish(?:ing)?|publish(?:\s+it)?)\s+myself\b|publishing\s+is\s+on\s+me\b|(?:npm\s+)?publish(?:ing)?\s+is\s+off\s+the\s+table\b|refrain\s+from\s+(?:npm\s+)?publishing\b|(?:don't|do not)\s+bother\s+publishing\b|skip\s+npm(?=\s*(?:$|[.;,!\n]))|(?<=(?:^|[.;,!\n])\s*(?:thoi\s+|cu\s+)?)khoi\s+(?:can\s+)?(?:npm\s+)?(?:publish|release|phat hanh)\b|de\s+(?:anh|toi|minh)\s+tu\s+(?:npm\s+)?(?:publish|release)\b|(?:anh|toi)\s+(?:se\s+)?tu\s+(?:npm\s+)?publish\b|(?:npm\s+)?publish(?:\s+thi)?\s+de\s+(?:anh|toi|minh)\s+(?:tu\s+)?lam\b)/g;
+const OWNER_KEEPS_RELEASE = /\b(?:(?:leave|keep)\s+(?:the\s+)?(?:npm\s+)?(?:publish|publishing|release)(?:\s+(?:step|part))?\s+(?:to|for)\s+(?:me|us)\b|i(?:'ll| will)\s+(?:do\s+(?:the\s+)?(?:npm\s+)?publish(?:ing)?|publish(?:\s+it)?)\s+myself\b|publishing\s+is\s+on\s+me\b|(?:npm\s+)?publish(?:ing)?\s+is\s+off\s+the\s+table\b|refrain\s+from\s+(?:npm\s+)?publishing\b|(?:don't|do not)\s+bother\s+publishing\b|skip\s+npm(?=\s*(?:$|[.;,!\n]))|(?<=(?:^|[.;,!\n])\s*(?:thoi\s+|cu\s+)?)khoi\s+(?:can\s+)?(?:npm\s+)?(?:publish|release|phat hanh)\b|de\s+(?:anh|toi|minh)\s+tu\s+(?:npm\s+)?(?:publish|release)\b|(?<!\b(?:hom qua|lan truoc|truoc do)\s)(?:anh|toi)\s+(?:se\s+)?tu\s+(?:npm\s+)?publish\b(?![^.;,\n]{0,80}\b(?:roi|ban cu)\b)|(?:npm\s+)?publish(?:\s+thi)?\s+de\s+(?:anh|toi|minh)\s+(?:tu\s+)?lam\b)/g;
 // "publish it. Wait, not yet.", "publish it, actually no, don't": the order is taken back at the end of the prompt.
 const RELEASE_TAKEN_BACK = /(\b(?:publish|release)\b[^\n]{0,80}?)(?:[.,;!?…]|\s-)[ \t]*(?:(?:actually|wait|no|never ?mind|scratch that)[ \t,.!-]+)*(?:don't|do not|not yet)[ \t.!]*$/;
+// "… when I say so. OK now publish it", "… Anh duyệt rồi, publish đi": the later order wins.
+const LATER_ORDER = /[.!;\n][ \t]*(?:(?:ok|okay|so|alright)[ ,]+)?(?:(?:(?:i approve[d]?|approved|anh (?:da )?duyet(?: roi)?)[ ,]+(?:(?:now|gio)[ ,]+)?(?:npm )?(?:publish|release)(?: it| di| now| luon)?)|(?:(?:now|gio)[ ,]+(?:npm )?(?:publish|release)(?: it)?|(?:npm )?(?:publish|release)(?: it)? (?:now|di|luon)))[ \t]*(?=[.!]|$)/;
+// Something of the owner's comes first: "chờ anh duyệt rồi publish", "để anh publish", "ask me before publishing".
+const HOLD = /\b(?:(?:doi|hoi|bao|gui|de) (?:anh|chi|em|toi|minh|sep)\b|(?:doi|hoi|bao|gui) owner\b|de owner (?:xem|duyet|test|check|review|kiem tra|xac nhan|publish|release)\b|cho (?:anh|chi|em|toi|minh|sep|owner) (?:xem|duyet|test|check|review|kiem tra|xac nhan|ok|dong y)\b|(?<!\b(?:trang thai|cot|truong|muc) )(?:doi|cho) (?:duyet|xac nhan)\b|(?:ngay mai|mai|(?:tuan|thang) (?:sau|toi))(?= (?:(?:moi|hay|se) )?(?:publish|release|phat hanh)\b)|wait (?:for|until|till) (?:me|my|i|the owner)\b|(?:ask|check with) (?:me|the owner)\b|let me\b|hold (?:the )?(?:release|publish)\b(?=[^,]*\b(?:until|till)\b)|i publish\b(?<=(?:\band |, ?)i publish)|anh publish(?= *,)(?<=^ ?anh publish))/g;
+const HOLD_NEGATED = /\b(?:khong can|khoi can|khoi phai|khong phai|khong|don't|do not|no need to|without)\s*$/;
+function holdsForOwner(sentence, earlierRelease) {
+  const releases = [...sentence.matchAll(/\b(?:publish\w*|release|phat hanh|xuat ban)\b/g)];
+  if (!releases.length && !(earlierRelease && /^\s*(?:nhung|but)\b/.test(sentence))) return false;
+  return [...sentence.matchAll(HOLD)].some((hold) => {
+    if (HOLD_NEGATED.test(sentence.slice(Math.max(0, hold.index - 20), hold.index))) return false;
+    // before the release it gates it; behind it only "nhưng …" or "… trước" does ("publish rồi báo anh" does not)
+    if (!releases.length || releases.at(-1).index >= hold.index) return true;
+    return /\b(?:nhung|but)\b/.test(sentence.slice(releases[0].index, hold.index)) || /\btruoc\b/.test(sentence.slice(hold.index));
+  });
+}
+function holdSentences(text) {
+  const parts = text.split(/([!?\n;]|\.(?!\w))/);
+  let release = false;
+  let offset = 0;
+  return parts.map((part, i) => {
+    const start = offset;
+    offset += part.length;
+    if (i % 2) return part;
+    const held = holdsForOwner(part, release);
+    release ||= /\b(?:publish|release|phat hanh)\b/.test(part);
+    if (!held || LATER_ORDER.test(text.slice(start + part.length, start + part.length + 2000))) return part;
+    return `${part.replace(/\b(?:publish\w*|release|phat hanh|xuat ban)\b/g, 'hold')}. do not publish`;
+  }).join('');
+}
+const takeBack = (all, kept) => {
+  const before = all.replace(/[ ,\t.!-]*(?:don't|do not|not yet)[ \t.!]*$/, '');
+  return /\b(?:if|when|unless|neu|otherwise)\b[^.;\n]{0,60}$/.test(before) || /[.!] [^.!?]*\?$/.test(before.trimEnd()) || /[.!] [^.!?]*\?[ \t]*(?:don't|do not|not yet)[ \t.!]*$/.test(all) ? all : `do not ${kept}. do not publish`;
+};
 // "publish it; if CI is red, cancel the release" is an order with a condition.
-const holdBack = (all, lead, ...args) => (/(?:^_|[.;:,\n]|\s(?:but|and|nhung|va)\s)\s*(?:(?:but|and|only|nhung|va)\s+)*(?:if|when|whenever|unless|once|in case|should|neu|khi)\s[^.;\n]*$/.test(`_${args.at(-1).slice(Math.max(0, args.at(-2) + lead.length - 200), args.at(-2) + lead.length)}`) ? all : `${lead}do not publish`);
+const holdBack = (all, lead, ...args) => (LATER_ORDER.test(args.at(-1).slice(args.at(-2) + all.length, args.at(-2) + all.length + 2000)) ? all : /(?:^_|[.;:,\n]|\s(?:but|and|nhung|va)\s)\s*(?:(?:but|and|only|nhung|va)\s+)*(?:if|when|whenever|unless|once|in case|should|neu|khi)\s[^.;\n]*$/.test(`_${args.at(-1).slice(Math.max(0, args.at(-2) + lead.length - 200), args.at(-2) + lead.length)}`) ? all : `${lead}do not publish`);
 const BAN_LIFTED = /\b(?:npm\s+)?(?:publish|release|phat hanh|xuat ban)\s+(?:khong|het|chua)\s+(?:con\s+|he\s+)?bi\s+cam\b/g;
 // Bans that open their clause without "không" or "do not": "dừng phát hành", "tạm thời dung phat hanh" (typed without
 // accents, where "dung ban phat hanh moi" uses a release), "chưa được phát hành" with no subject, "stop publishing".
@@ -367,10 +401,12 @@ function inOrder(text, ...words) {
   });
 }
 
+// A pasted run of blank lines carries no meaning, and the line-anchored patterns below rescan it from every line.
+const squeezeBlankRuns = (text) => String(text).replace(/\n(?:[^\S\n]*\n){2,}/g, '\n\n');
 function publicationScopeUncached(promptText = '') {
-  let plain = String(promptText).normalize('NFC')
+  let plain = squeezeBlankRuns(promptText).normalize('NFC')
     .replace(/((?:^|[.;,\n])[ \t]*(?:đừng|không|chớ|khỏi)(?!\p{L})[^.;,\n]*),\s*hãy(?=\s+(?:npm|publish|release|commit|push|phát|xuất))/giu, '$1.') // "đừng sửa code, hãy phát hành": two orders
-    .replace(/\bdùng\b/giu, 'su dung').replace(/đừng|(?<!\p{L})chớ(?!\p{L})/giu, 'khong').replace(/đúng(?=\s+(?:npm|publish|release|phát|xuất))/giu, 'chuan')
+    .replace(/\bdùng\b/giu, 'su dung').replace(/đừng|(?<!\p{L})chớ(?!\p{L})/giu, 'khong').replace(/(?<!\p{L})chờ(?!\p{L})/giu, 'doi').replace(/đúng(?=\s+(?:npm|publish|release|phát|xuất))/giu, 'chuan')
     .replace(/(?=dung)(?<=(?:^[ \t]*|[\n;.]\s*|\bnhung\s+|\bkhong (?:sao(?: ca)?|van de(?: gi)?|can hoi(?: lai)?)\s*,\s*)(?:(?:[-*+•]|\d+[.)])[ \t]*)?)dung(?=\s+(?:publish|release|npm|git|run|fix|repair|sua)\b)/gi, 'khong')
     .replace(/(\bban )dung(?= (?:npm )?(?:publish|release)\b[^.;\n]*\bduoc khong\b)/gi, '$1khong')
     .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
@@ -380,9 +416,9 @@ function publicationScopeUncached(promptText = '') {
     .replace(/^([ \t]*(?:(?:[-*+•]|\d+[.)])[ \t]*)?)(?:(?:hay|vui long|xin)\s+)+/gm, '$1')
     .replace(/\bout of scope\s*:[^.;\n]*/g, 'review')
     
-    .replace(/^[^]*$/, dropIdle).replace(PUBLISH_MANNER, '$1').replace(BAN_LIFTED, 'review').replace(POSTFIX_BAN, 'do not publish').replace(DRY_RUN_WORKED_ON, '$1dry-run').replace(HELD_RELEASE, holdBack).replace(DEFERRED_RELEASE, holdBack).replace(OWNER_KEEPS_RELEASE, 'do not publish').replace(RELEASE_TAKEN_BACK, 'do not $1. do not publish').replace(PLAIN_BAN, '$1do not ')
-    .replace(/(?:^|(?<=[.;\n]))\s*(?:to\s+[^.;\n]{0,80},\s*you can\s+|(?:the\s+)?reviewer\s+suggested\s*:)\s*[^.;\n]*(?=[.;\n]|$)/g, '');
-  plain = openingBans(plain);
+    .replace(/^[^]*$/, dropIdle).replace(PUBLISH_MANNER, '$1').replace(BAN_LIFTED, 'review').replace(POSTFIX_BAN, 'do not publish').replace(DRY_RUN_WORKED_ON, '$1dry-run').replace(HELD_RELEASE, holdBack).replace(DEFERRED_RELEASE, holdBack).replace(OWNER_KEEPS_RELEASE, 'do not publish').replace(RELEASE_TAKEN_BACK, takeBack).replace(PLAIN_BAN, '$1do not ')
+    .replace(/(?:^|(?<=[.;\n]))[^\S\n]*(?:to\s+[^.;\n]{0,80},\s*you can\s+|(?:the\s+)?reviewer\s+suggested\s*:)\s*[^.;\n]*(?=[.;\n]|$)/g, '');
+  plain = openingBans(holdSentences(plain));
   let section = null;
   let review = false;
   let described = false;
@@ -492,11 +528,21 @@ const TRY_AGAIN = /(?:[,.;]|\b(?:and|so|then|roi)\b)\s*(?:(?:please|just|now|the
 // "sửa lỗi rồi publish bản mới", "test xong thì release luôn": the Vietnamese "then" orders the publish too. Only words
 // of an order may follow, so "publish rồi" (done) and "… rồi publish được chưa" (a question) stay out.
 // What stands before it must not already be a report ("đã xong: commit, tag, push và publish").
-const VI_DONE_BEFORE = /\b(?:da|vua|hom qua)\b/;
+// Feature text, bug reports and questions use the same words, so the publish itself must be marked as an order
+// ("đi", "luôn", "npm", a version); "và publish" needs npm or a version.
+const VI_DONE_BEFORE = /\b(?:da|vua|hom qua|lam sao|the nao|cach|tai sao|vi sao|quy trinh|huong dan|giai thich|tai lieu|nut|menu|luong|chuc nang|tinh nang|trang thai)\b/;
 const VI_THEN = '(?:va|roi|xong(?:\\s+roi)?(?:\\s+thi)?|thi)\\s+';
+const VI_TAIL = '(?:\\s+(?:npm|len|to|vao|ban|moi|nay|luon|di|nhe|nha|ngay|giup|anh|em|lai|v?\\d[\\w.]*))*\\s*[.!]*$';
 const VI_THEN_PUBLISH = new RegExp('^(?![^.;\\n]*\\bkhi (?:nao )?(?:anh|toi|minh)\\b)(?:(?:sua|fix|kiem thu|test|chay|hoan tat|bump|tang|merge|commit|push|lam|build|cap nhat|them|viet|update|tag|sau khi)\\b'
   + `(?![^.;\\n]*\\bkhi (?:nao )?(?:anh|toi|minh)\\b)(?:[^.;\\n]|\\.(?=\\d))*?\\s${VI_THEN}|(?:(?:va|roi|nho)\\s+|xong(?:\\s+roi)?(?:\\s+thi)?\\s+))`
-  + '(?:publish|release)(?:\\s+(?:npm|len|to|vao|ban|moi|nay|luon|di|nhe|nha|ngay|giup|anh|em|lai|v?\\d[\\w.]*))*\\s*[.!]*$');
+  + `(?:publish|release)(?=${VI_TAIL})`);
+const VI_MARKED = /\b(?:npm|di|luon|nhe|nha|ngay|ban moi)\b|\d+\.\d+/;
+const viThenPublish = (item) => {
+  const found = VI_THEN_PUBLISH.exec(item);
+  if (!found) return false;
+  const tail = item.slice(found[0].length);
+  return /\bva\s+(?:publish|release)$/.test(found[0]) ? /\bnpm\b|\d+\.\d+/.test(tail) : VI_MARKED.test(tail);
+};
 
 function ordersPublicationFromText(scopedText = '') {
   let active = collapseInspectionSentences(scopedText).replace(/```[^]*?```|~~~[^]*?~~~/g, '')
@@ -519,12 +565,12 @@ function ordersPublicationFromText(scopedText = '') {
           else if (/^(?:please\s+|now\s+|also\s+)*(?:run|execute|perform|chay)\s+\S/.test(item)) negated = false;
           const commandItem = item.replace(/^(?:please|just|now|also|then)\s+/, '');
           const publication = /\bnpm\s+publish\b/.test(commandItem) && /^(?:npm\s+publish|run|do|execute|perform|thuc hien|go|ship|publish|release|push|tag|commit|verify|make|cut|chay)\b/.test(commandItem);
-          const releaseOrder = !PAST_RELEASE_ITEM.test(item) && !RUNTIME_OBJECT.test(item) && /^(?:please\s+|just\s+|now\s+|also\s+|cu\s+)*(?:release|ship|publish)\s+(?!nothing\b|none\b|neither\b|instructions?\b|obligations?\b|policies\b|boundary\b|safety\b|history\b|line\b|receipts?\b|lich\s+su\b|progress\b|candidate\s+review\b|readiness\b|verifier\b|verification\b|evidence\b|policy\b|intent\b|notes\b|terminology\b)\S/.test(item);
+          const releaseOrder = !PAST_RELEASE_ITEM.test(item) && !RUNTIME_OBJECT.test(item) && /^(?:please\s+|just\s+|now\s+|also\s+|cu\s+)*(?:release|ship|publish)\s+(?!roi\s*[.!]*$|button\b|tab\b|flow\b|nothing\b|none\b|neither\b|instructions?\b|obligations?\b|policies\b|boundary\b|safety\b|history\b|line\b|receipts?\b|lich\s+su\b|progress\b|candidate\s+review\b|readiness\b|verifier\b|verification\b|evidence\b|policy\b|intent\b|notes\b|terminology\b)\S/.test(item);
           const politeItem = item.replace(/^(?:(?:please|just|now|also|then|vui long|hay)\s+)+/, '');
           const viPublish = /^(?:(?:su dung(?: lenh)?|phat hanh bang)\s+`?npm\s+publish\b|(?:dua|phat hanh|xuat ban|deploy|day)\b(?:[^.;\n]|\.(?=\d)){0,60}\b(?:len|to|vao)\s+npm\b)/.test(politeItem)
             || /^(?:(?:sua|fix|kiem thu|hoan tat)\b[^.;\n]*\b(?:va|roi|xong|sau do)\s+|(?:va|roi)\s+)(?:(?:phat hanh|xuat ban)(?:\s+(?:len|to|vao))?|(?:day|dua)\s+(?:len|vao))\s+npm\b/.test(politeItem)
             || /^(?:phat hanh|xuat ban)\s+npm(?:\s+(?:nhe|nha|di|luon|ngay))*\s*[.!]?$/.test(politeItem);
-          if (!negated && !(FAILURE_REPORT.test(politeItem) && !TRY_AGAIN.test(line.slice(line.indexOf(raw)))) && (releaseOrder || viPublish || (VI_THEN_PUBLISH.test(politeItem) && !VI_DONE_BEFORE.test(line.slice(0, line.indexOf(raw)))) || (publication && (
+          if (!negated && !(FAILURE_REPORT.test(politeItem) && !TRY_AGAIN.test(line.slice(line.indexOf(raw)))) && (releaseOrder || viPublish || (viThenPublish(politeItem) && !VI_DONE_BEFORE.test(line.slice(0, line.indexOf(raw)))) || (publication && (
             (/^npm\s+publish\b/.test(politeItem) && (/^(?:[\s*•-]|\d+[.)])*(?:(?:please|just|now|also)\s+)*(?:npm\s+publish|run|execute|perform|commit|push|tag)\b/.test(hard.trim()) || /\bcontinue the release workflow:/.test(hard))) || PUBLISH_ORDER_IMPERATIVE.test(item)
             || /\b(?:chay|run)\s+`?npm\s+publish\b/.test(item)
             || /continue the release workflow:/.test(item))))) ordered = true;
@@ -849,9 +895,9 @@ const OWNER_STOP_EN = /^(?:please\s+)?(?:stop|halt|pause|cancel|abort)(?:\s+(?:a
 const OWNER_STOP_VI = /^(?:(?:tam\s+)?(?:dừng|ngừng)|(?:tạm\s+)?(?:dừng|ngừng)|hủy|huỷ|tam\s+dung|tam\s+ngung|ngung|dung\s+(?:lai|thuc\s+thi|ngay)|huy|đừng\s+làm\s+nữa|dung\s+lam\s+nua)(?:\s+(?:thực\s+thi|thuc\s+thi|phiên\s+này|phien\s+nay|phiên|phien|lại|lai|ngay|ngay\s+lập\s+tức|tất\s+cả|tat\s+ca|mọi\s+thứ|moi\s+thu|việc|viec|công\s+việc|cong\s+viec|run|handoff|session|task|đã|tay))*$/;
 // A stop phrase may be followed by a reinforcing tail that adds no instruction ("dừng lại, không làm gì nữa",
 // "stop, do nothing more"). CLOSED token list on accent-folded text; any other word keeps the prompt a task.
-const OWNER_STOP_TAIL = /^(?:(?:(?:khong|dung)\s+lam\s+gi(?:\s+(?:nua|them))?|(?:cho|doi)\s+(?:toi|da)|do\s+nothing(?:\s+(?:more|else))?|(?:do\s+not|don't|dont)\s+do\s+anything(?:\s+(?:else|more))?|(?:khong|dung)\s+(?:nua|them)|(?:do\s+not|don't|dont|khong|dung)\s+(?:continue|proceed|go\s+on|tiep\s+tuc|lam\s+tiep)|het|lai|di|nua|them|thoi|nhe|ngay|now|wait|please|and|va)(?:\s+|$))+$/;
+const OWNER_STOP_TAIL = /^(?:(?:(?:khong|dung)\s+lam\s+gi(?:\s+(?:nua|them))?|(?:cho|doi)\s+(?:toi|da)|do\s+nothing(?:\s+(?:more|else))?|(?:do\s+not|don't|dont)\s+do\s+anything(?:\s+(?:else|more))?|(?:khong|dung)\s+(?:nua|them)|(?:do\s+not|don't|dont|khong|dung)\s+(?:continue|proceed|go\s+on|tiep\s+tuc|lam\s+tiep)|het|lai|di|nua|them|thoi|nhe|ngay|em|now|wait|please|and|va)(?:\s+|$))+$/;
 // "ok stop", "wait, stop", "thôi dừng": an opening acknowledgement or interjection is not part of the order.
-const OWNER_STOP_OPENER = /^(?:(?:(?:ok(?:ay)?|wait|hey|vâng|vang|ừ|thôi|thoi)\s*,?|no\s*,)\s+)+/;
+const OWNER_STOP_OPENER = /^(?:(?:(?:ok(?:ay)?|wait|hey|vâng|vang|ừ|thôi|thoi|hold\s+on)\s*,?|no\s*,)\s+)+/;
 const ownerStopWithTail = (first) => {
   const words = first.replace(/,/g, ' ').trim().split(/\s+/);
   for (let i = 1; i < words.length; i += 1) {
@@ -865,7 +911,7 @@ const ownerStopWithTail = (first) => {
 };
 const OWNER_CONTROL_TASK_WORD = /\b(?:fix|repair|implement|add|update|edit|write|create|deploy|redeploy|publish|commit|refactor|rewrite|install|sua|sửa|them|thêm|chay|chạy|cap nhat|cập nhật)\b|[\w-]+\/[\w.-]+/;
 const OWNER_CONTROL_RESUME_ONLY = /^(?:(?:ok(?:ay)?|vang|vâng|uh|ừ)[\s,]+)?(?:continue|carry on|go on|keep going|resume|proceed|tiep tuc|tiếp tục|lam tiep|làm tiếp)(?:[\s,]+(?:đi|di|nhé|nhe|nha|please|now))?[\s,]*$/u;
-const OWNER_CONTROL_TASK_LEAD = /^(?:(?:and\s+)?then|also|afterwards?|after that|next|now|sau do|sau đó|roi|rồi|va|và)(?![\p{L}\p{N}])|^(?:please\s+)?(?:fix|repair|implement|add|update|edit|write|create|run|deploy|redeploy|publish|commit|push|refactor|rewrite|install|build|sua|sửa|them|thêm|chay|chạy|trien khai|triển khai|cap nhat|cập nhật)(?![\p{L}\p{N}])/u;
+const OWNER_CONTROL_TASK_LEAD = /^(?:(?:and\s+)?then|also|afterwards?|after that|next|now|sau do|sau đó|roi|rồi|va|và)(?![\p{L}\p{N}])|^(?:please\s+)?(?:fix|repair|implement|add|update|edit|write|create|run|deploy|redeploy|publish|commit|push|refactor|rewrite|install|build|sua|sửa|them|thêm|chay|chạy|trien khai|triển khai|cap nhat|cập nhật|use|switch|go back|try|answer|start|explain|do(?!\s+(?:not|nothing)\b)|chuyen|chuyển|quay lai|quay lại|qua|dùng|trả lời|tra loi|giải thích|giai thich)(?![\p{L}\p{N}'’])/u;
 // A STANDING POLICY states how the owner wants bugs handled in general ("luôn nhớ: có bug là phải fix ngay",
 // "always remember: any bug must be fixed immediately, at its root cause"). It names no defect, so it owes no
 // repro/root-cause contract. CLOSED GRAMMAR: the prompt is split into clauses and returns true ONLY if EVERY
@@ -1008,6 +1054,7 @@ export function classifyOwnerControl(promptText = '') {
   if (!first || first.length > 80) return { kind: null };
   if (OWNER_CONTROL_TASK_WORD.test(rest.join(' ').toLowerCase())) return { kind: null };
   if (!OWNER_STOP_EN.test(first) && !OWNER_STOP_VI.test(first) && !ownerStopWithTail(first)) return { kind: null };
+  if (stripped.charAt(sentences[0].length) === '?') return { kind: null };
   const nextIndex = sentences.findIndex((part, i) => i > 0 && part.trim());
   const next = nextIndex > 0 ? sentences[nextIndex].trim().toLowerCase() : '';
   if (OWNER_CONTROL_TASK_LEAD.test(next)) return { kind: null };

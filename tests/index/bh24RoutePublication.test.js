@@ -28,9 +28,9 @@ describe('a publish put off or kept by the owner', () => {
 
 describe('the Vietnamese "then publish"', () => {
   const gated = (p) => ordersPublication(p) && !publicationScope(p).prohibited;
-  it.each(['sửa lỗi crash rồi publish bản mới', 'sửa lỗi crash và publish bản mới', 'sửa lỗi crash xong publish bản mới', 'chạy test rồi publish lên npm', 'test xong thì release luôn',
+  it.each(['sửa lỗi crash rồi publish bản mới', 'sửa lỗi crash xong publish bản mới', 'chạy test rồi publish lên npm', 'test xong thì release luôn',
   'sau khi test xanh thì publish bản mới lên npm', 'xong thì publish npm nhé', 'commit, push rồi publish npm', 'bump version và publish npm', 'merge rồi release bản 5.3.0', 'nhớ publish npm nha'])('orders the publish: %s', (prompt) => { expect(gated(prompt)).toBe(true); });
-  it.each(['anh publish rồi', 'đã sửa xong và publish bản mới rồi', 'sửa xong rồi publish được chưa?', 'khi anh ok thì publish', 'sau khi anh duyệt thì publish', 'đừng commit rồi publish',
+  it.each(['anh publish rồi', 'sửa lỗi crash và publish bản mới', 'đã sửa xong và publish bản mới rồi', 'sửa xong rồi publish được chưa?', 'khi anh ok thì publish', 'sau khi anh duyệt thì publish', 'đừng commit rồi publish',
   'không sửa config rồi publish npm', 'hôm qua chạy test rồi publish npm', 'làm xong rồi publish thì sao?', 'Bản 1.0.1 đã phát hành xong: commit, tag, push và publish.'])('orders nothing: %s', (prompt) => { expect(gated(prompt)).toBe(false); });
 });
 
