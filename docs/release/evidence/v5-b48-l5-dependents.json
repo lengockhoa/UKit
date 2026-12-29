@@ -47,7 +47,9 @@
   "tests/runtime/bh24X3FlowConfigBom.test.js",
   "tests/hooks/bh24X3OutputReinjectDegrade.test.js",
   "tests/mission/bh24X3OutputRestore.test.js",
-  "tests/mission/bh24X4ObsManyRequirements.test.js"
+  "tests/mission/bh24X4ObsManyRequirements.test.js",
+  "tests/hooks/bh24X5AdvisorFiles.test.js",
+  "tests/mission/bh24X5JourneysStop.test.js"
  ],
  "platform": "darwin-arm64",
  "node": "v22.22.1",
