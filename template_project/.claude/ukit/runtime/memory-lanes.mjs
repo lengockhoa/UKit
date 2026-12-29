@@ -215,7 +215,7 @@ async function loadRecordDocs(projectRoot, config) {
 const EMPTY = { text: '', neighbours: null, memoryIds: [] };
 
 export async function editHintFor({
-  projectRoot, target, config = null, query = '', exclude = {}, signal, deps = {}, memoryBudgetMs, capture = false,
+  projectRoot, target, config = null, query = '', exclude = {}, signal, deps = {}, memoryBudgetMs, capture = false, onGraph,
 } = {}) {
   try {
     if (process.env.UKIT_EDIT_HINTS === '0' || !projectRoot || !target) return EMPTY;
@@ -263,6 +263,7 @@ export async function editHintFor({
     };
     if (signal?.aborted) return EMPTY;
     // Graph part is ready; memory gets its own sub-budget and never delays it.
+    onGraph?.(renderEditHint({ target: rel, neighbours }));
     let timer;
     // Source validity rides inside the same budget; `capture` (passed only by
     // `resolve-context --target`) also anchors never-seen items; a hook never writes.

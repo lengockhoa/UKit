@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { runHook } from '../../template_project/.claude/hooks/edit-hint.mjs';
 import { editHintFor } from '../../template_project/.claude/ukit/runtime/memory-lanes.mjs';
 
 const roots = [];
@@ -31,5 +32,32 @@ describe('edit hints in a long-used project', () => {
       deps: { loadEditGraph: async () => null, neighboursOf: () => null },
     });
     expect(hint.memoryIds).toEqual(['record:mem_target000000']);
+  });
+
+  // The abort comes from the memory part itself, so the result does not depend on machine speed.
+  // The memory part finishes at once, which also races the main path against the fallback.
+  it('still sends the mirror and test text when the deadline passes while memory loads', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'bh24-slow-'));
+    roots.push(root);
+    const put = async (rel, text) => {
+      await fs.mkdir(path.dirname(path.join(root, rel)), { recursive: true });
+      await fs.writeFile(path.join(root, rel), text);
+    };
+    for (const rel of ['src/a.js', 'tpl/a.js', 'tests/a.test.js']) await put(rel, 'export const a = 1;\n');
+    await put('.cache/index/edit-graph.json', JSON.stringify({
+      schemaVersion: 1, schema: 1, version: 1,
+      files: { 'src/a.js': { m: [{ p: 'tpl/a.js', k: 'twin' }], t: ['tests/a.test.js'] } },
+    }));
+    const deadline = new AbortController();
+    const edit = {
+      projectRoot: root, env: {}, signal: deadline.signal,
+      payload: { tool_name: 'Edit', session_id: 's1', tool_input: { file_path: path.join(root, 'src/a.js') }, tool_response: {} },
+      deps: { deadlineMs: 60000, loadMemory: () => { deadline.abort(); return Promise.resolve([[], []]); } },
+    };
+    const out = await runHook(edit);
+    expect(out.stdout).toContain('tpl/a.js');
+    expect(out.stdout).toContain('tests/a.test.js');
+    // Delivered once per file per task, like any other hint.
+    expect((await runHook({ ...edit, signal: undefined, deps: undefined })).stdout).toBe('');
   });
 });
