@@ -208,8 +208,13 @@ async function keepDamagedCopy(filePath, aside) {
   if (kept.some((name) => name.endsWith(`-${digest}`))) return null;
   const name = `${prefix}${aside}-${digest}`;
   const temp = path.join(dir, `${name}.${process.pid}.tmp`);
-  await fs.copyFile(filePath, temp);
-  await fs.rename(temp, path.join(dir, name));
+  try {
+    await fs.copyFile(filePath, temp);
+    await fs.rename(temp, path.join(dir, name));
+  } catch (error) {
+    await fs.rm(temp, { force: true }).catch(() => {}); // a half-written copy (full disk) must not pile up
+    throw error;
+  }
   for (const old of kept.slice(1, Math.max(1, kept.length + 2 - KEPT_DAMAGED_COPIES))) {
     await fs.rm(path.join(dir, old), { force: true }).catch(() => {});
   }
