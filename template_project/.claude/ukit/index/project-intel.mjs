@@ -438,9 +438,14 @@ function emitFrontmatter(meta) {
 
 // Reference forms: `path/to/file.ext:42` or `path/to/file.ext:42-85` optionally followed by ` — symbol`.
 // The path class covers framework file names (`[slug]/page.tsx`, `(group)/`, `+page.svelte`, `posts.$id.tsx`) and non-ASCII.
-const REF_RE = /`([\p{L}\p{M}\p{N}_@./()\[\]+$~-]+\.[A-Za-z0-9]+):(\d+)(?:-(\d+))?(?:\s+[—-]+\s+([A-Za-z_$][\w$.#:]*)(?:\(\))?)?`/gu;
-export function extractRefs(body) {
-  return [...body.matchAll(REF_RE)].map((m) => ({ raw: m[0], file: m[1], start: Number(m[2]), end: Number(m[3] || m[2]), symbol: m[4] || null }));
+const REF_RE = /`([\p{L}\p{M}\p{N}_@./()\[\]+$~-]+(?: +[\p{L}\p{M}\p{N}_@./()\[\]+$~-]+)*\.[A-Za-z0-9]+):(\d+)(?:-(\d+))?(?:\s+[—-]+\s+([A-Za-z_$][\w$.#:]*)(?:\(\))?)?`/gu;
+// A backticked path with a space can also be a command (`node scripts/x.js:1`): it is a reference only when
+// the workspace knows it (the file, its folder, or a change since the snapshot).
+export function extractRefs(body, { root = null, known = null } = {}) {
+  const isPath = (file) => !file.includes(' ') || known?.has(file) || Boolean(root && insideRoot(root, file)
+    && (fs.existsSync(path.join(root, file)) || (file.includes('/') && fs.existsSync(path.join(root, path.dirname(file))))));
+  return [...body.matchAll(REF_RE)].filter((m) => isPath(m[1]))
+    .map((m) => ({ raw: m[0], file: m[1], start: Number(m[2]), end: Number(m[3] || m[2]), symbol: m[4] || null }));
 }
 
 function sectionHashes(sections) {
@@ -586,7 +591,8 @@ export function validate(docPath, opts = {}) {
   if (secret.hasSecret) add('error', 'confidentiality', `secret-like values: ${secret.labels.join(', ')}`);
   if (/(^|[\s`(])(\/Users\/|\/home\/[a-z]|[A-Z]:\\Users\\)/.test(body)) add('warn', 'confidentiality', 'absolute home path found — use repository-relative paths');
   // References: existence, range, symbol presence.
-  const refs = extractRefs(body);
+  const known = safeCommit(meta.commit) ? new Set(changedSince(root, safeCommit(meta.commit)) ?? []) : null;
+  const refs = extractRefs(body, { root, known });
   const symbols = readJson(path.join(root, '.cache', 'index', 'symbols.json'));
   const symbolNames = symbols?.items ? new Set(symbols.items.map((s) => s.name)) : null;
   const lineCache = new Map();
@@ -839,7 +845,7 @@ export function planUpdate(docPath, opts = {}) {
       frontier = next;
     }
   } else if (changed.length) reasonsFull.push('no import graph available — dependent impact cannot be established (run refresh-index or do a full analysis)');
-  const refs = extractRefs(body);
+  const refs = extractRefs(body, { root, known: new Set(changed) });
   const sectionOf = (idx) => { let cur2 = null; for (const m of body.matchAll(/^##\s+(PI-[A-Z0-9]+)/gm)) { if (m.index > idx) break; cur2 = m[1]; } return cur2; };
   const affectedSections = new Set();
   for (const r of refs) if (affected.has(r.file)) { const at = body.indexOf(r.raw); const s = sectionOf(at); if (s) affectedSections.add(s); }
