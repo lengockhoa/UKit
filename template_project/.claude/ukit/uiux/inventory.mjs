@@ -19,7 +19,8 @@ const uniq = (a) => [...new Set(a)];
 const norm = (n) => n.replace(/[-_]/g, '').toLowerCase();
 const pascal = (n) => n.replace(/(^|[-_ ]+)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
 // Drop comments (strings and regex literals are kept) so a documented entry still starts with its key.
-const LITERALS = /(\\.|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|\/(?![*/])(?<=(?:[=(,:[!&|?]|=>|\breturn)\s*\/)(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/[a-z]*)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+// A regex class is read up to 200 characters: unbounded, every unclosed `=/[` scans to the end of the line.
+const LITERALS = /(\\.|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|\/(?![*/])(?<=(?:[=(,:[!&|?]|=>|\breturn)\s*\/)(?:\\.|\[(?:\\.|[^\]\\\n]){0,200}\]|[^/\\\n[])+\/[a-z]*)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
 const stripComments = (s) => s.replace(LITERALS, (_, str) => str ?? ' ');
 // Strings are emptied too where brackets are counted: a `')'` literal type is not one.
 const blankLiterals = (s) => s.replace(LITERALS, (_, str) => (!str ? ' ' : str[0] === '\\' ? str : "''"));

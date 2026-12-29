@@ -34,6 +34,14 @@ describe('uiux helpers', () => {
     expect(analyzeFile(src, framework, 'Card').props).toEqual(props);
   });
 
+  // unbounded class scanning took over 4 s on this input
+  it('reads a long line of unclosed regex classes in linear time', () => {
+    const src = `export default { props: {\n a: String, x: ${'=/['.repeat(20000)}\n} }`;
+    const started = Date.now();
+    analyzeFile(src, 'vue', 'Card');
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+
   it.each([
     ['vue', 'defineProps<{ tên: string; size: string }>()'],
     ['vue', 'defineProps({ tên: String, size: String })'],
