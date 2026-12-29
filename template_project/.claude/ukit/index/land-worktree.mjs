@@ -551,6 +551,7 @@ async function main() {
   }
 
   const tmpPatch = path.join(os.tmpdir(), `ukit-land-${process.pid}-${crypto.randomBytes(6).toString('hex')}.patch`);
+  let dstTree;
   fs.writeFileSync(tmpPatch, patchBuf);
   try {
     const check = gitText(destinationRoot, ['apply', '--check', '--binary', '--whitespace=nowarn', tmpPatch]);
@@ -565,27 +566,29 @@ async function main() {
       rollback(destinationRoot, tmpPatch);
       runtimeError(taskId, 'apply-failed', apply.stderr.split('\n')[0] || 'git apply failed');
     }
+
+    // Verify the landed result path-scoped: every delta path's blob in the
+    // destination must equal the source snapshot's, and no unexpected delta path
+    // may appear beyond the approved delta (tolerated untracked files excluded).
+    dstTree = computeWorktreeTree(destinationRoot, deltaPaths);
+    const verified = gitText(destinationRoot, ['diff', '--name-status', '-z', '--no-renames', dstHead, dstTree]);
+    const verifiedPaths = parseNameStatusZ(verified.stdout);
+    const deltaSet = new Set(deltaPaths);
+    const extra = verifiedPaths.filter((p) => !deltaSet.has(p) && !toleratedUntracked.has(p));
+    if (extra.length > 0) {
+      rollback(destinationRoot, tmpPatch);
+      runtimeError(taskId, 'verify-failed', `unexpected landed path: ${JSON.stringify(extra[0])}`);
+    }
+    for (const p of deltaPaths) {
+      const expectedEntry = treeEntry(sourceRoot, snapshotTree, p);
+      const actualEntry = treeEntry(destinationRoot, dstTree, p);
+      if (expectedEntry !== actualEntry) {
+        rollback(destinationRoot, tmpPatch);
+        runtimeError(taskId, 'verify-failed', `blob mismatch at ${JSON.stringify(p)}`);
+      }
+    }
   } finally {
     try { fs.rmSync(tmpPatch, { force: true }); } catch { /* absent */ }
-  }
-
-  // Verify the landed result path-scoped: every delta path's blob in the
-  // destination must equal the source snapshot's, and no unexpected delta path
-  // may appear beyond the approved delta (tolerated untracked files excluded).
-  const dstTree = computeWorktreeTree(destinationRoot, deltaPaths);
-  const verified = gitText(destinationRoot, ['diff', '--name-status', '-z', '--no-renames', dstHead, dstTree]);
-  const verifiedPaths = parseNameStatusZ(verified.stdout);
-  const deltaSet = new Set(deltaPaths);
-  const extra = verifiedPaths.filter((p) => !deltaSet.has(p) && !toleratedUntracked.has(p));
-  if (extra.length > 0) {
-    runtimeError(taskId, 'verify-failed', `unexpected landed path: ${JSON.stringify(extra[0])}`);
-  }
-  for (const p of deltaPaths) {
-    const expectedEntry = treeEntry(sourceRoot, snapshotTree, p);
-    const actualEntry = treeEntry(destinationRoot, dstTree, p);
-    if (expectedEntry !== actualEntry) {
-      runtimeError(taskId, 'verify-failed', `blob mismatch at ${JSON.stringify(p)}`);
-    }
   }
 
   writeReceipt(receiptAbs, taskId, base, sourceRoot, destinationRoot, srcHead, dstHead, snapshotTree, dstTree, patchSha256, scopeSha256, deltaPaths);
