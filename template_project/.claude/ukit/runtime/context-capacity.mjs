@@ -167,6 +167,9 @@ export function resolveContextCapTokens({ env, config, modelMetadata } = {}) {
 // Legacy keys keep working: compact.hardCapTokens maps to stopTokens and
 // compact.tokenThreshold maps to bestTokens WHEN SET (they win over the new keys, so an
 // install that pinned them behaves as before; delete them to adopt the shipped tiers).
+// Exception: the old SHIPPED values are UKit's, not the owner's, and are stripped first
+// (withoutShippedPins): hardCapTokens 500000/235000/185000, tokenThreshold 150000/115000,
+// autoCompactWindowRatio 0.7/0.8. Any other value is an owner pin and wins.
 export const DEFAULT_CONTEXT_TIERS = Object.freeze({
   bestTokens: 150_000,
   okTokens: 180_000,

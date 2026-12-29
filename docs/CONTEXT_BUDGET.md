@@ -12,7 +12,7 @@ Switching to a model with a different context window is a **config-only edit in 
 | `bestTokens` | `150000` | Green below this: silent. Legacy `tokenThreshold`, when still set, maps here. |
 | `okTokens` | `180000` | Yellow `150k-180k`: one-line advisory (delegate broad reads, short replies). |
 | `mandatoryTokens` | `210000` | Orange `180k-210k`: staying under 210k is required (land, defer to disk, delegate, nothing new inline). `210k-240k` is an escalating red warning. |
-| `stopTokens` | `240000` | STOP: `context-hardcap-gate` blocks new work (exit 2) except persist-to-disk writes (`docs/STATUS.md`, `docs/AI_HANDOFF/**`, `.ukit/**`). Legacy `hardCapTokens`, when still set, maps here and wins. |
+| `stopTokens` | `240000` | STOP: `context-hardcap-gate` blocks new work (exit 2) except persist-to-disk writes (`docs/STATUS.md`, `docs/AI_HANDOFF/**`, `.ukit/**`). Legacy `hardCapTokens`, when still set, maps here and wins, except the old shipped values (`500000`, `235000`, `185000`), which are stripped like `tokenThreshold` `150000`/`115000` and ratio `0.7`/`0.8`. |
 | `contextWindowTokens` | `240000` | Rendered as `CLAUDE_CODE_MAX_CONTEXT_TOKENS`; another value scales every number of this table the owner did not change, up or down. |
 | `hostAutoCompactTokens` | `220000` | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (Claude Code subtracts its summary buffer, so it fires around 187k-207k). Inside the 180k-240k band, `< stopTokens` (except at the smallest windows, where Claude Code's own 100k floor wins). |
 | `ompCompactionThresholdTokens` | `200000` | omp `compaction.thresholdTokens` and, with a window other than the shipped one, Codex `model_auto_compact_token_limit` (project `.omp/config.yml` overrides `~/.omp`). Always under `stopTokens` and the host window. |
@@ -60,7 +60,7 @@ above) is treated as UKit's, not the owner's, and moves to the shipped 240k numb
 different tier number keeps the whole block. The file on disk is not rewritten; the numbers are replaced when read.
 
 Ordering invariant: `bestTokens <= okTokens <= mandatoryTokens <= stopTokens` and
-`hostAutoCompact < stopTokens`, so the host compacts before the gate ever blocks.
+`hostAutoCompact < stopTokens`, so the host compacts before the gate ever blocks. Exception: Claude Code has its own 100k floor, so for windows or stops <= 100k the host number may equal or exceed `stopTokens`; the omp threshold is always clamped below `stopTokens`.
 
 Per engine: Claude Code and omp get the tier guard (UserPromptSubmit) and the STOP gate
 (PreToolUse, via the omp bridge exit-2 path); Codex has no hooks, so the tiers are rendered
