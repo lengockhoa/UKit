@@ -4024,17 +4024,30 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     : process.env.UKIT_HARNESS === 'codex' ? 'codex' : 'claude';
   const sessionRoutePath = sessionId && path.join(projectRoot, '.ukit/storage/cache/route-state', `${sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`);
   async function readRouteVersion() {
+    let bytes;
     try {
-      const bytes = await fsp.readFile(sessionRoutePath, 'utf8');
+      bytes = await fsp.readFile(sessionRoutePath, 'utf8');
       const route = JSON.parse(bytes);
       if (!route || route.sessionId !== sessionId || !route.taskInstanceId) throw new Error('invalid session route');
       return bytes;
     } catch (error) {
       if (error.code === 'ENOENT') return null;
+      // Damaged bytes (half-written, not JSON) are no route: their version lets this turn rewrite them.
+      // A read failure or another session's content stays refused.
+      if (error instanceof SyntaxError) return bytes;
       throw new Error('existing session route unavailable');
     }
   }
   let expectedRouteVersion;
+  // A damaged session route no longer says whether the owner stopped this session; the shared slot still may.
+  // Read it before the rewrite, which would otherwise erase the last sign of a STOP with no journal record.
+  async function stopBehindDamagedRoute(bytes) {
+    try { JSON.parse(bytes); return null; } catch {}
+    const shared = await readJson(statePath, {});
+    return shared?.sessionId === sessionId && shared.ownerControl?.kind === 'stop' && shared.ownerControl.sessionId === sessionId
+      ? { sessionId, taskInstanceId: shared.taskInstanceId, ownerControl: shared.ownerControl }
+      : null;
+  }
   // Set only while a fresh owner prompt over an armed contract has not yet published (see the gate before
   // promptText); cleared once the provisional publication commits. Null = a kill behaves as before.
   let deadlineMarkerGate = null;
@@ -4050,7 +4063,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       // since the gate, or our own publication having committed, makes this a skip.
       const bytes = await readRouteVersion();
       if (bytes !== gate.routeVersion || deadlineMarkerGate !== gate) return;
-      let committedStop = null;
+      let committedStop = (await stopBehindDamagedRoute(bytes))?.ownerControl ?? null;
       try {
         const committed = bytes === null ? null : JSON.parse(bytes);
         if (committed?.ownerControl?.kind === 'stop' && committed.sessionId === sessionId) committedStop = committed.ownerControl;
@@ -4334,7 +4347,9 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     const priorShared = sessionId ? await readOrNull(statePath) : null;
     // The pending marker is the only session record while the publication is in flight: it carries the owner STOP
     // (from this publication, else the committed sidecar it replaces) so an interrupted publication cannot lift it.
+    const damagedStop = sessionId ? (await stopBehindDamagedRoute(priorSidecar))?.ownerControl ?? null : null;
     const committedStop = (() => {
+      if (damagedStop) return damagedStop;
       try {
         const committed = priorSidecar === null ? null : JSON.parse(priorSidecar);
         return committed?.ownerControl?.kind === 'stop' && committed.sessionId === sessionId ? committed.ownerControl : null;
@@ -4400,6 +4415,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
   // A damaged state file (wrong types) is no previous route: it must not fail every "continue" turn.
   const isRecord = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
   if (!isRecord(previous) || (previous.routeSummary && !isRecord(previous.routeSummary))) previous = {};
+  if (sessionId) previous = (await stopBehindDamagedRoute(expectedRouteVersion)) ?? previous;
   const explicitContinuationPrompt = /^(?:continue|resume|keep going|go on|proceed|tiep tuc|lam tiep)(?:\s+(?:with\s+)?(?:the\s+|this\s+)?(?:previous\s+|last\s+|current\s+|same\s+)?(?:implementation\s+)?(?:task|work))?(?:\s+(?:thoi|di|đi|nhe|nao|nua|a|ha|please|pls|now|then))*\s*[.!]?$/i.test(
     extractPrompt(payload).normalize('NFD').replace(/[̀-ͯ]/g, '').trim());
   // A bare "yes / ok / có / được / ừ" is normally a social turn that parks the previous contract. When it

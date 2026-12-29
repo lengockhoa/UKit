@@ -4,6 +4,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { installedRoot, typedPath } from '../../core/projectRoot.js';
 
 // `ukit mission [status|recall <q>|detail <id>|restore|checkpoint|capture "<prompt>"|normalize --prompt P-n [--file english.md]|plan ...]` - also the Codex path (no hooks).
 // Read-only except capture/checkpoint. Output goes through the mission redactor; secrets are never printed.
@@ -21,6 +22,13 @@ async function printUpdateNotice(projectRoot, log = console.log) {
     const notice = await un.getUpdateNotice({ projectRoot, config: cfg, sessionId: `codex-${new Date().toISOString().slice(0, 10)}` });
     if (notice) log(notice);
   } catch { /* advisory */ }
+}
+
+// The package a command typed in `cwd` acts on: the nearest package.json, up to the project root.
+function packageDir(cwd, root) {
+  let dir = path.resolve(cwd);
+  while (dir !== path.resolve(root) && path.dirname(dir) !== dir && !fs.existsSync(path.join(dir, 'package.json'))) dir = path.dirname(dir);
+  return dir;
 }
 
 async function load(projectRoot, name) {
@@ -53,7 +61,7 @@ function headCommitMs(cwd) {
 }
 
 // The newest run of a command decides: a pass recorded before a later failure of it proves nothing.
-async function findLedgerRunProof(projectRoot, ref, { now = Date.now(), failedAt = 0, seen = null } = {}) {
+async function findLedgerRunProof(projectRoot, ref, { now = Date.now(), failedAt = 0, seen = null, folder = '' } = {}) {
   let pass = null;
   let passedAt = 0;
   const notBefore = Math.max(now - RUN_PROOF_MAX_AGE_MS(), headCommitMs(projectRoot));
@@ -82,7 +90,8 @@ async function findLedgerRunProof(projectRoot, ref, { now = Date.now(), failedAt
         if (r?.kind !== 'verification' || r.exitStatusUnproven || !Number.isFinite(r.ts) || r.ts > now + 60_000
           || normCmd(r.command) !== want) continue;
         if (r.success === false) failedAt = Math.max(failedAt, r.ts);
-        else if (r.success === true && r.ts >= notBefore && (r.exitCode === 0 || hostClean(r)) && r.ts > passedAt && testedCurrentTree(r)) {
+        // A pass counts only in the folder it ran in; a receipt that names none is a root run.
+        else if (r.success === true && (r.folder || '') === folder && r.ts >= notBefore && (r.exitCode === 0 || hostClean(r)) && r.ts > passedAt && testedCurrentTree(r)) {
           passedAt = r.ts;
           pass = { exitCode: 0, source: `ledger:${n.replace(/\.json$/, '').slice(0, 24)}` };
         }
@@ -106,7 +115,7 @@ function lastFailedRunAt(store, projectRoot, missionId, ref) {
 // b30 (V5-09:438 / V5-10:415): a journaled verify.run of the same command (or a receipt citing its result sha) is a
 // recorded passing run — but only when it was observed on the CURRENT candidate; a run recorded on an older candidate
 // never proves the current one.
-async function findJournalRunProof(projectRoot, missionId, ref, store, evMod) {
+async function findJournalRunProof(projectRoot, missionId, ref, store, evMod, folder = '') {
   let events;
   try { events = store.readEvents(projectRoot, missionId); } catch { return null; }
   const want = normCmd(ref);
@@ -114,7 +123,10 @@ async function findJournalRunProof(projectRoot, missionId, ref, store, evMod) {
   for (const e of [...(events || [])].reverse()) {
     const d = e?.data;
     if (e?.kind !== 'verify.run') continue;
-    if (normCmd(d.command || d.invocation) !== want && !(d.observed?.sha256 && String(ref).includes(d.observed.sha256))) continue;
+    const citesRun = Boolean(d.observed?.sha256 && String(ref).includes(d.observed.sha256));
+    if (normCmd(d.command || d.invocation) !== want && !citesRun) continue;
+    // The same words typed in another folder are another check.
+    if ((d.folder || '') !== folder && !citesRun) continue;
     // fail-closed on candidate scope: a recorded run without a candidate, or on another one, is not current proof
     if (!d.candidate || !cur || d.candidate.head !== cur.head || d.candidate.dirtySha !== cur.dirtySha) continue;
     return d.status === 'passed' ? { sha256: d.observed?.sha256 || null, command: d.command || d.invocation, ts: Number(e.ts) || 0 } : null;
@@ -195,9 +207,9 @@ export function outputTail(text, max = 240) {
   const head = [counts, failed].filter(Boolean).join(' | ');
   return head ? `${head} | … ${tail.slice(-(max - head.length - 5))}` : kept;
 }
-function runVerificationCommand(projectRoot, ref) {
+function runVerificationCommand(cwd, ref) {
   const startedAt = Date.now();
-  const res = spawnSync(ref, { cwd: projectRoot, shell: true, encoding: 'utf8', timeout: RUN_TIMEOUT_MS(), maxBuffer: 16 * 1024 * 1024 });
+  const res = spawnSync(ref, { cwd, shell: true, encoding: 'utf8', timeout: RUN_TIMEOUT_MS(), maxBuffer: 16 * 1024 * 1024 });
   const durationMs = Date.now() - startedAt;
   const out = `${res.stdout || ''}${res.stderr || ''}`;
   const timedOut = Boolean(res.error && res.error.code === 'ETIMEDOUT');
@@ -286,7 +298,7 @@ function gitTagsAt(cwd, head) {
 /** V5-09: a refusal by the controller lease names the holder and its generation. */
 const heldBy = (r) => (r?.holder ? `; held by session ${r.holder.owner}, generation ${r.holder.generation}` : '');
 
-async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, sessionKey = null, actor = null }) {
+async function runPlan({ projectRoot, inProject = (file) => file, missionId, args, log, fail, plan, safe, sessionKey = null, actor = null }) {
   const sub = (args.shift() || 'show').toLowerCase();
   const ctx = { projectRoot, missionId, sessionKey, actor };
   const done = (r, what, { needsPlan = true } = {}) => {
@@ -313,7 +325,7 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
     const file = args[0];
     if (!file) { fail('plan set needs a JSON file {objective, scope?, revision?, milestones:[{id,title,acceptance?,status?,after?}], exclusions?, effects?}'); return; }
     let body;
-    try { body = JSON.parse(await fsp.readFile(path.resolve(projectRoot, file), 'utf8')); } catch (e) { fail(`plan set: cannot read ${file} (${String(e?.message || e).slice(0, 80)})`); return; }
+    try { body = JSON.parse(await fsp.readFile(path.resolve(projectRoot, inProject(file)), 'utf8')); } catch (e) { fail(`plan set: cannot read ${file} (${String(e?.message || e).slice(0, 80)})`); return; }
     done(await plan.setPlan({ ...ctx, ...body }), 'set');
     return;
   }
@@ -402,7 +414,7 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   if (sub === 'decision') {
     const rejected = toggle(args, '--rejected'); const scope = flag(args, '--scope');
     const str = (v) => (typeof v === 'string' ? v : '');
-    const taskId = str(flag(args, '--task')); const reqId = str(flag(args, '--req')); const files = str(flag(args, '--files')).split(',').filter(Boolean);
+    const taskId = str(flag(args, '--task')); const reqId = str(flag(args, '--req')); const files = str(flag(args, '--files')).split(',').filter(Boolean).map(inProject);
     done(await plan.recordDecision({ ...ctx, id: args[0], decision: args.slice(1).join(' '), scope: str(scope), rejected, taskId, reqId, files, decisionScope: await load(projectRoot, 'decision-scope.mjs') }), `decision ${args[0]} recorded`);
     return;
   }
@@ -527,7 +539,12 @@ function splitSessionArg(rawArgv, defaultKey) {
   return { argv, sessionKey };
 }
 
-async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = [], log = console.log, sessionKey: defaultKey = SESSION_KEY, hostSession = null, trace = null } = {}) {
+async function runMissionCommand({ projectRoot: cwd = process.cwd(), argv: rawArgv = [], log = console.log, sessionKey: defaultKey = SESSION_KEY, hostSession = null, trace = null } = {}) {
+  // Codex runs these from whatever folder its shell is in; a second journal there would not see the owner STOP.
+  // The state moves to the project root; file arguments and `verify --run` stay in the folder the command was typed in.
+  const projectRoot = installedRoot(cwd);
+  const inProject = (file) => typedPath(file, cwd, projectRoot);
+  const folder = projectRoot === cwd ? '' : inProject('.');
   let { argv, sessionKey } = splitSessionArg(rawArgv, defaultKey); let engineName = 'codex';
   const sub = (argv[0] ?? 'status').toLowerCase();
   if (['help', '--help', '-h'].includes(sub)) { printMissionHelp(log); return; }
@@ -569,7 +586,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       const stop = Boolean(by || missionId && (plan.missionOwnerStopFor(projectRoot, [sessionKey]) || (jm && plan.standingOwnerStop(jm.listPrompts(projectRoot, missionId)))));
       // No explicit --tag: npm's own resolved default is the channel; yarn/pnpm resolve theirs differently, so fail closed.
       const untagged = /\b(?:npm|yarn|pnpm)\b[^;&|]*\bpublish\b/.test(cmd) && !/(?:^|\s)--tag\b/.test(cmd);
-      const configChannel = !untagged ? null : /\b(?:yarn|pnpm)\b/.test(cmd) ? false : await configuredPublishTag(projectRoot);
+      const configChannel = !untagged ? null : /\b(?:yarn|pnpm)\b/.test(cmd) ? false : await configuredPublishTag(packageDir(cwd, projectRoot));
       const v = plan.guardCommand(cmd, { st, stop, configChannel, bans: missionId ? plan.ownerEffectBans?.(projectRoot, missionId) : null });
       if (v.allowed) { log(`[UKit] mission guard: allowed${v.kind ? ` (${v.kind} command; no STOP, gates met)` : ''}.`); return; }
       log(safe(v.reason === 'owner-stop'
@@ -619,7 +636,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         // Explicit master file = the same journaled artifact as a pasted master (long text -> side file, sha256 verified).
         if (!argv[mi + 1]) { fail('--master needs a file: ukit mission capture --master <file>'); return; }
         const hk = await load(projectRoot, 'hooks.mjs');
-        const mf = hk?.readMasterFile ? hk.readMasterFile(projectRoot, argv[mi + 1]) : { ok: false, reason: 'hooks runtime unavailable' };
+        const mf = hk?.readMasterFile ? hk.readMasterFile(projectRoot, inProject(argv[mi + 1])) : { ok: false, reason: 'hooks runtime unavailable' };
         if (!mf.ok && mf.reason === 'empty') text = '';
         else if (!mf.ok) { fail(`cannot read master file: ${mf.reason}`); return; }
         else { text = mf.text; masterFile = mf.rel; }
@@ -687,7 +704,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       }
       const cached = lang.getNormalized(projectRoot, missionId, rec.textSha256);
       if (!file) { log(cached ? safe(JSON.stringify(cached)) : `[UKit] mission: no normalization stored for ${pid}.`); return; }
-      const english = await fsp.readFile(path.resolve(projectRoot, file), 'utf8');
+      const english = await fsp.readFile(path.resolve(projectRoot, inProject(file)), 'utf8');
       const model = arg('--model') || process.env.UKIT_MODEL || 'unknown';
       const src = journal.readPromptText ? journal.readPromptText(projectRoot, missionId, rec) : null;
       // The result stays attributed to the controller generation recorded when this session reserved it (not the one now current).
@@ -718,7 +735,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       const file = arg('--file'); const pbId = arg('--playbook');
       const skip = new Set([argv.indexOf('--file'), argv.indexOf('--file') + 1, argv.indexOf('--playbook'), argv.indexOf('--playbook') + 1, argv.indexOf('--literals'), argv.indexOf('--literals') + 1].filter((i) => i > 0));
       let replyText = argv.slice(1).filter((_, i) => !skip.has(i + 1)).join(' ').trim();
-      if (file) { try { replyText = await fsp.readFile(path.resolve(projectRoot, file), 'utf8'); } catch (e) { fail(`cannot read reply file: ${e.code || e.message}`); return; } }
+      if (file) { try { replyText = await fsp.readFile(path.resolve(projectRoot, inProject(file)), 'utf8'); } catch (e) { fail(`cannot read reply file: ${e.code || e.message}`); return; } }
       if (!replyText.trim()) { fail('reply-check needs the reply: ukit mission reply-check [--playbook <id>] --file <reply.md> | "<reply text>"'); return; }
       if (argv.includes('--owner-report')) {
         // V5-20 (all hosts): the final owner report against the bound delivery language, the closure ledger and release records.
@@ -843,7 +860,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         const ng = await load(projectRoot, 'native-goal.mjs');
         if (ng?.readCodexNativeGoal) nativeGoal = await ng.readCodexNativeGoal({ threadId, cwd: projectRoot, timeoutMs: 3000 });
       }
-      const res = await hooks.dispatchStep({ projectRoot, payload: { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: id, session_id: sessionKey, ukit_harness: engineName, ...(nativeGoal ? { ukit_native_goal: nativeGoal } : {}), tool_input: { description: text.slice(0, 200), prompt: text, run_in_background: bg, ...(typeof agent === 'string' ? { subagent_type: agent } : {}), ...(typeof taskArg === 'string' ? { task_id: taskArg } : {}), ...(typeof model === 'string' ? { model } : {}), ...(typeof filesArg === 'string' ? { files: filesArg.split(',').map((f) => f.trim()).filter(Boolean) } : {}) } } });
+      const res = await hooks.dispatchStep({ projectRoot, payload: { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: id, session_id: sessionKey, ukit_harness: engineName, ...(nativeGoal ? { ukit_native_goal: nativeGoal } : {}), tool_input: { description: text.slice(0, 200), prompt: text, run_in_background: bg, ...(typeof agent === 'string' ? { subagent_type: agent } : {}), ...(typeof taskArg === 'string' ? { task_id: taskArg } : {}), ...(typeof model === 'string' ? { model } : {}), ...(typeof filesArg === 'string' ? { files: filesArg.split(',').map((f) => f.trim()).filter(Boolean).map(inProject) } : {}) } } });
       if (!res?.ok) { fail(`dispatch ${id} not recorded (${res?.reason || 'error'})${heldBy(res)}.`); return; }
       const v = res.verdict || {};
       if (v.permissionDecision === 'deny') { log(safe(`[UKit] mission: dispatch ${id} REFUSED - ${v.permissionDecisionReason} Do not spawn it.`)); process.exitCode = 1; return; }
@@ -903,7 +920,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         if (refs.length !== 2 || refs.some((r) => r.startsWith('--'))) { fail('metrics --compare <baseline> <candidate> (mission ids or saved `metrics --json` files)'); return; }
         const load1 = async (r) => {
           if (/^M-/.test(r)) return { ...mm.continuationEfficiency({ projectRoot, missionId: r }), ...here };
-          try { return JSON.parse(await fsp.readFile(path.resolve(projectRoot, r), 'utf8')); } catch { return null; }
+          try { return JSON.parse(await fsp.readFile(path.resolve(projectRoot, inProject(r)), 'utf8')); } catch { return null; }
         };
         const [a, b] = await Promise.all(refs.map(load1));
         if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) || Array.isArray(b)) { fail('metrics --compare: cannot read both runs'); return; }
@@ -968,7 +985,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         else if (opt) { const v = a === opt ? String(argv[(i += 1)] || '') : a.slice(opt.length + 1); if (v) origin[opt === '--job' ? 'jobId' : 'worktree'] = v; }
         else pos.push(a);
       }
-      files = files ? files.split(',').map((f) => f.trim()).filter(Boolean) : null;
+      files = files ? files.split(',').map((f) => f.trim()).filter(Boolean).map(inProject) : null;
       const [target, kind, ...refParts] = pos;
       const typed = refParts.join(' ').trim(); // what `--run` executes; only the redacted form is stored
       const ref = safe(typed);
@@ -1003,10 +1020,10 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       // verify.run of the same command on the current candidate / its result sha), the record carries that run
       // binding; otherwise it stays unbound and the closure audit will not let the mission rest on it.
       if (kind === 'receipt') {
-        const ledgerProof = await findLedgerRunProof(projectRoot, ref, { failedAt: lastFailedRunAt(store, projectRoot, missionId, ref) });
+        const ledgerProof = await findLedgerRunProof(projectRoot, ref, { folder, failedAt: lastFailedRunAt(store, projectRoot, missionId, ref) });
         if (ledgerProof) runBound = { exitCode: 0, via: ledgerProof.source, ts: Date.now() };
         else {
-          const journalProof = await findJournalRunProof(projectRoot, missionId, ref, store, evMod);
+          const journalProof = await findJournalRunProof(projectRoot, missionId, ref, store, evMod, folder);
           // The run decides only while the same command has not failed since, whoever recorded that failure.
           const seen = { failedAt: 0 };
           if (journalProof) await findLedgerRunProof(projectRoot, journalProof.command, { failedAt: lastFailedRunAt(store, projectRoot, missionId, journalProof.command), seen });
@@ -1019,7 +1036,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
           const masked = (await load(projectRoot, path.join('..', 'execution-ledger.mjs')))?.maskedRunStage?.(typed);
           // A runtime installed before this version answers with the stage only.
           if (masked) { fail(safe(`refused: the exit status of \`${masked.stage ?? ref}\` can be hidden by \`${masked.by ?? 'what follows it'}\`. Run the check on its own.`)); return; }
-          const run = runVerificationCommand(projectRoot, typed);
+          const run = runVerificationCommand(cwd, typed);
           // V5-10: exit 0 with every test filtered out or skipped proves nothing.
           const executed = (await load(projectRoot, 'test-selection.mjs'))?.executedTests(run.raw) ?? null;
           const nothingRan = run.exitCode === 0 && executed === 0;
@@ -1037,6 +1054,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
                 target: safe(target).slice(0, 40), invocation: safe(ref).slice(0, 400),
                 command: safe(ref).slice(0, 400),
                 env: evRun ? evRun.envOf() : { platform: process.platform, arch: process.arch },
+                ...(folder ? { folder } : {}),
                 ...(evRun ? { candidate: evRun.candidateOf(projectRoot) } : {}),
                 ...(producer ? { producer, evidenceOwner } : {}),
                 ...(workOf(store, projectRoot, missionId, sessionKey)),
@@ -1057,7 +1075,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
           }
           runBound = { exitCode: 0, via: 'run', sha256: run.sha, ts: Date.now() };
         } else {
-          const proof = await findLedgerRunProof(projectRoot, ref, { failedAt: lastFailedRunAt(store, projectRoot, missionId, ref) });
+          const proof = await findLedgerRunProof(projectRoot, ref, { folder, failedAt: lastFailedRunAt(store, projectRoot, missionId, ref) });
           if (!proof) {
             fail(`refused: no passing run of \`${ref}\` is recorded for this project. Run the command first (hook engines record it automatically), or use \`ukit mission verify ${target} test ${ref} --run\` to execute it now and record its exit code.`);
             return;
@@ -1100,7 +1118,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         if (!ids.length) return false;
         for (const id of ids) {
           if (g.recordEvidence(id, {
-            kind, ref, ...(runBound ? { runBound } : {}), files: files || undefined, missionId, ...origin,
+            kind, ref, ...(folder ? { folder } : {}), ...(runBound ? { runBound } : {}), files: files || undefined, missionId, ...origin,
             ...(producer ? { producer, command: ref, status: runBound ? (runBound.exitCode === 0 ? 'passed' : 'failed') : (observed?.status ?? null), ...(observed?.source ? { statusSource: { ref: observed.source, sha256: observed.sha256 } } : {}) } : {}),
             ...(ownerStop ? { ownerStop } : {}),
           })) ok.push(id);
@@ -1192,7 +1210,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       let real = '';
       try {
         const rootReal = fs.realpathSync(projectRoot);
-        real = fs.realpathSync(path.resolve(projectRoot, rel));
+        real = fs.realpathSync(path.resolve(projectRoot, inProject(rel)));
         const r = path.relative(rootReal, real);
         if (r === '' || r === '..' || r.startsWith(`..${path.sep}`) || path.isAbsolute(r)) real = '';
         else if (!fs.statSync(real).isFile()) { fail(`handoff-context: ${rel} is not a regular file.`); return; }
@@ -1250,7 +1268,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
     if (sub === 'plan') {
       const plan = await load(projectRoot, 'plan.mjs');
       if (!plan) { fail('plan runtime unavailable (run `ukit install`).'); return; }
-      await runPlan({ projectRoot, missionId, args: argv.slice(1), log, fail, plan, safe, sessionKey, actor: rawArgv.includes('--session') ? null : String(process.env.CLAUDE_CODE_SESSION_ID || '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80) || null });
+      await runPlan({ projectRoot, inProject, missionId, args: argv.slice(1), log, fail, plan, safe, sessionKey, actor: rawArgv.includes('--session') ? null : String(process.env.CLAUDE_CODE_SESSION_ID || '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80) || null });
       return;
     }
     if (sub === 'checkpoint') {

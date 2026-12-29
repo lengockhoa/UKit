@@ -16,6 +16,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { typedPath } from '../../core/projectRoot.js';
 import { collectFeedbackEvents } from '../../diagnostics/feedbackEvents.js';
 import { inspectRuntimeConfig } from '../../core/runtimeConfig.js';
 import { resolveStage } from '../../core/observability/emit/config.js';
@@ -86,7 +87,7 @@ async function emitFeedbackOutcome(projectRoot, config, manualRecord) {
   }
 }
 
-export async function runFeedback({ projectRoot, argv = [], config } = {}) {
+export async function runFeedback({ projectRoot, cwd = projectRoot, argv = [], config } = {}) {
   const args = argv ?? [];
 
   // A leading `help` asks for usage; later in an unquoted label it is just a word.
@@ -151,7 +152,7 @@ export async function runFeedback({ projectRoot, argv = [], config } = {}) {
   }
 
   const record = { ts: Date.now(), text: text.trim() };
-  if (typeof targetFile === 'string' && targetFile) record.targetFile = targetFile;
+  if (typeof targetFile === 'string' && targetFile) record.targetFile = typedPath(targetFile, cwd, projectRoot);
   const sessionId = process.env.UKIT_SESSION_ID;
   if (sessionId) record.sessionId = sessionId;
 

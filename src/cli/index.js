@@ -23,7 +23,27 @@ const load = {
 };
 const GLOBAL_FLAGS = new Set(['--help', '-h', '--version', '-v']);
 
-export async function runCli({ argv, packageRoot, projectRoot, packageVersion }) {
+// Commands that read or write the state of an installed project: from a subfolder they use the project above it.
+const PROJECT_COMMANDS = new Set(['status', 'memory', 'intel', 'playbook', 'metrics', 'telemetry', 'feedback', 'self-improve',
+  'rescue', 'index', 'code', 'build', 'doctor', 'decision', 'marker-store']);
+// These stay on the current folder and only say where the installed project is. `vm run` executes a stored plan.
+const HERE_COMMANDS = new Set(['install', 'diff', 'uninstall', 'update', 'vm']);
+
+// Only the state root moves. The arguments stay as typed; each command reads its file arguments with `typedPath`.
+async function placeCommand(command, argv, cwd) {
+  if (!PROJECT_COMMANDS.has(command) && !HERE_COMMANDS.has(command)) return cwd;
+  const { installedRoot } = await import('../core/projectRoot.js');
+  const root = installedRoot(cwd);
+  if (root === cwd || argv.some((arg) => arg === '--help' || arg === '-h')) return cwd;
+  if (HERE_COMMANDS.has(command)) {
+    console.error(`[UKit] Note: UKit is installed in ${root}; \`ukit ${command}\` works on the current folder only. Run it there to act on that project.`);
+    return cwd;
+  }
+  console.error(`[UKit] Using the installed project at ${root}.`);
+  return root;
+}
+
+export async function runCli({ argv, packageRoot, projectRoot: cwd, packageVersion }) {
   // Global flags take priority — never default-route them to install.
   // After that, if argv[0] is missing or starts with -- it is an install-specific flag
   // (e.g. --tools=none), so treat it as the default `install` command.
@@ -32,6 +52,7 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
   const isDefaultCommand = !isGlobalFlag && (!first || first.startsWith('--'));
   const command = isDefaultCommand ? 'install' : (first ?? '').toLowerCase();
   const commandArgv = isDefaultCommand ? argv : argv.slice(1);
+  const projectRoot = await placeCommand(command, commandArgv, cwd);
 
   if (command === 'install') {
     await (await load.install()).runInstall({ packageRoot, projectRoot, packageVersion, argv: commandArgv });
@@ -60,12 +81,12 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
   }
 
   if (command === 'index') {
-    await (await load.indexTools()).runIndexTools({ projectRoot, argv: commandArgv });
+    await (await load.indexTools()).runIndexTools({ projectRoot, cwd, argv: commandArgv });
     return;
   }
 
   if (command === 'code') {
-    await (await load.code()).runCode({ projectRoot, argv: commandArgv });
+    await (await load.code()).runCode({ projectRoot, cwd, argv: commandArgv });
     return;
   }
 
@@ -75,13 +96,13 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
   }
 
   if (command === 'memory') {
-    await (await load.memory()).runMemory({ projectRoot, argv: commandArgv });
+    await (await load.memory()).runMemory({ projectRoot, cwd, argv: commandArgv });
     return;
   }
 
   if (command === 'intel') {
     const { runIntel } = await import('./commands/intel.js');
-    await runIntel({ projectRoot, argv: commandArgv });
+    await runIntel({ projectRoot, cwd, argv: commandArgv });
     return;
   }
 
@@ -101,7 +122,7 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
   }
 
   if (command === 'feedback') {
-    await (await load.feedback()).runFeedback({ projectRoot, argv: commandArgv });
+    await (await load.feedback()).runFeedback({ projectRoot, cwd, argv: commandArgv });
     return;
   }
 
@@ -147,7 +168,7 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
   }
 
   if (command === 'build' && (commandArgv[0] ?? '').toLowerCase() === 'index') {
-    await (await load.indexTools()).runIndexTools({ projectRoot, argv: ['build', ...commandArgv.slice(1)] });
+    await (await load.indexTools()).runIndexTools({ projectRoot, cwd, argv: ['build', ...commandArgv.slice(1)] });
     return;
   }
 

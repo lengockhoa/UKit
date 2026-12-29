@@ -1,9 +1,11 @@
+import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { compileContext } from '../../core/codeintel/compiler.js';
 import { packetToText, validatePacket } from '../../core/codeintel/packet.js';
 import { IndexFileSyntaxProvider } from '../../core/codeintel/providers.js';
 import { routeTask } from '../../core/codeintel/router.js';
+import { typedPath } from '../../core/projectRoot.js';
 
 // `ukit code` — CLI surface over the codeintel plane (SPEC §11).
 // Every subcommand emits a Context Packet v1: `--json` prints the raw packet,
@@ -92,7 +94,7 @@ async function printFileOutline(projectRoot, filePath) {
   }
 }
 
-export async function runCode({ projectRoot, argv = [] }) {
+export async function runCode({ projectRoot, cwd = projectRoot, argv = [] }) {
   const [subcommandRaw, ...rest] = argv;
   const subcommand = (subcommandRaw ?? '').toLowerCase();
 
@@ -117,7 +119,7 @@ export async function runCode({ projectRoot, argv = [] }) {
   if (subcommand === 'peek') {
     const { value: lines, rest: args } = extractFlag(withoutJson, '--lines');
     assertNoUnknownOptions(args);
-    const filePath = args[0];
+    const filePath = typedPath(args[0], cwd, projectRoot);
     if (!filePath) {
       console.error('[UKit] Missing file path. Usage: ukit code peek <path> [--lines a-b] [--json]');
       process.exitCode = 1;
@@ -195,7 +197,10 @@ export async function runCode({ projectRoot, argv = [] }) {
   const { value: depthArg, rest: impactArgs } = extractFlag(withoutJson, '--depth');
   const depth = depthArg !== null ? parsePositiveInt(depthArg, null, '--depth') : undefined;
   assertNoUnknownOptions(impactArgs);
-  const target = impactArgs[0];
+  // The operand is a path or a symbol: it is a path when such a file is here, or only at the project root (never that one).
+  const named = impactArgs[0];
+  const isPath = named && [cwd, projectRoot].some((dir) => existsSync(path.resolve(dir, named)));
+  const target = isPath ? typedPath(named, cwd, projectRoot) : named;
   if (!target) {
     console.error('[UKit] Missing target. Usage: ukit code impact <path|symbol> [--depth N] [--json]');
     process.exitCode = 1;

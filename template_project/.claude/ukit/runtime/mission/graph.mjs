@@ -347,6 +347,7 @@ export function createGraph(snap) {
           rec.producer = evidence.producer;
           if (evidence.producer.session) rec.evidenceOwner = evidence.producer.session;
         }
+        if (evidence.folder) rec.folder = String(evidence.folder).slice(0, 300); // closure matches a run typed there
         if (evidence.command) rec.command = String(evidence.command).slice(0, 400);
         if (evidence.status) rec.status = String(evidence.status).slice(0, 40);
         // Where a status UKit did not produce itself was read from (record file + its bytes, or the commit).

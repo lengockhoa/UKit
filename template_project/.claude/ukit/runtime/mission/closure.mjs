@@ -127,9 +127,10 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
         return cache;
       };
       return {
-        runOf: (ref) => {
+        runOf: (ref, folder = '') => {
           const want = normCmd(ref);
-          return journal().runs.find((e) => normCmd(e.data?.command || e.data?.invocation) === want
+          // The same words typed in another folder are another check.
+          return journal().runs.find((e) => (normCmd(e.data?.command || e.data?.invocation) === want && (e.data?.folder || '') === folder)
             || (e.data?.observed?.sha256 && String(ref).includes(e.data.observed.sha256))) || null;
         },
         jobOf: (ref, taskId) => ((journal().dispatches.has(String(ref)) || journal().planJobs.has(String(ref))) && !journal().failed.has(String(ref))
@@ -147,7 +148,7 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
       || (Array.isArray(e.files) && e.files.length > 0 && e.hashes)
       || (e.jobId && receiptProvenance.jobOf(e.jobId, e.taskId))
       || (e.worktree && receiptProvenance.worktreeOf(e.worktree))
-      || receiptProvenance.runOf(e.ref) || receiptProvenance.jobOf(e.ref, e.taskId) || receiptProvenance.mutationOf(e.ref),
+      || receiptProvenance.runOf(e.ref, e.folder || '') || receiptProvenance.jobOf(e.ref, e.taskId) || receiptProvenance.mutationOf(e.ref),
     );
     // A requirement whose verified ACs rest only on unbound receipts does not satisfy the audit: the acceptance
     // decision would rest on free-text claims instead of preserved relevant behavior (V5-09:438 / V5-10:415).
