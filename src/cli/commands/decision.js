@@ -26,6 +26,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { resolveDecisionBaseUrl, resolveDecisionApiKey } from '../../core/gatewayProbe.js';
+import { bomOf, parseHostJson } from '../../core/fileOps.js';
 import { embedConfig, embedConfigState, embedRepoStatus } from '../../index/semanticLane.js';
 
 const GATEWAY_FILE = path.join('.ukit', 'storage', 'gatewayDecision.json');
@@ -65,7 +66,7 @@ async function ensureOnce(homeDir, beforeWrite) {
     }
     let json = {};
     if (raw !== null) {
-      try { json = JSON.parse(raw); } catch { return { changed: false, reason: 'unreadable' }; }
+      try { json = parseHostJson(raw); } catch { return { changed: false, reason: 'unreadable' }; }
       if (!json || typeof json !== 'object' || Array.isArray(json)) return { changed: false, reason: 'unreadable' };
     }
     const out = { ...json };
@@ -77,7 +78,7 @@ async function ensureOnce(homeDir, beforeWrite) {
     const ordered = {};
     for (const k of Object.keys(TEMPLATE_BLOCK)) ordered[k] = out[k];
     for (const k of Object.keys(out)) if (!(k in ordered)) ordered[k] = out[k];
-    const next = JSON.stringify(ordered, null, 2) + '\n';
+    const next = `${bomOf(raw)}${JSON.stringify(ordered, null, 2)}\n`;
     if (next === raw) return { changed: false, added };
     // Concurrent writer guard: skip this fill rather than overwrite a parallel edit.
     const res = await guardedWrite(filePath, raw, ordered, { beforeWrite });
@@ -134,25 +135,25 @@ function parseArgs(argv) {
 
 async function readGatewayFile(filePath) {
   try {
-    return JSON.parse(await fs.readFile(filePath, 'utf8'));
+    return parseHostJson(await fs.readFile(filePath, 'utf8'));
   } catch {
     return {};
   }
 }
 
 // fsynced tmp file (never left behind on failure). mode: the existing file's mode, else 0600.
-async function writeTmp(filePath, json, mode = 0o600) {
+async function writeTmp(filePath, json, mode = 0o600, bom = '') {
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   const tmp = `${filePath}.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`;
   try {
     const fh = await fs.open(tmp, 'wx', mode);
-    try { await fh.writeFile(JSON.stringify(json, null, 2) + '\n'); await fh.chmod(mode); await fh.sync(); } finally { await fh.close(); }
+    try { await fh.writeFile(`${bom}${JSON.stringify(json, null, 2)}\n`); await fh.chmod(mode); await fh.sync(); } finally { await fh.close(); }
     return tmp;
   } catch (e) { await fs.rm(tmp, { force: true }).catch(() => {}); throw e; }
 }
 
-async function writeGatewayFile(filePath, json, mode) {
-  const tmp = await writeTmp(filePath, json, mode);
+async function writeGatewayFile(filePath, json, mode, bom) {
+  const tmp = await writeTmp(filePath, json, mode, bom);
   try { await fs.rename(tmp, filePath); } catch (e) { await fs.rm(tmp, { force: true }).catch(() => {}); throw e; }
 }
 
@@ -227,7 +228,7 @@ async function guardedWrite(filePath, raw, out, { beforeWrite = null, lockWaitMs
       return err?.code === 'ENOENT' ? 'changed-concurrently' : 'unreadable';
     }
     if (current !== raw) return 'changed-concurrently';
-    await writeGatewayFile(filePath, out, mode);
+    await writeGatewayFile(filePath, out, mode, bomOf(raw));
     return 'written';
   } finally {
     await release();
@@ -322,7 +323,7 @@ export async function runDecision({ projectRoot, argv, homeDir = os.homedir(), b
   let json = {};
   try { raw = await fs.readFile(filePath, 'utf8'); } catch { /* missing/unreadable: treated as empty */ }
   if (raw !== null) {
-    try { const parsed = JSON.parse(raw); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) json = parsed; } catch { /* corrupt: replaced as before */ }
+    try { const parsed = parseHostJson(raw); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) json = parsed; } catch { /* corrupt: replaced as before */ }
   }
   migrateLegacy(json);
   const save = async (out) => {

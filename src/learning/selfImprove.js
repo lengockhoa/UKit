@@ -35,7 +35,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { inspectRuntimeConfig, resolveDecisionRuntimeStage } from '../core/runtimeConfig.js';
-import { withFileLock } from '../core/fileOps.js';
+import { parseHostJson, withFileLock } from '../core/fileOps.js';
 import { detectProjectContext } from '../context/detectProjectContext.js';
 import { buildUserPaths } from '../core/userPaths.js';
 import { backfillEpisodes } from '../core/memory/episodes.js';
@@ -88,7 +88,7 @@ async function writeJsonAtomic(filePath, value) {
 async function readUserRawConfig(homeDir) {
   const configPath = buildUserPaths({ homeDir }).configPath;
   try {
-    return JSON.parse(await fs.readFile(configPath, 'utf8'));
+    return parseHostJson(await fs.readFile(configPath, 'utf8'));
   } catch {
     return null;
   }

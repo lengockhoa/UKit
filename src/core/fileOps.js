@@ -20,6 +20,9 @@ export function parseHostJson(text) {
   return JSON.parse(String(text).replace(/^\uFEFF/, ''));
 }
 
+// The BOM a rewrite of that file must start with again ('' when it had none).
+export const bomOf = (text) => (text?.startsWith('\uFEFF') ? '\uFEFF' : '');
+
 export async function readJsonIfExists(filePath) {
   try {
     const raw = await fs.readFile(filePath, 'utf8');

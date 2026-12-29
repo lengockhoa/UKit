@@ -20,6 +20,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { listLedgerFiles, LEDGER_DIR_REL } from './ledgerFiles.js';
+import { parseHostJson } from '../core/fileOps.js';
 
 const CACHE_DIR_REL = path.join('.ukit', 'storage', 'cache');
 const AUDIT_REL = path.join(CACHE_DIR_REL, 'route-audit.json');
@@ -45,7 +46,7 @@ function zeroedResult(extra = {}) {
 
 async function readJson(filePath) {
   try {
-    return JSON.parse(await fs.readFile(filePath, 'utf8'));
+    return parseHostJson(await fs.readFile(filePath, 'utf8'));
   } catch {
     return null;
   }

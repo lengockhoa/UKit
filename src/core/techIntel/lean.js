@@ -10,6 +10,7 @@ import path from 'node:path';
 
 import { runHookProcess } from '../../../template_project/.claude/ukit/runtime/hook-process.mjs';
 import { cleanText } from './evidence.js';
+import { parseHostJson } from '../fileOps.js';
 import { checkTargetArg } from './policy.js';
 
 export const LEAN_VERSION = '1.0.2';
@@ -358,7 +359,7 @@ async function reconEntries(ctx, entries, label) {
   let mains = [];
   if (pkgEntry) {
     try {
-      const pkg = JSON.parse((await pkgEntry.read(256 * 1024)).toString('utf8'));
+      const pkg = parseHostJson((await pkgEntry.read(256 * 1024)).toString('utf8'));
       const deps = { ...pkg.dependencies, ...pkg.devDependencies };
       const electron = deps.electron ?? null;
       const listed = new Set(entries.map((e) => e.path));

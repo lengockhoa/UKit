@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { checkTargetArg } from './policy.js';
+import { bomOf, parseHostJson } from '../fileOps.js';
 
 export function userConfigPath(homeDir = os.homedir()) {
   return path.join(homeDir, '.ukit', 'config.json');
@@ -12,7 +13,7 @@ export function userConfigPath(homeDir = os.homedir()) {
 
 export async function readAllowedRoots(homeDir = os.homedir()) {
   try {
-    const doc = JSON.parse(await fs.readFile(userConfigPath(homeDir), 'utf8'));
+    const doc = parseHostJson(await fs.readFile(userConfigPath(homeDir), 'utf8'));
     const roots = doc?.techIntel?.allowedRoots;
     return Array.isArray(roots) ? roots.filter((r) => typeof r === 'string' && path.isAbsolute(r)) : [];
   } catch { return []; }
@@ -55,13 +56,14 @@ export async function allowRoot(targetPath, { homeDir = os.homedir(), env = proc
   }
   const file = userConfigPath(homeDir);
   let doc = {};
-  try { doc = JSON.parse(await fs.readFile(file, 'utf8')); } catch { /* new */ }
+  let raw = '';
+  try { raw = await fs.readFile(file, 'utf8'); doc = parseHostJson(raw); } catch { /* new */ }
   const roots = new Set(Array.isArray(doc?.techIntel?.allowedRoots) ? doc.techIntel.allowedRoots : []);
   roots.add(real);
   doc.techIntel = { ...(doc.techIntel ?? {}), allowedRoots: [...roots] };
   await fs.mkdir(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(doc, null, 2), { mode: 0o600 });
+  await fs.writeFile(tmp, bomOf(raw) + JSON.stringify(doc, null, 2), { mode: 0o600 });
   await fs.rename(tmp, file);
   return { ok: true, root: real };
 }
