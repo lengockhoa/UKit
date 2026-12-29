@@ -144,13 +144,15 @@ function gitMeta(root, isGit) {
   if (!isGit) return { commit: null, branch: null, dirty: null };
   const commit = (git(root, ['rev-parse', 'HEAD']) || '').trim() || null;
   const branch = (git(root, ['rev-parse', '--abbrev-ref', 'HEAD']) || '').trim() || null;
-  const status = git(root, ['status', '--porcelain', '-z', '--untracked-files=all']) || '';
+  // Porcelain paths start at the work tree top: keep only this folder's and name them like ls-files does.
+  const prefix = (git(root, ['rev-parse', '--show-prefix']) || '').replace(/\r?\n$/, '');
+  const status = git(root, ['status', '--porcelain', '-z', '--untracked-files=all', '--', '.']) || '';
   const modified = [];
   const untracked = [];
   const parts = status.split('\0').filter(Boolean);
   for (let i = 0; i < parts.length; i++) {
     const code = parts[i].slice(0, 2);
-    const file = parts[i].slice(3);
+    const file = parts[i].slice(3 + prefix.length);
     if (code === '??') untracked.push(file); else modified.push(file);
     if (code[0] === 'R' || code[0] === 'C') i++; // rename source path follows
   }
