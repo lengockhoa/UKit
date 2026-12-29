@@ -81,6 +81,29 @@ export async function removeIndexRefreshHooks({ projectRoot }) {
   };
 }
 
+// Uninstall: only untouched UKit blocks in this project's own regular hook files. A linked hook is the owner's
+// arrangement, and a hooks folder outside the project (shared hooksPath, another worktree's repo) may serve others.
+export async function removeIndexRefreshBlocksForUninstall({ projectRoot }) {
+  const hooksDir = resolveHooksDir(projectRoot);
+  const real = (p) => fs.realpath(p).catch(() => null);
+  const [root, dir] = await Promise.all([real(projectRoot), real(hooksDir)]);
+  if (!root || !dir || !dir.startsWith(`${root}${path.sep}`)) return;
+
+  for (const hookName of HOOK_NAMES) {
+    const hookPath = path.join(dir, hookName);
+    if (!await fs.lstat(hookPath).then((st) => st.isFile(), () => false)) continue;
+    const existing = await readHook(hookPath);
+    const inner = existing.split(BEGIN).slice(1).map((part) => part.split(END));
+    const untouched = inner.every(([body, after]) => after !== undefined
+      && body.split(/\r?\n/).every((line) => line === '' || OUR_LINES.has(line)));
+    if (inner.length === 0 || !untouched) continue;
+    const next = removeManagedBlocks(existing);
+    // Only the shebang UKit seeds is left: the hook does nothing and goes.
+    if (next === '#!/bin/sh\n') await fs.rm(hookPath, { force: true });
+    else await writeHook(hookPath, next);
+  }
+}
+
 function buildManagedBlock() {
   return [
     BEGIN,

@@ -19,6 +19,7 @@ import { OWNER_BACKUP_SUFFIX } from './applyPlan.js';
 import { cleanupOmpProjectConfig } from './ompProjectConfig.js';
 import { ukitSettingsLeft } from './ompOwnerText.js';
 import { ownerSettingsRemainder, settingsFormatOf } from './diffPlan.js';
+import { removeIndexRefreshBlocksForUninstall } from '../index/gitHooks.js';
 import { GATEWAY_RESILIENCE_ENV_DEFAULTS } from './gatewayResilienceEnv.js';
 import { removeGitignoreBlock } from './ensureGitignore.js';
 import { getIndexDir } from '../index/paths.js';
@@ -747,6 +748,10 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
   } else if (importantPlan.backupPath && importantPlan.reused) {
     backupPaths.push(importantPlan.backupPath); // existing byte-identical backup
   }
+
+  await removeIndexRefreshBlocksForUninstall({ projectRoot }).catch((error) => {
+    console.warn(`[UKit] Could not take UKit's block out of the git hooks: ${error.message}`);
+  });
 
   // The rewrite is not part of safeEntries, so it needs its own symlinked-parent guard:
   // a linked .omp would otherwise redirect the write outside the project.
