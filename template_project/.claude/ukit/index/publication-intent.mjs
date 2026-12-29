@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:76e0f82a855a5e9dbcb393340891c57e3da5a381ca78056e536fffa7f2168883';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:7172797b580ef2b61336f045738d31e45a0e35a9d56de6158e99755f26aab72b';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -249,6 +249,8 @@ function classifyProhibitionItem(item, authorized, proper) {
 const scopeMemo = new Map();
 // The ban written after its subject ("publish là cấm", "npm publish is banned"): it used to read as an order.
 const POSTFIX_BAN = /(?<!\b(?:why|whether|if|when|vi sao|tai sao|neu)\s+(?:the\s+)?)\b(?:npm\s+)?(?:publish|publishing|publication|release|phat hanh|xuat ban)(?:\s+(?:(?:len|to)\s+)?npm)?\s+(?:(?:is|are|remains?)\s+(?:(?:still|currently|now|strictly)\s+)?(?:banned|disallowed|off[- ]limits)\b|(?:(?:hien|van|con|dang|tuyet doi)\s+)*(?:(?:(?:la|thi)\s+)?bi|la|thi)\s+cam\b(?!\s+on\b))|(?<!\b(?:why|whether|if|when|says?|said|that)\s+)\b(?:publishing|releasing)\s+(?:is|remains)\s+(?:(?:still|currently|now|strictly)\s+)?(?:forbidden|prohibited|not allowed)\b(?!\s+on\b)/g;
+// "add a --dry-run flag to publish": the flag is what gets worked on, not how a publish is to be run.
+const DRY_RUN_WORKED_ON = /(\b(?:add|implement|support|fix|repair|document|remove|rename|handle|them|sua|viet|ho tro|bo sung|xoa)\b(?:(?!\b(?:publish|release)\b)[^.;,\n]){0,40}?)--dry-run\b(?!\s+(?:when|if|while|khi)\b)/g;
 // "release is on hold", "publish must wait", "abort the release": a whole clause that puts the release off.
 const HELD_RELEASE = /((?:^|[.;,\n])[ \t]*(?:(?:please|ok|so|but|and|then|now)[ \t]+)*)(?:(?:the[ \t]+|this[ \t]+)?(?:npm[ \t]+)?(?:publish|publishing|release)[ \t]+(?:(?:must|has[ \t]+to|should|can)[ \t]+wait|waits|(?:is|stays|remains)[ \t]+(?:(?:still|now|currently)[ \t]+)?(?:on[ \t]+hold|paused|cancell?ed|postponed|frozen|suspended|blocked|delayed|called[ \t]+off))(?:[ \t]+for[ \t]+(?:me|now|today|my[ \t]+(?:ok|approval|go[- ]ahead)))?|(?:hold|pause|abort|cancel|postpone|suspend|freeze|delay)[ \t]+(?:the[ \t]+|this[ \t]+)?(?:npm[ \t]+)?(?:publish|publishing|release)(?:[ \t]+(?:for[ \t]+now|today))?)(?=[ \t]*(?:$|[.;,!\n]))/g;
 // "publish it after I approve", "publish later", "publish sau khi anh duyệt": the owner's own yes or another day comes
@@ -360,7 +362,7 @@ function publicationScopeUncached(promptText = '') {
     .replace(/^([ \t]*(?:(?:[-*+•]|\d+[.)])[ \t]*)?)(?:(?:hay|vui long|xin)\s+)+/gm, '$1')
     .replace(/\bout of scope\s*:[^.;\n]*/g, 'review')
     
-    .replace(/^[^]*$/, dropIdle).replace(PUBLISH_MANNER, '$1').replace(BAN_LIFTED, 'review').replace(POSTFIX_BAN, 'do not publish').replace(HELD_RELEASE, holdBack).replace(DEFERRED_RELEASE, holdBack).replace(OWNER_KEEPS_RELEASE, 'do not publish').replace(RELEASE_TAKEN_BACK, 'do not $1. do not publish').replace(PLAIN_BAN, '$1do not ')
+    .replace(/^[^]*$/, dropIdle).replace(PUBLISH_MANNER, '$1').replace(BAN_LIFTED, 'review').replace(POSTFIX_BAN, 'do not publish').replace(DRY_RUN_WORKED_ON, '$1dry-run').replace(HELD_RELEASE, holdBack).replace(DEFERRED_RELEASE, holdBack).replace(OWNER_KEEPS_RELEASE, 'do not publish').replace(RELEASE_TAKEN_BACK, 'do not $1. do not publish').replace(PLAIN_BAN, '$1do not ')
     .replace(/(?:^|(?<=[.;\n]))\s*(?:to\s+[^.;\n]{0,80},\s*you can\s+|(?:the\s+)?reviewer\s+suggested\s*:)\s*[^.;\n]*(?=[.;\n]|$)/g, '');
   plain = openingBans(plain);
   let section = null;
