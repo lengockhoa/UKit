@@ -252,7 +252,8 @@ export function normalizeEvaluatorStdout(stdout) {
   }
   // A message-less non-completion release (the finite handback was already delivered) is never a pass.
   if (parsed && parsed.outcome === 'blocked' && parsed.complete === false) return { kind: 'none', outcome: 'blocked', complete: false };
-  return { kind: 'complete' };
+  // A silent pass on native operation proof: the mission gate needs to know, the user sees nothing.
+  return { kind: 'complete', ...(parsed?.gateRelease === 'native-operation-verified' ? { gateRelease: parsed.gateRelease } : {}) };
 }
 
 // ─── Ordered decision merge (pure) ────────────────────────────────────────
@@ -3341,7 +3342,7 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     // question or only asks for a report) asked for an answer, not a change: advise, never block or count against the loop-breaker.
     const readOnlyRelease = typeof merged.gateRelease === 'string' && /no-mutation|planning-only/.test(merged.gateRelease);
     let questionTurn = false;
-    let foreign = new Set(); let oneOrder = () => false;
+    let foreign = new Set(); let oneOrder = () => false; let askedNow = null;
     try {
       const prompts = (await import('./mission/journal.mjs')).listPrompts(projectRoot, mid, { origin: 'user' });
       const cm = await import('./mission/classify.mjs');
@@ -3349,6 +3350,7 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
       const scope = cm.otherSessionReqs({ prompts, reqs: g.state.reqs, sid });
       foreign = scope.foreign;
       const lastUser = (scope.ownPrompts.length ? scope.ownPrompts : prompts).slice(-1)[0];
+      askedNow = lastUser?.promptId ?? null;
       if (lastUser?.text) {
         questionTurn = cm.classifyPrompt({ text: lastUser.text, requirements: [] })?.relation?.type === 'question'
           || (declaredReadOnly(lastUser.text) === true && classifyTaskSemantics({ promptText: lastUser.text }).taskKind === 'READ_ONLY'); // "research only", "run the tests and tell me": the reply is the work
@@ -3368,10 +3370,14 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
 
 
     // Ledger evidence: a passing verification receipt newer than the task's done claim verifies its ACs.
-    const receipt = await newestPassingVerification(projectRoot, sid);
+    let receipt = await newestPassingVerification(projectRoot, sid);
     // One small order, changed and then tested: the agent of such a task files no progress, so its open item is not a gap. Several orders
     // are never closed by one check.
     const open = g.isComplete().missing.filter((id) => !foreign.has(id)).map((id) => g.state.reqs[id]);
+    // A git/scheduled-job order has no test to run: the completion gate's native proof of it closes it the same way, but
+    // only the order of this prompt; earlier items, claimed done or not, still need their own evidence.
+    const operated = merged.gateRelease === 'native-operation-verified' && !hasPlan && open.length > 0 && open.every((r) => r.promptId === askedNow);
+    if (operated) receipt = { ts: now, wrote: now, closing: true, ref: `operation:${askedNow}` };
     const single = Boolean(receipt?.closing) && !hasPlan && open.length <= 4 && open.every((r) => (r.ts || 0) <= receipt.wrote) && oneOrder(open.map((r) => r.text));
     if (receipt) {
       let head = null;
@@ -3379,7 +3385,7 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
       let changed = false;
       for (const t of Object.values(g.state.tasks)) {
         const only = single && ['ready', 'in_progress', 'pending'].includes(t.status) && (t.reqIds || []).some((id) => open.some((r) => r.id === id));
-        if (!only && (t.status !== 'done_unverified' || (t.ts || 0) > receipt.ts)) continue;
+        if (!only && (operated || t.status !== 'done_unverified' || (t.ts || 0) > receipt.ts)) continue;
         for (const acId of t.acIds || []) {
           const ac = g.state.acs[acId];
           if (!ac || ac.status === 'verified' || (ac.evidence || []).some((e) => e.ref === receipt.ref)) continue;

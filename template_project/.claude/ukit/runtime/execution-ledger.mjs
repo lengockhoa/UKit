@@ -6662,6 +6662,8 @@ async function runEvaluateStop() {
     // steps missing, where the trace advisory IS the one-line release message.
     if (result.playbookAdvisory) {
       emit({ systemMessage: advisory ? `${result.playbookAdvisory} ${advisory}` : result.playbookAdvisory });
+    } else if (result.gateRelease === 'native-operation-verified') {
+      emit({ gateRelease: result.gateRelease }); // read by the stop coordinator only; no user message
     } else if (advisory) emit({});
     return; // silent success: route present, all evidence satisfied
   }
