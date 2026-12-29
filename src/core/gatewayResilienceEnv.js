@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseHostJson, writeFileAtomic } from './fileOps.js';
+import { fileMode, linkedFileInProject, parseHostJson, writeFileAtomic } from './fileOps.js';
 
 // Managed defaults that keep Claude Code responsive when it is pointed at a custom
 // gateway (any non-empty ANTHROPIC_BASE_URL). Posture since 2.4.2 — "fail fast, recover
@@ -313,15 +313,19 @@ export async function applyGatewayResilienceEnv({
     };
   }
 
+  const linked = await linkedFileInProject(projectRoot, settingsPath);
+  if (linked === null) {
+    return { ...detection, applied: [], unchanged, skipped, migrated: [], changed: false, linkBlocked: applied };
+  }
+
   // Backup-then-write, same convention as `src/core/repairBrokenHooks.js`.
   if (raw !== null) {
-    await writeFileAtomic(backupPathFor(settingsPath), raw);
+    await writeFileAtomic(backupPathFor(settingsPath), raw, { mode: await fileMode(settingsPath) });
   }
   // Keep CRLF, never write a BOM: nothing shows that a host reads settings.json with one.
   const eol = raw?.includes('\r\n') ? '\r\n' : '\n';
   // Temp + rename: a full disk must not leave half a settings file. A symlinked file is written through.
-  const target = raw === null ? settingsPath : await fs.realpath(settingsPath);
-  await writeFileAtomic(target, `${JSON.stringify(settings, null, 2)}\n`.replace(/\n/g, eol));
+  await writeFileAtomic(linked ?? settingsPath, `${JSON.stringify(settings, null, 2)}\n`.replace(/\n/g, eol));
 
   return {
     ...detection,
@@ -353,8 +357,11 @@ export function formatGatewayResilienceReport(report) {
     ? 'environment'
     : 'Claude Code settings';
   lines.push(
-    `Custom gateway detected (${sourceLabel}: ${report.baseUrl}). Writing resilience env defaults to project .claude/settings.json.`,
+    `Custom gateway detected (${sourceLabel}: ${report.baseUrl}). ${report.linkBlocked
+      ? 'Resilience env defaults NOT written: .claude/settings.json is a link that leaves the project or leads nowhere. Replace it with a regular file and run `ukit install`, or add these under "env" yourself:'
+      : 'Writing resilience env defaults to project .claude/settings.json.'}`,
   );
+  for (const key of report.linkBlocked || []) lines.push(`  - ${key} = ${JSON.stringify(GATEWAY_RESILIENCE_ENV_DEFAULTS[key])}`);
 
   for (const key of report.applied || []) {
     const legacyValue = GATEWAY_RESILIENCE_ENV_LEGACY_DEFAULTS[key];

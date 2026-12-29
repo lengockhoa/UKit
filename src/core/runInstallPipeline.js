@@ -8,7 +8,8 @@ import { detectProjectContext } from '../context/detectProjectContext.js';
 import { detectProviders } from '../context/detectProviders.js';
 import { buildTemplateVariables } from '../render/buildVariables.js';
 import { buildInstallPlan } from './buildPlan.js';
-import { diffInstallPlan, SETTINGS_DEFAULTS_MIGRATION_ID, settingsFormatOf } from './diffPlan.js';
+import { diffInstallPlan, ompRecordWasWritten, SETTINGS_DEFAULTS_MIGRATION_ID, settingsFormatOf } from './diffPlan.js';
+import { tightenOwnCopies } from './copyModes.js';
 import { OWNER_BACKUP_SUFFIX, applyDiffResults, pruneOldBackups } from './applyPlan.js';
 import { summarizeDiff, toDiffRows } from './report.js';
 import { writeInstallMetadata, writeCliLocator, readInstallMetadata, backfillInstallMetadata } from './metadata.js';
@@ -583,19 +584,26 @@ async function runPipeline({
   // (only when UKit tracked the file). Never touches the user's other values.
   const trackedOmpConfig = (Array.isArray(installMetaData?.files) ? installMetaData.files : [])
     .some((e) => (typeof e === 'string' ? e : e?.p) === '.omp/config.yml');
-  // A run that died before its ledger left the text of the file it was creating in the journal. It proves
-  // ownership only while the file is still exactly that text.
+  // A run that died before its ledger left its ownership record in the journal. For a file UKit was creating it counts
+  // only while the file still is exactly that text; for an owner's file, once UKit has written over the original.
   const ledgerOwnership = installMetaData?.ompConfigOwnership
-    ?? (trackedOmpConfig ? { originalText: null, installedText: 'compaction:\n  thresholdTokens: 350000\n' } : null);
-  let ompCreated = null;
+    ?? (trackedOmpConfig ? { originalText: null, installedText: 'compaction:\n  thresholdTokens: 350000\n', legacyStub: true } : null);
+  let journaledOwnership = null;
+  let journaledFormat = null;
   if (!ledgerOwnership) {
     const unfinished = await readJournal(pathConfig.installMetaPath);
-    if (describeInterruption(unfinished) && typeof unfinished.ompCreated === 'string'
-      && await fs.readFile(path.join(pathConfig.projectRoot, '.omp', 'config.yml'), 'utf8').catch(() => null) === unfinished.ompCreated) {
-      ompCreated = unfinished.ompCreated;
+    const record = describeInterruption(unfinished) ? unfinished.ompOwnership : null;
+    // Without a ledger, the settings file on disk may already be the merged one: keep the original's format.
+    journaledFormat = describeInterruption(unfinished) && !installMetaData ? unfinished.settingsFormat ?? null : null;
+    if (typeof record?.installedText === 'string') {
+      const current = await fs.readFile(path.join(pathConfig.projectRoot, '.omp', 'config.yml'), 'utf8').catch(() => null);
+      const written = typeof record.originalText === 'string'
+        ? unfinished.phase !== 'intent' && current !== null && ompRecordWasWritten(record, current)
+        : current === record.installedText;
+      if (current !== null && written) journaledOwnership = record;
     }
   }
-  const ompOwnership = ledgerOwnership ?? (ompCreated === null ? null : { originalText: null, installedText: ompCreated });
+  const ompOwnership = ledgerOwnership ?? journaledOwnership;
   const trackedSettings = (Array.isArray(installMetaData?.files) ? installMetaData.files : [])
     .some((e) => (typeof e === 'string' ? e : e?.p) === '.claude/settings.json');
   const settingsMigration = {
@@ -621,6 +629,17 @@ async function runPipeline({
       .filter(([p, m]) => typeof p === 'string' && m && typeof m === 'object')
       .map(([p, m]) => [path.join(pathConfig.projectRoot, p), m]),
   );
+  // A first install that stopped after its writes has no ledger: without what it recorded, the owner's edits to
+  // AGENTS.md/CLAUDE.md since then would look like stale UKit text and be replaced.
+  if (!installMetaData) {
+    const unfinished = await readJournal(pathConfig.installMetaPath);
+    if (unfinished?.phase === 'prune' && describeInterruption(unfinished)) {
+      for (const [p, record] of Object.entries(unfinished.managed ?? {})) {
+        if (record.hash) recordedManagedHashes.set(path.join(pathConfig.projectRoot, p), record.hash);
+        if (record.sections) recordedManagedSections.set(path.join(pathConfig.projectRoot, p), record.sections);
+      }
+    }
+  }
   const diffResults = await diffInstallPlan(plan, { ompOwnership, settingsMigration, recordedManagedHashes, recordedManagedSections });
   const plannedSummary = summarizeDiff(diffResults);
 
@@ -654,7 +673,15 @@ async function runPipeline({
       version: packageVersion,
       operation,
       provenance,
-      ompCreated: diffResults.find((e) => e.action === 'create' && e.ompOwnership?.originalText === null)?.ompOwnership.installedText ?? ompCreated,
+      ompOwnership: ledgerOwnership
+        ? null
+        : diffResults.find((e) => e.ompOwnership && ['create', 'update', 'unchanged'].includes(e.action))?.ompOwnership ?? journaledOwnership,
+      settingsFormat: installMetaData ? null : journaledFormat ?? settingsFormatOf(
+        diffResults.find((e) => /(^|[\\/])\.claude[\\/]settings\.json$/.test(String(e.targetPath)))?.existingContent,
+      ),
+      managed: installMetaData ? null : Object.fromEntries(diffResults
+        .filter((e) => (e.managedHash || e.managedSections) && ['create', 'update', 'unchanged'].includes(e.action))
+        .map((e) => [path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/'), { hash: e.managedHash, sections: e.managedSections }])),
       // Only an update restores a snapshot; its restore may remove exactly these, while their bytes are still these.
       created: operation.kind === 'update'
         ? diffResults.filter((e) => e.action === 'create').map((e) => ({
@@ -724,7 +751,7 @@ async function runPipeline({
       if (!['create', 'update', 'unchanged'].includes(entry.action)) continue;
       if (entry.action !== 'unchanged' && !writes.some((w) => w.targetPath === entry.targetPath)) continue;
       settingsDefaultsMigration = SETTINGS_DEFAULTS_MIGRATION_ID;
-      settingsFormat = settingsFormatOf(entry.existingContent);
+      settingsFormat = journaledFormat ?? settingsFormatOf(entry.existingContent);
       if (entry.action === 'create') {
         // Fresh create: record what UKit wrote so later migrations can prove provenance.
         try {
@@ -766,6 +793,7 @@ async function runPipeline({
     // just-written backups (mtime ties make eviction arbitrary) — the CI
     // real-v3-upgrade e2e lost the fresh CLAUDE.md backup that way (2026-12-21).
     try {
+      await tightenOwnCopies(pathConfig);
       await pruneOldBackups(pathConfig.backupRoot, {
         protect: new Set((replaced ?? []).map((r) => path.resolve(r.backup))),
       });

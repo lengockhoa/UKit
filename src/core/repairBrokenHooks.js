@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { writeFileAtomic } from './fileOps.js';
+import { fileMode, writeFileAtomic } from './fileOps.js';
 
 // Claude Code rejects any hook whose stdout carries a `hookSpecificOutput` object
 // without `hookEventName` inside it, and surfaces it as a per-tool-call
@@ -199,7 +199,7 @@ export async function repairBrokenHooks({ projectRoot, homeDir = os.homedir() } 
     }
 
     // Keep a restore point before touching a file the user did not ask us to edit.
-    await fs.writeFile(backupPathFor(settingsPath), raw, 'utf8');
+    await writeFileAtomic(backupPathFor(settingsPath), raw, { mode: await fileMode(settingsPath) });
     // C92-C-05: ~/.claude/settings.json is user-GLOBAL — every Claude Code
     // session on the machine reads it. A truncate-then-write leaves a torn
     // (zero-length or partial) file observable to a concurrent session; publish

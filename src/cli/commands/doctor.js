@@ -2,7 +2,7 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import { parse } from 'yaml';
-import { pathExists } from '../../core/fileOps.js';
+import { linkedFileInProject, pathExists } from '../../core/fileOps.js';
 import { readInstallMetadata } from '../../core/metadata.js';
 import { describeInterruption, readJournal } from '../../core/installJournal.js';
 import { binaryNameFor, sha256File } from '../../native/prebuilds.js';
@@ -592,6 +592,11 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
     docsWorklogExists: await pathExists(path.join(projectRoot, 'docs', 'WORKLOG.md')),
     docsWorklogUnderBudget: worklogLineCount <= WORKLOG_MAX_LINES,
     allProvidersConfigured: providers.allSupported,
+    // What the hosts read: an install that put them there and a project that lost them is broken.
+    ...(trackedPaths.includes('CLAUDE.md') ? { claudeRulesExist: await pathExists(path.join(projectRoot, 'CLAUDE.md')) } : {}),
+    ...(trackedPaths.some((entry) => entry.startsWith('.claude/agents/'))
+      ? { claudeAgentsDirExists: await fs.stat(path.join(projectRoot, '.claude', 'agents')).then((s) => s.isDirectory(), () => false) }
+      : {}),
     ...(codexAdapterTracked
       ? {
           codexReadmeExists: await pathExists(path.join(projectRoot, '.codex', 'README.md')),
@@ -624,6 +629,8 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
     remedy,
   });
 
+  // Install will not write through such a link, so "run ukit install" would change nothing.
+  const settingsLinkBlocked = await linkedFileInProject(projectRoot, path.join(projectRoot, '.claude', 'settings.json')) === null;
   const projectChecks = [
     // Without the record UKit cannot tell its own files from the owner's, so its absence never reads as a pass.
     {
@@ -684,8 +691,10 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
       label: 'Claude settings SessionStart order (project-important first)',
       passed: piWiring.claude.settingsWired,
       failed: !piWiring.claude.settingsWired,
-      remediationClass: 'install-repairable',
-      remedy: INSTALL_REPAIR,
+      remediationClass: settingsLinkBlocked ? 'owner-action' : 'install-repairable',
+      remedy: settingsLinkBlocked
+        ? '.claude/settings.json is a link that leaves the project or leads nowhere, so ukit install does not write it. Replace it with a regular file, or point it at a file inside the project, then run ukit install.'
+        : INSTALL_REPAIR,
     },
   ];
   // An interrupted install and a damaged native binary are only listed when they exist; the next install repairs both.
@@ -798,6 +807,8 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
   console.log(`[UKit]   ${ok(checks.docsAiHandoffExists)}  docs/AI_HANDOFF/`);
   console.log(`[UKit]   ${ok(checks.docsWorklogExists)}  docs/WORKLOG.md`);
   console.log(`[UKit]   ${ok(checks.docsWorklogUnderBudget)}  docs/WORKLOG.md under budget (${worklogLineCount}/${WORKLOG_MAX_LINES} lines)`);
+  if ('claudeRulesExist' in checks) console.log(`[UKit]   ${ok(checks.claudeRulesExist)}  CLAUDE.md`);
+  if ('claudeAgentsDirExists' in checks) console.log(`[UKit]   ${ok(checks.claudeAgentsDirExists)}  .claude/agents/`);
   if (codexAdapterTracked) {
     console.log(`[UKit]   ${ok(checks.codexReadmeExists)}  .codex/README.md`);
     console.log(`[UKit]   ${ok(checks.codexSettingsExists)}  .codex/settings.json`);

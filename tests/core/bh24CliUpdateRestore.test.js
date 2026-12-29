@@ -49,3 +49,45 @@ describe('update snapshot restore and the install journal', () => {
     expect(interruption.phase).toBe('apply');
   });
 });
+
+describe.skipIf(process.platform === 'win32')('update snapshot and a linked .claude/settings.json', () => {
+  it.each([
+    ['rewrites through the link', async (link) => fs.writeFile(link, '{"new":true}\n')],
+    ['replaces the link with a file', async (link) => {
+      await fs.rename(link, `${link}.aside`);
+      await fs.writeFile(link, '{"new":true}\n');
+    }],
+  ])('puts the link and its target back when the failed refresh %s', async (_, refresh) => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-bh24cli-'));
+    created.push(root);
+    await fs.mkdir(path.join(root, '.claude'));
+    await fs.mkdir(path.join(root, 'cfg'));
+    await fs.writeFile(path.join(root, 'cfg', 'settings.json'), '{"owner":1}\n');
+    const link = path.join(root, '.claude', 'settings.json');
+    await fs.symlink('../cfg/settings.json', link);
+    const { dir, manifest } = await createUpdateSnapshot({ projectRoot: root });
+    expect(manifest.files.find((f) => f.rel === '.claude/settings.json')).toMatchObject({ target: 'cfg/settings.json' });
+    await refresh(link);
+    const result = await restoreUpdateSnapshot({ projectRoot: root, snapshotDir: dir });
+    expect(result).toMatchObject({ ok: true, mismatches: [] });
+    expect(await fs.readlink(link)).toBe('../cfg/settings.json');
+    expect(await fs.readFile(path.join(root, 'cfg', 'settings.json'), 'utf8')).toBe('{"owner":1}\n');
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('update snapshot and a link with nothing behind it', () => {
+  it('leaves the link and does not list it as left over', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-bh24cli-'));
+    created.push(root);
+    const ledgerDir = path.join(root, '.claude', 'ukit', '.ukit');
+    await fs.mkdir(ledgerDir, { recursive: true });
+    const link = path.join(root, '.claude', 'settings.json');
+    await fs.symlink('../nope.json', link);
+    const { dir } = await createUpdateSnapshot({ projectRoot: root });
+    const record = { startedAt: new Date().toISOString(), created: [{ p: '.claude/settings.json', h: 'x' }] };
+    await fs.writeFile(path.join(ledgerDir, 'update.created.json'), JSON.stringify(record));
+    const result = await restoreUpdateSnapshot({ projectRoot: root, snapshotDir: dir });
+    expect(result).toMatchObject({ ok: true, remaining: [] });
+    expect(await fs.readlink(link)).toBe('../nope.json');
+  });
+});

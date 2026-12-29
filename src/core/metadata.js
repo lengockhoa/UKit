@@ -1,7 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { ensureDir, writeJson, readJsonIfExists, withFileLock } from './fileOps.js';
+import { ensureDir, fileMode, writeJson, readJsonIfExists, withFileLock } from './fileOps.js';
 import { settingsFormatOf } from './diffPlan.js';
 
 // FR-015 (W2-C2): install.json is the project's install ledger — a corrupt
@@ -25,7 +25,10 @@ export class InstallMetadataError extends Error {
  */
 export async function readInstallMetadata(installMetaPath) {
   try {
-    return await readJsonIfExists(installMetaPath);
+    const data = await readJsonIfExists(installMetaPath);
+    if (data !== null && (typeof data !== 'object' || Array.isArray(data))) throw new SyntaxError('not a JSON object');
+    if (data !== null && data.files != null && !Array.isArray(data.files)) throw new SyntaxError('"files" is not a list');
+    return data;
   } catch (error) {
     if (error instanceof SyntaxError) {
       throw new InstallMetadataError(
@@ -250,7 +253,10 @@ export async function writeInstallMetadata({
     if (Object.keys(verifiedSidecars).length > 0) metadata.sidecars = verifiedSidecars;
 
     await ensureDir(path.dirname(installMetaPath));
-    await writeJson(installMetaPath, metadata);
+    // It can hold the whole of .omp/config.yml: never readable by more people than that file is.
+    const ownerMode = metadata.ompConfigOwnership && projectRoot ? await fileMode(path.join(projectRoot, '.omp', 'config.yml')) : null;
+    const narrow = ownerMode !== null && (ownerMode & 0o044) !== 0o044;
+    await writeJson(installMetaPath, metadata, narrow ? { mode: ownerMode | 0o600 } : undefined);
     return 'written';
   }, { staleMs: lockStaleMs, maxWaitMs: lockMaxWaitMs });
 

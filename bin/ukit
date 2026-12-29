@@ -17,6 +17,13 @@ async function readPackageVersion(packageRoot) {
 }
 
 async function main() {
+  // A reader that goes away (`ukit doctor | head -1`) is not a failure: finish the work and keep the exit code.
+  for (const stream of [process.stdout, process.stderr]) {
+    stream.on('error', (error) => {
+      if (error.code !== 'EPIPE' && error.code !== 'EOF') throw error;
+    });
+  }
+
   // Overall wall-clock watchdog: individual fs/readline awaits inside runCli are
   // unbounded, so a wedged .ukit/external mount would park the CLI forever.
   const argv = process.argv.slice(2);

@@ -200,7 +200,8 @@ export async function settleRolledBackJournal(installMetaPath, { controllerPid =
     const file = journalPathFor(installMetaPath);
     const data = await readJsonIfExists(file);
     if (data?.status !== 'in-progress' || data.operation?.kind !== 'update' || data.operation.controllerPid !== controllerPid) return false;
-    await writeJson(file, { ...data, restored: true });
+    const { ompOwnership, settingsFormat, managed, ...rest } = data; // only an unfinished run needs them
+    await writeJson(file, { ...rest, restored: true });
     return true;
   } catch {
     return false;
@@ -221,7 +222,8 @@ export class InstallJournal {
 
   async #flush(checkpoint) {
     await ensureDir(path.dirname(this.file));
-    await writeJson(this.file, this.state);
+    // The ownership record holds the owner's config file, which may carry secrets.
+    await writeJson(this.file, this.state, this.state.ompOwnership ? { mode: 0o600 } : undefined);
     // Test-only fault seam: UKIT_TEST_FAULT_AT=<checkpoint> aborts right after that checkpoint is
     // durable, simulating a kill mid-apply. Checkpoints: intent, apply, prune, pruneIntent,
     // pruneDone, complete. Unset in production, so this is a no-op; ignored outside a disposable (temp-dir) consumer.
@@ -230,7 +232,7 @@ export class InstallJournal {
     }
   }
 
-  async begin({ version, planned, operation = null, provenance = null, created = null, ompCreated = null }) {
+  async begin({ version, planned, operation = null, provenance = null, created = null, ompOwnership = null, settingsFormat = null, managed = null }) {
     this.state = {
       schemaVersion: JOURNAL_SCHEMA_VERSION,
       status: 'in-progress',
@@ -241,7 +243,9 @@ export class InstallJournal {
       // Interrupted runs whose work this one finishes, oldest first: their writes stay attributable to them.
       ...(this.interrupted.length ? { resumes: this.interrupted } : {}),
       ...(provenance ? { provenance } : {}),
-      ...(typeof ompCreated === 'string' ? { ompCreated } : {}),
+      ...(ompOwnership ? { ompOwnership } : {}),
+      ...(settingsFormat ? { settingsFormat } : {}),
+      ...(managed ? { managed } : {}),
       planned,
       pruned: [...this.carried], // survives repeated interruptions
     };
