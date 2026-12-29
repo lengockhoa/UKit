@@ -71,4 +71,20 @@ describe('a tee log shared by runs with the same summary', () => {
     expect(Date.now() - started).toBeLessThan(7900);
     expect(hookOutput).toContain('updatedToolOutput');
   });
+
+  it('does not wait twice for the locked log of this very output', async () => {
+    root = await fs.mkdtemp(path.join(os.tmpdir(), 'bh24-tee-'));
+    const log = citedLog(await compressHookPayload(payload('seed'), { projectRoot: root }));
+    await compressHookPayload(payload('two'), { projectRoot: root });
+    const history = path.join(root, '.ukit', 'storage', 'cache', 'output-history.json');
+    for (const target of [path.join(root, log), history]) {
+      await fs.mkdir(`${target}.lock`);
+      await fs.writeFile(path.join(`${target}.lock`, 'owner'), JSON.stringify({ pid: process.pid, token: 'other', ts: Date.now() }));
+    }
+    const [, hookOutput] = await runHook('seed');
+    expect(hookOutput).toContain('updatedToolOutput');
+    const fresh = citedLog(hookOutput);
+    expect(fresh).not.toBe(log);
+    expect(await fs.readFile(path.join(root, fresh), 'utf8')).toContain('image:latest   seed\n');
+  });
 });

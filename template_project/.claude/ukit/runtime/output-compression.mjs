@@ -661,6 +661,7 @@ async function persistRawOutput(projectRoot, {
   stdout = '',
   stderr = '',
   exitCode = null,
+  refusedPath = '',
 } = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   const teeCacheDir = runtimePaths.teeCacheDir ?? path.join(runtimePaths.cacheRoot, 'tee');
@@ -675,7 +676,9 @@ async function persistRawOutput(projectRoot, {
       .update(String(stderr ?? ''))
       .digest('hex'),
   });
-  const absolutePath = path.join(teeCacheDir, fileName);
+  let absolutePath = path.join(teeCacheDir, fileName);
+  // A log that just refused this run (locked or full) is not waited for a second time.
+  if (refusedPath === absolutePath) absolutePath = absolutePath.replace(/\.log$/, '-2.log');
   const rawOutputText = buildRawOutputText({
     command,
     stdout,
@@ -1947,9 +1950,11 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
   const logText = buildRawOutputText({ command, stdout, stderr, exitCode });
   let reusable = Boolean(historyMatch?.summary);
   let loggedBytes = historyMatch?.rawBytes;
+  let refusedPath = '';
   if (reusable && !teeLogHolds(projectRoot, historyMatch.rawPath, logText)) {
     loggedBytes = await addRunToTeeLog(path.resolve(projectRoot, historyMatch.rawPath), logText);
     reusable = loggedBytes > 0;
+    if (!reusable) refusedPath = path.resolve(projectRoot, historyMatch.rawPath);
   }
   if (reusable) {
     await appendOutputHistory(projectRoot, {
@@ -1996,6 +2001,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
         stdout,
         stderr,
         exitCode,
+        refusedPath,
       })),
       recoveryReason,
     };
