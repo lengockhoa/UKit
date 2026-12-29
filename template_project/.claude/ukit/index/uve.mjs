@@ -312,6 +312,13 @@ function importedNames(body, targets) {
   }
   return found.size === stems.size ? names : null;
 }
+// Every `*APPS` in the settings is a list of strings, or a sum of such lists: the forms the import scan reads in full.
+const APPS_LIST = /^[A-Z_]*APPS[ \t]*\+?=[ \t]*[[(](?:\s|,|(['"])[\w.]+\1|#[^\n\])]*(?=\n))*[\])](?=[ \t]*(?:#[^\n]*)?$)/gm;
+const APPS_SUM = /^[A-Z_]*APPS[ \t]*=[ \t]*[A-Z_]*APPS(?:[ \t]*\+[ \t]*[A-Z_]*APPS)*(?=[ \t]*(?:#[^\n]*)?$)/gm;
+function appsAreWritten(bodies) {
+  const all = bodies.join('\n').replace(/\r\n?/g, '\n');
+  return /^INSTALLED_APPS[ \t]*=/m.test(all) && !/APPS\b/.test(all.replace(APPS_LIST, '').replace(APPS_SUM, '').replace(/#.*$/gm, ''));
+}
 /**
  * The import list with ROOT_URLCONF and MIDDLEWARE moved off the settings: an edge from there says every test loads the views.
  * They hang from the test files that reach a client or a URL lookup instead. Anything not understood leaves the list as it is.
@@ -348,7 +355,8 @@ function djangoRequestImports(root, files, imports) {
   };
   const dropped = new Set();
   for (const f of settings) for (const [e, to] of out.get(f) ?? []) if (loads(e, to)) { dropped.add(e); targets.add(to); }
-  if (!urls) return imports;
+  // The URLconf also loads models the app list does not show: move it only when every app is written out.
+  if (!urls || !appsAreWritten([...settings].map(text))) return imports;
   const users = []; const py = [...known].filter((f) => f.endsWith('.py'));
   const shared = new Map(); // conftest.py and the other files that hold fixtures or hooks, cut into top level blocks
   for (const f of py) {

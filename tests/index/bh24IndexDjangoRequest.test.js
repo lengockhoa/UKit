@@ -48,6 +48,11 @@ function load(extra, imports = IMPORTS) {
 const requesters = (imports) => [...new Set(imports.filter((e) => e.raw === 'django-request').map((e) => e.from))].sort();
 
 describe('what Django loads only for a request', () => {
+  it('still moves them when the app list is a sum of written lists', () => {
+    const settings = PROJECT['proj/settings.py'].replace('INSTALLED_APPS = ["shop"]', 'LOCAL_APPS = [\n  "shop",  # ours\n]\nINSTALLED_APPS = LOCAL_APPS');
+    expect(load({ 'proj/settings.py': settings }).filter((e) => e.from === 'proj/settings.py')).toEqual([]);
+  });
+
   it('moves the URLconf and the middleware from the settings to the tests that can request', () => {
     const imports = load({ 'tests/conftest.py': conftest('@pytest.fixture') });
 
@@ -78,6 +83,9 @@ describe('what Django loads only for a request', () => {
   it.each([
     ['an autouse fixture uses a client', { 'tests/conftest.py': conftest('@pytest.fixture(autouse=True)') }],
     ['a module reverses a URL while loading', { 'shop/links.py': 'from django.urls import reverse\nHOME = reverse("home")\n' }],
+    ['the app list is built from a variable', { 'proj/settings.py': PROJECT['proj/settings.py'].replace('["shop"]', '["django"] + LOCAL') }],
+    ['the app list is changed by a call', { 'proj/settings.py': `${PROJECT['proj/settings.py']}INSTALLED_APPS.append("blog")\n` }],
+    ['a comment in the app list closes a bracket', { 'proj/settings.py': PROJECT['proj/settings.py'].replace('["shop"]', '[\n  # [docs]\n  "shop",\n]') }],
   ])('keeps them loaded for every test when %s', (_name, extra) => {
     expect(load(extra)).toEqual(IMPORTS);
   });
