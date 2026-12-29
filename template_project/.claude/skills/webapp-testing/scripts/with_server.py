@@ -65,6 +65,14 @@ def _kill_group(process):
     process.kill()
 
 
+def _say(message):
+    """print() for cleanup: a closed terminal or pipe must not stop it."""
+    try:
+        print(message, flush=True)
+    except (OSError, ValueError):
+        pass
+
+
 def _exit_on_signal(signum, _frame):
     """Leave through `finally`, so the servers are stopped with this script."""
     signal.signal(signum, signal.SIG_IGN)  # a repeat must not cut cleanup short
@@ -150,8 +158,13 @@ def main():
         sys.exit(result.returncode)
 
     finally:
+        # Nothing may cut the cleanup short; each wait in it is bounded.
+        for name in ('SIGINT', 'SIGTERM', 'SIGHUP'):
+            if hasattr(signal, name):
+                signal.signal(getattr(signal, name), signal.SIG_IGN)
+
         # Clean up all servers
-        print(f"\nStopping {len(server_processes)} server(s)...")
+        _say(f"\nStopping {len(server_processes)} server(s)...")
         for i, process in enumerate(server_processes):
             try:
                 _terminate_group(process)
@@ -159,8 +172,8 @@ def main():
             except subprocess.TimeoutExpired:
                 _kill_group(process)
                 process.wait()
-            print(f"Server {i+1} stopped")
-        print("All servers stopped")
+            _say(f"Server {i+1} stopped")
+        _say("All servers stopped")
 
 
 if __name__ == '__main__':

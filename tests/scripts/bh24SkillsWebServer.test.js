@@ -64,6 +64,31 @@ describe('webapp-testing with_server.py', () => {
     expect(await until(async () => !(await listening(port)))).toBe(true);
   }, 60_000);
 
+  it.skipIf(process.platform === 'win32')('finishes stopping when its output is gone and a second signal arrives', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bh24-server-'));
+    dirs.push(dir);
+    const python = cachedTestPythonSite().python;
+    const port = await freePort();
+    // the server ignores SIGTERM, so cleanup is still waiting when SIGINT lands
+    const child = spawn(python, ['-I', '-B', '-u', path.join(SKILLS, 'webapp-testing/scripts/with_server.py'),
+      '--server', `echo $$ > server.pid; trap '' TERM; exec "${python}" -I -m http.server ${port} >/dev/null 2>&1`,
+      '--port', String(port), '--', 'sh', '-c', 'echo up > command.started; exec sleep 20'],
+    { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, HOME: dir, USERPROFILE: dir } });
+    leftovers.push(child.pid);
+    const exited = new Promise((resolve) => child.on('exit', resolve));
+
+    expect(await until(() => fs.existsSync(path.join(dir, 'command.started')))).toBe(true);
+    leftovers.push(Number(fs.readFileSync(path.join(dir, 'server.pid'), 'utf8')));
+    child.stdout.destroy();
+    child.stderr.destroy();
+    child.kill('SIGTERM');
+    await sleep(1000);
+    child.kill('SIGINT');
+
+    await exited;
+    expect(await until(async () => !(await listening(port)))).toBe(true);
+  }, 60_000);
+
   it('refuses a port that an older server still holds', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bh24-server-'));
     dirs.push(dir);
