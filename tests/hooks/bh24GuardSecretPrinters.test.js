@@ -32,6 +32,9 @@ describe('sensitive-data-guard: jq and git printing a secret file', () => {
     'git show :0:.env',
     'git --git-dir .git show HEAD:.env',
     'git show HEAD -- .env',
+    'git diff -- .env',
+    'git diff HEAD~1 .env',
+    'git log -p -- .env',
   ])('blocks %s', async (command) => {
     expect(await verdict(command)).toBe(2);
   });
@@ -56,6 +59,9 @@ describe('sensitive-data-guard: jq and git printing a secret file', () => {
     'git show --stat HEAD -- .env',
     'git show HEAD -- .env.example',
     'git show :/fix',
+    'git diff --stat -- .env',
+    'git diff HEAD~1 -- src/env.ts',
+    'git log --oneline -- .env',
   ])('allows %s', async (command) => {
     expect(await verdict(command)).toBe(0);
   });

@@ -1097,6 +1097,15 @@ async function evaluate({ rawInput, projectRoot, env }) {
         const rest = args.slice(k + 1).map(unquote);
         // -e/-t/-s answer exists/type/size and print no content
         const metadataOnly = sub === 'cat-file' && rest.some((t) => /^-[ets]$/.test(t));
+        // `git diff .env` and `git log -p -- .env` print its lines too
+        const patchOf = sub === 'diff' ? rest.filter((t) => t !== '--')
+          : sub === 'log' && rest.includes('--') && rest.some((t) => /^(-p|-u|--patch)$/.test(t)) ? rest.slice(rest.indexOf('--') + 1) : [];
+        if (!rest.some((t) => /^(--(stat|numstat|shortstat|name-only|name-status|summary|quiet|no-patch))(=|$)/.test(t))) {
+          for (const file of patchOf.map(cleanPathToken).filter((p) => !/^[-:]/.test(p))) {
+            const kind = classifySecretFile(file);
+            if (kind && !pathAllowed(file)) found.push({ label: `git ${sub} reads ${kind}`, value: file, isPath: true });
+          }
+        }
         if (['show', 'cat-file'].includes(sub) && !metadataOnly) {
           const paths = [];
           const dashes = rest.indexOf('--');
