@@ -100,10 +100,12 @@ async function listManagedFiles(projectRoot) {
   return [...rels].filter((rel) => !rel.startsWith(`${toPosix(SNAPSHOT_REL_DIR)}/`));
 }
 
-export async function createUpdateSnapshot({ projectRoot, previousGlobalVersion = null, now = Date.now() }) {
+export async function createUpdateSnapshot({ projectRoot, previousGlobalVersion = null, now = Date.now(), prune = true }) {
   const dir = path.join(projectRoot, SNAPSHOT_REL_DIR, String(now));
   try {
-    return await writeSnapshot(projectRoot, dir, previousGlobalVersion, now);
+    const snapshot = await writeSnapshot(projectRoot, dir, previousGlobalVersion, now);
+    if (prune) await pruneUpdateSnapshots(projectRoot);
+    return snapshot;
   } catch (error) {
     await fs.rm(dir, { recursive: true, force: true }).catch(() => {}); // half a snapshot must not take a slot
     throw error;
@@ -153,11 +155,11 @@ async function writeSnapshot(projectRoot, dir, previousGlobalVersion, now) {
   manifest.interruptedBefore = describeInterruption(journal) !== null;
   manifest.ownerLinks = ownerLinks;
   await fs.writeFile(path.join(dir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-  await pruneSnapshots(path.join(projectRoot, SNAPSHOT_REL_DIR));
   return { dir, manifest };
 }
 
-async function pruneSnapshots(root) {
+export async function pruneUpdateSnapshots(projectRoot) {
+  const root = path.join(projectRoot, SNAPSHOT_REL_DIR);
   try {
     const names = (await fs.readdir(root)).filter((n) => /^\d+$/.test(n)).sort((a, b) => Number(b) - Number(a));
     for (const name of names.slice(SNAPSHOT_KEEP)) await fs.rm(path.join(root, name), { recursive: true, force: true });

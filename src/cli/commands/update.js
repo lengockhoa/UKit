@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { preflightUpdate, createUpdateSnapshot, restoreUpdateSnapshot } from '../../core/updateSafety.js';
+import { preflightUpdate, createUpdateSnapshot, pruneUpdateSnapshots, restoreUpdateSnapshot } from '../../core/updateSafety.js';
 import { updateUkit, runInstallAfterUpdate, runAdvisorRefreshAfterUpdate, readInstalledGlobalVersion, verifyInstalledPackage, isGlobalUkitLinked, isPublishedVersion, rollbackGlobalPackage, UKIT_PACKAGE_NAME } from '../../core/update.js';
 import { hasUkitInstalled } from '../../core/installedMarkers.js';
 import { recordGlobalRollback } from '../../core/installJournal.js';
@@ -10,7 +10,7 @@ const KNOWN_UPDATE_FLAGS = new Set(['--help', '-h', '--no-install']);
 
 const INSTALL_FAILURE = /^install-(failed|exited)/;
 
-export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd(), safety = { preflightUpdate, createUpdateSnapshot, restoreUpdateSnapshot, refreshAdvisor: runAdvisorRefreshAfterUpdate, verifyInstalledPackage, isGlobalUkitLinked, isPublishedVersion, rollbackGlobalPackage, recordGlobalRollback } }) {
+export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd(), safety = { preflightUpdate, createUpdateSnapshot, pruneUpdateSnapshots, restoreUpdateSnapshot, refreshAdvisor: runAdvisorRefreshAfterUpdate, verifyInstalledPackage, isGlobalUkitLinked, isPublishedVersion, rollbackGlobalPackage, recordGlobalRollback } }) {
   if (argv.includes('--help') || argv.includes('-h')) {
     console.log('Usage: ukit update [--no-install]');
     console.log('');
@@ -50,7 +50,7 @@ export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd()
       return;
     }
     try {
-      snapshot = await safety.createUpdateSnapshot({ projectRoot: cwd, previousGlobalVersion: packageVersion });
+      snapshot = await safety.createUpdateSnapshot({ projectRoot: cwd, previousGlobalVersion: packageVersion, prune: false });
       console.log(`[UKit] Project snapshot saved: ${path.relative(cwd, snapshot.dir) || snapshot.dir}`);
     } catch (error) {
       console.log(`[UKit] Update NOT started — could not snapshot the project (${error.message}). Nothing was changed.`);
@@ -98,6 +98,8 @@ export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd()
     process.exitCode = 1;
     return;
   }
+  // Only now does the new snapshot push out an old one: an update that stopped above took nothing with it.
+  if (snapshot) await safety.pruneUpdateSnapshots?.(cwd);
   if (verification?.status === 'unverifiable') {
     for (const note of verification.notes) console.log(`[UKit] Warning: ${note}`);
   }

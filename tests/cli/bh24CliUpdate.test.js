@@ -14,12 +14,12 @@ vi.mock('../../src/core/update.js', () => ({
 
 import { updateUkit, runInstallAfterUpdate, readInstalledGlobalVersion } from '../../src/core/update.js';
 import { runUpdate } from '../../src/cli/commands/update.js';
-import { createUpdateSnapshot, restoreUpdateSnapshot } from '../../src/core/updateSafety.js';
+import { createUpdateSnapshot, pruneUpdateSnapshots, restoreUpdateSnapshot } from '../../src/core/updateSafety.js';
 
 let proj;
 let logs;
 let prevExit;
-const safety = { preflightUpdate: async () => ({ ok: true, problems: [] }), createUpdateSnapshot, restoreUpdateSnapshot };
+const safety = { preflightUpdate: async () => ({ ok: true, problems: [] }), createUpdateSnapshot, pruneUpdateSnapshots, restoreUpdateSnapshot };
 const update = () => runUpdate({ packageVersion: '5.0.0', argv: [], cwd: proj, safety });
 const snapshots = () => fs.readdirSync(path.join(proj, '.claude', 'ukit', '.ukit', 'update-snapshots'));
 
@@ -43,6 +43,18 @@ describe('ukit update: retries that change nothing', () => {
     updateUkit.mockImplementation(() => { throw new Error('offline'); });
     for (let i = 0; i < 4; i += 1) await update();
     expect(snapshots()).toEqual(['1']);
+  });
+
+  it('takes no old snapshot when every slot is full, until npm succeeds', async () => {
+    const dir = path.join(proj, '.claude', 'ukit', '.ukit', 'update-snapshots');
+    for (const name of ['2', '3']) fs.mkdirSync(path.join(dir, name));
+    updateUkit.mockImplementationOnce(() => { throw new Error('offline'); });
+    await update();
+    expect(snapshots().sort()).toEqual(['1', '2', '3']);
+    runInstallAfterUpdate.mockReturnValue({ ran: true, reason: null });
+    await update();
+    expect(snapshots()).toHaveLength(3);
+    expect(snapshots()).not.toContain('1');
   });
 
   it('does not suggest returning to the version that is already installed', async () => {
