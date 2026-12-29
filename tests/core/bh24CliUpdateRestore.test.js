@@ -27,12 +27,14 @@ async function restoreAfter({ before = null, controllerPid = process.pid } = {})
   const { dir } = await createUpdateSnapshot({ projectRoot: root });
   await fs.writeFile(journalPathFor(ledger), JSON.stringify(failedRun(controllerPid)));
   const result = await restoreUpdateSnapshot({ projectRoot: root, snapshotDir: dir });
-  return { result, interruption: describeInterruption(await readJournal(ledger)) };
+  const journal = await readJournal(ledger);
+  return { result, journal, interruption: describeInterruption(journal) };
 }
 
 describe('update snapshot restore and the install journal', () => {
   it('no longer reports the rolled-back refresh as an unfinished install', async () => {
-    const { result, interruption } = await restoreAfter();
+    const { result, journal, interruption } = await restoreAfter();
+    expect(journal).toMatchObject({ status: 'in-progress', phase: 'apply', restored: true });
     expect(result.ok).toBe(true);
     expect(interruption).toBe(null);
   });

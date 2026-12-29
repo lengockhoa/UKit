@@ -4,7 +4,7 @@ import os from 'node:os';
 import { parse } from 'yaml';
 import { pathExists } from '../../core/fileOps.js';
 import { readInstallMetadata } from '../../core/metadata.js';
-import { readJournal } from '../../core/installJournal.js';
+import { describeInterruption, readJournal } from '../../core/installJournal.js';
 import { binaryNameFor, sha256File } from '../../native/prebuilds.js';
 import { buildPathConfig } from '../../core/paths.js';
 import { buildRuntimePaths } from '../../core/runtimePaths.js';
@@ -682,7 +682,7 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
   ];
   // An interrupted install and a damaged native binary are only listed when they exist; the next install repairs both.
   const journal = await readJournal(pathConfig.installMetaPath);
-  if (journal?.status === 'in-progress') {
+  if (describeInterruption(journal)) {
     projectChecks.push({
       label: `Last install or update finished (it stopped in phase "${journal.phase ?? 'unknown'}"${journal.operation?.id ? `, ${journal.operation.id}` : ''})`,
       passed: false,
