@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { buildRuntimePaths } from '../runtimePaths.js';
-import { readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
+import { copyFileRawExclusive, readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { runHygiene } from './hygiene.js';
 import { redactWritePayload } from './writeGuard.js';
@@ -194,6 +194,31 @@ async function readMemoryJson(filePath) {
     console.warn(`[UKit] Ignoring corrupt memory JSON file ${filePath}: ${error?.message ?? String(error)}`);
     return null;
   }
+}
+
+// For a file about to be rewritten: what cannot be read must not be replaced by an empty document.
+// Damaged JSON is first copied next to the file (named by its bytes, so one copy and one message per
+// damage); any other read failure, or a copy that fails, refuses the write by throwing.
+async function readForRewrite(filePath) {
+  let damage;
+  try {
+    const doc = await readJsonIfExists(filePath);
+    if (doc === null || (typeof doc === 'object' && !Array.isArray(doc))) return doc;
+    damage = 'not a JSON object';
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    damage = error.message;
+  }
+  const digest = crypto.createHash('sha1').update(await fs.readFile(filePath)).digest('hex').slice(0, 12);
+  const aside = `${filePath}.corrupt-${digest}`;
+  try {
+    await copyFileRawExclusive(filePath, aside);
+  } catch (error) {
+    if (error?.code !== 'EEXIST') throw error;
+    return null;
+  }
+  console.warn(`[UKit] Memory file ${filePath} could not be read (${damage}). Its content is kept in ${aside}; a new file is written in its place.`);
+  return null;
 }
 
 async function readDirectoryJsonItems(dirPath) {
@@ -553,7 +578,7 @@ async function appendSessionArchive(runtimePaths, projectId, archivedSessions, m
     ? Math.max(1, Math.floor(maxArchivedSessions))
     : DEFAULT_MAX_ARCHIVED_SESSIONS;
   const archivePath = path.join(runtimePaths.projectsDir, `${sanitizeProjectId(projectId)}.archive.json`);
-  const existing = (await readMemoryJson(archivePath)) ?? { sessions: [] };
+  const existing = (await readForRewrite(archivePath)) ?? { sessions: [] };
   const sessions = Array.isArray(existing.sessions) ? existing.sessions : [];
 
   // The cap must drop the OLDEST sessions, not simply the earliest-written ones: appending
@@ -603,7 +628,7 @@ async function persistProjectMemoryWithHygiene(projectRoot, runtimePaths, projec
 async function mutateProjectMemory(projectRoot, runtimePaths, projectId, mutate) {
   const filePath = projectMemoryPath(runtimePaths, projectId);
   const outcome = await withFileLock(filePath, async () => {
-    const existing = await readMemoryJson(filePath);
+    const existing = await readForRewrite(filePath);
     const memory = { id: projectId, conventions: [], patternCandidates: [], ...existing };
     const mutation = await mutate(memory);
     const skip = mutation?.skip === true;
