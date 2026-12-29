@@ -109,7 +109,7 @@ function parseArgs(argv) {
   // to write the literal string '--status' into gatewayDecision.json.
   const takeValue = (i, flag) => {
     const value = argv[i + 1];
-    if (value === undefined || value.startsWith('-')) {
+    if (!value || value.startsWith('-')) {
       return { error: `${flag} requires a value` };
     }
     return { value };

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { mergeSettingsJson, ownerSettingsRemainder } from '../../src/core/diffPlan.js';
 import { uninstallUkit } from '../../src/core/uninstall.js';
 import { runUninstall } from '../../src/cli/commands/uninstall.js';
+import { runDecision } from '../../src/cli/commands/decision.js';
 
 const BOM = '﻿';
 const created = [];
@@ -75,5 +76,21 @@ describe('uninstall after a first install was interrupted before its ledger', ()
   it('stays quiet in a project that never had an install', async () => {
     const result = await uninstallUkit({ projectRoot: await mktemp() });
     expect(result).toEqual({ removed: 0, attempted: 0, wasInstalled: false });
+  });
+});
+
+describe('ukit decision with an empty value', () => {
+  it.each([['--key'], ['--base-url'], ['--scheme']])('%s "" fails and writes nothing', async (flag) => {
+    const home = await mktemp();
+    const previous = process.exitCode;
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await runDecision({ projectRoot: home, argv: [flag, ''], homeDir: home });
+      expect(process.exitCode).toBe(1);
+      await expect(fs.access(path.join(home, '.ukit'))).rejects.toThrow();
+    } finally {
+      process.exitCode = previous;
+      error.mockRestore();
+    }
   });
 });
