@@ -53,6 +53,9 @@ function backupFileName(kind) {
   return `${kind}-records.json`;
 }
 
+const isManifest = (value) => Array.isArray(value?.stores)
+  && value.stores.every((entry) => entry && typeof entry === 'object');
+
 function stateHint(state) {
   switch (state) {
     case 'missing': return 'no v2 store yet — records appear after the first memory write or migration';
@@ -78,11 +81,15 @@ export async function createBackup({ projectRoot, homeDir, outDir, includeUser }
   await ensureDir(backupDir);
   // An --out folder that is used again holds the last backup. Check every store before the
   // first write: a store that can no longer be read must not replace its good copy.
-  const previous = outDir
-    ? await readJsonIfExists(path.join(backupDir, 'manifest.json')).catch(() => null)
-    : null;
+  // A manifest that cannot be read leaves unknown what the folder holds: write nothing.
+  const previousPath = path.join(backupDir, 'manifest.json');
+  const hasPrevious = Boolean(outDir) && await pathExists(previousPath);
+  const previous = hasPrevious ? await readJsonIfExists(previousPath).catch(() => null) : null;
+  if (hasPrevious && !isManifest(previous)) {
+    throw new Error(`${previousPath} is not a readable backup manifest; nothing was written. Use another --out folder.`);
+  }
   for (const store of previous ? stores : []) {
-    const held = previous.stores?.find((entry) => entry.kind === store.kind);
+    const held = previous.stores.find((entry) => entry.kind === store.kind);
     if (!held?.file) continue;
     const { state } = await readRecordStore(store.recordsPath);
     if (['missing', 'corrupt', 'unsupported-schema'].includes(state)) {
@@ -140,8 +147,8 @@ export async function restoreBackup(backupDir, { projectRoot, homeDir, dryRun } 
   let restored = 0;
   let skipped = 0;
 
-  const manifest = await readJsonIfExists(path.join(backupDir, 'manifest.json'));
-  if (!manifest || !Array.isArray(manifest.stores)) {
+  const manifest = await readJsonIfExists(path.join(backupDir, 'manifest.json')).catch(() => null);
+  if (!isManifest(manifest)) {
     return { restored, skipped, plan: [{ kind: 'manifest', action: 'skip', reason: 'manifest-missing-or-invalid' }] };
   }
 

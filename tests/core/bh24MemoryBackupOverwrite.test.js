@@ -35,3 +35,23 @@ describe('a backup into a folder that already holds one', () => {
     expect(await fs.readFile(path.join(outDir, 'project-records.json'), 'utf8')).toBe(GOOD);
   });
 });
+
+describe('a backup into a folder with a manifest it cannot read', () => {
+  it.each([
+    ['cut off', '{"sto'],
+    ['the wrong shape', '{"stores":[null]}'],
+    ['null', 'null'],
+  ])('writes nothing when the manifest is %s', async (_name, manifest) => {
+    root = await fs.mkdtemp(path.join(os.tmpdir(), 'bh24-bk-'));
+    const recordsPath = path.join(root, '.ukit/storage/memory/v2/records.json');
+    const outDir = path.join(root, 'bk');
+    await fs.mkdir(path.dirname(recordsPath), { recursive: true });
+    await fs.writeFile(recordsPath, '{"rec');
+    await fs.mkdir(outDir);
+    await fs.writeFile(path.join(outDir, 'project-records.json'), GOOD);
+    await fs.writeFile(path.join(outDir, 'manifest.json'), manifest);
+
+    await expect(createBackup({ projectRoot: root, outDir })).rejects.toThrow('not a readable backup manifest');
+    expect(await fs.readFile(path.join(outDir, 'project-records.json'), 'utf8')).toBe(GOOD);
+  });
+});
