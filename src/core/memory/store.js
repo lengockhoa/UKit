@@ -181,6 +181,31 @@ function recordsToMemoryItems(records, runtimePaths) {
   ];
 }
 
+// The user/project/session shape has no place for a pending pattern candidate, a
+// procedure, an observation or a fact from any other source, so the export lists
+// those records as they are.
+function recordsOutsideItems(records) {
+  const listed = (record) => record.type === 'episode'
+    || (record.scope === 'user' && (record.type === 'project_rule' || Boolean(parsePreferenceText(record.text))))
+    || (Boolean(typeof record.project_id === 'string' && record.project_id)
+      && (record.type === 'project_rule'
+        || (record.type === 'derived_fact'
+          && ['legacy:decisions', 'legacy:project-profile'].includes(record.provenance))));
+  return records
+    .filter((record) => record.status !== 'archived' && !listed(record))
+    .map((record) => ({
+      id: record.id,
+      type: record.type,
+      scope: record.scope,
+      projectId: record.project_id ?? null,
+      status: record.status,
+      trustTier: record.trust_tier ?? null,
+      provenance: record.provenance ?? null,
+      text: record.text,
+      createdAt: record.created_at ?? null,
+    }));
+}
+
 function defaultUserMemory() {
   return {
     preferences: {},
@@ -344,10 +369,12 @@ export async function exportMemory(projectRoot, { homeDir, requireReadable = fal
     }
     const items = recordsToMemoryItems(records, runtimePaths);
     const user = items.find((item) => item.type === 'user')?.content ?? defaultUserMemory();
+    const otherRecords = recordsOutsideItems(records);
     return redact({
       user,
       projects: items.filter((item) => item.type === 'project').map((item) => item.content),
       sessions: items.filter((item) => item.type === 'session').map((item) => item.content),
+      ...(otherRecords.length > 0 ? { otherRecords } : {}),
     });
   }
 
