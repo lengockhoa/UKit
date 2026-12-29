@@ -20,7 +20,7 @@ describe('tech-intel compare with a long diff', () => {
 
   it('keeps the note when a claim narrows the list', () => {
     const { observations } = diffInventory(side(names(80)), side([]));
-    const text = projectForModel({ observations }, { claim: 'was handler005 removed' });
+    const text = projectForModel({ observations }, { claim: 'handler005' });
 
     expect(text).toContain('only 60 of 80');
     expect(text).toContain('handler005');
