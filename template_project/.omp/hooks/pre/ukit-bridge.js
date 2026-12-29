@@ -123,6 +123,8 @@ const TOOL_NAME_MAP = {
   // omp delegation surface (observed in real omp sessions): `task` = subagent fan-out with
   // input {context, tasks:[{agent,name,task}]}; `vibe_spawn` starts a worker; `hub` with
   // op:'start' launches an external process (see mapToolName's input-aware branch).
+  croncreate: 'CronCreate',
+  cron_create: 'CronCreate',
   crondelete: 'CronDelete',
   cron_delete: 'CronDelete',
   cronlist: 'CronList',
@@ -960,7 +962,7 @@ function scriptsForToolCall(claudeToolName) {
 }
 
 function scriptsForToolResult(claudeToolName) {
-  if (claudeToolName === 'CronDelete' || claudeToolName === 'CronList') return ['record-execution.mjs'];
+  if (claudeToolName === 'CronCreate' || claudeToolName === 'CronDelete' || claudeToolName === 'CronList') return ['record-execution.mjs'];
   const matcherGroup = matcherGroupFor(claudeToolName);
   return matcherGroup ? (HOOK_EVENT_MAP.tool_result[matcherGroup] ?? []) : [];
 }
@@ -1999,7 +2001,14 @@ export async function runSessionStop(
     pi.logger?.warn?.(`[UKit] stop-coordinator module unavailable (dedupe + handoff lanes skipped): ${error?.message || error}`);
   }
   const state = suppliedState ?? await readRouteState(projectRoot, payload);
-  if (ownerStopActive(state, payload)) {
+  // A STOP given in another session of this task stands in the mission journal only; the tool gate already honours it,
+  // so demanding work here would force a continuation that may not run a single tool (Claude Code releases it too).
+  let journalStop = false;
+  try {
+    journalStop = Boolean(payload.session_id
+      && (await import('../../../.claude/ukit/runtime/mission/plan.mjs')).missionOwnerStopFor(projectRoot, [String(payload.session_id)]));
+  } catch { /* an unreadable mission store never creates a STOP */ }
+  if (journalStop || ownerStopActive(state, payload)) {
     // The STOP marker is read from the route state (execution-ledger), not from the
     // coordinator — an unloadable coordinator module must not turn an explicit owner
     // STOP into an endless gate. `releaseForOwnerStop` (cursor → PAUSED) is a

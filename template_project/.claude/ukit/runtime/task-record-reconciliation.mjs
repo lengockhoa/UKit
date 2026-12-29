@@ -5,7 +5,9 @@ import crypto from 'node:crypto';
 const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
 const fail = (reason) => { throw new Error(reason); };
 const statusLine = /^- Status: `([^`\r\n]+)`\r?$/gm;
-const verdicts = (text) => [...text.matchAll(/^VERDICT:\s*([^\r\n]+)/gm)].map((m) => m[1].trim());
+// The verdict is the word after "VERDICT:", on its line or a later one; a markdown heading is not one, so an empty
+// placeholder never takes the following heading for its value.
+const verdicts = (text) => [...text.matchAll(/^VERDICT:(?:[^\S\r\n]*|\s*(?!#{1,6}\s))([^\s][^\r\n]*)/gm)].map((m) => m[1].trim());
 
 export function reconcileTaskRecord(source, destination, proof, evidence) {
   if (typeof source !== 'string' || typeof destination !== 'string' || !proof || !(evidence instanceof Map)) fail('invalid-proof');

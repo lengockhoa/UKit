@@ -747,6 +747,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       const r = hooks?.replyCheckStep ? await hooks.replyCheckStep({ projectRoot, payload: { session_id: sessionKey, ukit_harness: engineName }, replyText, playbookId: pbId || null, playbookFile }) : null;
       if (!r) { fail('reply-check runtime unavailable (run `ukit install`).'); return; }
       if (!r.playbook) { log('[UKit] mission reply-check: no active playbook (pass --playbook <id>).'); return; }
+      if (!r.checked && r.reason === 'language') { log(`[UKit] mission reply-check: ${r.playbook} reply is not in English — sections not checked.`); return; }
       if (!r.checked) { log(`[UKit] mission reply-check: ${r.playbook} has no parseable Reply contract.`); return; }
       if (r.ok) { log(`[UKit] mission reply-check: ${r.playbook} Reply contract covered.`); return; }
       log(safe(`[UKit] mission reply-check: ${r.playbook} reply lacks ${r.missing.join('; ')} — include it or say n/a.`));

@@ -121,7 +121,11 @@ export function operationEvidenceStatus(goal, ledger = {}) {
   // Named verbs/services are ALL required: a receipt for another target never stands in for one.
   const requiredTargets = Array.isArray(goal.requiredTargets) && goal.requiredTargets.length > 0 ? goal.requiredTargets : [goal.target];
   const latestFor = (target) => attempts.filter((r) => r.operation.target === target).sort((a, b) => b.sequence - a.sequence)[0];
-  const proofs = requiredTargets.map(latestFor);
+  // "Cancel every job" names no id: each job it did try to delete stands for itself (the empty list proves the rest).
+  const everyJob = goal.domain === 'scheduled-job' && goal.target === null && attempts.length > 0;
+  let proofs = (everyJob ? [...new Set(attempts.map((r) => r.operation.target))] : requiredTargets).map(latestFor);
+  // A delete that failed (a mistyped id) beside one that worked is not a job left over: the final list decides that.
+  if (everyJob && proofs.some((r) => r.success === true)) proofs = proofs.filter((r) => r.success === true || r.exitStatusUnproven);
   const attempt = proofs[0];
   const observation = entries.map((e) => e.state).filter(matches).sort((a, b) => b.sequence - a.sequence)[0];
   const op = observation?.operation;
@@ -132,6 +136,9 @@ export function operationEvidenceStatus(goal, ledger = {}) {
     && (absent || (!Object.hasOwn(op || {}, 'presentTargets') && op?.target === goal.target));
   if (!observation?.success || observation.exitStatusUnproven || !observation.toolUseId || !Number.isSafeInteger(observation.sequence)
     || op.complete !== true || !stateMatches) return incomplete;
+  // Ordered to remove every job and none was ever tried: the empty native list just matched above is the proof.
+  if (goal.every === true && goal.domain === 'scheduled-job' && goal.target === null && goal.desiredState === 'absent'
+    && attempts.length === 0) return { complete: true, operationProof: 'desired-state-only' };
   // Execute-and-verify requires a successful, exit-proven native mutation for EVERY target.
   // Remote parity proves the resulting state, never that a masked/failed/missing operation executed.
   const executed = proofs.every((proof) => proof?.success === true && !proof.exitStatusUnproven

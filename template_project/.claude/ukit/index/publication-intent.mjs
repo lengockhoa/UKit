@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:eb7ba93e13a187122abe9b4fecb4534483d48715606b563119d2e0ce1f30442d';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:3f26ece371bd50742c627c80e94712327d8486a97292e6a51cb3bc697b56e584';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -664,7 +664,8 @@ function nativeOperationGoal(domain, actionable, text, rawPrompt = '') {
   const clauses = actionable.join(' . ');
   if (domain === 'git-integrity') {
     const verbs = [...clauses.matchAll(/\bgit\s+(push|clean|commit|reset|rebase|merge|tag|stash|checkout|restore|cherry-pick)\b/g)].map((m) => m[1]);
-    if (/\bpush\s+(?:to\s+)?origin\b/.test(clauses)) verbs.push('push');
+    // "commit rồi đẩy lên origin" orders a push. Only right after the commit and at the end: "… sau", "nếu đã …" do not.
+    if (/\bcommit(?:\s*,)?(?:\s+(?:roi|va))?(?:\s+\.)?\s+day len (?:origin|remote|github)(?: (?:nhe|nha|di))?[.!\s]*$/.test(clauses)) verbs.push('push');
     for (const clause of actionable) {
       const bare = clause.match(GIT_ORDER_LEAD);
       if (bare) verbs.push(bare[1]);
@@ -1123,6 +1124,34 @@ export function isPeerMessagePrompt(promptText = '') {
   return blocks > 0 && (rest === '' || (bannered && trailer.test(rest.trim())));
 }
 
+// A whole message that is a stop order in everyday words ("ok stop", "stop it", "dừng đã", "dung lai di", a reason
+// after it). Closed vocabulary, anchored at both ends: any other word ("stop the server", "dừng lại ở bước 3",
+// "dừng lại, sai rồi, làm lại") leaves the prompt to the readers below. It only adds stops, never lifts one.
+const PLAIN_STOP_LEAD = String.raw`(?:ok(?:ay)?|oke|wait|hey|no|just|enough|thanks|thank you|please|pls|plz|i said|(?:can|could) you(?: please)?|you (?:can|may)|vâng|vang|ừ|thôi|thoi|khoan(?: đã| da)?|em|bạn)`;
+const PLAIN_STOP_CORE = '(?:'
+  + String.raw`(?:sto+p+|stpo|sotp)(?: (?:(?:it|that|this)(?!['’]s| is)|here|now|right now|right there|immediately|working|all work|all|everything|for now|what you(?: are|'re|’re) doing|doing that))*`
+  + '|halt|pause|hold on|abort(?: (?:it|that|this|the task))?|cancel(?: (?:it|that|this|all|everything|the task))?'
+  + String.raw`|do(?: not|n't|n’t) continue`
+  + '|(?:(?:tạm|tam) )?(?:dừng|ngừng|ngưng)(?: (?:lại|laị|đã|đi|ngay|hết|tay|luôn|ở đây|làm việc|công việc(?: lại)?|(?:việc|task) (?:này|đó)(?: lại)?))*'
+  + '|(?:tam )?dung (?:lai|da|ngay|het|tay|viec nay)(?: (?:lai|da|di|ngay))*|tam dung|(?:tam )?ngung(?: (?:lai|da|di|ngay|het))*'
+  + '|(?:đừng|dung) (?:làm|lam) (?:(?:tiếp|tiep) )?(?:nữa|nua)|(?:không|khong) (?:làm|lam) (?:nữa|nua)'
+  + '|(?:huỷ|hủy|huy)(?: (?:đi|di|hết|het|task này|task nay))+'
+  + ')';
+const PLAIN_STOP_TAIL = String.raw`(?:đi|di|đã|em|nha|nhé|nhe|ngay|lại|lai|giúp(?: (?:anh|tôi|mình))?|giup(?: (?:anh|toi|minh))?|giùm(?: anh)?|please|pls|plz|now|thanks|thank you|wait(?: for me)?|(?:đợi|chờ|doi|cho) (?:anh|tôi|toi)|don't do anything else)`;
+// The only reasons a stop may carry: busy, thinking, leaving, "this is wrong". Nothing may follow one; a correction or
+// any other sentence is left to the readers below.
+const PLAIN_STOP_REASON = String.raw`(?:(?:because|since|vì|vi|tại vì|tại vi|tại do) )?(?:(?:this|that|it)(?: is|['’]s) wrong|i(?:'m| am|’m) (?:busy|thinking|leaving)|i (?:need|have) to (?:think|go)|sai(?: (?:rồi|roi|hướng(?: rồi)?|huong(?: roi)?))?|(?:anh|tôi|toi|mình|minh) (?:(?:bận|ban)(?: (?:rồi|roi))?|(?:đi|di) (?:đây|họp|ăn|ngủ)))`;
+// The stop words are read once, longest first and never given back: "đi", "lại" and "now" also stand in the tail list,
+// and two ways to read each of them made a long repeated order take seconds.
+const plainStopCore = (name) => `(?=(?<${name}>${PLAIN_STOP_CORE}))\\k<${name}>`;
+const PLAIN_STOP = new RegExp(`^(?:${PLAIN_STOP_LEAD}[ ,!.]+)*${plainStopCore('first')}(?:[ ,!.]+(?:${PLAIN_STOP_TAIL}|${plainStopCore('again')}))*(?:[ ,;!.]+${PLAIN_STOP_REASON})?[ .!]*$`, 'u');
+function isPlainStopOrder(raw) {
+  if (raw.length > 200) return false;
+  const text = raw.toLowerCase().replace(/[ \t]+/g, ' ');
+  // "can you stop?" is an order put politely; every other question stays a question.
+  return PLAIN_STOP.test(/^(?:can|could) you /.test(text) ? text.replace(/\s*\?+$/, '') : text);
+}
+
 function baseOwnerControl(promptText = '') {
   const raw = squeezeRuns(promptText ?? '').normalize('NFC').trim();
   // Text shape is never provenance here: an envelope-first/banner-first text already yields kind null because
@@ -1130,6 +1159,7 @@ function baseOwnerControl(promptText = '') {
   if (!raw || OWNER_CONTROL_HOOK_TEXT.test(raw)) return { kind: null };
   const stripped = raw.replace(/^[\s*#_-]+/, '');
   if (/^[>"'`\u201c\u2018]/.test(stripped)) return { kind: null };
+  if (isPlainStopOrder(stripped)) return { kind: 'stop' };
   const sentences = stripped.split(/[.!?\n]/);
   const [lead, ...rest] = sentences[0].split(/[:;]/);
   const first = lead.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -1187,6 +1217,7 @@ export function ordersAdditiveChange(promptText = '') {
   return actionableClauses(publicationScope(promptText).text).actionable.some((clause) => ADDITIVE_ORDER_LEAD.test(clause));
 }
 
+const EVERY_SCHEDULE = /\b(?:cancel|delete|remove|huy|xoa)\s+(?:(?:all|every)\b|(?:tat ca|toan bo|het)\b)|\b(?:all|every|tat ca|toan bo)\s+(?:(?:the|of the|my|scheduled|cron|recurring|cac)\s+)*(?:crons?|jobs?|schedules?|wakeups?|lich)\b|\b(?:crons?|jobs?|wakeups?)\s+(?:het|di het)\b/;
 const STATE_OBJECT = /\b(?:shells?|jobs?|process(?:es)?|pids?|agents?|subagents?|wakeups?|tien trinh|tac vu nen|background (?:tasks?|work)|crons?)\b/;
 const STATE_LEAD = /\b(?:check|inspect|list|stop|cancel|kill|terminate|revoke|reclaim|kiem tra|liet ke|xac dinh|huy|thu hoi|ket thuc)\b/;
 const STATE_ACTION = /\b(?:stop|cancel|kill|terminate|revoke|reclaim|dung|huy|thu hoi|ket thuc)\b/;
@@ -1429,7 +1460,9 @@ function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
       completionSemantics: /\b(?:ensure|dam bao)\b/.test(text)
         || actionable.some((clause) => /\b(?:delete|remove|cancel|xoa|huy)\b/.test(clause)
           && /\b(?:if\s+(?:it\s+)?(?:still\s+)?exists|if\s+present|neu\s+(?:van\s+|con\s+)?ton tai)\b/.test(clause))
-        ? 'ensure-state' : 'execute-and-verify' } } : {}) };
+        ? 'ensure-state' : 'execute-and-verify',
+      // "Cancel all" with nothing scheduled has no job to delete: an empty native list is then the whole proof.
+      ...(id === null && EVERY_SCHEDULE.test(actionable.join(' ')) && !/\b(?:except|other than|tru|ngoai)\b/.test(text) ? { every: true } : {}) } } : {}) };
 }
 
 export function applyTaskSemantics(contract, semantic) {

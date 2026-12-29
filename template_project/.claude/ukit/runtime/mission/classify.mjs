@@ -351,6 +351,30 @@ function severalChanges(text) {
   }
   return false;
 }
+const GIT_TAIL = '(?: (?:it|them|this|that|(?:(?:all|the|my) )*(?:(?:current|staged|pending) )?changes|thay doi(?: hien tai)?|code|please|luon|nhe|nha|di|giup(?: (?:toi|minh|anh|em))?))*';
+// A destination ("to origin", "lên main") is not read: nothing compares it with what was pushed, so such an order stays open.
+/** The order without the closing git steps a receipt has already proven; '' when nothing else was ordered. */
+export function beyondProvenGit(text, verbs) {
+  const known = (verbs ?? []).filter((v) => /^(?:commit|push|tag)$/.test(v));
+  if (!known.length) return text;
+  const git = `(?:git )?(?:${known.join('|')})${GIT_TAIL}`;
+  const step = new RegExp(`(?:(?:\\s*,)?(?:\\s+(?:and then|and|then|roi|va)\\s+|\\s*[&+]+\\s*)|\\s*,\\s*)${git}$`);
+  let rest = foldText(String(text ?? '')).trim().replace(/[.!\s]+$/, '');
+  while (step.test(rest)) rest = rest.replace(step, '');
+  return new RegExp(`^(?:(?:please|hay|giup|gio|now) )*${git}$`).test(rest) ? '' : rest;
+}
+
+const TEST_RUN = '(?:(?:run|rerun|chay(?: lai)?) (?:the |all )?(?:(?:npm |yarn |pnpm )?tests?(?: suite)?)|(?:npm|yarn|pnpm) test)';
+/** An order that asks only for proven git steps and a test run, as in "commit and run the tests". */
+export function isGitAndTestRun(text, verbs) {
+  const known = (verbs ?? []).filter((v) => /^(?:commit|push|tag)$/.test(v));
+  if (!known.length) return false;
+  const git = `(?:git )?(?:${known.join('|')})${GIT_TAIL}`;
+  const join = '(?:(?:\\s*,)?(?:\\s+(?:and then|and|then|roi|va)\\s+|\\s*[&+]+\\s*)|\\s*,\\s*)';
+  const order = new RegExp(`^(?:(?:please|hay|giup|gio|now) )*(?:${git}(?:${join}${git})*${join}${TEST_RUN}|${TEST_RUN}(?:${join}${git})+)(?: (?:nhe|nha|di|giup(?: (?:toi|minh|anh|em))?|please))*$`);
+  return order.test(foldText(String(text ?? '')).trim().replace(/[.!\s]+$/, ''));
+}
+
 /** Whether everything a mission still asks for is one short order with its explanations: then one passing check of it is enough. */
 export function restsOnOneOrder(texts) {
   const list = (texts ?? []).map((t) => foldText(String(t ?? '')).trim().replace(/^[-*]\s+|[.!\s]+$/g, ''));

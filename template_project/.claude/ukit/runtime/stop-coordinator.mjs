@@ -252,7 +252,9 @@ export function normalizeEvaluatorStdout(stdout) {
   }
   // A message-less non-completion release (the finite handback was already delivered) is never a pass.
   if (parsed && parsed.outcome === 'blocked' && parsed.complete === false) return { kind: 'none', outcome: 'blocked', complete: false };
-  return { kind: 'complete' };
+  // A silent pass on native operation proof: the mission gate needs to know, the user sees nothing.
+  return { kind: 'complete', ...(parsed?.gateRelease === 'native-operation-verified' ? { gateRelease: parsed.gateRelease } : {}),
+    ...(Array.isArray(parsed?.provenGit) ? { provenGit: parsed.provenGit } : {}), ...(parsed?.operationClosable === true ? { operationClosable: true } : {}) };
 }
 
 // ─── Ordered decision merge (pure) ────────────────────────────────────────
@@ -378,6 +380,8 @@ export function coordinateStopDecisions({ completion = null, watchdog = null, ha
     ...(completion?.outcome === 'waiting' && completion?.waitingOn ? { waitingOn: completion.waitingOn } : {}),
     // R8-3: the completion gate's read-only release reason reaches the mission gate (like waitingOn).
     ...(typeof completion?.gateRelease === 'string' ? { gateRelease: completion.gateRelease } : {}),
+    ...(completion?.provenGit ? { provenGit: completion.provenGit } : {}),
+    ...(completion?.operationClosable ? { operationClosable: true } : {}),
   };
 }
 
@@ -1965,8 +1969,14 @@ function indexTaskRows(text) {
     .filter((line) => /^\|?\s*TASK-/i.test(line));
 }
 
-function indexTaskCells(row) {
-  return row.split('|').slice(1, -1).map((c) => c.trim());
+// Same reading as resumable-run's rowCells: an escaped pipe is text, but a cell that merely ends in a backslash
+// (a Windows folder) still ends there, which the column count shows.
+export function indexTaskCells(row, columns = 8) {
+  const cut = (by) => row.split(by).slice(1, -1).map((c) => c.trim());
+  const cells = cut(/(?<!\\)\|/);
+  if (cells.length === columns) return cells;
+  const plain = cut('|');
+  return plain.length === columns ? plain : cells;
 }
 
 // The writer (INDEX.md header + resumable-run indexRows) emits exactly 8 positional columns.
@@ -2726,6 +2736,8 @@ export async function detectUserInterruption(transcriptPath, {
       if (text.length <= INTERRUPT_MAX_TEXT) {
         const stopWord = CANCEL_RE.test(text) ? 'cancel' : PAUSE_RE.test(text) ? 'pause' : null;
         if (stopWord && !handsOutWork(text)) return { kind: stopWord };
+        // The shared classifier also reads orders these two patterns miss ("ok stop", "thôi, dừng ở đây").
+        if (!stopWord && classifyOwnerControl(text)?.kind === 'stop') return { kind: 'pause' };
         if (RESUME_RE.test(text)) return { kind: null };
       }
       // R6-7: a read-only question during a pause ("health check: is everything ok?") keeps the pause;
@@ -2970,7 +2982,8 @@ export async function alreadyCoordinatedThisStop({ projectRoot, sessionKey, now,
       await fs.writeFile(statePath, `${JSON.stringify({ ...current, lastStop: { key: sessionKey, ts: now } }, null, 1)}\n`, 'utf8');
       return false;
     });
-    return outcome.ok ? outcome.value === true : replayOnlyBlocked && outcome.reason === 'busy';
+    // An unstamped lock had no holder (the disk refused the owner file): blocking here would block every later Stop.
+    return outcome.ok ? outcome.value === true : replayOnlyBlocked && outcome.reason === 'busy' && !outcome.unstamped;
   } catch {
     // Unavailable storage is not evidence of another evaluator. Preserve the
     // evaluator's existing bounded infrastructure-failure/loud-release lifecycle.
@@ -3231,7 +3244,8 @@ async function newestPassingVerification(projectRoot, sid = null) {
         const ts = Date.parse(r.verdict?.ts || r.ts || '') || 0;
         // `closing`: a test of this session after its last write, i.e. the check the completion gate has just accepted.
         const wrote = receipts.slice(0, i).reduce((at, w) => (w?.kind === 'write' && w.success === true ? Math.max(at, Number(w.ts) || Date.parse(w.ts || '') || 0) : at), 0); const closing = wrote > 0 && !written && newest === `${sid}.json` && /^(?:test|live)-verified$/.test(r.verdict?.kind || '');
-        return { ts, wrote, closing, ref: `receipt:${crypto.createHash('sha1').update(`${r.command || ''}|${ts}`).digest('hex').slice(0, 12)}` };
+        const tested = !written && newest === `${sid}.json` && /^(?:test|live)-verified$/.test(r.verdict?.kind || '');
+        return { ts, wrote, closing, tested, ref: `receipt:${crypto.createHash('sha1').update(`${r.command || ''}|${ts}`).digest('hex').slice(0, 12)}` };
       }
       return null; // newest verification failed/unproven: no evidence
     }
@@ -3341,14 +3355,17 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     // question or only asks for a report) asked for an answer, not a change: advise, never block or count against the loop-breaker.
     const readOnlyRelease = typeof merged.gateRelease === 'string' && /no-mutation|planning-only/.test(merged.gateRelease);
     let questionTurn = false;
-    let foreign = new Set(); let oneOrder = () => false;
+    let foreign = new Set(); let oneOrder = () => false; let askedNow = null; let beyondGit = (text) => text; let gitAndTest = () => false;
     try {
       const prompts = (await import('./mission/journal.mjs')).listPrompts(projectRoot, mid, { origin: 'user' });
       const cm = await import('./mission/classify.mjs');
       oneOrder = cm.restsOnOneOrder;
+      beyondGit = cm.beyondProvenGit;
+      gitAndTest = cm.isGitAndTestRun;
       const scope = cm.otherSessionReqs({ prompts, reqs: g.state.reqs, sid });
       foreign = scope.foreign;
       const lastUser = (scope.ownPrompts.length ? scope.ownPrompts : prompts).slice(-1)[0];
+      askedNow = lastUser?.promptId ?? null;
       if (lastUser?.text) {
         questionTurn = cm.classifyPrompt({ text: lastUser.text, requirements: [] })?.relation?.type === 'question'
           || (declaredReadOnly(lastUser.text) === true && classifyTaskSemantics({ promptText: lastUser.text }).taskKind === 'READ_ONLY'); // "research only", "run the tests and tell me": the reply is the work
@@ -3368,18 +3385,29 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
 
 
     // Ledger evidence: a passing verification receipt newer than the task's done claim verifies its ACs.
-    const receipt = await newestPassingVerification(projectRoot, sid);
+    let receipt = await newestPassingVerification(projectRoot, sid);
     // One small order, changed and then tested: the agent of such a task files no progress, so its open item is not a gap. Several orders
     // are never closed by one check.
     const open = g.isComplete().missing.filter((id) => !foreign.has(id)).map((id) => g.state.reqs[id]);
-    const single = Boolean(receipt?.closing) && !hasPlan && open.length <= 4 && open.every((r) => (r.ts || 0) <= receipt.wrote) && oneOrder(open.map((r) => r.text));
+    // A git/scheduled-job order has no test to run: the completion gate's native proof of it closes it the same way, but
+    // only the order of this prompt; earlier items, claimed done or not, still need their own evidence.
+    const operated = merged.operationClosable === true && !hasPlan && open.length > 0 && open.every((r) => r.promptId === askedNow);
+    const rest = open.map((r) => beyondGit(r.text, merged.provenGit)).filter(Boolean);
+    // Git's proof closes an order only when nothing but the proven steps was ordered. A scheduled job has no step to
+    // take out of the text, so there the order itself must be a single one.
+    const nativeOnly = operated && open.length <= 4 && (merged.provenGit?.length ? !rest.length : oneOrder(rest));
+    // "commit and run the tests": git's proof and a passing test of this session, asked for before it ran, close it.
+    const ranBoth = operated && Boolean(receipt?.tested) && open.every((r) => (r.ts || 0) <= receipt.ts && gitAndTest(r.text, merged.provenGit));
+    if (nativeOnly) receipt = { ts: now, wrote: now, closing: true, ref: `operation:${askedNow}` };
+    // What is left of an order after its proven git steps ("fix it") is not proven by git: it needs its test.
+    const single = ranBoth || nativeOnly || (Boolean(receipt?.closing) && !hasPlan && open.length <= 4 && open.every((r) => (r.ts || 0) <= receipt.wrote) && (!rest.length || oneOrder(rest)));
     if (receipt) {
       let head = null;
       try { head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: projectRoot, encoding: 'utf8', timeout: 700 }).stdout?.trim() || null; } catch { /* no git */ }
       let changed = false;
       for (const t of Object.values(g.state.tasks)) {
         const only = single && ['ready', 'in_progress', 'pending'].includes(t.status) && (t.reqIds || []).some((id) => open.some((r) => r.id === id));
-        if (!only && (t.status !== 'done_unverified' || (t.ts || 0) > receipt.ts)) continue;
+        if (!only && (operated || t.status !== 'done_unverified' || (t.ts || 0) > receipt.ts)) continue;
         for (const acId of t.acIds || []) {
           const ac = g.state.acs[acId];
           if (!ac || ac.status === 'verified' || (ac.evidence || []).some((e) => e.ref === receipt.ref)) continue;

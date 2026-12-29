@@ -213,6 +213,11 @@ function parseIsoToMs(iso) {
 
 // ─── Discovery ────────────────────────────────────────────────────────────
 export async function listInProgressTasks(projectRoot) {
+  return (await readTaskFiles(projectRoot)).filter((task) => task.status === 'in_progress')
+    .map((task) => (['S', 'M', 'L'].includes(task.size) ? task : { ...task, size: 'M' }));
+}
+
+async function readTaskFiles(projectRoot) {
   const tasksDir = path.join(projectRoot, 'docs', 'AI_HANDOFF', 'tasks');
   let entries;
   try {
@@ -231,8 +236,6 @@ export async function listInProgressTasks(projectRoot) {
     }
     const parsed = parseTaskFile(text);
     if (!parsed.id) continue;
-    if (parsed.status !== 'in_progress') continue;
-    if (!['S', 'M', 'L'].includes(parsed.size)) parsed.size = 'M';
     out.push(parsed);
   }
   return out;
@@ -384,6 +387,8 @@ export async function evaluateStopWatchdog({ projectRoot, now = Date.now(), conf
   // stale one false-trips a brand-new task. Same-cycle stamps keep everything.
   const staleCycle = cycleTag !== null && state.cycle !== cycleTag;
   const lockOptions = Number.isFinite(lockBudgetMs) ? { deadlineMs: lockBudgetMs } : {};
+  // Only a task file that says so has left in_progress: one that is briefly missing or half written keeps its clock.
+  const left = (await readTaskFiles(projectRoot)).filter((task) => task.status && task.status !== 'in_progress').map((task) => task.id);
 
   // Anchor firstSeen via one lock-scoped read-modify-write (TASK-024 semantics).
   try {
@@ -394,6 +399,13 @@ export async function evaluateStopWatchdog({ projectRoot, now = Date.now(), conf
         fresh.hardBlocks = {};
       }
       if (cycleTag !== null) fresh.cycle = cycleTag;
+      // A task that left in_progress (review, blocked, done) gets a fresh clock if it comes back.
+      const running = new Set(tasks.map((task) => task.id));
+      for (const id of left) {
+        if (running.has(id)) continue;
+        delete fresh.firstSeen[id];
+        delete fresh.hardBlocks[id];
+      }
       for (const task of tasks) {
         try {
           ensureFirstSeen(fresh, task.id, now);
