@@ -67,6 +67,21 @@ function readState(file) {
   }
 }
 
+// Parallel tool calls refuse in separate hook processes: serialise the read-modify-write or their counts overwrite each
+// other. Bounded (~0.5s) and fail-open: without the lock the update still happens. A lock older than 2s was abandoned.
+function withStateLock(file, update) {
+  const lock = `${file}.lock`;
+  let held = false;
+  try { fs.mkdirSync(path.dirname(file), { recursive: true }); } catch { /* the write below reports it */ }
+  for (let i = 0; i < 100 && !held; i += 1) {
+    try { fs.closeSync(fs.openSync(lock, 'wx')); held = true; } catch {
+      try { if (Date.now() - fs.statSync(lock).mtimeMs > 2000) fs.unlinkSync(lock); } catch { /* released meanwhile */ }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+    }
+  }
+  try { return update(); } finally { if (held) { try { fs.unlinkSync(lock); } catch { /* reclaimed as stale */ } } }
+}
+
 // Session ids are stored raw; readState() returns a null-prototype session map, so reserved names are plain own keys.
 const mapKeySafe = (id) => id;
 
@@ -124,51 +139,54 @@ export function adviseOnBlock({ projectRoot, payload = {}, reason, now = Date.no
     const sig = crypto.createHash('sha1').update(`${tool}|${normalized}`).digest('hex').slice(0, 16);
     const windowMs = cfg.windowMinutes * 60_000;
     const file = path.join(projectRoot, '.ukit/storage/cache/block-breaker.json');
-    const state = readState(file);
+    const { entry, waits } = withStateLock(file, () => {
+      const state = readState(file);
 
-    for (const [id, sigs] of Object.entries(state.sessions)) {
-      for (const [k, v] of Object.entries(sigs || {})) if (!v || now - (v.last || 0) > windowMs) delete sigs[k];
-      if (!sigs || Object.keys(sigs).length === 0) delete state.sessions[id];
-    }
-    const sessions = state.sessions[sid] || (state.sessions[sid] = {});
-    // Task-scoped ownership: the newest denial belongs to the CURRENT route task. A
-    // session-scoped fallback (never a global key) keeps never-routed sessions bounded
-    // to themselves; a later route change simply stops matching (stale rejection).
-    const taskKey = readSessionRouteTaskKey(projectRoot, sid) || `session:${sid}`;
-    let entry = sessions[sig] || (sessions[sig] = { count: 0, first: now, last: now, agents: [], tool, reason: normalized });
-    // The count belongs to ONE route task: a denial stamped for a different task is history, not
-    // a retry loop of this one. Without this reset, the first block of task B inherited task A's
-    // count, fired the STOP directive early and re-stamped the old exhaustion onto B.
-    if (entry.taskKey && entry.taskKey !== taskKey) {
-      entry = sessions[sig] = { count: 0, first: now, last: now, agents: [], tool, reason: normalized };
-    }
-    entry.count += 1;
-    entry.last = now;
-    entry.taskKey = taskKey;
-    // Structured target of the denied action (path-like), so only the SAME condition's success can clear it.
-    const denied = authoritativeTarget({ tool_input: payload.tool_input });
-    if (denied) entry.target = denied;
-    // Pinned at the FIRST threshold crossing: from here the obligation is exhausted —
-    // the stop-coordinator may reconcile against it truthfully. (>= guards against a
-    // lowered threshold skipping the exact-equality crossing.)
-    const waits = CAPACITY_WAIT.test(String(reason));
-    if (entry.count >= cfg.threshold && !entry.exhaustedAt && !waits) entry.exhaustedAt = now;
-    const agent = payload.agent_id || payload.agent_type;
-    if (agent && !entry.agents.includes(String(agent)) && entry.agents.length < 50) entry.agents.push(String(agent));
+      for (const [id, sigs] of Object.entries(state.sessions)) {
+        for (const [k, v] of Object.entries(sigs || {})) if (!v || now - (v.last || 0) > windowMs) delete sigs[k];
+        if (!sigs || Object.keys(sigs).length === 0) delete state.sessions[id];
+      }
+      const sessions = state.sessions[sid] || (state.sessions[sid] = {});
+      // Task-scoped ownership: the newest denial belongs to the CURRENT route task. A
+      // session-scoped fallback (never a global key) keeps never-routed sessions bounded
+      // to themselves; a later route change simply stops matching (stale rejection).
+      const taskKey = readSessionRouteTaskKey(projectRoot, sid) || `session:${sid}`;
+      let entry = sessions[sig] || (sessions[sig] = { count: 0, first: now, last: now, agents: [], tool, reason: normalized });
+      // The count belongs to ONE route task: a denial stamped for a different task is history, not
+      // a retry loop of this one. Without this reset, the first block of task B inherited task A's
+      // count, fired the STOP directive early and re-stamped the old exhaustion onto B.
+      if (entry.taskKey && entry.taskKey !== taskKey) {
+        entry = sessions[sig] = { count: 0, first: now, last: now, agents: [], tool, reason: normalized };
+      }
+      entry.count += 1;
+      entry.last = now;
+      entry.taskKey = taskKey;
+      // Structured target of the denied action (path-like), so only the SAME condition's success can clear it.
+      const denied = authoritativeTarget({ tool_input: payload.tool_input });
+      if (denied) entry.target = denied;
+      // Pinned at the FIRST threshold crossing: from here the obligation is exhausted —
+      // the stop-coordinator may reconcile against it truthfully. (>= guards against a
+      // lowered threshold skipping the exact-equality crossing.)
+      const waits = CAPACITY_WAIT.test(String(reason));
+      if (entry.count >= cfg.threshold && !entry.exhaustedAt && !waits) entry.exhaustedAt = now;
+      const agent = payload.agent_id || payload.agent_type;
+      if (agent && !entry.agents.includes(String(agent)) && entry.agents.length < 50) entry.agents.push(String(agent));
 
-    const sessionIds = Object.keys(state.sessions);
-    if (sessionIds.length > MAX_SESSIONS) {
-      sessionIds.sort((a, b) => Math.max(0, ...Object.values(state.sessions[b]).map((v) => v.last)) - Math.max(0, ...Object.values(state.sessions[a]).map((v) => v.last)));
-      for (const id of sessionIds.slice(MAX_SESSIONS)) delete state.sessions[id];
-    }
-    const keys = Object.keys(sessions);
-    if (keys.length > MAX_SIGS_PER_SESSION) {
-      for (const k of keys.sort((a, b) => sessions[a].last - sessions[b].last).slice(0, keys.length - MAX_SIGS_PER_SESSION)) delete sessions[k];
-    }
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    const tmp = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, `${JSON.stringify(state)}\n`);
-    fs.renameSync(tmp, file);
+      const sessionIds = Object.keys(state.sessions);
+      if (sessionIds.length > MAX_SESSIONS) {
+        sessionIds.sort((a, b) => Math.max(0, ...Object.values(state.sessions[b]).map((v) => v.last)) - Math.max(0, ...Object.values(state.sessions[a]).map((v) => v.last)));
+        for (const id of sessionIds.slice(MAX_SESSIONS)) delete state.sessions[id];
+      }
+      const keys = Object.keys(sessions);
+      if (keys.length > MAX_SIGS_PER_SESSION) {
+        for (const k of keys.sort((a, b) => sessions[a].last - sessions[b].last).slice(0, keys.length - MAX_SIGS_PER_SESSION)) delete sessions[k];
+      }
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      const tmp = `${file}.${process.pid}.tmp`;
+      fs.writeFileSync(tmp, `${JSON.stringify(state)}\n`);
+      fs.renameSync(tmp, file);
+      return { entry, waits };
+    });
 
     if (entry.count < cfg.threshold) return '';
     if (waits) return `\nUKIT: this ${tool} start has waited ${entry.count} times. Do not start it again until a running subagent or job has finished; do other ready work or wait for that completion, then start it and continue. This is a normal wait: no owner decision is needed, do not end the task for it.\n`;
