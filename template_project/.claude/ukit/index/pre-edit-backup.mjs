@@ -105,7 +105,7 @@ export async function runBackupHook({ projectRoot, payloadText }) {
 async function backupOne(projectRoot, payload) {
   try {
     const result = await backupIfNeeded({ projectRoot, payload });
-    const stdout = result.status === 'backed-up' ? `[ukit-safe-patch] backup=${result.rollbackPath} file=${result.file}\n` : '';
+    const stdout = result.status === 'backed-up' ? `[ukit-safe-patch] backup=${result.rollbackPath} file=${result.file}${result.rollbackPath.endsWith('.gz') ? ' (the copy is gzip-compressed)' : ''}\n` : '';
     return { code: 0, stdout, stderr: '' };
   } catch (error) {
     if (error?.osTemp) return { code: 0, stdout: '', stderr: '' }; // OS temp scratch target: silent skip

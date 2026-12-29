@@ -85,6 +85,21 @@ async function readBackup(rollbackPath) {
   return rollbackPath.endsWith('-before.gz') ? gunzipSync(bytes) : bytes;
 }
 
+// One line that restores a gzipped copy, for sh and for PowerShell. No `gzip` needed, and no
+// `>`, which rewrites the bytes in PowerShell. PowerShell also reads curly quotes as quotes.
+function unpackCommand(copyPath, filePath) {
+  let paths = [copyPath, filePath].map((value) => value.split(path.sep).join('/'));
+  const quote = !paths.some((value) => /["$`\\!\u201c-\u201e]/.test(value)) ? '"'
+    : !paths.some((value) => /['\u2018-\u201b]/.test(value)) ? "'" : '';
+  let args = 'process.argv.slice(1)';
+  if (!quote) { // no quoting reads the same in both shells: pass the paths encoded
+    paths = paths.map((value) => Buffer.from(value).toString('base64url'));
+    args = "process.argv.slice(1).map((a)=>Buffer.from(a,'base64url').toString())";
+  }
+  const script = `const [from,to]=${args};const fs=require('fs');fs.writeFileSync(to,require('zlib').gunzipSync(fs.readFileSync(from)))`;
+  return `node -e "${script}" ${paths.map((value) => `${quote}${value}${quote}`).join(' ')}`;
+}
+
 // Unchanged head and tail never take part in the comparison: the changed-line count is the same as over the whole file,
 // and a small edit in a large file stays an exact count instead of falling back to one coarse block.
 function diffLineStats(beforeText, afterText, { maxCells = 2_000_000 } = {}) {
@@ -227,7 +242,7 @@ export async function verifyPostEdit({ projectRoot = process.cwd(), payload = {}
     ...postEntry,
     ...(testSelection ? { testSelection } : {}),
     message: status === 'blocked' || status === 'advisory'
-      ? `${status === 'advisory' ? 'ADVISORY' : 'BLOCKED'}: '${resolved.relative}' exceeded Safe Patch delta budget (changedLines=${delta.changedLines}/${config.deltaMaxChangedLines}, hunks=${delta.hunkCount}/${config.deltaMaxHunks}). Review diff or restore from ${latest.entry.rollbackPath}${latest.entry.rollbackPath.endsWith('.gz') ? ' (gzip-compressed: decompress it, e.g. gzip -dc, before writing it back)' : ''}.`
+      ? `${status === 'advisory' ? 'ADVISORY' : 'BLOCKED'}: '${resolved.relative}' exceeded Safe Patch delta budget (changedLines=${delta.changedLines}/${config.deltaMaxChangedLines}, hunks=${delta.hunkCount}/${config.deltaMaxHunks}). Review diff or restore from ${latest.entry.rollbackPath}${latest.entry.rollbackPath.endsWith('-before.gz') ? ` (gzip-compressed; this command writes it back: ${unpackCommand(rollbackPath, resolved.absolute)})` : ''}.`
       : `OK: '${resolved.relative}' delta changedLines=${delta.changedLines}, hunks=${delta.hunkCount}.`,
   };
 }

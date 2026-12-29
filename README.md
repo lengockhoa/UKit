@@ -65,7 +65,7 @@ UKit installs a hidden shared local runtime at `.ukit/` for production-oriented 
 - `.ukit/storage/config.json` — runtime defaults for compact/router/memory/validation/subagent hints
 - `.ukit/storage/cache/` — reusable prompt-cache, compact history, and output summaries
 - `.ukit/storage/memory/` — cross-agent local memory
-- `.ukit/storage/backups/` — rollback bytes for risky Safe Patch Protocol edits
+- `.ukit/storage/backups/` — rollback bytes for risky Safe Patch Protocol edits (large copies are gzip-compressed, `-before.gz`)
 
 When long sessions approach the compact threshold, UKit compacts only safe-zone history/noise while preserving the active task, rules, decisions, and current code focus. If an older repo still has a visible legacy `ukit/` runtime folder, rerunning `ukit install` migrates the shared runtime into hidden `.ukit/` when the target paths are free.
 
