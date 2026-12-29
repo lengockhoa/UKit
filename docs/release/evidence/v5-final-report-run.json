@@ -1,9 +1,9 @@
 {
  "kind": "ukit-v5-final-report-run",
- "candidate": "504621a89c36c0ecd48edd12e6400a791f2c13cc",
- "githubRun": 52516928041,
- "startedAt": "2026-12-29T12:06:46.187Z",
- "endedAt": "2026-12-29T12:49:16.955Z",
+ "candidate": "f033ff771e8c504845c56d7df99311801b4df81f",
+ "githubRun": 52602031617,
+ "startedAt": "2026-12-29T20:00:03.824Z",
+ "endedAt": "2026-12-29T20:28:50.513Z",
  "platform": "GitHub Actions (darwin arm64 và linux x64, Node v22.24.0)",
  "passed": 2560,
  "failed": 0,
@@ -306,7 +306,7 @@
    "file": "tests/mission/language.test.js",
    "passed": 22,
    "failed": 0,
-   "sha256": "9d2ce370415cf9a0f1e303248d717949ef26ba14fb1e7f34cb57e97838591adc"
+   "sha256": "ee858aaa35bff278102b244be27ccbe5a46b191ee3c85f00c129f7a1328d064c"
   },
   {
    "file": "tests/mission/masterR2Intake.test.js",
