@@ -35,6 +35,8 @@ describe('git log forms that print patches', () => {
     'git log -- -c -L',
     'git stash list',
     'git format-patch -3',
+    'git log -p --name-only',
+    'git log --name-status -p -3',
   ])(
     'still summarises %s',
     (command) => {

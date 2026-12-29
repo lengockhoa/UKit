@@ -1645,13 +1645,15 @@ function gitPrintsPatch(sub, args) {
   for (let i = 0; i < args.length && args[i] !== '--'; i += 1) {
     const word = args[i];
     if (GIT_LOG_VALUE_OPTIONS.has(word)) i += 1;
+    // These replace the patch whatever else is asked.
+    else if (word === '--name-only' || word === '--name-status') return false;
     else if (word === '-s' || word === '--no-patch') { quiet = true; asked = false; }
     // Short flags cluster: `-pU1`, `-up`.
     else if (/^(?:-[pu]|-U\d|--unified(?:$|=)|--patch(?:$|-with)|--binary$)/.test(word)) { asked = true; quiet = false; }
     else if (/^(?:-c$|--cc$|--remerge-diff$|-L)/.test(word)) {
       implied = true;
       if (word === '-L') i += 1;
-    } else if (/^--(?:stat|numstat|shortstat|name-only|name-status|summary|dirstat|raw)\b/.test(word)) listing = true;
+    } else if (/^--(?:stat|numstat|shortstat|summary|dirstat|raw)\b/.test(word)) listing = true;
   }
   return asked || (implied && !quiet && !listing);
 }
