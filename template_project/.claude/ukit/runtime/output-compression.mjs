@@ -1291,7 +1291,8 @@ const FAILED_TEST_PATTERNS = [
   /^--- FAIL: (\S+)/, // go
   /^FAILED (\S+::\S+)/, // pytest
   /^(?:FAIL|ERROR): (\S+ \(\S+\))/, // unittest
-  /^Failed (\S.*?) \[[^\]]*\d ?m?s\]$/, // dotnet test
+  // No `[` inside the duration: every ` [` of a long line would rescan the rest of it.
+  /^Failed (\S.*?) \[[^[\]]*\d ?m?s\]$/, // dotnet test
   /^(\S+ > .+?) FAILED$/, // gradle
   /^\[ERROR\]\s+(\S+(?: \S+)?)\s+Time elapsed: .*<<< (?:FAILURE|ERROR)!/, // maven
   /^rspec \S+ # (.+)$/,

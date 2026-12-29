@@ -48,6 +48,12 @@ describe('failing test names survive compression', () => {
     expect(kept + Number(/\+(\d+) more failed tests/.exec(summary)?.[1] ?? 0)).toBe(60);
   });
 
+  it('reads a 200 KB line of brackets in linear time', () => {
+    const started = Date.now();
+    compressToolOutput({ command: './t', stdout: `Failed x${' ['.repeat(100000)}\n` });
+    expect(Date.now() - started).toBeLessThan(10000);
+  });
+
   it('does not call an ordinary numbered list failed tests', () => {
     const summary = summarize('yarn build', (n, i) => `${i + 1}) ${n}`);
     expect(summary).not.toContain('Failed test:');
