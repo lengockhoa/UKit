@@ -1,0 +1,57 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { runMemory } from '../../src/cli/commands/memory.js';
+import { loadRecords } from '../../src/core/memory/storeV2.js';
+
+let root;
+let home;
+
+beforeEach(async () => {
+  root = await fs.mkdtemp(path.join(os.tmpdir(), 'bh24-mem-'));
+  home = await fs.mkdtemp(path.join(os.tmpdir(), 'bh24-mem-home-'));
+  await fs.mkdir(path.join(root, '.ukit', 'storage'), { recursive: true });
+  await fs.writeFile(path.join(root, 'package.json'), '{"name":"bh24-proj"}');
+});
+afterEach(async () => {
+  await fs.rm(root, { recursive: true, force: true });
+  await fs.rm(home, { recursive: true, force: true });
+});
+
+const run = (argv) => runMemory({ projectRoot: root, homeDir: home, argv });
+const TEXT = 'The zanzibar customer database lives on host alpha';
+
+async function approvedRule() {
+  await run(['propose', TEXT]);
+  const [proposed] = await loadRecords(root, { homeDir: home });
+  await run(['approve', proposed.meta.id]);
+  await run(['promote']);
+  return { candidateId: proposed.meta.id, recordId: proposed.id };
+}
+
+const read = (...parts) => fs.readFile(path.join(root, ...parts), 'utf8');
+
+describe('forgotten and purged rules', () => {
+  it.each(['forget', 'purge'])('%s removes the rule from the ukit-learned block', async (op) => {
+    const { recordId } = await approvedRule();
+    expect(await read('docs', 'MEMORY.md')).toContain(TEXT);
+    await run([op, recordId]);
+    const md = await read('docs', 'MEMORY.md');
+    expect(md).not.toContain(TEXT);
+    expect(md).toContain('<!-- ukit-learned:end -->');
+  });
+
+  it('purge removes the text from the legacy project file', async () => {
+    const { recordId } = await approvedRule();
+    await run(['purge', recordId]);
+    expect(await read('.ukit', 'storage', 'memory', 'projects', 'bh24-proj.json')).not.toContain('zanzibar');
+  });
+
+  it('approve of a forgotten candidate fails instead of reporting success', async () => {
+    const { candidateId, recordId } = await approvedRule();
+    await run(['forget', recordId]);
+    await expect(run(['approve', candidateId])).rejects.toThrow(/was forgotten/);
+  });
+});

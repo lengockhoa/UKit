@@ -430,6 +430,35 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
   return { removed: archived > 0 || legacyRemoved, type: baseDir ? type : null, path: null, ids: idsOf(matched) };
 }
 
+/** A purged record's text must also leave the legacy project/user files that mirror it. */
+export async function purgeLegacyMirror(projectRoot, record) {
+  const runtimePaths = buildRuntimePaths(projectRoot);
+  const text = String(record?.text ?? '');
+  const sameDecision = (d) => d?.what === recordDecisionParts(text).what && (d?.why ?? undefined) === recordDecisionParts(text).why;
+  const without = (list, gone) => (Array.isArray(list) ? list.filter((item) => !gone(item)) : list);
+  const rewrite = async (filePath, edit) => {
+    await withFileLock(filePath, async () => {
+      const data = await readMemoryJson(filePath);
+      if (!data) return true;
+      const before = JSON.stringify(data);
+      edit(data);
+      if (JSON.stringify(data) !== before) await writeJson(filePath, data);
+      return true;
+    });
+  };
+
+  if (record?.project_id) {
+    await rewrite(projectMemoryPath(runtimePaths, record.project_id), (memory) => {
+      memory.conventions = without(memory.conventions, (c) => c === text);
+      memory.patternCandidates = without(memory.patternCandidates, (c) => c?.text === text);
+      memory.decisions = without(memory.decisions, sameDecision);
+    });
+  }
+  await rewrite(runtimePaths.userMemoryPath, (memory) => {
+    memory.rules = without(memory.rules, (r) => r === text);
+  });
+}
+
 export async function forgetMemoryItem(projectRoot, memoryId, { homeDir } = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   if (await v2Active(projectRoot, { homeDir })) {
@@ -702,6 +731,10 @@ async function resolvePatternCandidateV2(projectRoot, projectId, candidateId, de
   ) && (record.meta?.id === candidateId || record.id === candidateId));
   if (!target) {
     throw new Error(`Pattern candidate not found: ${candidateId}`);
+  }
+  // "Approved" on a forgotten record would report a rule that stays archived and is never recalled.
+  if (decision === 'approve' && target.status === 'archived' && target.reason === 'forgotten') {
+    throw new Error(`Pattern candidate ${candidateId} was forgotten — propose the text again to approve it.`);
   }
 
   let updated;

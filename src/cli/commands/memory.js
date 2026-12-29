@@ -4,6 +4,7 @@ import {
   listMemoryItems,
   listPendingPatternCandidates,
   proposePatternCandidate,
+  purgeLegacyMirror,
   resolvePatternCandidate,
   runProjectHygiene,
 } from '../../core/memory/store.js';
@@ -25,6 +26,7 @@ import { mutateMemory } from '../../core/memory/mutateMemory.js';
 import { redactWritePayload } from '../../core/memory/writeGuard.js';
 import { checkProposalText } from '../../core/memory/writeGate.js';
 import { deletePromptCacheEntries } from '../../core/token/index.js';
+import { bm25IndexPath } from '../../core/memory/bm25Cache.js';
 import { expand, getContextInjection, search } from '../../core/memory/retrieval.js';
 import { inspectRuntimeConfig, loadRuntimeConfig } from '../../core/runtimeConfig.js';
 import { buildRuntimePaths } from '../../core/runtimePaths.js';
@@ -35,6 +37,19 @@ import { backfillEpisodes, episodeText, readRouteState, resolveLedger, writeEpis
 import { archiveLegacyEpisodes, purgeArchivedEpisode, restoreArchivedEpisodes } from '../../core/memory/episodeArchive.js';
 import { loadMarkdownDocs, normalizeMemorySources } from '../../core/memory/recallEngine.js';
 import { scrubTopicNotes } from '../../core/memory/topicPages.js';
+
+// A forgotten/purged rule must not survive in the `## ukit-learned` block: agents read docs/MEMORY.md directly.
+async function scrubLearnedBlock(projectRoot, ids) {
+  const memoryMdPath = path.join(projectRoot, 'docs', 'MEMORY.md');
+  try {
+    const text = await fs.readFile(memoryMdPath, 'utf8');
+    const next = text.replace(learnedBlockRe('g'), (block) => ids.reduce((out, id) => out.replace(
+      new RegExp(`\\r?\\n- \\[(?:project_rule|procedure)\\] (?:(?!\\r?\\n- \\[|<!--\\s*mem:)[\\s\\S])*?<!--\\s*mem:${escapeRe(id)}\\s*-->[^\\r\\n]*`, 'g'), ''), block));
+    if (next !== text) await writeTextAtomic(memoryMdPath, next);
+  } catch (error) {
+    if (error?.code !== 'ENOENT') console.warn(`[UKit] WARNING: could not remove forgotten rules from docs/MEMORY.md (${error?.message || error}) — remove them by hand.`);
+  }
+}
 
 // A scrub that cannot rewrite a page must not pass silently: the forgotten text would survive there.
 async function scrubAndWarn(projectRoot, ids) {
@@ -1153,6 +1168,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     // V5-17: forget archives the record(s); their cited notes in topic pages go with them. Legacy spellings
     // (`project:<id>`, `session:<id>`, `user`) resolve to v2 record ids, which are what pages cite.
     await scrubAndWarn(projectRoot, [memoryId, ...(result.ids || [])]);
+    await scrubLearnedBlock(projectRoot, [memoryId, ...(result.ids || [])]);
 
     console.log(`[UKit] Forgot ${memoryId}.`);
     return;
@@ -1165,6 +1181,8 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     }
     // FR-023/§9: purge removes the record, writes a tombstone, then sweeps
     // prompt-cache entries that embedded the purged record's text.
+    // Read before the purge: the legacy mirror files hold the same text without the record id.
+    const doomed = await getRecord(projectRoot, memoryId, { homeDir }).catch(() => null);
     const res = await mutateMemory(
       { kind: 'project', projectRoot, homeDir },
       { op: 'purge', payload: { id: memoryId } },
@@ -1184,6 +1202,9 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     await deletePromptCacheEntries(projectRoot, { selectedIds: [memoryId] });
     // V5-17: a purged record's text must not survive as a cited note in docs/memory/topics.
     await scrubAndWarn(projectRoot, [memoryId]);
+    await scrubLearnedBlock(projectRoot, [memoryId]);
+    if (doomed) await purgeLegacyMirror(projectRoot, doomed);
+    await fs.rm(bm25IndexPath(projectRoot), { force: true });
     console.log(`[UKit] Purged ${memoryId} (tombstone recorded).`);
     return;
   }
