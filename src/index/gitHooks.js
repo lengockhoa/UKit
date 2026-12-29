@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { escapeRegExp, writeFileAtomic, withFileLock } from '../core/fileOps.js';
+import { writeFileAtomic, withFileLock } from '../core/fileOps.js';
 
 const HOOK_NAMES = ['post-commit', 'post-merge', 'post-checkout'];
 const BEGIN = '# UKit index auto-refresh (begin)';
@@ -22,28 +22,18 @@ export async function installIndexRefreshHooks({ projectRoot }) {
     // same hook file interleave without a lock, and writeFileAtomic's tmp+rename
     // guarantees a crash mid-write never publishes a torn hook to git.
     const result = await withFileLock(hookPath, async () => {
-      const existing = await readTextOrEmpty(hookPath);
-      const base = existing || '#!/bin/sh\n';
+      const existing = await readHook(hookPath);
 
-      // C91-007 review fix: a COMPLETE block is only 'unchanged' when its content
-      // matches the current generated block byte-for-byte. Pre-C90-17 installs
-      // produced a complete but synchronous, deadline-free block — marker-only
-      // detection would keep counting it 'unchanged' forever and the deadline
-      // fix would never reach exactly the users who already installed.
-      // The block is shell code: appended to a node/python hook it is a syntax error that breaks the user's hook.
-      // An earlier install may have done that, so take it out again.
+      // The block is shell code: in a node/python hook it is a syntax error that breaks the user's hook.
+      // An earlier install may have put it there, so take it out again.
       if (existing && !isShellHook(existing)) {
-        if (hasCompleteManagedBlock(existing)) await writeFileAtomic(hookPath, `${removeManagedBlock(existing).trimEnd()}\n`);
+        if (hasCompleteManagedBlock(existing)) await writeHook(hookPath, removeManagedBlocks(existing));
         return 'skipped';
       }
 
-      const existingBlock = extractManagedBlock(base);
-      const wanted = buildManagedBlock();
-      if (existingBlock === wanted) return 'unchanged';
-
-      const cleanedBase = removeManagedBlockFragments(base);
-      const next = `${cleanedBase.trimEnd()}\n\n${wanted}\n`;
-      await writeFileAtomic(hookPath, next);
+      const next = placeManagedBlock(existing || '#!/bin/sh\n');
+      if (next === existing) return 'unchanged';
+      await writeHook(hookPath, next);
       await fs.chmod(hookPath, 0o755);
       return 'installed';
     });
@@ -71,12 +61,11 @@ export async function removeIndexRefreshHooks({ projectRoot }) {
   for (const hookName of HOOK_NAMES) {
     const hookPath = path.join(hooksDir, hookName);
     const result = await withFileLock(hookPath, async () => {
-      const existing = await readTextOrEmpty(hookPath);
+      const existing = await readHook(hookPath);
       if (!existing || !hasCompleteManagedBlock(existing)) return 'unchanged';
 
-      const next = removeManagedBlock(existing);
-      const cleaned = next.trim().length === 0 ? '#!/bin/sh\n' : `${next.trimEnd()}\n`;
-      await writeFileAtomic(hookPath, cleaned);
+      const next = removeManagedBlockFragments(existing);
+      await writeHook(hookPath, next.trim().length === 0 ? '#!/bin/sh\n' : next);
       await fs.chmod(hookPath, 0o755);
       return 'removed';
     });
@@ -95,9 +84,13 @@ export async function removeIndexRefreshHooks({ projectRoot }) {
 function buildManagedBlock() {
   return [
     BEGIN,
-    'ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0',
+    // A subshell: its `exit`s and variables must not reach the owner's script, which may
+    // run before or after it, and the status it was entered with is handed back.
+    '(',
+    'UKIT_STATUS=$?',
+    'ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit "$UKIT_STATUS"',
     'SCRIPT="$ROOT/.claude/ukit/index/refresh-index.mjs"',
-    '[ -f "$SCRIPT" ] || exit 0',
+    '[ -f "$SCRIPT" ] || exit "$UKIT_STATUS"',
     // C90-17: never run the rebuild synchronously inside a git operation — the
     // refresh is backgrounded (`&`) and armed with the same UKIT_HOOK_DEADLINE_MS
     // convention other UKit hooks use. The sleeper kills the node child if it
@@ -106,7 +99,7 @@ function buildManagedBlock() {
     // Non-numeric or empty env values are sanitized to the default (same
     // ''|*[!0-9]* guard as completion-gate.sh) — otherwise `sleep $((...))`
     // aborts the killer subshell and the refresh runs unbounded.
-    'case "$UKIT_HOOK_DEADLINE_MS" in \'\'|*[!0-9]*) UKIT_HOOK_DEADLINE_MS=30000 ;; esac',
+    'case "${UKIT_HOOK_DEADLINE_MS:-}" in \'\'|*[!0-9]*) UKIT_HOOK_DEADLINE_MS=30000 ;; esac',
     'export UKIT_HOOK_DEADLINE_MS',
     'node "$SCRIPT" >/dev/null 2>&1 &',
     'UKIT_REFRESH_PID=$!',
@@ -116,25 +109,84 @@ function buildManagedBlock() {
     // signal if our child is already gone; a recycled PID reused in-window is
     // a documented theoretical residual).
     '( sleep $((UKIT_HOOK_DEADLINE_MS / 1000 + 1)) 2>/dev/null; kill -0 "$UKIT_REFRESH_PID" 2>/dev/null && kill -9 "$UKIT_REFRESH_PID" 2>/dev/null ) </dev/null >/dev/null 2>&1 &',
+    'exit "$UKIT_STATUS"',
+    ')',
     END,
   ].join('\n');
 }
 
 // No shebang counts as shell; a shebang must name sh, bash, dash, zsh, ksh or ash.
 function isShellHook(content) {
+  if (content.includes('\0')) return false; // a compiled hook
   return !content.startsWith('#!') || /^#![^\n]*[/\\ \t](?:ba|da|z|k|a)?sh(?:\.exe)?(?:[ \t\r]|\n|$)/i.test(content);
 }
 
-/**
- * Extract the complete managed block (BEGIN..END inclusive), or null when the
- * block is absent, partial, or the markers are misordered.
- */
-function extractManagedBlock(content) {
-  const beginIndex = content.indexOf(BEGIN);
-  if (beginIndex < 0) return null;
-  const endIndex = content.indexOf(END, beginIndex + BEGIN.length);
-  if (endIndex < 0) return null;
-  return content.slice(beginIndex, endIndex + END.length);
+// The block goes at the end, where the owner's own PATH setup still applies to `node`. A hook that
+// can stop before its end (exit, exec, errexit, a husky wrapper) would never reach it there, so it
+// goes to the top instead (see `topOffset`). A false positive only moves the block up.
+function canStopEarly(content) {
+  if (/^#![^\n]*[ \t]-[a-zA-Z]*e/.test(content)) return true;
+  return content.split('\n').some((line) => {
+    const code = line.trim();
+    if (code.startsWith('#')) return false;
+    return /(?:^|[;&|{}()]|\b(?:then|else|do)\s)\s*(?:exit|exec(?!\s+\d*[<>]))(?![\w-])/.test(code)
+      || /^set\s+(?:-[a-zA-Z]*e|-o\s+errexit)/.test(code)
+      || /^(?:\.|source)\s.*(?:husky|\/h["']?$)/.test(code);
+  });
+}
+
+// What a hook does to find `node`; husky 8's `husky.sh` also re-runs the whole hook, so a block
+// above it would start the refresh twice.
+const PATH_SETUP = /\bPATH=|(?:^|&&|;)\s*(?:\.|source)\s|\beval\s+["']?\$\(/;
+
+// Where a block that cannot go at the end goes: below the shebang and the owner's leading PATH
+// setup, never inside an `if`/`case`/loop/function, and never below a line that can stop the hook.
+function topOffset(own) {
+  let offset = own.startsWith('#!') ? (own.indexOf('\n') + 1 || own.length) : 0;
+  let errexit = /^#![^\n]*[ \t]-[a-zA-Z]*e/.test(own);
+  let best = offset;
+  let depth = 0;
+  let setup = false;
+  for (const line of own.slice(offset).split(/(?<=\n)/)) {
+    offset += line.length;
+    const code = line.trim().replace(/(^|\s)#.*$/, '');
+    if (/^set\s+(?:-[a-zA-Z]*e|-o\s+errexit)/.test(code)) errexit = true;
+    if (/(?:^|[;&|{}()]|\b(?:then|else|do)\s)\s*(?:exit|exec(?!\s+\d*[<>]))(?![\w-])/.test(code)) break;
+    const sources = /^(?:\.|source)\s.*(?:husky|\/h["']?$)/.test(code);
+    if (sources && !/husky\.sh/.test(code)) break;
+    if (PATH_SETUP.test(code)) setup = true;
+    // Under errexit any other command can end the hook.
+    else if (errexit && depth === 0 && code && !/^(?:set|export|unset|if|[A-Za-z_]\w*=)\b/.test(code)) break;
+    const words = code.replace(/"[^"]*"|'[^']*'/g, '');
+    depth += (words.match(/(?:^|[;&|]\s*)(?:if|case|for|while|until)\b|\{(?=\s|$)/g) || []).length;
+    depth -= (words.match(/(?:^|[;&|]\s*)(?:fi|esac|done)\b|(?:^|;)\s*\}/g) || []).length;
+    if (setup && depth <= 0 && !/(?:\\|&&|\|\|?)$/.test(code)) {
+      best = offset;
+      setup = false;
+    }
+  }
+  return best;
+}
+
+/** `content` with exactly one current block, placed so that it runs. */
+function placeManagedBlock(content) {
+  const block = buildManagedBlock();
+  const own = removeManagedBlockFragments(content);
+  const early = canStopEarly(own);
+  const top = early ? topOffset(own) : 0;
+
+  // Already current and reachable: leave it where the owner has it.
+  if (content.includes(`${block}\n`) || content.endsWith(block)) {
+    const atTop = content.startsWith(`${own.slice(0, top)}${block}`);
+    if (content.split(BEGIN).length === 2 && (!early || atTop)) return content;
+  }
+
+  // Without a final newline the block gets none either, so removal restores the exact bytes.
+  const open = own.length > 0 && !own.endsWith('\n');
+  if (!early) return open ? `${own}\n${block}` : `${own}\n${block}\n`;
+  const head = own.slice(0, top);
+  if (head && !head.endsWith('\n')) return `${head}\n${block}`;
+  return `${head}${block}\n${own.slice(top)}`;
 }
 
 function hasCompleteManagedBlock(content) {
@@ -143,34 +195,52 @@ function hasCompleteManagedBlock(content) {
   return beginIndex >= 0 && endIndex > beginIndex;
 }
 
-function removeManagedBlock(content) {
-  const pattern = new RegExp(`${escapeRegExp(BEGIN)}[\\s\\S]*?${escapeRegExp(END)}\\n?`, 'g');
-  return content.replace(pattern, '').replace(/\n{3,}/g, '\n\n');
-}
-
-function removeManagedBlockFragments(content) {
-  const lines = content.split('\n');
-  const kept = [];
-  let skipping = false;
-
-  for (const line of lines) {
-    if (line === BEGIN) {
-      skipping = true;
-      continue;
-    }
-
-    if (line === END) {
-      skipping = false;
-      continue;
-    }
-
-    if (!skipping) {
-      kept.push(line);
-    }
+// Removes each block and only the newlines written with it; every other byte stays.
+function removeManagedBlocks(content) {
+  let out = content;
+  for (;;) {
+    const first = out.indexOf(BEGIN);
+    const end = first < 0 ? -1 : out.indexOf(END, first + BEGIN.length);
+    if (end < 0) return out;
+    // The BEGIN nearest to the END: an earlier one lost its END, and the lines after it are the owner's.
+    const start = out.lastIndexOf(BEGIN, end);
+    const tail = out.slice(end + END.length);
+    const rest = tail.replace(/^\r?\n/, '');
+    let head = out.slice(0, start);
+    // Appended form: a blank separator line, or (no final newline) the newline closing the last line.
+    if (rest === '' && (tail === '' || /\n\r?\n$/.test(head))) head = head.replace(/\r?\n$/, '');
+    out = head + rest;
   }
-
-  return kept.join('\n').replace(/\n{3,}/g, '\n\n');
 }
+
+// Complete blocks, then what is left of a damaged one: a lone BEGIN takes only the lines
+// a UKit build wrote, so that the owner's script below it survives.
+function removeManagedBlockFragments(content) {
+  let inFragment = false;
+  return removeManagedBlocks(content)
+    .split(/(?<=\n)/)
+    .filter((line) => {
+      const code = line.replace(/\r?\n$/, '');
+      if (code === BEGIN || code === END) {
+        inFragment = code === BEGIN;
+        return false;
+      }
+      inFragment = inFragment && OUR_LINES.has(code);
+      return !inFragment;
+    })
+    .join('');
+}
+
+// Every line a UKit build has written inside the block: only these, to the byte, are removed from a damaged one.
+const OUR_LINES = new Set([
+  ...buildManagedBlock().split('\n'),
+  'ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0',
+  '[ -f "$SCRIPT" ] || exit 0',
+  'UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-30000}"',
+  'case "$UKIT_HOOK_DEADLINE_MS" in \'\'|*[!0-9]*) UKIT_HOOK_DEADLINE_MS=30000 ;; esac',
+  '( sleep $((UKIT_HOOK_DEADLINE_MS / 1000 + 1)) 2>/dev/null; kill -9 "$UKIT_REFRESH_PID" 2>/dev/null ) </dev/null >/dev/null 2>&1 &',
+  'node "$SCRIPT" >/dev/null 2>&1 || true',
+]);
 
 /**
  * C90-03: resolve the hooks dir through git, never from `.git` layout — linked
@@ -209,11 +279,15 @@ async function ensureHooksDir(hooksDir) {
   }
 }
 
-async function readTextOrEmpty(filePath) {
+// latin1 maps every byte to one character and back, so the owner's text survives in any encoding.
+async function readHook(filePath) {
   try {
-    return await fs.readFile(filePath, 'utf8');
+    return await fs.readFile(filePath, 'latin1');
   } catch {
     return '';
   }
 }
 
+async function writeHook(filePath, content) {
+  await writeFileAtomic(filePath, Buffer.from(content, 'latin1'));
+}
