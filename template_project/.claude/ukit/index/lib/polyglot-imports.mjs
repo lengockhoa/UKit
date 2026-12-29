@@ -25,6 +25,29 @@ export function extractPolyglotImports(filePath, content) {
   return [];
 }
 
+// Frameworks load modules they are given as strings. Only settings-like files are read for every dotted string;
+// elsewhere only the calls that take a module name are.
+const PY_SETTINGS_FILE = /(^|\/)((settings[^/]*|urls|celery|celeryconfig|celeryapp|wsgi|asgi)\.py|settings\/[^/]+\.py)$/;
+// Django and Celery import these from every app in the list, without any file naming them.
+const APP_MODULES = ['models', 'apps', 'admin', 'signals', 'tasks'];
+const PY_NAME = String.raw`(['"])([A-Za-z_]\w*(?:\.\w+)*)(?::\w+)?\1`;
+function frameworkNames(filePath, text) {
+  const out = [];
+  const strings = (body) => [...body.matchAll(new RegExp(PY_NAME, 'g'))].map((m) => m[2]);
+  const calls = new RegExp(String.raw`\b(?:include|from_object|config_from_object|import_string|uvicorn\.run)\s*\(\s*${PY_NAME}`, 'g');
+  // Pygments and others have an `include("state")` of their own: a module path has a dot.
+  for (const m of text.matchAll(calls)) if (m[2].includes('.')) out.push(m[2]);
+  for (const m of text.matchAll(/DJANGO_SETTINGS_MODULE['"]?\s*[\]),=:]+\s*(['"])([A-Za-z_]\w*(?:\.\w+)*)\1/g)) out.push(m[2]);
+  for (const m of text.matchAll(/(?:\b[A-Z_]*APPS\s*\+?=|\bautodiscover_tasks\s*\()\s*[[(]([^\])]*)/g)) {
+    for (const name of strings(m[1])) {
+      const app = name.replace(/\.apps\.\w+$/, '');
+      out.push(name, ...APP_MODULES.map((module) => `${app}.${module}`));
+    }
+  }
+  if (PY_SETTINGS_FILE.test(filePath)) out.push(...strings(text).filter((name) => name.includes('.')));
+  return out;
+}
+
 function extractPython(filePath, content) {
   const text = String(content).replace(/^\uFEFF/, '').replace(/("""|''')[\s\S]*?\1/g, '');
   const out = [];
@@ -38,7 +61,8 @@ function extractPython(filePath, content) {
   for (const m of text.matchAll(/^pytest_plugins[ \t]*=[ \t]*(\[[^\]]*\]|\([^)]*\)|['"][^'"\n]*['"])/gm)) {
     loaded.push(...[...m[1].matchAll(/['"]([A-Za-z_]\w*(?:\.\w+)*)['"]/g)].map((s) => s[1]));
   }
-  for (const name of loaded) {
+  loaded.push(...frameworkNames(filePath, text));
+  for (const name of new Set(loaded)) {
     const names = name.split('.');
     for (let i = 1; i <= names.length; i += 1) push(names.slice(0, i).join('.'), true);
   }

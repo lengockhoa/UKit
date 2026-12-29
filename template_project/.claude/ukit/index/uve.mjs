@@ -245,15 +245,33 @@ export function buildGraph(root, index) {
 // Files the test runner loads by itself: its configuration, the plugins and setup files that names, and what those import.
 // No test imports them, so no edge leads from a test to them, yet every test runs under them.
 const RUNNER_CONFIG = /(^|\/)((vitest|vite|jest|playwright|babel|ava)\.(config|workspace|setup)\b[^/]*|\.(mocharc|babelrc|swcrc)[^/]*|conftest\.py)$/;
+const DJANGO_CONFIG = /(^|\/)(pytest\.ini|tox\.ini|setup\.cfg|pyproject\.toml|manage\.py)$/;
+const DJANGO_SETTINGS_RE = /(?:DJANGO_SETTINGS_MODULE["']?\s*[\]),=:]+|--ds[= ])\s*["']?([A-Za-z_]\w*(?:\.\w+)*)/g;
 function runnerSupport(root, graph, resolve) {
   let top = [];
   try { top = fs.readdirSync(root); } catch { /* unreadable root: only the indexed files */ }
   const seen = new Set([...graph.known, ...graph.nodes, ...top].filter((f) => (RUNNER_CONFIG.test(f) || isRunnerInput(f)) && !CONFIG_COPY_RE.test(f)));
+  // pytest-django loads the settings module its configuration names, and Django then loads the apps, for every test.
+  for (const file of new Set([...graph.known, ...top].filter((f) => DJANGO_CONFIG.test(f)))) {
+    let text = '';
+    try { text = fs.readFileSync(path.join(root, file), 'utf8'); } catch { continue; }
+    for (const m of text.matchAll(DJANGO_SETTINGS_RE)) {
+      const module = `${m[1].replace(/\./g, '/')}`;
+      for (let dir = path.posix.dirname(file); ; dir = path.posix.dirname(dir)) {
+        for (const c of [`${module}.py`, `${module}/__init__.py`, `src/${module}.py`]) {
+          const hit = path.posix.join(dir, c);
+          if (graph.known.has(hit)) seen.add(hit);
+        }
+        if (dir === '.') break;
+      }
+    }
+  }
   const named = (from, text) => {
     for (const m of text.matchAll(/(['"`])((?:<rootDir>\/)?[\w@.][\w@./-]*)\1/g)) {
       const spec = m[2].replace('<rootDir>/', '');
       if (!/[./]/.test(spec.replace(/^\.+\//, '/'))) continue; // a plain word is not a path
-      const hit = resolve(from, spec) ?? resolve('package.json', spec);
+      // A jest `preset` names a folder; jest reads the preset file inside it.
+      const hit = resolve(from, spec) ?? resolve('package.json', spec) ?? resolve(from, `./${path.posix.join(spec, 'jest-preset')}`);
       if (hit && !/\.(test|spec)\./.test(hit) && !/^package\.json$/.test(hit)) seen.add(hit);
     }
   };
