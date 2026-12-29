@@ -354,6 +354,7 @@ async function main() {
       const r = gitText(sourceRoot, args, env);
       if (r.status !== 0) runtimeError(taskId, 'snapshot-failed', r.stderr.split('\n')[0]);
       if (args[0] === 'write-tree') snapshotTree = r.stdout.trim();
+      if (args[0] === 'add') forceAdd(sourceRoot, env, stagedAdditions(sourceRoot), taskId, 'snapshot-failed');
     }
   } finally {
     try { fs.rmSync(tmpIndex, { force: true }); } catch { /* absent */ }
@@ -565,7 +566,7 @@ async function main() {
   // Verify the landed result path-scoped: every delta path's blob in the
   // destination must equal the source snapshot's, and no unexpected delta path
   // may appear beyond the approved delta (tolerated untracked files excluded).
-  const dstTree = computeWorktreeTree(destinationRoot);
+  const dstTree = computeWorktreeTree(destinationRoot, deltaPaths);
   const verified = gitText(destinationRoot, ['diff', '--name-status', '-z', '--no-renames', dstHead, dstTree]);
   const verifiedPaths = parseNameStatusZ(verified.stdout);
   const deltaSet = new Set(deltaPaths);
@@ -607,7 +608,22 @@ function branchOf(root) {
   return r.status === 0 ? r.stdout.trim() : null;
 }
 
-function computeWorktreeTree(root) {
+// `git add -A` on a fresh index leaves out an ignored file that was force-added and is still only staged.
+function stagedAdditions(root) {
+  const r = gitText(root, ['diff', '--cached', '--name-only', '-z', '--no-renames', '--diff-filter=A', 'HEAD']);
+  return r.status === 0 ? r.stdout.split('\0').filter(Boolean) : [];
+}
+
+function forceAdd(root, env, paths, taskId, reason) {
+  const present = paths.filter((p) => { try { fs.lstatSync(path.join(root, p)); return true; } catch { return false; } });
+  for (let i = 0; i < present.length; i += 100) {
+    const r = gitText(root, ['--literal-pathspecs', 'add', '-f', '--', ...present.slice(i, i + 100)], env);
+    if (r.status !== 0) runtimeError(taskId, reason, r.stderr.split('\n')[0]);
+  }
+}
+
+// `extra` names landed paths: the destination's ignore rules must not hide them from verification.
+function computeWorktreeTree(root, extra = []) {
   const idx = path.join(os.tmpdir(), `ukit-land-${process.pid}-${crypto.randomBytes(6).toString('hex')}.index`);
   try {
     const env = { GIT_INDEX_FILE: idx };
@@ -616,6 +632,7 @@ function computeWorktreeTree(root) {
     for (const args of [['read-tree', 'HEAD'], ['add', '-A', '--', '.'], ['rm', '-r', '-q', '--cached', '--ignore-unmatch', '--', '.ukit/storage/runs/claims.json.lock']]) {
       const r = gitText(root, args, env);
       if (r.status !== 0) runtimeError(null, 'verify-failed', r.stderr.split('\n')[0]);
+      if (args[0] === 'add') forceAdd(root, env, [...stagedAdditions(root), ...extra], null, 'verify-failed');
     }
     const t = gitText(root, ['write-tree'], env);
     if (t.status !== 0) runtimeError(null, 'verify-failed', t.stderr.split('\n')[0]);

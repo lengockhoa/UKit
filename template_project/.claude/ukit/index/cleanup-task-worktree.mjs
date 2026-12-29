@@ -265,6 +265,13 @@ function worktreeTree(root) {
       const r = spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', timeout: GIT_TIMEOUT_MS, killSignal: 'SIGKILL', env, maxBuffer: MAX_BUFFER });
       if (r.status !== 0) runtimeError(null, 'git-failure', r.stderr?.split('\n')[0] ?? 'snapshot failed');
     }
+    // A force-added file that is still only staged is part of the landed snapshot too.
+    const staged = git(root, ['diff', '--cached', '--name-only', '-z', '--no-renames', '--diff-filter=A', 'HEAD']);
+    const present = (staged.status === 0 ? staged.stdout.split('\0') : []).filter((p) => p && fs.existsSync(path.join(root, p)));
+    for (let i = 0; i < present.length; i += 100) {
+      const r = spawnSync('git', ['-C', root, '--literal-pathspecs', 'add', '-f', '--', ...present.slice(i, i + 100)], { encoding: 'utf8', timeout: GIT_TIMEOUT_MS, killSignal: 'SIGKILL', env, maxBuffer: MAX_BUFFER });
+      if (r.status !== 0) runtimeError(null, 'git-failure', r.stderr?.split('\n')[0] ?? 'snapshot failed');
+    }
     const t = spawnSync('git', ['-C', root, 'write-tree'], { encoding: 'utf8', timeout: GIT_TIMEOUT_MS, killSignal: 'SIGKILL', env, maxBuffer: MAX_BUFFER });
     if (t.status !== 0) runtimeError(null, 'git-failure', t.stderr?.split('\n')[0] ?? 'write-tree failed');
     return t.stdout.trim();
