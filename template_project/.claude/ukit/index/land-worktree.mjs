@@ -147,6 +147,7 @@ let scopePath = null;
 let receiptPath = null;
 let adoptApplied = false;
 let leftOut = [];
+let scopeTargets = [];
 let reconciliationPath = null;
 let reconciliationPreflight = false;
 for (let i = 0; i < argv.length; i += 1) {
@@ -362,6 +363,7 @@ async function main() {
     try { fs.rmSync(tmpIndex, { force: true }); } catch { /* absent */ }
   }
 
+  scopeTargets = targetPaths;
   leftOut = leftOutPaths(sourceRoot, snapshotTree, targetPaths);
 
   // Source concurrency detection: the source HEAD/index must still match the
@@ -703,6 +705,7 @@ function writeReceipt(absPath, taskId, base, sourceRoot, destinationRoot, srcHea
     createdAt: new Date().toISOString(),
     status: 'landed',
     leftOut,
+    targetPaths: scopeTargets,
     ...(adoptApplied ? { adoption: 'already-applied' } : {}),
   };
   try {

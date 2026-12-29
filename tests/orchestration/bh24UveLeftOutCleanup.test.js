@@ -55,6 +55,20 @@ describe('cleanup after landing left files behind', () => {
     expect(remove(f, r.receiptPath).json).toMatchObject({ status: expect.stringMatching(/^removed/) });
   });
 
+  it.each([
+    ['an ignored file target', ['gen/late.sql'], 'gen/late.sql'],
+    ['a folder target', ['mix', 'mix/kept.txt'], 'mix/late.gen'],
+  ])('keeps the worktree when a file appears after landing under %s', (_label, targets, late) => {
+    const f = fx();
+    put(f, 'mix/kept.txt');
+    const r = landed(f, targets);
+    put(f, late);
+    const c = remove(f, r.receiptPath);
+    expect(c.json).toMatchObject({ status: 'retained', reason: 'left-out-present' });
+    expect(c.res.stderr).toContain(JSON.stringify(late));
+    expect(fs.existsSync(path.join(f.src, late))).toBe(true);
+  });
+
   it('keeps the worktree when the receipt has no leftOut list', () => {
     const f = fx();
     const r = landed(f, []);
