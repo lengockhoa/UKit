@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:17119174890ebf9e49552a79e49cd74e99f7ed877db7cef001068f098fe772cd';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:3f26ece371bd50742c627c80e94712327d8486a97292e6a51cb3bc697b56e584';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -1129,7 +1129,7 @@ export function isPeerMessagePrompt(promptText = '') {
 // "dừng lại, sai rồi, làm lại") leaves the prompt to the readers below. It only adds stops, never lifts one.
 const PLAIN_STOP_LEAD = String.raw`(?:ok(?:ay)?|oke|wait|hey|no|just|enough|thanks|thank you|please|pls|plz|i said|(?:can|could) you(?: please)?|you (?:can|may)|vâng|vang|ừ|thôi|thoi|khoan(?: đã| da)?|em|bạn)`;
 const PLAIN_STOP_CORE = '(?:'
-  + String.raw`(?:sto+p+|stpo|sotp)(?: (?:it|that|this|here|now|right now|right there|immediately|working|all|all work|everything|for now|what you(?: are|'re|’re) doing|doing that))*`
+  + String.raw`(?:sto+p+|stpo|sotp)(?: (?:(?:it|that|this)(?!['’]s| is)|here|now|right now|right there|immediately|working|all work|all|everything|for now|what you(?: are|'re|’re) doing|doing that))*`
   + '|halt|pause|hold on|abort(?: (?:it|that|this|the task))?|cancel(?: (?:it|that|this|all|everything|the task))?'
   + String.raw`|do(?: not|n't|n’t) continue`
   + '|(?:(?:tạm|tam) )?(?:dừng|ngừng|ngưng)(?: (?:lại|laị|đã|đi|ngay|hết|tay|luôn|ở đây|làm việc|công việc(?: lại)?|(?:việc|task) (?:này|đó)(?: lại)?))*'
@@ -1138,16 +1138,18 @@ const PLAIN_STOP_CORE = '(?:'
   + '|(?:huỷ|hủy|huy)(?: (?:đi|di|hết|het|task này|task nay))+'
   + ')';
 const PLAIN_STOP_TAIL = String.raw`(?:đi|di|đã|em|nha|nhé|nhe|ngay|lại|lai|giúp(?: (?:anh|tôi|mình))?|giup(?: (?:anh|toi|minh))?|giùm(?: anh)?|please|pls|plz|now|thanks|thank you|wait(?: for me)?|(?:đợi|chờ|doi|cho) (?:anh|tôi|toi)|don't do anything else)`;
-const PLAIN_STOP_REASON = String.raw`(?:because|since|that(?:'s| is)|this is|it(?:'s| is)|you(?:'re| are)|i(?:'m| am| need| want| have| will|'ll)|vì|vi|tại (?:vì|vi|do)|sai(?: (?:rồi|roi|hướng(?: rồi)?|huong(?: roi)?))?|(?:anh|tôi|toi|mình|minh) (?:cần|can|muốn|muon|phải|phai|bận|ban|đi|di))`;
-const PLAIN_STOP = new RegExp(`^(?:${PLAIN_STOP_LEAD}[ ,!.]+)*${PLAIN_STOP_CORE}(?:[ ,!.]+(?:${PLAIN_STOP_TAIL}|${PLAIN_STOP_CORE}))*(?:(?:[ ,;!.]+|(?= ))(?<reason>${PLAIN_STOP_REASON}(?![\\p{L}\\p{N}])[^\\n?]{0,120}))?[ .!]*$`, 'u');
-// A reason that goes on to ask for work is a redirect, not a stop.
-const PLAIN_STOP_REDIRECT = /(?:[,;.!]|\b(?:then|and|so)|(?<![\p{L}])(?:rồi|roi|hãy))\s*(?:please )?(?:fix|run|add|write|use|do(?! not)|make|try|switch|check|update|create|remove|làm|lam|sửa|sua|chạy|chay|viết|thêm|đổi|chuyển)(?![\p{L}])|\b(?:i (?:want|need) you to|(?:anh|tôi) (?:cần|muốn) (?:em|bạn))(?![\p{L}])/u;
+// The only reasons a stop may carry: busy, thinking, leaving, "this is wrong". Nothing may follow one; a correction or
+// any other sentence is left to the readers below.
+const PLAIN_STOP_REASON = String.raw`(?:(?:because|since|vì|vi|tại vì|tại vi|tại do) )?(?:(?:this|that|it)(?: is|['’]s) wrong|i(?:'m| am|’m) (?:busy|thinking|leaving)|i (?:need|have) to (?:think|go)|sai(?: (?:rồi|roi|hướng(?: rồi)?|huong(?: roi)?))?|(?:anh|tôi|toi|mình|minh) (?:(?:bận|ban)(?: (?:rồi|roi))?|(?:đi|di) (?:đây|họp|ăn|ngủ)))`;
+// The stop words are read once, longest first and never given back: "đi", "lại" and "now" also stand in the tail list,
+// and two ways to read each of them made a long repeated order take seconds.
+const plainStopCore = (name) => `(?=(?<${name}>${PLAIN_STOP_CORE}))\\k<${name}>`;
+const PLAIN_STOP = new RegExp(`^(?:${PLAIN_STOP_LEAD}[ ,!.]+)*${plainStopCore('first')}(?:[ ,!.]+(?:${PLAIN_STOP_TAIL}|${plainStopCore('again')}))*(?:[ ,;!.]+${PLAIN_STOP_REASON})?[ .!]*$`, 'u');
 function isPlainStopOrder(raw) {
   if (raw.length > 200) return false;
   const text = raw.toLowerCase().replace(/[ \t]+/g, ' ');
   // "can you stop?" is an order put politely; every other question stays a question.
-  const match = PLAIN_STOP.exec(/^(?:can|could) you /.test(text) ? text.replace(/\s*\?+$/, '') : text);
-  return Boolean(match && !PLAIN_STOP_REDIRECT.test(match.groups.reason ?? ''));
+  return PLAIN_STOP.test(/^(?:can|could) you /.test(text) ? text.replace(/\s*\?+$/, '') : text);
 }
 
 function baseOwnerControl(promptText = '') {
