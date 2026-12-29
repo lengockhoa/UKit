@@ -2616,7 +2616,7 @@ export function classifyArchetypes(fileRecords, symbols) {
   return fileRecords
     .filter((f) => CODE_EXTENSIONS.has(f.ext))
     .map((file) => {
-      if (isLikelyTestFile(file.filePath)) {
+      if (isLikelyTestFilePath(file.filePath)) {
         return { filePath: file.filePath, archetype: 'test' };
       }
 
@@ -4369,8 +4369,8 @@ function extractFunctionCalls(filePath, content) {
 }
 
 function buildTestsMap(fileRecords) {
-  const tests = fileRecords.filter((x) => isLikelyTestFile(x.filePath));
-  const sources = fileRecords.filter((x) => CODE_EXTENSIONS.has(x.ext) && !isLikelyTestFile(x.filePath));
+  const tests = fileRecords.filter((x) => isLikelyTestFilePath(x.filePath));
+  const sources = fileRecords.filter((x) => CODE_EXTENSIONS.has(x.ext) && !isLikelyTestFilePath(x.filePath));
   // Every source meets every test: take each path apart once, not once per pair.
   const testParts = tests.map((test) => testPathParts(test.filePath));
 
@@ -6019,7 +6019,7 @@ function isLikelyTestFilePath(rawFilePath) {
     || lower.endsWith('.spec.jsx')
     || lower.endsWith('.spec.mjs')
     || lower.endsWith('.spec.cjs')
-    || /(?:_test\.(?:go|py|rb|rs)|_spec\.rb|(?:^|\/)test_[^/]+\.py|[a-z0-9]Tests?\.(?:java|cs))$/.test(filePath)
+    || /(?:_test\.(?:go|py|rb|rs)|_spec\.rb|(?:^|\/)test_[^/]+\.py|[a-z0-9]Tests?\.(?:java|cs|php))$/.test(filePath)
   );
 }
 
@@ -6403,7 +6403,13 @@ function sourcePathParts(sourceFilePath) {
 
 function testPathParts(testFilePath) {
   const lower = testFilePath.toLowerCase();
-  return { lower, stem: normalizeTestStem(path.basename(lower, path.extname(lower))) };
+  // Python names a test test_foo, Java/C#/PHP FooTest(s): that marker is not part of the stem.
+  const ext = path.extname(testFilePath);
+  const base = path.basename(testFilePath, ext);
+  const named = ext === '.py' ? base.replace(/^test_/, '')
+    : /^\.(?:java|cs|php)$/.test(ext) ? base.replace(/(?<=[a-z0-9])Tests?$/, '')
+      : base;
+  return { lower, stem: normalizeTestStem(named) };
 }
 
 function scoreTestMatch(
@@ -6753,37 +6759,6 @@ function shouldSkipDirectory(name) {
   // writes AND gitignores `.claude/`, `.codex/`, `.ukit/`, so the git path never
   // lists them either -- skipping them keeps both discovery paths agreeing.
   return name.startsWith('.');
-}
-
-function isLikelyTestFile(filePath) {
-  const lower = filePath.toLowerCase();
-  return (
-    lower.startsWith('__tests__/')
-    || lower.startsWith('test/')
-    || lower.startsWith('tests/')
-    || lower.startsWith('spec/')
-    || lower.startsWith('specs/')
-    || lower.includes('/__tests__/')
-    || lower.includes('/test/')
-    || lower.includes('/tests/')
-    || lower.includes('/spec/')
-    || lower.includes('/specs/')
-    || lower.endsWith('.test.js')
-    || lower.endsWith('.test.ts')
-    || lower.endsWith('.test.vue')
-    || lower.endsWith('.test.tsx')
-    || lower.endsWith('.test.jsx')
-    || lower.endsWith('.test.mjs')
-    || lower.endsWith('.test.cjs')
-    || lower.endsWith('.spec.js')
-    || lower.endsWith('.spec.ts')
-    || lower.endsWith('.spec.vue')
-    || lower.endsWith('.spec.tsx')
-    || lower.endsWith('.spec.jsx')
-    || lower.endsWith('.spec.mjs')
-    || lower.endsWith('.spec.cjs')
-    || /(?:_test\.(?:go|py|rb|rs)|_spec\.rb|(?:^|\/)test_[^/]+\.py|[a-z0-9]Tests?\.(?:java|cs))$/.test(filePath)
-  );
 }
 
 export function createSourceFingerprint(rootDir, discoveredFiles) {
@@ -7167,7 +7142,7 @@ export async function resolveImpactContext({
   }).map((entry) => entry.filePath);
   // Importer test files are related tests by definition: they import the
   // changed file and live under a test directory.
-  const importerTestFiles = importers.filter((filePath) => isLikelyTestFile(filePath));
+  const importerTestFiles = importers.filter((filePath) => isLikelyTestFilePath(filePath));
   const relatedTests = uniqueImpact([...importerTestFiles, ...relatedTestsFromArtifacts]);
 
   const recommendedTestFiles = uniqueImpact([

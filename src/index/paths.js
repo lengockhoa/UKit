@@ -69,6 +69,6 @@ export function isLikelyTestFilePath(rawFilePath) {
     || lower.endsWith('.spec.jsx')
     || lower.endsWith('.spec.mjs')
     || lower.endsWith('.spec.cjs')
-    || /(?:_test\.(?:go|py|rb|rs)|_spec\.rb|(?:^|\/)test_[^/]+\.py|[a-z0-9]Tests?\.(?:java|cs))$/.test(filePath)
+    || /(?:_test\.(?:go|py|rb|rs)|_spec\.rb|(?:^|\/)test_[^/]+\.py|[a-z0-9]Tests?\.(?:java|cs|php))$/.test(filePath)
   );
 }
