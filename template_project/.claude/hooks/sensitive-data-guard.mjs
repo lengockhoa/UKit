@@ -784,6 +784,46 @@ async function evaluate({ rawInput, projectRoot, env }) {
   // `REV:path`, `:path`, `:0:path`; not `:(magic)`, `:!x`, `:/message`
   const REV_PATH_RE = /^(?:[^-:][^:]*:|:(?![(!^/])(?:[0-3]:)?)(.+)$/;
   const JQ_SECRET_FIELD_RE = /(token|secret|password|passwd|api[_-]?key|auth|credential|private)/i;
+  // The words of a `git <sub>` call whose file content it prints. A summary
+  // (--stat and friends) hides it only when no patch is asked for as well.
+  const gitPrintedWords = (sub, rest) => {
+    const end = rest.indexOf('--');
+    const flags = end === -1 ? rest : rest.slice(0, end);
+    const has = (re) => flags.some((t) => re.test(t));
+    const operands = (from, valueFlag) => from.filter((t, i) => !t.startsWith('-') && !valueFlag.test(from[i - 1] ?? ''));
+    const patch = has(/^(-\d*[pu]|-p\d+|-U\d*|--unified(=.*)?|--patch(-with-(stat|raw))?)$/);
+    const silent = has(/^(--(no-patch|quiet|name-only|name-status))$/)
+      || (!patch && has(/^--(stat|numstat|shortstat|summary)(=|$)/));
+    const LOG_VALUE = /^(-[SGn]|--(grep|author|committer|since|until|after|before|max-count|skip|date))$/;
+    if (sub === 'diff') return silent ? [] : operands(rest, /^-[SG]$/);
+    if (sub === 'log' || sub === 'whatchanged') {
+      // `-L 1,5:.env`, `-L1,5:.env`, `-L:fn:.env` print those lines of the file
+      const ranged = flags.flatMap((t, i) => {
+        if (!t.startsWith('-L')) return [];
+        const spec = t === '-L' ? flags[i + 1] ?? '' : t.slice(2);
+        return spec.includes(':') ? [spec.slice(spec.lastIndexOf(':') + 1)] : [];
+      });
+      if (silent || (!patch && !ranged.length)) return [];
+      return [...ranged, ...(patch ? operands(rest, LOG_VALUE) : [])];
+    }
+    if (sub === 'format-patch') return has(/^--stdout$/) ? operands(rest, /^(-o|--(output-directory|subject-prefix))$/) : [];
+    if (sub === 'stash') return rest[0] === 'show' && patch && !silent ? operands(rest.slice(1), LOG_VALUE) : [];
+    if (sub === 'show') {
+      const summaryOnly = has(/^(-s|--(no-patch|quiet|name-only|name-status))$/)
+        || (!patch && has(/^--(stat|numstat|shortstat|summary)(=|$)/));
+      // `REV:path` words are judged by the caller
+      return summaryOnly ? [] : operands(rest, LOG_VALUE).filter((t) => !t.includes(':'));
+    }
+    if (sub === 'blame' || sub === 'annotate') return operands(rest, /^(-[LS]|--(contents|ignore-rev|ignore-revs-file|since|date))$/);
+    if (sub === 'grep') {
+      // names or counts only
+      if (has(/^(-[A-Za-z]*[lLcq][A-Za-z]*|--(name-only|files-with(out)?-match(es)?|count|quiet))$/)) return [];
+      const words = operands(rest, /^(-[efABCm]|--(max-depth|threads|max-count))$/);
+      return has(/^-[A-Za-z]*[ef]/) ? words : words.slice(1);
+    }
+    if (sub === 'archive') return operands(rest, /^(-o|--(output|format|prefix|remote|exec))$/).slice(1);
+    return [];
+  };
   // Count-only / list-only grep flags (-c, -q, -l, -L, --count, --quiet,
   // --files-with-matches) print a number or file names, never matched text.
   // `-o`/`-n`/`-h` and friends are NOT in this set, so `grep -oE '^KEY_' .env`
@@ -1125,20 +1165,14 @@ async function evaluate({ rawInput, projectRoot, env }) {
         const rest = args.slice(k + 1).map(unquote);
         // -e/-t/-s answer exists/type/size and print no content
         const metadataOnly = sub === 'cat-file' && rest.some((t) => /^-[ets]$/.test(t));
-        // `git diff .env`, `git diff HEAD:.env` and `git log -p .env` print its
-        // lines too. Before `--`, the word after a value flag is not a path.
-        let patchOf = [];
-        if (sub === 'diff') patchOf = rest.filter((t) => t !== '--');
-        else if (sub === 'log' && rest.some((t) => /^(-p|-u|--patch)$/.test(t))) {
-          patchOf = rest.filter((t, i) => t !== '--'
-            && !/^(-[SGnL]|--(grep|author|committer|since|until|after|before|max-count|skip|date))$/.test(rest[i - 1] ?? ''));
-        }
-        if (!rest.some((t) => /^(--(stat|numstat|shortstat|name-only|name-status|summary|quiet|no-patch))(=|$)/.test(t))) {
-          const files = patchOf.map((t) => { const word = cleanPathToken(t); return REV_PATH_RE.exec(word)?.[1] ?? word; });
-          for (const file of files.filter((p) => !/^[-:]/.test(p))) {
-            const kind = classifySecretFile(file);
-            if (kind && !pathAllowed(file)) found.push({ label: `git ${sub} reads ${kind}`, value: file, isPath: true });
-          }
+        // `git diff .env`, `git log -p .env`, `git blame .env`, `git grep X .env`
+        // and the like print its lines too.
+        for (const t of gitPrintedWords(sub, rest)) {
+          const word = cleanPathToken(t);
+          const file = REV_PATH_RE.exec(word)?.[1] ?? word;
+          if (/^[-:]/.test(file)) continue;
+          const kind = classifySecretFile(file);
+          if (kind && !pathAllowed(file)) found.push({ label: `git ${sub} reads ${kind}`, value: file, isPath: true });
         }
         if (['show', 'cat-file'].includes(sub) && !metadataOnly) {
           const paths = [];
