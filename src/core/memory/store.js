@@ -454,9 +454,12 @@ export async function purgeLegacyMirror(projectRoot, record) {
       memory.decisions = without(memory.decisions, sameDecision);
     });
   }
-  await rewrite(runtimePaths.userMemoryPath, (memory) => {
-    memory.rules = without(memory.rules, (r) => r === text);
-  });
+  // user.json mirrors user rules only: the owner's identical rule there outlives a project record.
+  if (record?.scope === 'user') {
+    await rewrite(runtimePaths.userMemoryPath, (memory) => {
+      memory.rules = without(memory.rules, (r) => r === text);
+    });
+  }
 }
 
 export async function forgetMemoryItem(projectRoot, memoryId, { homeDir } = {}) {

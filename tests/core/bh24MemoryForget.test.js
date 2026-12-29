@@ -56,4 +56,12 @@ describe('forgotten and purged rules', () => {
     await run(['forget', recordId]);
     await expect(run(['approve', candidateId])).rejects.toThrow(/was forgotten/);
   });
+
+  it('purge of a project rule keeps the same rule in user.json', async () => {
+    const { recordId } = await approvedRule();
+    const userPath = path.join(root, '.ukit', 'storage', 'memory', 'user.json');
+    await fs.writeFile(userPath, JSON.stringify({ rules: [TEXT] }));
+    await run(['purge', recordId]);
+    expect(JSON.parse(await fs.readFile(userPath, 'utf8')).rules).toEqual([TEXT]);
+  });
 });
