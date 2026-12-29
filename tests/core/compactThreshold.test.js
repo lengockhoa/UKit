@@ -450,16 +450,16 @@ describe('compact thresholds under negotiated capacity (C92-H-01/H-02)', () => {
     expect(thresholds.hardCapTokens).toBe(500_000);
   });
 
-  it('never lowers the UKit tiers to the negotiated model window', async () => {
+  it('takes the UKit tiers from the configured window, not from the negotiated one', async () => {
     await seedCapacityRecord();
     const thresholds = await buildCompactThresholds({
       projectRoot: tmpDir,
       compact: { contextWindowTokens: 120_000 },
     });
-    expect(thresholds.hardCapTokens).toBe(250_000);
-    expect(thresholds.softThreshold).toBe(100_000);
+    expect(thresholds.hardCapTokens).toBe(150_000);
+    expect(thresholds.softThreshold).toBe(60_000);
     expect(thresholds.tiers).toEqual({
-      bestTokens: 100_000, okTokens: 150_000, mandatoryTokens: 200_000, stopTokens: 250_000,
+      bestTokens: 60_000, okTokens: 90_000, mandatoryTokens: 120_000, stopTokens: 150_000,
     });
   });
 

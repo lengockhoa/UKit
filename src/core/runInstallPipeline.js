@@ -22,7 +22,7 @@ import { retireLegacyStopHooks } from './retireLegacyStopHooks.js';
 import { applyGatewayResilienceEnv } from './gatewayResilienceEnv.js';
 import { cleanupEmptyParents, copyFileSafe, hasSymlinkedParent, removeFileOrLinkOnly, resolveProjectRelativePath, writeJson } from './fileOps.js';
 import { findOpencodeArtifacts, opencodeSteerMessage } from './opencodeSteer.js';
-import { loadRuntimeConfig } from './runtimeConfig.js';
+import { loadRuntimeConfig, readUserWindow } from './runtimeConfig.js';
 import { applyCodexWindow } from './codexWindowConfig.js';
 import { deriveHostBudget, describeIgnoredWindow } from './compact/contextBudget.js';
 import { windowOverrides } from '../../template_project/.claude/ukit/runtime/compact-report.mjs';
@@ -859,7 +859,7 @@ async function runPipeline({
     const budget = deriveHostBudget(runtimeConfig?.compact);
     const contextWindow = {
       budget,
-      ignored: describeIgnoredWindow(runtimeConfig?.compact),
+      ignored: describeIgnoredWindow(runtimeConfig?.compact, await readUserWindow(homeDir)),
       codex: await applyCodexWindow({ projectRoot: pathConfig.projectRoot, budget })
         .catch((error) => ({ status: 'failed', reason: error?.message ?? String(error), kept: [] })),
       overrides: windowOverrides({ projectRoot: pathConfig.projectRoot, homeDir, windowTokens: budget.contextWindowTokens }),

@@ -8,7 +8,7 @@ import { describeInterruption, readJournal } from '../../core/installJournal.js'
 import { binaryNameFor, sha256File } from '../../native/prebuilds.js';
 import { buildPathConfig } from '../../core/paths.js';
 import { buildRuntimePaths } from '../../core/runtimePaths.js';
-import { inspectRuntimeConfig } from '../../core/runtimeConfig.js';
+import { inspectRuntimeConfig, readUserWindow } from '../../core/runtimeConfig.js';
 import { deriveHostBudget, describeIgnoredWindow } from '../../core/compact/contextBudget.js';
 import { describeWindowOverride } from '../../core/codexWindowConfig.js';
 import { windowOverrides } from '../../../template_project/.claude/ukit/runtime/compact-report.mjs';
@@ -768,14 +768,14 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
   }
 
   const { contextWindowTokens } = deriveHostBudget(runtimeConfigInspection.config?.compact);
-  const ignoredWindow = describeIgnoredWindow(runtimeConfigInspection.config?.compact);
+  const ignoredWindow = describeIgnoredWindow(runtimeConfigInspection.config?.compact, await readUserWindow(homeDir));
   if (ignoredWindow) {
     projectChecks.push({
       label: ignoredWindow,
       passed: true,
       severity: 'warning',
       remediationClass: 'advisory',
-      remedy: 'Set compact.contextWindowTokens to the window your model really accepts, or to 200000.',
+      remedy: 'Set compact.contextWindowTokens in the project to the window your model really accepts, or to 200000.',
     });
   }
   for (const override of windowOverrides({ projectRoot, homeDir, windowTokens: contextWindowTokens })) {

@@ -143,7 +143,12 @@ function stripProjectManagedKeys(userRaw) {
     }
   }
   // Every user file is seeded with compact numbers of an old version. Merged in, they would pass for numbers of the project.
-  if (isPlainObject(stripped.compact)) stripped.compact = withoutShippedPins(stripped.compact);
+  // The window is the project's alone: the hooks read it there, and install writes one into every project, so a window
+  // from here would hold for a single install.
+  if (isPlainObject(stripped.compact)) {
+    stripped.compact = withoutShippedPins(stripped.compact);
+    delete stripped.compact.contextWindowTokens;
+  }
   return stripped;
 }
 
@@ -160,6 +165,11 @@ async function readUserConfig(homeDir) {
     // layer is ignored either way.
     return { exists: true, rawConfig: null, parseError: error?.message ?? String(error) };
   }
+}
+
+/** compact.contextWindowTokens as written in the user's own config.json, or null. It is not used; install and doctor say so. */
+export async function readUserWindow(homeDir) {
+  return (await readUserConfig(homeDir)).rawConfig?.compact?.contextWindowTokens ?? null;
 }
 
 // Raw merged view (pre-validation) for consumers that only need key values — the

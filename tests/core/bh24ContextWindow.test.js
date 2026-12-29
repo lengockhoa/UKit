@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { deriveHostBudget, describeIgnoredWindow, loadShippedCompactBudget } from '../../src/core/compact/contextBudget.js';
 import { applyCodexWindow, formatContextWindowReport, mergeCodexWindow, removeCodexWindow } from '../../src/core/codexWindowConfig.js';
-import { loadRuntimeConfig } from '../../src/core/runtimeConfig.js';
+import { loadRuntimeConfig, readUserWindow } from '../../src/core/runtimeConfig.js';
 import { SHIPPED_WINDOW, resolveContextTiers } from '../../template_project/.claude/ukit/runtime/context-capacity.mjs';
 import { windowOverrides } from '../../template_project/.claude/ukit/runtime/compact-report.mjs';
 
@@ -26,6 +26,9 @@ describe('the numbers', () => {
   it.each([
     [400_000, [200_000, 300_000, 400_000, 500_000], 375_000, 340_000],
     [1_000_000, [500_000, 750_000, 1_000_000, 1_250_000], 960_000, 850_000],
+    [170_000, [85_000, 127_500, 170_000, 212_500], 150_750, 144_500],
+    [150_000, [75_000, 112_500, 150_000, 187_500], 131_250, 127_500],
+    [100_000, [50_000, 75_000, 100_000, 125_000], 100_000, 85_000],
   ])('a window of %i scales the tiers and both host numbers', (tokens, tiers, host, omp) => {
     expect(Object.values(resolveContextTiers({ compact: withWindow(tokens) }))).toEqual(tiers);
     expect(deriveHostBudget(withWindow(tokens))).toMatchObject({ contextWindowTokens: tokens, autoCompactWindow: host, ompCompactionThresholdTokens: omp });
@@ -36,9 +39,12 @@ describe('the numbers', () => {
     expect(resolveContextTiers({ compact })).toMatchObject({ bestTokens: 200_000, stopTokens: 380_000, mandatoryTokens: 380_000 });
     expect(deriveHostBudget(compact)).toMatchObject({ autoCompactWindow: 300_000, ompCompactionThresholdTokens: 300_000 });
   });
-  it('a smaller window limits the hosts and leaves the tiers', () => {
-    expect(resolveContextTiers({ compact: withWindow(150_000) })).toMatchObject({ bestTokens: 100_000, stopTokens: 250_000 });
-    expect(deriveHostBudget(withWindow(150_000))).toMatchObject({ contextWindowTokens: 150_000, autoCompactWindow: 150_000 });
+  it('a number the owner changed is still limited to a smaller window', () => {
+    expect(deriveHostBudget(withWindow(150_000, { hostAutoCompactTokens: 160_000 }))).toMatchObject({ autoCompactWindow: 150_000, ompCompactionThresholdTokens: 127_500 });
+  });
+  it.each(['400000', 400_000.5, true])('a window that is not a whole number is not used and the owner is told: %j', (tokens) => {
+    expect(deriveHostBudget(withWindow(tokens))).toEqual(loadShippedCompactBudget());
+    expect(describeIgnoredWindow(withWindow(tokens))).toContain('is not a whole number');
   });
   it('nothing goes past a window of 1,000,000', () => {
     expect(deriveHostBudget(withWindow(2_000_000))).toEqual(deriveHostBudget(withWindow(1_000_000)));
@@ -76,10 +82,23 @@ describe('the numbers', () => {
       put(path.join(dir, 'home'), JSON.parse(fs.readFileSync(new URL('../../template_user/storage/config.json', import.meta.url), 'utf8')));
       put(path.join(dir, 'project'), { compact: withWindow(250_000) });
       const { compact } = await loadRuntimeConfig(path.join(dir, 'project'), { homeDir: path.join(dir, 'home') });
-      expect(describeIgnoredWindow(compact)).toBeNull();
+      expect(describeIgnoredWindow(compact, await readUserWindow(path.join(dir, 'home')))).toBeNull();
       expect(deriveHostBudget(compact)).toMatchObject({ contextWindowTokens: 250_000 });
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
+});
+
+it.each([[250_000, { hardCapTokens: 235_000 }], [50_000, {}], [400_000, {}], ['400000', {}]])('a window in the user file is not used and the owner is told: %j %j', async (tokens, pins) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-user-window-'));
+  try {
+    const home = path.join(dir, 'home');
+    fs.mkdirSync(path.join(home, '.ukit', 'storage'), { recursive: true });
+    fs.writeFileSync(path.join(home, '.ukit', 'storage', 'config.json'), JSON.stringify({ compact: { contextWindowTokens: tokens, ...pins } }));
+    const { compact } = await loadRuntimeConfig(path.join(dir, 'project'), { homeDir: home });
+    expect(deriveHostBudget(compact)).toEqual(loadShippedCompactBudget());
+    expect(describeIgnoredWindow(compact, await readUserWindow(home))).toContain('in ~/.ukit/storage/config.json is not used');
+    expect(describeIgnoredWindow(shipped, 200_000)).toBeNull();
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 describe('.codex/config.toml', () => {

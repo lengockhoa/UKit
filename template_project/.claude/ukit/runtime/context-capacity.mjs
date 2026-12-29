@@ -153,7 +153,7 @@ export function resolveContextCapTokens({ env, config, modelMetadata } = {}) {
 // ── UKit-owned context tiers ──
 // UKit owns these four numbers (compact.bestTokens / okTokens / mandatoryTokens / stopTokens)
 // and they do NOT depend on any model's context window. They are written for the shipped 200k
-// window; an owner who sets a larger compact.contextWindowTokens gets them scaled with it:
+// window; an owner who sets another compact.contextWindowTokens gets them scaled with it:
 //   < best        green   silent
 //   best..ok      yellow  one-line advisory (delegate broad reads, short replies)
 //   ok..mandatory orange  staying under mandatoryTokens is required: land, persist, delegate
@@ -195,10 +195,11 @@ const OLD_SHIPPED_WINDOW = 250_000;
 // Claude Code's own minimum for its compaction window; a smaller number is a slip, not a window.
 export const MIN_WINDOW = 100_000;
 
-/** Why compact.contextWindowTokens does not count as the owner's window: 'too-small', 'old-version', or null. */
+/** Why compact.contextWindowTokens does not count as the owner's window: 'not-a-number', 'too-small', 'old-version', or null. */
 export function ignoredWindow(compact) {
   const tokens = compact?.contextWindowTokens;
-  if (typeof tokens !== 'number') return null;
+  if (tokens === undefined || tokens === null) return null;
+  if (!Number.isInteger(tokens)) return 'not-a-number';
   if (tokens < MIN_WINDOW) return 'too-small';
   return tokens === OLD_SHIPPED_WINDOW && Object.keys(OLD_SHIPPED_PINS).some((key) => positiveNumber(compact[key])) ? 'old-version' : null;
 }
@@ -216,18 +217,18 @@ export const MAX_WINDOW = 1_000_000;
 // in proportion: 180,000 at 200,000 and 960,000 at 1,000,000. omp and Codex compact at their number itself.
 export const HOST_WINDOW_SLOPE = 0.975;
 
-// With a window above the shipped one, every number the owner did not change grows with it.
-// A smaller window changes nothing here: it only limits what the host is told.
+// With another window than the shipped one, every number the owner did not change moves with it, so that a smaller
+// one is compacted before it is full too. Claude Code accepts no number under MIN_WINDOW and keeps its buffer below it.
 export function scaleCompactToWindow(compact) {
   const own = withoutShippedPins(compact);
   const window = Math.min(positiveInt(own.contextWindowTokens) ?? 0, MAX_WINDOW);
   const more = window - SHIPPED_WINDOW.contextWindowTokens;
-  if (more <= 0) return compact ?? {};
+  if (window === 0 || more === 0) return compact ?? {};
   own.contextWindowTokens = window;
   for (const [key, shipped] of Object.entries(SHIPPED_WINDOW)) {
     if (key !== 'contextWindowTokens' && (positiveInt(own[key]) ?? shipped) === shipped) {
       own[key] = key === 'hostAutoCompactTokens'
-        ? Math.round(shipped + more * HOST_WINDOW_SLOPE)
+        ? Math.max(MIN_WINDOW, Math.round(shipped + more * HOST_WINDOW_SLOPE))
         : Math.round(shipped * (window / SHIPPED_WINDOW.contextWindowTokens));
     }
   }

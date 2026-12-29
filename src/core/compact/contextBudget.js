@@ -4,8 +4,7 @@ import { MIN_WINDOW, SHIPPED_WINDOW, ignoredWindow, scaleCompactToWindow, withou
 
 // The shipped compact.* numbers are the ONLY place the context budget is written down.
 // UKit-owned tiers (bestTokens/okTokens/mandatoryTokens/stopTokens) are policy and do not
-// depend on any model window (they grow only with an owner's own contextWindowTokens above
-// 200000); legacy hardCapTokens -> stopTokens and tokenThreshold ->
+// depend on any model window (they move only with an owner's own contextWindowTokens); legacy hardCapTokens -> stopTokens and tokenThreshold ->
 // bestTokens when an install still sets them. Everything the HOST needs
 // (CLAUDE_CODE_MAX_CONTEXT_TOKENS + CLAUDE_CODE_AUTO_COMPACT_WINDOW in .claude/settings.json,
 // compaction.thresholdTokens in .omp/config.yml) is rendered from here.
@@ -26,8 +25,7 @@ const EMERGENCY_BUDGET = SHIPPED_WINDOW;
 //  - omp: compaction.thresholdTokens is a fixed token limit that overrides thresholdPercent
 //    when > 0 (omp v18.8.9); project .omp/config.yml takes precedence over ~/.omp. 170000
 //    sits inside the band with headroom for omp's mid-turn compaction.
-// Both are clamped to the declared model window (host-env rendering ONLY - the tiers above
-// are never lowered by contextWindowTokens). Legacy autoCompactWindowRatio still applies
+// Both, like the tiers, move with an owner's own window and never pass it. Legacy autoCompactWindowRatio still applies
 // when no explicit hostAutoCompactTokens is set and the install pins hardCapTokens.
 export function deriveAutoCompactWindow(base, ratio) {
   const safeRatio = Number.isFinite(ratio) && ratio > 0 && ratio < 1 ? ratio : 0.7;
@@ -85,17 +83,23 @@ export function deriveHostBudget(compact) {
   return deriveCompactBudget(withoutShippedPins(compact));
 }
 
-// One line for install and doctor when the number in config.json is not used, else null.
-export function describeIgnoredWindow(compact) {
+// One line for install and doctor when a window the owner wrote is not used, else null. `userWindow` is the one in the
+// user's own config.json (readUserWindow), which never counts.
+export function describeIgnoredWindow(compact, userWindow = null) {
   const n = (value) => value.toLocaleString('en-US');
   const used = n(SHIPPED_WINDOW.contextWindowTokens);
   switch (ignoredWindow(compact)) {
+    case 'not-a-number':
+      return `compact.contextWindowTokens is not a whole number (write it without quotes, for example 400000); UKit uses ${used} instead`;
     case 'too-small':
       return `compact.contextWindowTokens is below ${n(MIN_WINDOW)}, the smallest window that works; UKit uses ${used} instead`;
     case 'old-version':
       return `compact.contextWindowTokens ${n(compact.contextWindowTokens)} came from an older UKit version; UKit uses ${used}. To really use ${n(compact.contextWindowTokens)}, remove hardCapTokens, tokenThreshold and autoCompactWindowRatio from compact in .ukit/storage/config.json and run ukit install`;
-    default:
-      return null;
+    default: {
+      const window = deriveHostBudget(compact).contextWindowTokens;
+      return userWindow === null || userWindow === window ? null
+        : `compact.contextWindowTokens in ~/.ukit/storage/config.json is not used, only the one in the project's .ukit/storage/config.json is; UKit uses ${n(window)}. Set it there and run ukit install`;
+    }
   }
 }
 

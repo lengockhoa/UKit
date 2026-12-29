@@ -76,9 +76,9 @@ describe('auto-compact window vs hard cap', () => {
     expect(budget.ompCompactionThresholdTokens).toBeLessThanOrEqual(budget.autoCompactWindow);
   });
 
-  it('contextWindowTokens clamps only the host window, never the tiers', () => {
+  it('a smaller contextWindowTokens scales the tiers and the host window down', () => {
     expect(deriveCompactBudget({ contextWindowTokens: 120_000 })).toMatchObject({
-      autoCompactWindow: 120_000, stopTokens: 250_000, mandatoryTokens: 200_000,
+      autoCompactWindow: 102_000, stopTokens: 150_000, mandatoryTokens: 120_000,
     });
     expect(deriveCompactBudget({ hardCapTokens: 185_000, tokenThreshold: 115_000 })).toMatchObject({
       stopTokens: 185_000, bestTokens: 115_000,
