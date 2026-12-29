@@ -618,39 +618,21 @@ export async function maybeSweepTeeCache(dir, {
   return sweepTeeCache(dir, { ...options, random });
 }
 
-// The same summary can stand for different raw output (the difference was in a dropped line),
-// and the summary text names the log, so one log serves several such runs: the newest run goes on
-// top and earlier ones stay below, because earlier messages still cite this log. A full log takes
-// no new run (that would push a cited one out); the caller then starts a log under a new name.
-// The number of logs is bounded by the tee sweep.
-const TEE_EARLIER_RUN_MARK = '\n===== earlier run with the same summary =====\n';
-const TEE_MAX_RUNS_PER_LOG = 5;
-// Short: the history lock still has to be waited for inside the same hook deadline.
-const TEE_LOCK_MAX_WAIT_MS = 2000;
-
-// Parallel hooks write the same log: the merge is locked and replaces the file in one step, so
-// no run is dropped and no reader sees half a log. Returns the stored size, 0 when not stored.
-async function addRunToTeeLog(absolutePath, rawText) {
+// One log holds one run and is never changed afterwards: its name carries the hash of its content,
+// and an earlier message (maybe of another session) still cites it. Replaced in one step so that
+// no reader sees half a log. Returns the stored size, 0 when not stored.
+async function writeTeeLog(absolutePath, rawText) {
   const tempPath = `${absolutePath}.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`;
   try {
-    return await withFileLock(absolutePath, async () => {
-      let earlier = [];
-      try {
-        earlier = (await fs.readFile(absolutePath, 'utf8'))
-          .split(TEE_EARLIER_RUN_MARK)
-          .filter((run) => run !== rawText);
-      } catch (error) {
-        if (error?.code !== 'ENOENT') throw error;
-      }
-      if (earlier.length >= TEE_MAX_RUNS_PER_LOG) return 0;
-      const stored = [rawText, ...earlier].join(TEE_EARLIER_RUN_MARK);
-      await fs.writeFile(tempPath, stored, 'utf8');
-      await fs.rename(tempPath, absolutePath);
-      return Buffer.byteLength(stored, 'utf8');
-    }, { maxWaitMs: TEE_LOCK_MAX_WAIT_MS }) ?? 0;
+    await fs.mkdir(path.dirname(absolutePath), { recursive: true });
+    await fs.writeFile(tempPath, rawText, 'utf8');
+    await fs.rename(tempPath, absolutePath);
+    return Buffer.byteLength(rawText, 'utf8');
   } catch {
     await fs.rm(tempPath, { force: true }).catch(() => {});
-    return 0;
+    // Windows refuses to replace a file that is open; the same output is then already stored.
+    const stored = await fs.readFile(absolutePath, 'utf8').catch(() => '');
+    return stored === rawText ? Buffer.byteLength(rawText, 'utf8') : 0;
   }
 }
 
@@ -661,7 +643,6 @@ async function persistRawOutput(projectRoot, {
   stdout = '',
   stderr = '',
   exitCode = null,
-  refusedPath = '',
 } = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   const teeCacheDir = runtimePaths.teeCacheDir ?? path.join(runtimePaths.cacheRoot, 'tee');
@@ -676,9 +657,7 @@ async function persistRawOutput(projectRoot, {
       .update(String(stderr ?? ''))
       .digest('hex'),
   });
-  let absolutePath = path.join(teeCacheDir, fileName);
-  // A log that just refused this run (locked or full) is not waited for a second time.
-  if (refusedPath === absolutePath) absolutePath = absolutePath.replace(/\.log$/, '-2.log');
+  const absolutePath = path.join(teeCacheDir, fileName);
   const rawOutputText = buildRawOutputText({
     command,
     stdout,
@@ -686,9 +665,7 @@ async function persistRawOutput(projectRoot, {
     exitCode,
   });
 
-  await fs.mkdir(teeCacheDir, { recursive: true }).catch(() => {});
-  // Adds rather than overwrites: a log under this name may already hold later runs.
-  const storedBytes = await addRunToTeeLog(absolutePath, rawOutputText);
+  const storedBytes = await writeTeeLog(absolutePath, rawOutputText);
   if (!storedBytes) {
     // TASK-003 / FR-006: an unwritable tee dir (EACCES, ENOSPC, EEXIST on a
     // non-dir, …) must degrade to "no raw file" — never reject the caller's
@@ -1587,17 +1564,12 @@ export async function appendOutputHistory(projectRoot, entry) {
   });
 }
 
-// A summary stored with a tee path dies with that file (7-day / 500-file sweep): reusing it
-// would replace fresh output with a pointer to nothing.
-function teeLogAvailable(projectRoot, rawPath) {
-  return !rawPath || fsSync.existsSync(path.resolve(projectRoot, rawPath));
-}
-
+// A summary may be reused only while its log exists (7-day / 500-file sweep) and holds this very
+// output: the same summary can stand for different output (the difference was in a dropped line).
 function teeLogHolds(projectRoot, rawPath, rawText) {
   if (!rawPath) return true;
   try {
-    const stored = fsSync.readFileSync(path.resolve(projectRoot, rawPath), 'utf8');
-    return stored === rawText || stored.startsWith(`${rawText}${TEE_EARLIER_RUN_MARK}`);
+    return fsSync.readFileSync(path.resolve(projectRoot, rawPath), 'utf8') === rawText;
   } catch {
     return false;
   }
@@ -1605,13 +1577,13 @@ function teeLogHolds(projectRoot, rawPath, rawText) {
 
 // Reusable only when the stored summary is exactly what this run would print: the fresh summary,
 // or the fresh summary with the recovery line (which may trim lines to fit) for the stored path.
-async function findOutputHistoryEntry(projectRoot, command, summary, tokensBefore) {
+async function findOutputHistoryEntry(projectRoot, command, summary, tokensBefore, logText) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   const current = normalizeOutputHistoryDocument(await readJson(runtimePaths.outputHistoryPath, { entries: [] }));
   return current.entries.find((candidate) => candidate.command === String(command ?? '').trim()
     && (candidate.summary === summary
       || candidate.summary === buildRecoveryHintSummary(summary, candidate.rawPath, { tokensBefore }))
-    && teeLogAvailable(projectRoot, candidate.rawPath)) ?? null;
+    && teeLogHolds(projectRoot, candidate.rawPath, logText)) ?? null;
 }
 
 function shouldCompress(config) {
@@ -1946,17 +1918,9 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
     projectRoot,
   });
 
-  const historyMatch = await findOutputHistoryEntry(projectRoot, result.command, result.summary, result.tokensBefore);
   const logText = buildRawOutputText({ command, stdout, stderr, exitCode });
-  let reusable = Boolean(historyMatch?.summary);
-  let loggedBytes = historyMatch?.rawBytes;
-  let refusedPath = '';
-  if (reusable && !teeLogHolds(projectRoot, historyMatch.rawPath, logText)) {
-    loggedBytes = await addRunToTeeLog(path.resolve(projectRoot, historyMatch.rawPath), logText);
-    reusable = loggedBytes > 0;
-    if (!reusable) refusedPath = path.resolve(projectRoot, historyMatch.rawPath);
-  }
-  if (reusable) {
+  const historyMatch = await findOutputHistoryEntry(projectRoot, result.command, result.summary, result.tokensBefore, logText);
+  if (historyMatch) {
     await appendOutputHistory(projectRoot, {
       sessionId: sessionConfig.sessionId,
       timestamp: Date.now(),
@@ -1969,7 +1933,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
       exitCode,
       rawSaved: historyMatch.rawSaved,
       rawPath: historyMatch.rawPath,
-      rawBytes: loggedBytes,
+      rawBytes: historyMatch.rawBytes,
       recoveryReason: historyMatch.recoveryReason,
       truncated: historyMatch.truncated,
     });
@@ -2001,7 +1965,6 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
         stdout,
         stderr,
         exitCode,
-        refusedPath,
       })),
       recoveryReason,
     };
