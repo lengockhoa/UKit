@@ -220,6 +220,7 @@ export function applyRecordPatch(records, id, patch = {}) {
  * corrupt caller state worse than an error.
  */
 export async function mutateRecordStore(recordsPath, mutate, opts = {}) {
+  let cause;
   const outcome = await withFileLock(recordsPath, async () => {
     const prior = await readRecordStore(recordsPath);
     let { records } = prior;
@@ -268,9 +269,10 @@ export async function mutateRecordStore(recordsPath, mutate, opts = {}) {
       if (typeof mutation.postWrite === 'function') await mutation.postWrite();
     }
     return mutation.result ?? null;
-  });
+  }, { onDrop: (dropped) => { cause = dropped?.cause; } });
   if (outcome === undefined) {
-    throw new Error(`mutateRecordStore: lock wait expired for ${recordsPath} — mutation skipped`);
+    const why = cause ? `could not write the lock (${cause})` : 'lock wait expired';
+    throw new Error(`mutateRecordStore: ${why} for ${recordsPath} — mutation skipped`);
   }
   return outcome;
 }

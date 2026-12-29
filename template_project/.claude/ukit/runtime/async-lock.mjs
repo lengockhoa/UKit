@@ -523,7 +523,7 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
           `${JSON.stringify({ pid: process.pid, token: ownerToken, ts: Date.now(), pstart: PROCESS_START_MS, ...(PROC_START ? { proc: PROC_START } : {}) })}\n`,
           'utf8',
         ));
-      } catch {
+      } catch (stampError) {
         // Fail closed: an unstamped lock is not ours to enter. Running the callback
         // anyway would leave an ownerless directory, and every other process reads a
         // missing owner as reclaimable once `staleMs` passes — deleting a LIVE holder's
@@ -540,7 +540,8 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
           // best-effort undo; a leftover dir is unheld and reclaimed by the next waiter
         }
         if (inProcessLockHolders.get(lockPath) === ownerToken) inProcessLockHolders.delete(lockPath);
-        return { ok: false, reason: 'busy', waitedMs: Date.now() - startedAt };
+        // The cause (disk full, permissions) lets a caller name the real error.
+        return { ok: false, reason: 'busy', waitedMs: Date.now() - startedAt, ...(stampError?.code ? { cause: stampError.code } : {}) };
       }
       owned = true;
       break;

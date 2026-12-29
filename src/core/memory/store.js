@@ -660,6 +660,7 @@ async function persistProjectMemoryWithHygiene(projectRoot, runtimePaths, projec
 // computed entry as if persisted would tell callers a dropped write landed.
 async function mutateProjectMemory(projectRoot, runtimePaths, projectId, mutate) {
   const filePath = projectMemoryPath(runtimePaths, projectId);
+  let cause;
   const outcome = await withFileLock(filePath, async () => {
     const existing = await readForRewrite(filePath);
     const memory = { id: projectId, conventions: [], patternCandidates: [], ...existing };
@@ -670,9 +671,10 @@ async function mutateProjectMemory(projectRoot, runtimePaths, projectId, mutate)
     if (skip) return result;
     const persisted = await persistProjectMemoryWithHygiene(projectRoot, runtimePaths, projectId, filePath, memory);
     return explicitResult ? result : persisted;
-  });
+  }, { onDrop: (dropped) => { cause = dropped?.cause; } });
   if (outcome === undefined) {
-    throw new Error(`mutateProjectMemory: lock wait expired for ${filePath} — mutation skipped`);
+    const why = cause ? `could not write the lock (${cause})` : 'lock wait expired';
+    throw new Error(`mutateProjectMemory: ${why} for ${filePath} — mutation skipped`);
   }
   return outcome;
 }
@@ -844,7 +846,11 @@ async function resolvePatternCandidateV2(projectRoot, projectId, candidateId, de
       },
     }, { homeDir });
   }
-  return patternCandidateFromRecord(updated ?? target);
+  // updateRecord answers null when nothing was written (writer stage 'off', record gone).
+  if (!updated) {
+    throw new Error(`Pattern candidate ${candidateId} was not changed: the memory writer is disabled by rollout stage, or the record is gone.`);
+  }
+  return patternCandidateFromRecord(updated);
 }
 
 export async function proposePatternCandidate(projectRoot, projectId, candidate, { homeDir } = {}) {

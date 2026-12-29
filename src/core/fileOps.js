@@ -347,7 +347,7 @@ const LOCK_MAX_WAIT_MS = 5_000;
  * @returns {Promise<*|undefined>} whatever fn resolves with, or undefined when the
  *   lock wait expired and the mutation was skipped (journaled)
  */
-export async function withFileLock(filePath, fn, { staleMs = LOCK_STALE_MS, maxWaitMs = LOCK_MAX_WAIT_MS } = {}) {
+export async function withFileLock(filePath, fn, { staleMs = LOCK_STALE_MS, maxWaitMs = LOCK_MAX_WAIT_MS, onDrop } = {}) {
   const outcome = await withAsyncLock(filePath, { deadlineMs: maxWaitMs, staleMs }, fn);
   if (outcome?.ok === true) return outcome.value;
   // Fail closed: the mutation is dropped, never run unlocked. The drop is
@@ -357,6 +357,7 @@ export async function withFileLock(filePath, fn, { staleMs = LOCK_STALE_MS, maxW
     reason: 'lock-wait-expired',
     waitedMs: outcome?.waitedMs ?? maxWaitMs,
   });
+  onDrop?.(outcome);
   return undefined;
 }
 

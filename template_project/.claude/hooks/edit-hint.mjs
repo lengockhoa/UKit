@@ -156,13 +156,13 @@ async function hint(ctx, signal, commit) {
   });
   // Both racers hand back the same delivery: a NONE here would win over its pending state write.
   if (commit.sent) return commit.sent;
-  if (signal.aborted && !commit.on) return NONE;
-  // Memory missed its budget and there is no graph text: not "nothing to say", retry next edit.
-  if (out?.memoryMissed && !out.text) {
+  // Cut off, or memory missed its budget, with no text yet: not "nothing to say", retry next edit.
+  if (!out?.text && (signal.aborted || out?.memoryMissed)) {
     if (!pre) return NONE;
     await persist();
     return emit(pre, p, env);
   }
+  if (signal.aborted && !commit.on) return NONE;
 
   return deliver(typeof out?.text === 'string' ? out.text.trim() : '', out?.memoryIds || []);
 }
