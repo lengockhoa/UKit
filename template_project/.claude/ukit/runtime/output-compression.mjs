@@ -1445,12 +1445,30 @@ function teeLogAvailable(projectRoot, rawPath) {
   return !rawPath || fsSync.existsSync(path.resolve(projectRoot, rawPath));
 }
 
-// The same summary can stand for different raw output (the difference was in a dropped line):
-// a reused log path must be brought up to the current run before anyone is pointed at it.
+// The same summary can stand for different raw output (the difference was in a dropped line),
+// and the summary text names the log, so one path has to serve every such run: the newest run
+// goes on top and earlier ones stay below, because earlier messages still cite this log.
+const TEE_EARLIER_RUN_MARK = '\n===== earlier run with the same summary =====\n';
+const TEE_MAX_RUNS_PER_LOG = 5;
+
 function teeLogHolds(projectRoot, rawPath, rawText) {
   if (!rawPath) return true;
   try {
-    return fsSync.readFileSync(path.resolve(projectRoot, rawPath), 'utf8') === rawText;
+    const stored = fsSync.readFileSync(path.resolve(projectRoot, rawPath), 'utf8');
+    return stored === rawText || stored.startsWith(`${rawText}${TEE_EARLIER_RUN_MARK}`);
+  } catch {
+    return false;
+  }
+}
+
+async function addRunToTeeLog(projectRoot, rawPath, rawText) {
+  const absolutePath = path.resolve(projectRoot, rawPath);
+  try {
+    const earlier = (await fs.readFile(absolutePath, 'utf8'))
+      .split(TEE_EARLIER_RUN_MARK)
+      .filter((run) => run !== rawText);
+    await fs.writeFile(absolutePath, [rawText, ...earlier].slice(0, TEE_MAX_RUNS_PER_LOG).join(TEE_EARLIER_RUN_MARK), 'utf8');
+    return true;
   } catch {
     return false;
   }
@@ -1768,8 +1786,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
   const logText = buildRawOutputText({ command, stdout, stderr, exitCode });
   let reusable = Boolean(historyMatch?.summary);
   if (reusable && !teeLogHolds(projectRoot, historyMatch.rawPath, logText)) {
-    reusable = await fs.writeFile(path.resolve(projectRoot, historyMatch.rawPath), logText, 'utf8')
-      .then(() => true, () => false);
+    reusable = await addRunToTeeLog(projectRoot, historyMatch.rawPath, logText);
   }
   if (reusable) {
     await appendOutputHistory(projectRoot, {

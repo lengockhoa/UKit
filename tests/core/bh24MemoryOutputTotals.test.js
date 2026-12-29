@@ -44,7 +44,11 @@ describe('reused summaries', () => {
     };
     try {
       await run('running');
-      await expect(run('crashed')).resolves.toContain('service-150   image:latest   crashed');
+      const log = await run('crashed');
+      expect(log.indexOf('service-150   image:latest   crashed')).toBeGreaterThan(-1);
+      // the earlier message cites the same log, so its run stays readable below
+      expect(log.indexOf('service-150   image:latest   running'))
+        .toBeGreaterThan(log.indexOf('service-150   image:latest   crashed'));
     } finally {
       await fs.rm(root, { recursive: true, force: true });
     }
