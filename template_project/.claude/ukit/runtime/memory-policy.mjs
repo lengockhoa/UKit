@@ -256,19 +256,39 @@ async function readStamp(projectRoot) {
   }
 }
 
-/** Mirror of the resolver's moved-root rule: no recorded root is left, or this directory is one (inode). */
+// The next two and isMovedRoot are mirrors of the resolver's rules in src/core/memory/projectIdentity.js.
+/**
+ * What tells one directory from another. A rename keeps both values. A copy made beside the original
+ * gets its own inode, but Linux may give a deleted directory's inode to a later one; the creation
+ * time then still differs. null when the directory cannot be read.
+ */
+async function rootMarkOf(root) {
+  try {
+    const { ino, birthtimeNs, ctimeNs } = await fs.stat(root, { bigint: true });
+    if (ino <= 0n) return null;
+    const birth = birthtimeNs > 0n ? String(birthtimeNs) : null;
+    // Without a creation time Node may report the change time, which a rename moves: never record that.
+    return { ino: String(ino), birth, keptBirth: birthtimeNs === ctimeNs ? null : birth };
+  } catch {
+    return null;
+  }
+}
+
+/** Has this directory the inode recorded for `root`, and the same creation time where one is on record? */
+function isRecordedAs(entry, root, mark) {
+  const born = entry.rootBirths?.[root];
+  return entry.rootIds?.[root] === mark.ino && (!born || !mark.birth || born === mark.birth);
+}
+
 async function isMovedRoot(entry, realRoot) {
   const roots = Array.isArray(entry?.roots) ? entry.roots : [];
   if (roots.length === 0) return false;
-  try {
-    if (!(await Promise.all(roots.map(realpathOrNull))).some(Boolean)) return true;
-    const ids = entry.rootIds && typeof entry.rootIds === 'object' ? Object.values(entry.rootIds) : [];
-    if (ids.length === 0) return false;
-    const { ino } = await fs.stat(realRoot, { bigint: true });
-    return ino > 0n && ids.includes(String(ino));
-  } catch {
-    return false;
-  }
+  // "Every recorded root is gone" (deleted, or on a drive that is not mounted) proves nothing about a
+  // folder under a new name: a copy of the project looks the same. It needs the directory itself.
+  const named = (entry.aliases ?? []).includes(path.basename(realRoot));
+  if (named && !(await Promise.all(roots.map(realpathOrNull))).some(Boolean)) return true;
+  const own = await rootMarkOf(realRoot);
+  return own !== null && Object.keys(entry.rootIds ?? {}).some((root) => isRecordedAs(entry, root, own));
 }
 
 /**
