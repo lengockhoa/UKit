@@ -21,8 +21,8 @@ function tokens(code, python) {
   for (let at = 0; at < code.length;) {
     const last = out[out.length - 1];
     if (!python && code[at] === '/' && code[at + 1] !== '/' && code[at + 1] !== '*' && (!last || BEFORE_REGEX.test(last.p ?? last.w ?? ''))) {
-      REGEX.lastIndex = at;
-      if (REGEX.test(code)) { out.push({ p: 'regex' }); at = REGEX.lastIndex; continue; }
+      REGEX.lastIndex = 0; // a bounded look: a long run of `/[` must not be read again from every slash
+      if (REGEX.test(code.slice(at, at + 400))) { out.push({ p: 'regex' }); at += REGEX.lastIndex; continue; }
     }
     lexeme.lastIndex = at;
     const [, comment, prefix, quote, name, space, other] = lexeme.exec(code);
