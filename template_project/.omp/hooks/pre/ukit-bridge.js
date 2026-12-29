@@ -981,6 +981,13 @@ function asShellCommand(tool, input) {
   if (name === 'debug' && input?.action === 'launch' && text(input.program)) {
     return [input.program, ...(Array.isArray(input.args) ? input.args : []).map(String)].map(shellWord).join(' ');
   }
+  // An expression the debugger evaluates can call anything: `os.system('...')`, `require('fs')...`, lldb's
+  // `platform shell ...`. The debugged language is not known, so it is shown as both. Naming a value runs nothing.
+  if (name === 'debug' && input?.action === 'evaluate' && text(input.expression)) {
+    const shell = /^\s*(?:-exec\s+)?(?:(?:platform\s+)?shell\s+|!\s*(?=[a-z/.]+\s))(?=\S)([^]+)$/.exec(input.expression);
+    if (shell) return shell[1];
+    if (input.expression.includes('(')) return `node -e ${shellWord(input.expression)}; python3 -c ${shellWord(input.expression)}`;
+  }
   if (name === 'github' && input?.op === 'pr_push' && input.forceWithLease === true) return 'git push --force-with-lease';
   return '';
 }
@@ -1354,7 +1361,8 @@ export async function runToolResult(pi, event, { projectRoot, context: extension
   if (!hookOutput) return undefined;
   if (toolName === 'Bash' && result.replacesOutput) {
     return {
-      content: [{ type: 'text', text: hookOutput }],
+      // the summary stands in for the text only: a picture has no other copy
+      content: [{ type: 'text', text: hookOutput }, ...(Array.isArray(event.content) ? event.content : []).filter((part) => part?.type !== 'text')],
       details: event.details,
       isError: Boolean(event.isError),
     };
