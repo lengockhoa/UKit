@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import path from 'node:path';
 import { cleanRoots, setup } from './_wp3-helpers.js';
 import { bashJobStep, captureStep, dispatchStep, ompJobNoticeStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
 import { goalStatus } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { loadGraph, mutateGraph, persistGraph } from '../../template_project/.claude/ukit/runtime/mission/graph.mjs';
 import { readPlan, reconcile, setPlan } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
-import { appendEvent, drainSpool, readEvents, withMissionLock } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
+import { appendEvent, appendEvents, drainSpool, missionDir, readEvents, withMissionLock } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
+import { withAsyncLock } from '../../template_project/.claude/ukit/runtime/async-lock.mjs';
 
 afterEach(cleanRoots);
 
@@ -43,6 +45,17 @@ describe('spool', () => {
     await drainSpool(c.projectRoot, c.missionId);
     expect(readEvents(c.projectRoot, c.missionId).filter((e) => e.kind === 'goal.work')).toHaveLength(12);
   });
+
+  // 40 events that each waited 500 ms for the held spool lock would take 20 s; the test limit is the assertion.
+  it('waits for a held spool lock once, not once per event', async () => {
+    const c = await setup();
+    const spoolFile = path.join(missionDir(c.projectRoot, c.missionId), 'pending.jsonl');
+    const events = Array.from({ length: 40 }, (_, i) => ({ kind: 'goal.work', dedupeKey: `h${i}`, data: {} }));
+    const r = await whileLocked(c, async () => (await withAsyncLock(spoolFile, { deadlineMs: 2000 }, () => appendEvents(c.projectRoot, c.missionId, events, { deadlineMs: 0 }))).value);
+    expect(r.spooled).toBe(40);
+    await drainSpool(c.projectRoot, c.missionId);
+    expect(readEvents(c.projectRoot, c.missionId).filter((e) => e.kind === 'goal.work')).toHaveLength(40);
+  }, 10000);
 });
 
 describe('reconcile of an unreceipted publish', () => {
@@ -108,5 +121,28 @@ describe('omp job ids are counters of one host process', () => {
     await done(c, c.sessionKey);
     expect((await launch(c, c.sessionKey, 'yarn migrate', 'call-9')).jobStarted).toBe(true);
     expect(open(c, c.sessionKey)).toEqual(['yarn migrate']);
+  });
+
+  it('lets a resumed session end the job of the session its host process replaced, but not a live neighbour\'s', async () => {
+    const c = await setup();
+    const host = { pid: 4242, start: 'proc:1', status: 'verified' };
+    await agentIn(c, c.sessionKey);
+    await bashJobStep({ projectRoot: c.projectRoot, config, hostProc: host, payload: { ...omp(c, c.sessionKey), hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_use_id: 'call-1', tool_input: { command: 'yarn build', async: true }, tool_response: { details: { async: { state: 'running', jobId: 'bg_1' } } } } });
+    await captureStep({ projectRoot: c.projectRoot, config, payload: { ...omp(c, 'resumed'), hook_event_name: 'UserPromptSubmit', prompt: 'continue' } });
+    const notice = { ...omp(c, 'resumed'), ukit_omp_jobs: [{ jobId: 'bg_1', type: 'bash', status: 'completed' }] };
+    await ompJobNoticeStep({ projectRoot: c.projectRoot, config, hostProc: null, payload: notice });
+    expect(open(c, c.sessionKey)).toEqual(['yarn build']);
+    await ompJobNoticeStep({ projectRoot: c.projectRoot, config, hostProc: host, payload: notice });
+    expect(open(c, c.sessionKey)).toEqual([]);
+    expect(readPlan(c.projectRoot, c.missionId).jobs.map((j) => j.status)).toEqual(['success']);
+  });
+
+  it('does not leave the older job running when the same id is launched again', async () => {
+    const c = await setup();
+    await agentIn(c, c.sessionKey);
+    await launch(c, c.sessionKey, 'yarn build', 'call-1');
+    await launch(c, c.sessionKey, 'yarn migrate', 'call-2');
+    expect(open(c, c.sessionKey)).toEqual(['yarn migrate']);
+    expect(readPlan(c.projectRoot, c.missionId).jobs.map((j) => j.status)).toEqual(['failure', 'running']);
   });
 });

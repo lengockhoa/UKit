@@ -1019,7 +1019,9 @@ export function worktreeClaimStep({ projectRoot, payload, config } = {}) {
   } catch { return null; }
 }
 
-export async function bashJobStep({ projectRoot, payload, config } = {}) {
+// The omp process this hook runs under; `given` is what a caller (or a test) already knows.
+const ompHost = (given) => (given !== undefined ? given : agentHostProcess());
+export async function bashJobStep({ projectRoot, payload, config, hostProc } = {}) {
   try {
     if (!isBackgroundBashResult(payload)) return { ok: true, skipped: true };
     if (!missionEnabled(config ?? readConfig(projectRoot))) return { ok: true, skipped: true };
@@ -1028,14 +1030,14 @@ export async function bashJobStep({ projectRoot, payload, config } = {}) {
     if (omp && OMP_END[omp.state]) {
       const missionId = existingMissionId(projectRoot, sessionKey);
       if (!missionId) return { ok: true, skipped: 'no-mission' };
-      return await jobEnd({ projectRoot, missionId, sessionKey, taskId: omp.jobId, status: OMP_END[omp.state], hostNotice: true });
+      return await jobEnd({ projectRoot, missionId, sessionKey, taskId: omp.jobId, status: OMP_END[omp.state], hostNotice: true, hostProc: ompHost(hostProc) });
     }
     const taskId = (omp?.state === 'running' ? omp.jobId : null) || backgroundTaskId(payload.tool_response ?? payload.tool_result);
     if (!taskId) return { ok: true, skipped: 'no-task-id' };
     const missionId = existingMissionId(projectRoot, sessionKey);
     if (!missionId) return { ok: true, skipped: 'no-mission' };
     const engine = ['omp', 'codex'].includes(payload.ukit_harness) ? payload.ukit_harness : 'claude';
-    return await jobStart({ projectRoot, missionId, sessionKey, engine, taskId, toolUseId: payload.tool_use_id || payload.toolUseId || '', command: payload.tool_input?.command || '' });
+    return await jobStart({ projectRoot, missionId, sessionKey, engine, taskId, toolUseId: payload.tool_use_id || payload.toolUseId || '', command: payload.tool_input?.command || '', hostProc: engine === 'omp' ? ompHost(hostProc) : null });
   } catch { return { ok: false }; }
 }
 // V5-08 (observed live, omp 18.20.0): a background job's completion reaches extensions only as a `message_end` event whose
@@ -1047,7 +1049,7 @@ export function ompNoticeJobs(payload) {
     && typeof j.status === 'string' && OMP_END[j.status.toLowerCase()])
     .map((j) => ({ jobId: j.jobId, status: OMP_END[j.status.toLowerCase()] }));
 }
-export async function ompJobNoticeStep({ projectRoot, payload, config } = {}) {
+export async function ompJobNoticeStep({ projectRoot, payload, config, hostProc } = {}) {
   try {
     const jobs = ompNoticeJobs(payload);
     if (!jobs.length) return { ok: true, skipped: 'no-terminal-job' };
@@ -1056,7 +1058,8 @@ export async function ompJobNoticeStep({ projectRoot, payload, config } = {}) {
     const missionId = existingMissionId(projectRoot, sessionKey);
     if (!missionId) return { ok: true, skipped: 'no-mission' };
     const results = [];
-    for (const j of jobs) results.push(await jobEnd({ projectRoot, missionId, sessionKey, taskId: j.jobId, status: j.status, hostNotice: true }));
+    const current = ompHost(hostProc);
+    for (const j of jobs) results.push(await jobEnd({ projectRoot, missionId, sessionKey, taskId: j.jobId, status: j.status, hostNotice: true, hostProc: current }));
     return { ok: results.every((r) => r?.ok !== false), results };
   } catch { return { ok: false }; }
 }

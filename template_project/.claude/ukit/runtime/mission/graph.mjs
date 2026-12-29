@@ -654,10 +654,13 @@ export async function persistGraph(graph, { projectRoot, missionId, expectGraphS
     if (r.conflict) return { ok: false, conflict: true, events: 0, spooled: 0 };
     for (const e of r.events) events += 1;
     spooled += r.spooled || 0;
+    // Nothing reached the journal: a snapshot would hold events that are not in it (the drain may number them differently or
+    // drop them), and the next load would build on that. The drained entries reach the graph from the journal.
+    if (!r.ok) return { ok: spooled > 0, events: 0, spooled };
     // Without expectGraphSeq another session may have written graph events since this graph was loaded. Saving this view
     // as the snapshot would move the anchor past them and lose them for good: snapshot the journal's own order instead.
     let view = graph;
-    if (!Number.isFinite(expectGraphSeq) && !spooled && r.events.length) {
+    if (!Number.isFinite(expectGraphSeq) && r.events.length) {
       const ours = new Set(r.events.map((e) => e.id));
       if (readEventsSince(projectRoot, missionId, since, sinceId).some((e) => GRAPH_EVENT_KINDS.has(e.kind) && !ours.has(e.id))) view = await loadGraph({ projectRoot, missionId });
     }

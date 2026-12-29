@@ -116,6 +116,23 @@ export async function addRoleEvidence({ projectRoot, missionId, role, scope = ''
 // V5-09: a STOP stands on the journal whether or not a plan exists (a plan-less mission, e.g. a Codex CLI intent, must refuse too).
 const stopStands = (projectRoot, missionId, st, sessionKey) => Boolean(st?.ownerStop || (projectRoot && missionId && standingStopOf(projectRoot, missionId, sessionKey)));
 const sameJob = (j, kind, cand, key) => j.kind === kind && j.candidate === cand && (j.key || '') === key;
+// Every job id the journal has ever started (job-ids.json = {seq, anchorId, ids}), read forward from the last event seen:
+// a new id is found in no segment, so looking for it in the journal meant reading all of it on every start.
+function startedJobIds(projectRoot, missionId) {
+  const file = path.join(missionDir(projectRoot, missionId), 'job-ids.json');
+  let snap = null;
+  try { snap = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none yet */ }
+  if (!Number.isFinite(snap?.seq) || !Array.isArray(snap.ids)) snap = null;
+  let tail = snap ? readEventsTail(projectRoot, missionId, snap.seq) : null;
+  if (tail && (tail.anchorSeq !== snap.seq || tail.anchorId !== snap.anchorId)) snap = null;
+  // First use (or a journal that no longer holds the anchor): collect the starts alone, anchored at the newest of them.
+  const events = snap ? tail.events : readEventsOfKinds(projectRoot, missionId, ['job.start']);
+  const ids = new Set(snap?.ids);
+  for (const e of events) if (e.kind === 'job.start' && e.data?.jobId) ids.add(e.data.jobId);
+  const last = events.at(-1);
+  if (last) { try { writeJsonAtomicFile(file, { seq: last.seq, anchorId: last.id, ids: [...ids] }, { sync: false }); } catch { /* cache is best effort */ } }
+  return ids;
+}
 export async function startJob({ projectRoot, missionId, jobId, kind, candidate, key = '', hostId = '', blocks = '', scope = '', deadlineMs = DEFAULT_JOB_DEADLINE_MS, owner = '', command = '', now = Date.now(), sessionKey = null, actor = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!jobId || !kind) return { ok: false, reason: 'invalid' };
@@ -126,7 +143,7 @@ export async function startJob({ projectRoot, missionId, jobId, kind, candidate,
   if (st?.jobs.some((j) => j.jobId === jobId)) return { ok: false, reason: 'duplicate-job-id' };
   // V5-02: the folded list keeps the last 40 jobs (none without a plan); the journal still has every start, so a replayed
   // or reused id never reserves a second job whose result would be taken for the first one's.
-  if (readKeyedEvents(projectRoot, missionId, clean(jobId, 80), { field: 'jobId', kinds: /^job\.start$/, open: 'job.start' }).length) return { ok: false, reason: 'duplicate-job-id' };
+  if (startedJobIds(projectRoot, missionId).has(clean(jobId, 80))) return { ok: false, reason: 'duplicate-job-id' };
   const prior = st?.jobs.filter((j) => sameJob(j, kind, cand, k)) || [];
   if (prior.some((j) => j.status === 'running')) return { ok: false, reason: 'already-running' };
   if (prior.some((j) => j.derived === 'deadline-passed')) return { ok: false, reason: 'unreconciled-timeout' };

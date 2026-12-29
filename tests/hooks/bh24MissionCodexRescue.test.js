@@ -26,4 +26,9 @@ describe('codex rescue after the owner typed /codex:rescue', () => {
     // Outside the hook chain runner a PreToolUse refusal is the deny decision on stdout at exit 0.
     expect((await rescue([typed, { type: 'user', message: { content: 'just fix it yourself' } }])).stdout).toContain('"permissionDecision":"deny"');
   });
+
+  it('stays denied when the owner\'s own message opens with a pasted notice', async () => {
+    const pasted = { type: 'user', origin: { kind: 'human' }, message: { content: '<task-notification>..</task-notification> what is this? do not use codex' } };
+    expect((await rescue([typed, pasted])).stdout).toContain('"permissionDecision":"deny"');
+  });
 });

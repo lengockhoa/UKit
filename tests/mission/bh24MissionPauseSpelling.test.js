@@ -10,6 +10,11 @@ describe('a hand-written pause line is honoured whatever its letter case', () =>
     }
   });
 
+  it('reads a yes on any Paused line, after a note or an older no', () => {
+    expect(runCursorPaused('paused: no longer needed\nPhase: implement\nPaused: yes\n')).toBe(true);
+    expect(runCursorPaused('paused: no\nPaused: yes\n')).toBe(true);
+  });
+
   it('still reads paused: no as running', () => {
     expect(runCursorPaused('Phase: implement\npaused: no\nnext: go on\n')).toBe(false);
   });
