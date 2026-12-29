@@ -153,8 +153,10 @@ async function writeTmp(filePath, json, mode = 0o600, original = '') {
 }
 
 async function writeGatewayFile(filePath, json, mode, original) {
-  const tmp = await writeTmp(filePath, json, mode, original);
-  try { await fs.rename(tmp, filePath); } catch (e) { await fs.rm(tmp, { force: true }).catch(() => {}); throw e; }
+  // A linked file (a dotfiles folder) stays a link: the file it leads to is replaced.
+  const target = await fs.realpath(filePath).catch(() => filePath);
+  const tmp = await writeTmp(target, json, mode, original);
+  try { await fs.rename(tmp, target); } catch (e) { await fs.rm(tmp, { force: true }).catch(() => {}); throw e; }
 }
 
 // Create-only write: never replaces a file that appeared after we saw ENOENT. Returns false on EEXIST.

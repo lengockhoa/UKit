@@ -25,6 +25,18 @@ const crlfJson = (value) => `${JSON.stringify(value, null, 2)}\n`.replace(/\n/g,
 const quiet = () => { vi.spyOn(console, 'log').mockImplementation(() => {}); return vi.spyOn(console, 'error').mockImplementation(() => {}); };
 const allow = (home, root) => allowRoot(root, { homeDir: home, env: {}, isTTY: true });
 
+it.skipIf(process.platform === 'win32')('ukit decision writes through a linked file and keeps the link', async () => {
+  quiet();
+  const home = tmp();
+  const real = put(tmp(), 'dot.json', '{"mine":1}\n');
+  const link = path.join(home, '.ukit/storage/gatewayDecision.json');
+  fs.mkdirSync(path.dirname(link), { recursive: true });
+  fs.symlinkSync(real, link);
+  await runDecision({ projectRoot: home, homeDir: home, argv: ['--scheme', 'api-key'] });
+  expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
+  expect(JSON.parse(read(real))).toMatchObject({ mine: 1, UKIT_DECISION_SCHEME: 'api-key' });
+});
+
 it('hostJsonText writes the BOM and the line ends of the original', () => {
   expect(hostJsonText('', { a: 1 })).toBe('{\n  "a": 1\n}\n');
   expect(hostJsonText(null, { a: 1 })).toBe('{\n  "a": 1\n}\n');
