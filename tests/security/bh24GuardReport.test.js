@@ -110,6 +110,10 @@ describe('mobile discovery', () => {
     ['react-native', { 'package.json': '{"dependencies":{"react-native":"0.76.0"}}' }, true],
     ['flutter', { 'pubspec.yaml': 'dependencies:\n  flutter:\n    sdk: flutter\n' }, true],
     ['web', { 'package.json': '{"dependencies":{"react":"19.0.0"}}' }, false],
+    ['python comment', { 'requirements.txt': 'flask\n# demo for expo show\n' }, false],
+    ['pyproject prose', { 'pyproject.toml': '[project]\ndescription = "backend for a react-native client"\n' }, false],
+    ['pom prose', { 'pom.xml': '<description>API for our expo app</description>' }, false],
+    ['fixture manifest', { 'tests/fixtures/AndroidManifest.xml': '<manifest/>' }, false],
   ])('%s project: mobile signal', (_name, files, mobile) => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bh24-mobile-'));
     dirs.push(root);
