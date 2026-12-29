@@ -17,7 +17,7 @@ import { latestCheckpoint, buildBuckets } from './checkpoint.mjs';
 import { redactText } from './redact.mjs';
 import { maintainMissionLocked, missionDir, readActive, reservedSafe, updateActive } from './store.mjs';
 import { activeTaskOf, buildWorkingMemory, readMemoryItems } from './working.mjs';
-import { publishDecision, readPlan, renderPlan, standingOwnerStop } from './plan.mjs';
+import { publishDecision, readPlan, renderPlan, standingOwnerStop, stopHolding } from './plan.mjs';
 import { goalStatus, jobLiveness, predecessorGoals, renderGoal, staleDispatches } from './goal.mjs';
 import { controllerStatus } from './controller.mjs';
 import { languageState, renderLanguageLine } from './language.mjs';
@@ -109,7 +109,9 @@ function fitRestore({ L, maxChars, block, tail, reqs, total, restrictionIds }) {
 
 // `full`: the caller knows the earlier copy left the model's context (compaction), so "unchanged" would be a pointer to nothing.
 // `readOnly`: the caller does not hold the mission lock, so nothing is written.
-export async function renderRestore({ projectRoot, missionId, sessionKey = 'default', git = {}, maxChars = 6000, full = false, readOnly = false } = {}) {
+// `thread`: the host conversation when it is known apart from the session key (every Codex conversation shares one key); a
+// new conversation has not seen the earlier copy.
+export async function renderRestore({ projectRoot, missionId, sessionKey = 'default', git = {}, maxChars = 6000, full = false, readOnly = false, thread = null } = {}) {
   try {
     if (!readOnly) maintainMissionLocked(projectRoot, missionId); // stat-only unless a pre-cap segment is oversized
     const g = await loadGraph({ projectRoot, missionId });
@@ -127,10 +129,12 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     // V5-01: the exact recovery condition of a material graph failure is named, never silently absorbed.
     if (g.recovery) L.push(`RECOVERY ${g.recovery.condition}: ${g.recovery.file} unreadable; task graph ${g.recovery.fallback} (${g.recovery.events ?? 0} journal event(s) replayed); the next graph write rewrites it`);
 
-    const standingStop = standingOwnerStop(prompts);
+    // New work given in another session does not lift the STOP this session received: the edit gate still holds it here.
+    const standingStop = stopHolding(prompts, sessionKey);
+    const stopLine = standingStop ? `owner STOP in ${standingStop.promptId}: wait for a new owner prompt${standingOwnerStop(prompts) ? '' : ' (newer work given in another session does not lift it here)'}` : '';
     if (standingStop || b.stop.blockers.length) {
       L.push('OWNER STOP / BLOCKERS (context refresh does not re-authorize):');
-      if (standingStop) L.push(`- owner STOP in ${standingStop.promptId}: wait for a new owner prompt`);
+      if (standingStop) L.push(`- ${stopLine}`);
       for (const bl of b.stop.blockers.slice(0, 8)) L.push(`- ${bl.taskId} blocked [${bl.code}]: ${clip(bl.reason, 120)}`);
     }
 
@@ -233,17 +237,19 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     }
     const hash = crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
     const sess = active.sessions?.[reservedSafe(sessionKey)];
-    if (!full && sess?.lastInjectHash === hash) {
+    if (!full && sess?.lastInjectHash === hash && (!thread || sess.lastInjectThread === thread)) {
       // G22: the pointer may land in a fresh context window (same-id resume), so it
-      // still names a standing owner STOP and the durable plan's next step — the two facts a new window must not lose.
-      const keep = [standingStop ? `owner STOP in ${standingStop.promptId}: wait for a new owner prompt` : '',
+      // still names a standing owner STOP, the task, its restrictions and the durable plan's next step — what a new window must not lose.
+      const bans = restrictionIds.slice(-5).map((id) => `${id} ${clip(g.state.reqs[id].text, 100)}`);
+      const keep = [stopLine, task ? `task ${task.id}: ${clip(task.title, 160)}` : b.objective.text ? `task: ${clip(b.objective.text, 160)}` : '',
+        ...bans.map((ban) => `restriction ${ban}`), restrictionIds.length > bans.length ? `+${restrictionIds.length - bans.length} more restrictions (ukit mission status)` : '',
         plan ? L.flatMap((l) => l.split('\n')).find((l) => l.startsWith('- next (')) || '' : '', pb ? pb.replace(/; re-read .*$/, '') : '']
         .filter(Boolean).map((x) => clip(x.replace(/^- /, ''), 220)).join('; ');
       return { text: `[mission ${missionId}] context unchanged since last restore (${hash})${keep ? `; ${keep}` : ''}; recall: ukit mission recall "<query>"`, hash, deduped: true, mismatches: mism };
     }
     if (!readOnly) try {
       // re-read under the store's lock: other sessions bind themselves while this restore is being built
-      updateActive(projectRoot, (now) => { now.sessions[reservedSafe(sessionKey)] = { ...(now.sessions[reservedSafe(sessionKey)] || { missionId }), lastInjectHash: hash, lastInjectAt: Date.now() }; });
+      updateActive(projectRoot, (now) => { now.sessions[reservedSafe(sessionKey)] = { ...(now.sessions[reservedSafe(sessionKey)] || { missionId }), lastInjectHash: hash, lastInjectAt: Date.now(), ...(thread ? { lastInjectThread: thread } : {}) }; }, { optional: true });
     } catch { /* dedupe is best effort */ }
     return { text, hash, deduped: false, mismatches: mism };
   } catch (e) {

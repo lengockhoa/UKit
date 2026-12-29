@@ -175,25 +175,41 @@ export const HOST_CONTEXT_CAP = 10000;
 export const PRECOMPACT_OUTPUT_CAP = 4000;
 export const RESCUE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
-// WP-R3: a fresh rescue bundle is appended to the SessionStart restoration output once per session
-// (hash dedupe marker). Returns '' when absent, stale, already injected or unreadable.
-export async function readRescueInjection(projectRoot, sessionId, now = Date.now()) {
+// Resolves to undefined when `work` takes longer than `ms`. The caller goes on with what it has.
+async function within(work, ms) {
+  let timer;
   try {
-    const dir = path.join(projectRoot, '.ukit', 'storage', 'rescue');
+    return await Promise.race([work, new Promise((resolve) => { timer = setTimeout(resolve, ms); })]);
+  } finally { clearTimeout(timer); }
+}
+// The settings and the rescue bundle add to the task; neither may hold it back.
+const OPTIONAL_READ_MS = 400;
+
+// WP-R3: a fresh rescue bundle is appended to the SessionStart restoration output once per session
+// (hash dedupe marker). Returns '' when absent, stale, already injected, unreadable or too slow to read; a bundle that
+// was too slow is not marked, so the next start can still show it.
+export async function readRescueInjection(projectRoot, sessionId, now = Date.now()) {
+  const dir = path.join(projectRoot, '.ukit', 'storage', 'rescue');
+  const markerFile = path.join(dir, 'injected.json');
+  const read = async () => {
     const latest = JSON.parse(await fs.readFile(path.join(dir, 'latest.json'), 'utf8'));
     const created = Date.parse(latest.createdAt);
-    if (!latest.bundlePath || !latest.sha256 || !Number.isFinite(created) || now - created > RESCUE_MAX_AGE_MS) return '';
+    if (!latest.bundlePath || !latest.sha256 || !Number.isFinite(created) || now - created > RESCUE_MAX_AGE_MS) return null;
     const sid = String(sessionId || 'unknown').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
-    const markerFile = path.join(dir, 'injected.json');
     let marker = {};
     try { marker = JSON.parse(await fs.readFile(markerFile, 'utf8')) || {}; } catch { /* first injection */ }
-    if (marker[sid] === latest.sha256) return '';
+    if (marker[sid] === latest.sha256) return null;
     const text = await fs.readFile(latest.bundlePath, 'utf8');
     const keys = Object.keys(marker).slice(-15);
     const next = Object.fromEntries(keys.map((k) => [k, marker[k]]));
     next[sid] = latest.sha256;
-    await fs.writeFile(markerFile, JSON.stringify(next));
-    return text.slice(0, 6000).replace(/[\uD800-\uDBFF]$/, '');
+    return { text, next };
+  };
+  try {
+    const found = await within(read(), OPTIONAL_READ_MS);
+    if (!found) return '';
+    await within(fs.writeFile(markerFile, JSON.stringify(found.next)), OPTIONAL_READ_MS);
+    return found.text.slice(0, 6000).replace(/[\uD800-\uDBFF]$/, '');
   } catch { return ''; }
 }
 
@@ -201,11 +217,19 @@ export async function readRescueInjection(projectRoot, sessionId, now = Date.now
 async function missionHooks() {
   return import(new URL('./mission/hooks.mjs', import.meta.url).href);
 }
-export async function missionPreCompact(projectRoot, payload) {
-  try { return await (await missionHooks()).preCompactStep({ projectRoot, payload }); } catch { return ''; }
+export async function missionPreCompact(projectRoot, payload, options = {}) {
+  try { return await (await missionHooks()).preCompactStep({ projectRoot, payload, ...options }); } catch { return ''; }
 }
-export async function missionRestore(projectRoot, payload, rescue = '') {
-  try { return await (await missionHooks()).sessionRestoreStep({ projectRoot, payload, rescue }); } catch { return String(rescue || '').slice(0, 6000).replace(/[\uD800-\uDBFF]$/, ''); }
+export async function missionRestore(projectRoot, payload, rescue = '', options = {}) {
+  try { return await (await missionHooks()).sessionRestoreStep({ projectRoot, payload, rescue, ...options }); } catch { return String(rescue || '').slice(0, 6000).replace(/[\uD800-\uDBFF]$/, ''); }
+}
+
+// The task first, then the rescue bundle: `ready` holds the task before the bundle is looked for.
+async function restoreWithRescue(projectRoot, payload, options) {
+  const mission = await missionRestore(projectRoot, payload, '', options);
+  const rescue = await readRescueInjection(projectRoot, payload.session_id);
+  if (!rescue) return mission;
+  try { return (await missionHooks()).joinRescue(mission, rescue); } catch { return mission || rescue; }
 }
 
 export function capSummaryInstructions(output, cap = PRECOMPACT_OUTPUT_CAP) {
@@ -221,7 +245,7 @@ async function main() {
   const projectRoot = process.env.CLAUDE_PROJECT_DIR && path.isAbsolute(process.env.CLAUDE_PROJECT_DIR)
     ? process.env.CLAUDE_PROJECT_DIR
     : process.cwd();
-  const config = await loadRuntimeConfig(projectRoot);
+  const configRead = loadRuntimeConfig(projectRoot);
   // Session-scoped pressure bookkeeping: this PreCompact run must zero ONLY the calling
   // session's record. Reading stdin here is safe — the harness payload is modest and this
   // process owns it exclusively.
@@ -241,36 +265,36 @@ async function main() {
     }
   })();
   const hookEvent = typeof hookPayload.hook_event_name === 'string' ? hookPayload.hook_event_name : '';
+  const keepReady = (text) => { ready = text && `${text}\n${SHORTENED_NOTE}`; };
+  // Settings that cannot be read in time count as unset: the mission step falls back to its defaults.
+  const missionOptions = async (onReady) => ({ onReady, config: (await within(configRead, OPTIONAL_READ_MS)) ?? {} });
   // Claude Code only injects SessionStart stdout into model context, so the restoration block
   // is emitted there (source=compact). PreCompact is the checkpoint writer.
   if (hookEvent === 'SessionStart' && hookPayload.source !== 'compact') {
     // Fresh/resumed/cleared session after a rescue: only the on-disk restoration bundle applies.
-    const rescue = await readRescueInjection(projectRoot, hookPayload.session_id);
-    ready = rescue && `${rescue}\n${SHORTENED_NOTE}`;
     // Resume also restores the mission graph (WP4); startup/clear keep the rescue-only behavior.
-    const restored = hookPayload.source === 'resume' ? await missionRestore(projectRoot, hookPayload, rescue) : rescue;
+    const restored = hookPayload.source === 'resume'
+      ? await restoreWithRescue(projectRoot, hookPayload, await missionOptions(keepReady))
+      : await readRescueInjection(projectRoot, hookPayload.session_id);
     if (restored) await deliver(restored.slice(0, HOST_CONTEXT_CAP).replace(/[\uD800-\uDBFF]$/, ''));
     return;
   }
+  let missionNote = '';
+  let restored = '';
+  if (hookEvent === 'PreCompact') missionNote = await missionPreCompact(projectRoot, hookPayload, await missionOptions((note) => { if (hookPayload.ukit_harness !== 'omp') ready = note; }));
+  if (hookEvent === 'SessionStart') {
+    // First, not last: everything after this is a hint, this is the task itself.
+    // Mission restore + rescue bundle share one <=6000-char budget (WP4), deduped against each other.
+    restored = await restoreWithRescue(projectRoot, hookPayload, await missionOptions(keepReady));
+    keepReady(restored);
+  }
+  const config = await configRead;
   const sessionConfig = {
     ...config,
     sessionId: typeof hookPayload.session_id === 'string' && hookPayload.session_id.trim()
       ? hookPayload.session_id.trim()
       : undefined,
   };
-  let missionNote = '';
-  let restored = '';
-  if (hookEvent === 'PreCompact') missionNote = await missionPreCompact(projectRoot, hookPayload);
-  if (hookEvent === 'SessionStart') {
-    // First, not last: everything after this is a hint, this is the task itself.
-    // Mission restore + rescue bundle share one <=6000-char budget (WP4), deduped against each other.
-    const rescue = await readRescueInjection(projectRoot, sessionConfig.sessionId);
-    ready = rescue && `${rescue}\n${SHORTENED_NOTE}`;
-    restored = await missionRestore(projectRoot, hookPayload, rescue);
-    ready = restored && `${restored}\n${SHORTENED_NOTE}`;
-  } else if (hookPayload.ukit_harness !== 'omp') {
-    ready = missionNote;
-  }
   if (hookEvent !== 'SessionStart') {
     // PreCompact checkpoint: persist the durable resume intent for the post-compaction session.
     try {

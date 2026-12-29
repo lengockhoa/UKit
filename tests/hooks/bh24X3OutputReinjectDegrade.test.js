@@ -88,15 +88,19 @@ describe('reinject-context hands over the task before anything that can stall', 
     expect(result.stderr).toContain('state could not be saved');
   }, 40_000);
 
-  describe('a read hangs after the task was built', () => {
-    const slow = () => {
+  describe('one file hangs', () => {
+    const slow = (pattern = 'skill-router-state|output-history') => {
       const file = path.join(root, 'slow.mjs');
       fs.writeFileSync(file, `import fs from 'node:fs';
-const read = fs.promises.readFile;
-fs.promises.readFile = async (p, ...rest) => {
-  if (/skill-router-state|output-history/.test(String(p))) await new Promise((r) => setTimeout(r, 60000));
-  return read(p, ...rest);
-};
+import { syncBuiltinESMExports } from 'node:module';
+for (const name of ['readFile', 'writeFile', 'appendFile', 'open', 'stat', 'mkdir']) {
+  const original = fs.promises[name];
+  fs.promises[name] = async (p, ...rest) => {
+    if (/${pattern}/.test(String(p))) await new Promise((r) => setTimeout(r, 60000));
+    return original.call(fs.promises, p, ...rest);
+  };
+}
+syncBuiltinESMExports();
 `);
       return ['--import', pathToFileURL(file).href];
     };
@@ -107,6 +111,20 @@ fs.promises.readFile = async (p, ...rest) => {
       expect(result.stdout).toContain('This restore was cut short');
       expect(result.stdout).not.toContain('systemMessage');
     }, 40_000);
+
+    it.each([
+      ['the rescue folder', 'storage.rescue'],
+      ['the event journal', 'events\\.jsonl'],
+      ['the settings', 'storage.config\\.json'],
+    ])('%s: compact, resume and PreCompact still hand over what they have', async (_name, pattern) => {
+      await captureStep({ projectRoot: project, payload: { hook_event_name: 'UserPromptSubmit', session_id: 'sess-1', prompt: 'STOP. Do not edit anything until I say so.' } });
+      for (const source of ['compact', 'resume']) {
+        const result = reinject({ nodeArgs: slow(pattern), payload: { source, session_id: `sess-${source}` } });
+        expectTask(result);
+        expect(result.stdout).toMatch(/owner STOP in P-3/);
+      }
+      expect(reinject({ event: 'PreCompact', nodeArgs: slow(pattern) }).stdout).toMatch(/checkpoint #\d+ saved/);
+    }, 60_000);
 
     it('PreCompact still emits the checkpoint note', () => {
       const result = reinject({ event: 'PreCompact', nodeArgs: slow() });

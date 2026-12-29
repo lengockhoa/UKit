@@ -1536,8 +1536,8 @@ export function compressToolOutput({
 
   summary = appendFailedTestNames(summary, allLines);
   summary = appendGitStatTotals(summary, commandText, allLines);
-  // `eslint . | cat` and `eslint . || true` end with 0 whatever eslint found.
-  const cleanExit = (hostSaysPassed || (exitCode !== null && exitCode !== undefined && Number(exitCode) === 0)) && !/[|;]/.test(command);
+  // `eslint . | cat`, `eslint . || true` and `eslint . & wait` end with 0 whatever eslint found; `2>&1` and `&&` do not hide it.
+  const cleanExit = (hostSaysPassed || (exitCode !== null && exitCode !== undefined && Number(exitCode) === 0)) && !/[|;]|(?<![&<>])&(?![&>])/.test(command);
   summary = appendCauses(summary, { stdoutLines, stderrLines, profile, maxTokens, maxLines, exitCode, cleanExit });
 
   const tokensBefore = estimateTokenCount(rawText);

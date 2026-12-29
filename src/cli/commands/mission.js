@@ -1248,7 +1248,13 @@ async function runMissionCommand({ projectRoot: cwd = process.cwd(), argv: rawAr
       try { const cx = await load(projectRoot, 'codex-rollout.mjs'); if (cx) await cx.reconcileCodex({ projectRoot, sessionKey }); } catch { /* advisory */ }
       const [rs, hooks] = await Promise.all([load(projectRoot, 'restore.mjs'), load(projectRoot, 'hooks.mjs')]);
       if (!rs) { fail('restore runtime unavailable.'); return; }
-      const out = await store.withMissionLock(projectRoot, missionId, async () => rs.renderRestore({ projectRoot, missionId, sessionKey, git: await git(), maxChars: hooks?.COMBINED_RESTORE_CAP ?? 6000 }), { deadlineMs: 800 }).catch(() => null);
+      if (!missionId) { log('[UKit] mission: nothing to restore.'); return; }
+      // A new Codex conversation has not seen what an earlier one was shown, though both use the session key "codex".
+      const thread = sessionKey === SESSION_KEY ? String(process.env.CODEX_THREAD_ID || '').slice(0, 80) || null : null;
+      const render = { projectRoot, missionId, sessionKey, git: await git(), maxChars: hooks?.COMBINED_RESTORE_CAP ?? 6000, thread };
+      let out = await store.withMissionLock(projectRoot, missionId, async () => rs.renderRestore(render), { deadlineMs: 800 }).catch(() => null);
+      // Another process holds the mission: its files are replaced atomically, so the task can still be read and told.
+      if (!out?.ok) out = { ok: true, value: await rs.renderRestore({ ...render, readOnly: true }).catch(() => null) };
       log(out?.ok && out.value?.text ? safe(out.value.text) : '[UKit] mission: nothing to restore.');
       return;
     }

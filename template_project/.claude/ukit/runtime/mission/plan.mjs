@@ -414,7 +414,7 @@ function stoppedHere(prompts, key) {
   return stop >= 0 && !users.slice(stop + 1).some((p) => wakes(p, key));
 }
 // The STOP that holds one named caller: the mission-wide one, its own, or, for a caller with no prompt here, any session's.
-function stopHolding(prompts, sessionKey) {
+export function stopHolding(prompts, sessionKey) {
   const wide = standingOwnerStop(prompts);
   if (wide || sessionKey == null) return wide;
   const users = prompts.filter((p) => p.origin === 'user'); const key = sessionOf({ sessionKey });

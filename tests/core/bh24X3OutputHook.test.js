@@ -57,6 +57,22 @@ describe('what the hook hands to the host', () => {
     expect(out).toContain('main.go:12:3: undefined: foo');
   });
 
+  // The exit code is the one of `wait`, not of the check.
+  it.each([
+    ['go vet ./... & wait', true],
+    ['go vet ./...&wait', true],
+    ['cd api && go vet ./... 2>&1', false],
+    ['go vet ./... &> /dev/stdout', false],
+  ])('exit 0 of `%s` leaves the finding in: %s', async (command, kept) => {
+    const lines = [...many(200, (i) => `checked package number ${i}`), 'cmd/main.go:12:3: undefined: foo', ...many(60, (i) => `skipped file number ${i}`)];
+    const out = await compressHookPayload({
+      ukit_harness: 'claude-code', session_id: 's', hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command },
+      tool_response: { stdout: lines.join('\n'), stderr: '', interrupted: false },
+    }, { projectRoot: root });
+    expect(out).not.toBe('');
+    expect(out.includes('main.go:12:3: undefined: foo')).toBe(kept);
+  });
+
   it.each([true, false])('charges a repeated output again (promptCache %s)', async (promptCache) => {
     await fs.writeFile(store(root, 'config.json'), JSON.stringify({ compact: { enabled: true }, tokenPipeline: { outputCompression: true, promptCache } }));
     const estimate = async () => JSON.parse(await fs.readFile(store(root, 'cache/compact-pressure.json'), 'utf8')).sessions.s.sessionTokens;
