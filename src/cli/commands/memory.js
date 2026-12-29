@@ -695,9 +695,14 @@ async function writeTextAtomic(filePath, text) {
   const tmp = `${target}.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`;
   // Created with the mode, so the text is never readable by more users than the target allows;
   // chmod then restores the bits the umask took away.
-  await fs.writeFile(tmp, text, mode === null ? {} : { mode });
-  if (mode !== null) await fs.chmod(tmp, mode);
-  await fs.rename(tmp, target);
+  try {
+    await fs.writeFile(tmp, text, mode === null ? {} : { mode });
+    if (mode !== null) await fs.chmod(tmp, mode);
+    await fs.rename(tmp, target);
+  } catch (error) {
+    await fs.rm(tmp, { force: true }).catch(() => {}); // a half-written file (full disk) must not stay in docs/
+    throw error;
+  }
 }
 
 async function runMemoryPromote(projectRoot, homeDir, args) {
