@@ -614,8 +614,19 @@ function stagedAdditions(root) {
   return r.status === 0 ? r.stdout.split('\0').filter(Boolean) : [];
 }
 
+// Only a file, a link or a repository of its own at that very path: git refuses one below a link, and adding a directory takes in
+// everything ignored inside it.
+function addable(root, p) {
+  const parts = p.split('/'); let cur = root;
+  try {
+    for (const part of parts.slice(0, -1)) { cur = path.join(cur, part); if (fs.lstatSync(cur).isSymbolicLink()) return false; }
+    const full = path.join(root, p);
+    return !fs.lstatSync(full).isDirectory() || fs.existsSync(path.join(full, '.git'));
+  } catch { return false; }
+}
+
 function forceAdd(root, env, paths, taskId, reason) {
-  const present = paths.filter((p) => { try { fs.lstatSync(path.join(root, p)); return true; } catch { return false; } });
+  const present = paths.filter((p) => addable(root, p));
   for (let i = 0; i < present.length; i += 100) {
     const r = gitText(root, ['--literal-pathspecs', 'add', '-f', '--', ...present.slice(i, i + 100)], env);
     if (r.status !== 0) runtimeError(taskId, reason, r.stderr.split('\n')[0]);
