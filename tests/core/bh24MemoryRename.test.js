@@ -61,4 +61,56 @@ describe('a renamed project folder', () => {
     for (const found of await both(copy, homeDir)) expect(found.projectId).toBeNull();
     expect((await resolveProjectIdentity(copy, { homeDir })).projectId).not.toBe(projectId);
   });
+
+  for (const [state, away] of [
+    ['deleted', (root) => fs.rm(root, { recursive: true, force: true })],
+    ['offline', (root, base) => fs.rename(root, path.join(base, 'unplugged'))],
+  ]) {
+    it(`does not hand its id to copies under other names once the original is ${state}`, async () => {
+      const { base, homeDir, root, projectId } = await setup();
+      const copies = ['c1', 'c2'].map((name) => path.join(base, name));
+      for (const copy of copies) await fs.cp(root, copy, { recursive: true });
+      await away(root, base);
+      // hooks (read only) first, then the owner path that writes
+      for (const copy of copies) expect((await resolveProjectIdentityMirror(copy, { homeDir })).projectId).toBeNull();
+      for (const copy of copies) {
+        const own = await resolveProjectIdentity(copy, { homeDir });
+        expect(own.projectId).not.toBe(projectId);
+        expect((await resolveProjectIdentityMirror(copy, { homeDir })).projectId).toBe(own.projectId);
+      }
+    });
+  }
+
+  it('does not share its id with a new project made at its old path', async () => {
+    const { base, homeDir, root, projectId } = await setup();
+    const moved = path.join(base, 'shop-old');
+    await fs.rename(root, moved);
+    await resolveProjectIdentity(moved, { homeDir });
+    await fs.mkdir(root);
+    for (const found of await both(root, homeDir)) expect(found.projectId).toBeNull();
+    expect((await resolveProjectIdentity(root, { homeDir })).projectId).not.toBe(projectId);
+    for (const found of await both(moved, homeDir)) expect(found.projectId).toBe(projectId);
+  });
+
+  it('keeps its id when it is made again at its own path', async () => {
+    const { base, homeDir, root, projectId } = await setup();
+    await fs.rename(root, path.join(base, 'aside'));
+    await fs.mkdir(root);
+    for (const found of await both(root, homeDir)) expect(found.projectId).toBe(projectId);
+  });
+
+  it('does not take a folder with its inode and another creation time for itself', async () => {
+    const { base, homeDir, root, projectId } = await setup();
+    await resolveProjectIdentity(root, { homeDir }); // records the creation time
+    const registryFile = path.join(homeDir, '.ukit/storage/projects/registry.json');
+    const registry = JSON.parse(await fs.readFile(registryFile, 'utf8'));
+    const births = registry.projects[projectId].rootBirths;
+    if (!births) return; // this file system keeps no creation time
+    const renamed = path.join(base, 'reused');
+    await fs.rename(root, renamed);
+    for (const found of await both(renamed, homeDir)) expect(found.projectId).toBe(projectId);
+    for (const key of Object.keys(births)) births[key] = '1';
+    await fs.writeFile(registryFile, JSON.stringify(registry));
+    for (const found of await both(renamed, homeDir)) expect(found.projectId).toBeNull();
+  });
 });
