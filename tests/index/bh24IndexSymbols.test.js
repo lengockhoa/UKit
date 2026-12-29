@@ -21,3 +21,17 @@ describe('named export lists', () => {
     expect(found('export {\n  // first, the main one\n  A,\n  B as C,\n};\n', 'named-export')).toEqual([['A', 3], ['C', 4]]);
   });
 });
+
+describe('Vue options methods after a long blank stretch', () => {
+  it.each([
+    ['blank lines', '\n'.repeat(5000)],
+    ['spaces', ' '.repeat(20000)],
+  ])('are read in linear time (%s)', (_name, blank) => {
+    const started = Date.now();
+    const names = extractSymbols('a.vue', `<script>\nexport default { methods: {\n a${blank}b,\n c() {}\n} }\n</script>\n`)
+      .filter((s) => s.type === 'method').map((s) => s.name);
+
+    expect(names).toEqual(['c']);
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+});

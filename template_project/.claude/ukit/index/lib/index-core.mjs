@@ -3885,7 +3885,8 @@ export function extractSymbols(filePath, rawContent) {
         continue;
       }
       const methodsStart = methodsMatch.index + methodsMatch[0].length;
-      for (const methodMatch of methodsBody.matchAll(/(?:^|[,{\n]\s*)(?:async\s+)?\*?\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:<[^()\n{}]*>)?\s*\((?:[^()]|\([^)]*\))*\)\s*(?::[^;{}\n=]*(?:=>[^;{}\n=]*)?)?\{/g)) {
+      // No two adjacent runs of blanks: long blank stretches would be matched quadratically.
+      for (const methodMatch of methodsBody.matchAll(/(?:^|[,{\n])[^\S\n]*(?:async\s+)?(?:\*\s*)?([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:<[^()\n{}]*>\s*)?\((?:[^()]|\([^)]*\))*\)\s*(?::[^;{}\n=]*(?:=>[^;{}\n=]*)?)?\{/g)) {
         if (CLASS_METHOD_SKIP.has(methodMatch[1])) continue;
         const at = methodMatch.index + methodMatch[0].indexOf(methodMatch[1]);
         // `cond ?\n pick(x) : {}` is a call: the line above ends the ternary's condition.
