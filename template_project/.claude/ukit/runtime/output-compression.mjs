@@ -1559,9 +1559,10 @@ const GIT_LOG_VALUE_OPTIONS = new Set([
 ]);
 
 // Does this git subcommand print patch text? `-s`/`--no-patch` turns it off until a later `-p`;
-// `-c`, `--cc` and `-L` only print one when no listing format replaces it.
+// `-c`, `--cc`, `-L` and `--remerge-diff` only print one when no listing format replaces it.
 function gitPrintsPatch(sub, args) {
-  if (sub !== 'log') return false;
+  if (sub === 'format-patch') return args.includes('--stdout');
+  if (!(sub === 'log' || sub === 'whatchanged' || sub === 'reflog' || (sub === 'stash' && args[0] === 'list'))) return false;
   let asked = false;
   let implied = false;
   let quiet = false;
@@ -1570,8 +1571,9 @@ function gitPrintsPatch(sub, args) {
     const word = args[i];
     if (GIT_LOG_VALUE_OPTIONS.has(word)) i += 1;
     else if (word === '-s' || word === '--no-patch') { quiet = true; asked = false; }
-    else if (/^(?:-p$|-u$|-U\d|--unified(?:$|=)|--patch(?:$|-with))/.test(word)) { asked = true; quiet = false; }
-    else if (/^(?:-c$|--cc$|-L)/.test(word)) {
+    // Short flags cluster: `-pU1`, `-up`.
+    else if (/^(?:-[pu]|-U\d|--unified(?:$|=)|--patch(?:$|-with)|--binary$)/.test(word)) { asked = true; quiet = false; }
+    else if (/^(?:-c$|--cc$|--remerge-diff$|-L)/.test(word)) {
       implied = true;
       if (word === '-L') i += 1;
     } else if (/^--(?:stat|numstat|shortstat|name-only|name-status|summary|dirstat|raw)\b/.test(word)) listing = true;
