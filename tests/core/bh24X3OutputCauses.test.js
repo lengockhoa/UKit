@@ -67,4 +67,12 @@ describe('what went wrong survives compression', () => {
     expect(summary).toMatch(/\+\d+ more error lines/);
     expect(summary.length).toBeLessThan(6000);
   });
+
+  it('reads UTF-16 output, which has a NUL after every character', () => {
+    const text = [...many((i) => `  Project${i} -> C:\\p\\bin\\Project${i}.dll`), 'C:\\p\\Api\\Startup.cs(12,5): error CS1002: ; expected', 'Build FAILED.', '    1 Error(s)'].join('\r\n');
+    const { summary } = compressToolOutput({ command: 'type build.log', stdout: `\ufffd\ufffd${[...text].join('\0')}\0`, exitCode: 1 });
+    expect(summary).toContain('Startup.cs(12,5): error CS1002');
+    expect(summary).toContain('1 Error(s)');
+    expect(summary).not.toContain('\0');
+  });
 });

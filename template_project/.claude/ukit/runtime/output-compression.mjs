@@ -315,8 +315,10 @@ async function readStdin() {
   return Buffer.concat(chunks).toString('utf8');
 }
 
+// A NUL is never text: UTF-16 output (a PowerShell 5 log, wsl.exe) has one after every character,
+// and no error, path or count could be read in it.
 function stripAnsi(value) {
-  return String(value ?? '').replace(ANSI_RE, '');
+  return String(value ?? '').replaceAll('\0', '').replace(ANSI_RE, '');
 }
 
 function splitLines(value) {
