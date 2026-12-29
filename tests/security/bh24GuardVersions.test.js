@@ -21,6 +21,12 @@ describe('advisory version comparison', () => {
     expect(I.evalAffected('2.4.6-p3', aff).affected).toBe(false);
   });
 
+  it('composer comparison of a long digit run that does not parse returns at once', () => {
+    const started = Date.now();
+    cmp('Packagist', `1.0-p${'1'.repeat(28)}x`, '1.0');
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+
   it('rpm counts a missing epoch as 0, and caret sorts below the next release', () => {
     expect(cmp('Red Hat', '1:9.0', '2:8.0')).toBe(-1);
     expect(cmp('Red Hat', '1.1.1k-7.el8', '1:1.1.1k-7.el8')).toBe(-1);

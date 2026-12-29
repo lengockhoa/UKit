@@ -72,6 +72,17 @@ describe('cut-off imported reports', () => {
     expect(importReport(`Title,Severity,Host\nWeak TLS,High,a\n${row}`, { format: 'csv' }).warnings.join(' ')).not.toContain('cut off');
   });
 
+  const burp = '<html><head><title>Burp Scanner Report</title></head><body><span class="BODH0" id="1">1. X</span></body></html>';
+  it('accepts blanks and whole comments after the closing html tag', () => {
+    expect(importReport(`${burp}\n<!-- a <!-- b -->\n<!-- c -->\n`, { format: 'burp-html' }).warnings.join(' ')).not.toContain('cut off');
+  });
+
+  it('reads a page full of unclosed comments in linear time', () => {
+    const started = Date.now();
+    expect(importReport(burp + '</html><!--'.repeat(20000), { format: 'burp-html' }).warnings.join(' ')).toContain('cut off');
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
+
   it('does not warn for a complete report', () => {
     expect(importReport(nessus).warnings).toEqual([]);
     const burp = '<html><head><title>Burp Scanner Report</title></head><body><span class="BODH0" id="1">1. X</span></body>';

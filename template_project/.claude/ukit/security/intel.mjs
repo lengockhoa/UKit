@@ -126,7 +126,7 @@ export function compareApk(a, b) {
 
 // composer: dev < alpha < beta < RC < release < patch (-p1), so a suffix is not always a pre-release
 function compareComposer(a, b) {
-  const R = /^v?(\d+(?:\.\d+)*)(?:[._-]?(stable|beta|b|rc|alpha|a|patch|pl|p)((?:[.-]?\d+)*))?([.-]?dev)?(?:\+.*)?$/i;
+  const R = /^v?(\d+(?:\.\d+)*)(?:[._-]?(stable|beta|b|rc|alpha|a|patch|pl|p)((?:[.-]?\d+(?:[.-]\d+)*)?))?([.-]?dev)?(?:\+.*)?$/i;
   const rank = { a: -3, alpha: -3, b: -2, beta: -2, rc: -1, stable: 0, patch: 1, pl: 1, p: 1 };
   const K = (s) => { const m = R.exec(String(s).trim()); return m && { n: m[1].split('.'), r: m[2] ? rank[m[2].toLowerCase()] : m[4] ? -4 : 0, m: m[3]?.match(/\d+/g) ?? [], d: m[4] ? 0 : 1 }; };
   const x = K(a); const y = K(b);

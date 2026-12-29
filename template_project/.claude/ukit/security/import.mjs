@@ -79,6 +79,21 @@ const kid = (n, name) => kids(n, name)[0];
 const txt = (n, name) => (name ? kid(n, name)?.text : n?.text)?.trim() ?? '';
 function walk(n, name, out = []) { for (const c of n.children) { if (c.name === name) out.push(c); walk(c, name, out); } return out; }
 
+// Whether only blanks and whole comments follow `</html>`. Walked from the end:
+// one regex for this takes seconds on a page with many unclosed comments.
+function endsWithHtmlClose(text) {
+  let end = text.length;
+  for (;;) {
+    while (end && /[\s\x00\x1a]/.test(text[end - 1])) end--;
+    if (!text.startsWith('-->', end - 3)) break;
+    const previous = text.lastIndexOf('-->', end - 4);
+    const open = text.indexOf('<!--', previous === -1 ? 0 : previous + 3);
+    if (open === -1 || open > end - 7) break;
+    end = open;
+  }
+  return /<\/html\s*>$/i.test(text.slice(0, end));
+}
+
 // ---- CSV ----
 export function parseCsv(text) {
   const rows = []; let row = []; let cell = ''; let q = false;
@@ -319,7 +334,7 @@ export function importReport(text, { format = 'auto', now } = {}) {
     else if (fmt === 'pdf-text') raws = P['pdf-text'](text);
     else if (fmt === 'qualys' || fmt === 'csv') raws = fromCsv(text, fmt, warnings).map((r) => ({ ...r, scanner: fmt }));
     else if (fmt === 'text') raws = P.text(text);
-    else if (fmt === 'burp-html') { raws = P['burp-html'](text); if (!/<\/html\s*>(?:[\s\x00\x1a]|<!--(?:(?!-->)[\s\S])*-->)*$/i.test(text)) warnings.push(CUT_OFF); if (raws.truncated) warnings.push(`report has more than ${BURP_HTML_MAX_HEADS} issue headings; only the first ${BURP_HTML_MAX_HEADS} were read (compare results are incomplete)`); }
+    else if (fmt === 'burp-html') { raws = P['burp-html'](text); if (!endsWithHtmlClose(text)) warnings.push(CUT_OFF); if (raws.truncated) warnings.push(`report has more than ${BURP_HTML_MAX_HEADS} issue headings; only the first ${BURP_HTML_MAX_HEADS} were read (compare results are incomplete)`); }
     else if (['nessus', 'burp', 'zap-xml', 'rapid7', 'fortify'].includes(fmt) || (fmt === 'checkmarx' && text.trimStart()[0] === '<')) {
       const xml = parseXml(text); if (xml.truncated) warnings.push(CUT_OFF); raws = P[fmt](xml);
     }
