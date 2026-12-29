@@ -123,7 +123,7 @@ if (!transcriptPath) process.exit(0);
 // Operator config is read once; a missing/corrupt file just means the defaults.
 let runtimeConfig = {};
 try {
-  runtimeConfig = JSON.parse(await fs.promises.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'));
+  runtimeConfig = JSON.parse((await fs.promises.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')).replace(/^\uFEFF/, ''));
 } catch { /* fall through to the defaults */ }
 if (!runtimeConfig || typeof runtimeConfig !== 'object') runtimeConfig = {};
 

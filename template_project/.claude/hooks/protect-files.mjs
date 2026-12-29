@@ -94,7 +94,7 @@ function normalise(p) {
 function readOwnerList(projectRoot) {
   if (!projectRoot) return [];
   try {
-    const cfg = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'));
+    const cfg = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8').replace(/^\uFEFF/, ''));
     const list = cfg?.fileGuard?.protectedPaths;
     return Array.isArray(list) ? list.filter((x) => typeof x === 'string' && x.trim()).map((x) => normalise(x.trim()).replace(/^\.\//, '').replace(/\/+$/, '')) : [];
   } catch { return []; }

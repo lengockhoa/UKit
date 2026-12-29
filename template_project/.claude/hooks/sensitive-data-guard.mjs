@@ -145,7 +145,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
 
   const readJsonSafe = async (filePath, fallback) => {
     try {
-      return JSON.parse(await fsp.readFile(filePath, 'utf8'));
+      return JSON.parse((await fsp.readFile(filePath, 'utf8')).replace(/^\uFEFF/, ''));
     } catch {
       return fallback;
     }

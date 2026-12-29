@@ -110,7 +110,7 @@ export function compareVersions(a, b) {
 }
 
 async function readJsonAsync(file) {
-  try { return JSON.parse(await fs.promises.readFile(file, 'utf8')); } catch { return null; }
+  try { return JSON.parse((await fs.promises.readFile(file, 'utf8')).replace(/^\uFEFF/, '')); } catch { return null; }
 }
 // Advisory state only, and never a reason to resurrect a project: when `<root>/.ukit/storage`
 // is gone (project deleted, temp dir torn down while a detached worker was still running) the
