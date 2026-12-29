@@ -230,7 +230,8 @@ export async function buildStatusReport(projectRoot) {
   // TASK-044 — typed projectImportant state + conditional adapter wiring (spec §13).
   const installMetaPath = path.join(projectRoot, '.claude', 'ukit', '.ukit', 'install.json');
   const installMeta = await readStatusJson(installMetaPath);
-  const installRecord = installMeta !== null || !(await pathExists(path.join(projectRoot, '.claude', 'ukit')))
+  const recordOk = installMeta !== null && (installMeta.files == null || Array.isArray(installMeta.files));
+  const installRecord = recordOk || !(await pathExists(path.join(projectRoot, '.claude', 'ukit')))
     ? null
     : (await pathExists(installMetaPath))
       ? 'unreadable - remove .claude/ukit/.ukit/install.json, then run `ukit install`'

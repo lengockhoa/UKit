@@ -1618,6 +1618,11 @@ export async function inspectRuntimeConfig(projectRoot, { homeDir } = {}) {
     const raw = await fs.readFile(runtimePaths.configPath, 'utf8');
     exists = true;
     rawConfig = JSON.parse(raw);
+    // `null` or a list parses, but every setting in it is silently ignored.
+    if (rawConfig === null || typeof rawConfig !== 'object' || Array.isArray(rawConfig)) {
+      parseError = 'not a JSON object';
+      rawConfig = null;
+    }
   } catch (error) {
     if (error?.code !== 'ENOENT') {
       exists = true;
