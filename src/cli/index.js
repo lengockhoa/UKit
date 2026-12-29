@@ -23,7 +23,35 @@ const load = {
 };
 const GLOBAL_FLAGS = new Set(['--help', '-h', '--version', '-v']);
 
-export async function runCli({ argv, packageRoot, projectRoot, packageVersion }) {
+// Commands that read or write the state of an installed project: from a subfolder they use the project above it.
+const PROJECT_COMMANDS = new Set(['status', 'memory', 'intel', 'playbook', 'metrics', 'telemetry', 'feedback', 'self-improve',
+  'vm', 'rescue', 'index', 'code', 'build', 'doctor', 'decision', 'marker-store']);
+// These write into the current folder and never move; they only say where the installed project is.
+const HERE_COMMANDS = new Set(['install', 'diff', 'uninstall', 'update']);
+const FILE_POSITIONS = {
+  code: (a, i) => i === 1 && ['peek', 'impact'].includes(a[0]),
+  telemetry: (a, i) => i === 1 && a[0] === 'import' && 'absolute',
+  intel: (a, i) => i > 0 && ['recon', 'compare'].includes(a[0]) && 'absolute',
+  memory: (a, i) => (a[0] === 'topic' && i > 1 && ['build', 'show'].includes(a[1])) || (i === 1 && a[0] === 'restore' && 'absolute'),
+};
+
+async function placeCommand(command, argv, cwd) {
+  if (!PROJECT_COMMANDS.has(command) && !HERE_COMMANDS.has(command)) return { projectRoot: cwd, argv };
+  const { installedRoot, rebaseFileArgs } = await import('../core/projectRoot.js');
+  const root = installedRoot(cwd);
+  if (root === cwd || argv.some((arg) => arg === '--help' || arg === '-h')) return { projectRoot: cwd, argv };
+  if (HERE_COMMANDS.has(command)) {
+    console.error(`[UKit] Note: UKit is installed in ${root}; \`ukit ${command}\` works on the current folder only. Run it there to act on that project.`);
+    return { projectRoot: cwd, argv };
+  }
+  console.error(`[UKit] Using the installed project at ${root}.`);
+  return {
+    projectRoot: root,
+    argv: rebaseFileArgs(argv, { cwd, root, flags: ['--target', '--file'], outputs: ['--out'], positional: FILE_POSITIONS[command] }),
+  };
+}
+
+export async function runCli({ argv, packageRoot, projectRoot: cwd, packageVersion }) {
   // Global flags take priority — never default-route them to install.
   // After that, if argv[0] is missing or starts with -- it is an install-specific flag
   // (e.g. --tools=none), so treat it as the default `install` command.
@@ -31,7 +59,7 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
   const isGlobalFlag = first && GLOBAL_FLAGS.has(first);
   const isDefaultCommand = !isGlobalFlag && (!first || first.startsWith('--'));
   const command = isDefaultCommand ? 'install' : (first ?? '').toLowerCase();
-  const commandArgv = isDefaultCommand ? argv : argv.slice(1);
+  const { projectRoot, argv: commandArgv } = await placeCommand(command, isDefaultCommand ? argv : argv.slice(1), cwd);
 
   if (command === 'install') {
     await (await load.install()).runInstall({ packageRoot, projectRoot, packageVersion, argv: commandArgv });
