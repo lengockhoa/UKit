@@ -1275,7 +1275,8 @@ const SESSION_MAIN_MODEL_FILE = path.join('.ukit', 'storage', 'cache', 'session-
 function projectModelRole(projectRoot, role) {
   try {
     const text = fs.readFileSync(path.join(projectRoot, '.omp', 'config.yml'), 'utf8');
-    const block = text.match(/^modelRoles:[ \t]*\r?\n((?:[ \t]+.*(?:\r?\n|$))+)/m);
+    // Blank lines and comments at column 0 do not end a YAML mapping.
+    const block = text.match(/^modelRoles:[ \t]*(?:#.*)?\r?\n((?:(?:[ \t]+.*|#.*)?(?:\r?\n|$))+)/m);
     const line = block?.[1].match(new RegExp(`^[ \\t]+${role}:[ \\t]*([^\\s#]+)`, 'm'));
     return line ? line[1].replace(/^["']|["']$/g, '') : null;
   } catch {

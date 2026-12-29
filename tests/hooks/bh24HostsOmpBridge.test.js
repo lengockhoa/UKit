@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { runToolCall, runToolResult } from '../../template_project/.omp/hooks/pre/ukit-bridge.js';
+import { runToolCall, runToolResult, selectOrchestratorModel } from '../../template_project/.omp/hooks/pre/ukit-bridge.js';
 
 let projectRoot;
 
@@ -91,5 +91,27 @@ describe('omp bash cwd', () => {
   it('leaves a command in an ordinary folder alone', async () => {
     const result = await call({ command: 'echo x > notes.txt', cwd: 'sub' });
     expect(result.block).toBeFalsy();
+  });
+});
+
+describe('omp modelRoles block', () => {
+  const models = [{ provider: 'u', id: 'unic-code' }, { provider: 'u', id: 'unic-smart' }];
+
+  it.each([
+    ['a blank line', '\n\n'],
+    ['a column-0 comment', '\n# owner note\n'],
+    ['a CRLF blank line', '\r\n\r\n'],
+  ])('reads slow past %s', async (_label, separator) => {
+    fs.mkdirSync(path.join(projectRoot, '.omp'));
+    fs.writeFileSync(path.join(projectRoot, '.omp/config.yml'), `modelRoles:\n  default: unic-code${separator}  slow: unic-smart\n`);
+    const result = await selectOrchestratorModel({ setModel: async () => true }, {
+      projectRoot,
+      context: {
+        model: models[0],
+        modelRegistry: { getAvailable: () => models },
+        sessionManager: { getEntries: () => [], getSessionId: () => 's1' },
+      },
+    });
+    expect(result).toEqual({ action: 'selected', model: 'unic-smart' });
   });
 });
