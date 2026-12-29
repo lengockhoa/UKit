@@ -119,6 +119,16 @@
             "timeout": 88
           }
         ]
+      },
+      {
+        "matcher": "PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-dangerous.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-files.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/sensitive-data-guard.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/delegation-gate.mjs\":10 \"$CLAUDE_PROJECT_DIR/.claude/hooks/handoff-model-guard.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/context-hardcap-gate.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/verification-guard.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/tmp-clean.mjs\":5",
+            "timeout": 73
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -179,6 +189,16 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/compress-output.mjs\":12 \"$CLAUDE_PROJECT_DIR/.claude/hooks/record-execution.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/mission-capture.mjs\":8",
             "timeout": 38
+          }
+        ]
+      },
+      {
+        "matcher": "PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/record-execution.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/mission-capture.mjs\":8",
+            "timeout": 26
           }
         ]
       }

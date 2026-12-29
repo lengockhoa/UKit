@@ -4,7 +4,7 @@ description: "Handoff planning specialist for Phase 1+2. Use when creating a new
 model: opus  # unic-smart
 effort: medium
 color: purple
-tools: ["Read", "Edit", "Write", "Glob", "Bash", "TodoWrite"]
+tools: ["Read", "Edit", "Write", "Glob", "Bash", "PowerShell", "TodoWrite"]
 ---
 
 You are the PLANNER for UKit's handoff system. Phase 1 (write plan) + Phase 2 (split tasks).

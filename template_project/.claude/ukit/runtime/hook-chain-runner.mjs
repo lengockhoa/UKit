@@ -417,6 +417,23 @@ async function runModuleStep({ scriptPath, payload, payloadText, projectRoot, en
   }
 }
 
+// The two steps left out would speak for bash: allow the command, or rewrite what it printed.
+const BASH_ONLY_STEPS = new Set(['auto-allow-bash.mjs', 'compress-output.mjs']);
+
+async function asShellPayload(payloadText, scriptPaths) {
+  let payload;
+  try { payload = JSON.parse(payloadText); } catch { return { payloadText, scriptPaths }; }
+  if (payload?.tool_name !== 'PowerShell') return { payloadText, scriptPaths };
+  let read;
+  try {
+    read = (await import('./shell-tools.mjs')).shellPayload(payload);
+  } catch {
+    // without the reader the guards still judge the command text itself
+    read = { ...payload, tool_name: 'Bash', ukit_shell: 'PowerShell' };
+  }
+  return { payloadText: JSON.stringify(read), scriptPaths: scriptPaths.filter((p) => !BASH_ONLY_STEPS.has(path.basename(parseScriptArg(p).scriptPath))) };
+}
+
 async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortCircuit = false, stdinStageMs = null } = {}) {
   const parsedArgs = scriptArgs.map(parseScriptArg);
   const scriptPaths = parsedArgs.map((a) => a.scriptPath);
@@ -752,7 +769,7 @@ try {
   // timed-out advisory hook never blocks the call.
   const emitVerdict = argv[0] === '--emit-verdict';
   if (emitVerdict) argv = argv.slice(1);
-  const [payloadArg = '{}', ...scriptPaths] = argv;
+  let [payloadArg = '{}', ...scriptPaths] = argv;
   // Only PreToolUse refusals feed the breaker (a Stop/PostToolUse "block" is not a retry loop
   // of the same tool call). Never throws; returns '' when off / under threshold.
   const breakerAdvice = (reason) => {
@@ -838,6 +855,8 @@ try {
       await flushAndExit(0);
     }
   }
+  // PowerShell is judged and recorded as what it does: see shell-tools.mjs.
+  if (payloadText.includes('"PowerShell"')) ({ payloadText, scriptPaths } = await asShellPayload(payloadText, scriptPaths));
   const chain = await run(payloadText, scriptPaths, {
     chainMarker: !emitVerdict,
     // B1: only the --emit-verdict contract short-circuits on a decision; the
