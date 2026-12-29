@@ -168,7 +168,7 @@
       "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
       "adds": ".replace(/^\\uFEFF/, '')",
       "contract": "a Codex model catalog saved with a byte order mark is read, so the reviewer alias resolves; the review protocol is untouched",
-      "test": "tests/core/bh24CliHostJson.test.js"
+      "test": "tests/hooks/solReviewBugfix.test.js"
     }
   ],
   "scope": {

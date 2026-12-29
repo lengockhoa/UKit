@@ -216,12 +216,14 @@ describe('B3 redactReason / B6 config / B9 args / B10 catalog', () => {
     const o = sol._parseArgsForTest(['--plan-file=a=b.md', '--session', 'S', '--file=x', '--file', 'y', '--session=z', 'rest']);
     expect(o['plan-file']).toBe('a=b.md'); expect(o.file).toEqual(['x', 'y']); expect(o.session).toBe('z'); expect(o._).toEqual(['rest']);
   });
-  it('B10 relative model_catalog_json resolves under CODEX_HOME', async () => {
+  it('B10 relative model_catalog_json resolves under CODEX_HOME, also when it starts with a byte order mark', async () => {
     fs.writeFileSync(path.join(tmp, 'codexhome/config.toml'), 'model_catalog_json = "cat.json"\n');
     fs.writeFileSync(path.join(tmp, 'codexhome/cat.json'), JSON.stringify({ models: [{ slug: 'unic-sol' }] }));
     const spawnFn = async (cmd, args) => ({ status: 0, stdout: args.includes('--help') ? '--output-schema --sandbox' : 'ok', stderr: '', error: null });
-    const r = await sol.preflight({ projectRoot: tmp, env: { ...process.env, CODEX_HOME: path.join(tmp, 'codexhome') }, spawn: spawnFn, probe: false });
-    expect(r.ok).toBe(true);
+    const check = () => sol.preflight({ projectRoot: tmp, env: { ...process.env, CODEX_HOME: path.join(tmp, 'codexhome') }, spawn: spawnFn, probe: false });
+    expect((await check()).ok).toBe(true);
+    fs.writeFileSync(path.join(tmp, 'codexhome/cat.json'), `\uFEFF${JSON.stringify({ models: [{ slug: 'unic-sol' }] })}`);
+    expect((await check()).ok).toBe(true);
   });
 });
 
