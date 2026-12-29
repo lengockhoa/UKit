@@ -180,12 +180,12 @@ describe('record-execution.mjs — runHook receipt parity with record-execution.
         { kind: 'write', success: true, toolName: 'Edit', toolUseId: 'tu-edit-1', file: 'src/a.js' },
         {
           kind: 'verification', success: true, toolName: 'Bash', toolUseId: 'tu-bash-1',
-          command: 'yarn test', exitCode: 0, exitProof: 'native-exit', sessionKey: 'sess-1',
+          command: 'yarn test', exitCode: 0, exitProof: 'native-exit', sessionKey: 'sess-1', lightCheck: 'verifier',
           verdict: { kind: 'test-verified', evidence: 'yarn test', verifier: 'self', headSha: null, baseSha: null, patchId: null, ts: null },
         },
         {
           kind: 'verification', success: false, toolName: 'Bash', toolUseId: 'tu-bash-2',
-          command: 'yarn test', exitCode: 1, sessionKey: 'sess-1',
+          command: 'yarn test', exitCode: 1, sessionKey: 'sess-1', lightFailed: true,
           verdict: { kind: 'failed', evidence: 'yarn test', verifier: 'self', headSha: null, baseSha: null, patchId: null, ts: null },
         },
         { kind: 'source', success: true, toolName: 'Read', toolUseId: 'tu-read-1', file: 'src/a.js' },
