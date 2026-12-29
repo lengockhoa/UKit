@@ -576,9 +576,12 @@ class DocxXMLEditor(XMLEditor):
         wrappers = []
 
         def holds_container(node):
-            return node.nodeType == node.ELEMENT_NODE and (
-                node.nodeName in containers
-                or any(node.getElementsByTagName(name) for name in containers)
+            # A run is a leaf: a link in its text box belongs to the box's own
+            # paragraph, and <w:del> may not go inside <w:r>.
+            if node.nodeType != node.ELEMENT_NODE or node.nodeName == "w:r":
+                return False
+            return node.nodeName in containers or any(
+                holds_container(child) for child in node.childNodes
             )
 
         def wrap(parent):

@@ -117,6 +117,19 @@ for node in (first.getElementsByTagName('w:ins')[0], second.getElementsByTagName
 `);
     expect(out.trim().split('\n').slice(-3)).toEqual(['1 0', '0 1', '0 1']);
   });
+
+  it('never puts w:del inside a run whose text box holds a hyperlink', () => {
+    const dir = workdir();
+    const box = `<w:r><w:pict xmlns:v="urn:schemas-microsoft-com:vml"><v:textbox><w:txbxContent><w:p><w:hyperlink w:anchor="top">${run('link')}</w:hyperlink></w:p></w:txbxContent></v:textbox></w:pict></w:r>`;
+    unpackedDocx(dir, `<w:p>${run('A ')}${box}${run(' end')}</w:p>`);
+    const out = py(dir, `
+from scripts.document import Document
+editor = Document('un')['word/document.xml']
+editor.suggest_deletion(editor.dom.getElementsByTagName('w:p')[0])
+print(sum(len(r.getElementsByTagName('w:del')) for r in editor.dom.getElementsByTagName('w:r')))
+`);
+    expect(out.trim().split('\n').pop()).toBe('0');
+  });
 });
 
 describe('ooxml unpack.py and pack.py', () => {
