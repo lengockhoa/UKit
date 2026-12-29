@@ -1297,6 +1297,44 @@ async function evaluate({ rawInput, projectRoot, env }) {
     return !expands && SED_HARMLESS.test(stripQuotes(script)) && !SED_HARMLESS.test(stripQuotes(args[k + 1] ?? '')) && !args.slice(k + 1).some((t) => /^-|\s/.test(stripQuotes(t)));
   };
 
+  const SCREEN = /^\/(?:dev\/(?:std(?:out|err)|tty|fd\/\d+)|proc\/self\/fd\/\d+)$/;
+  // stdout goes to a file: `openssl rsa -in a.key > b.key`
+  const savesOutput = (segment) => /(?:^|[^0-9&>])1?>>?\s*(?![&>\s]|\/dev\/(?:std|tty|fd))/.test(segment);
+  // An ex command that shows lines: `:p`, `%print`, `g/KEY/p`, `w !cat`, `w! /dev/stdout`; not `set paste` or `%s/a/b/`
+  const EX_RANGE = String.raw`(?:[\d.$%,+-]|'[a-z<>])*`;
+  const EX_SHOWS = new RegExp(String.raw`(?:^|\|)[\s:]*${EX_RANGE}\s*(?:(?:g|v|global|vglobal)!?/(?:\\.|[^/\\])*/\s*)?(?:p|pr|pri|prin|print|P|Print|nu|num|numb|numbe|number|#|l|li|lis|list|w(?:rite)?!?\s*(?:!|/dev/(?:std|tty|fd))|ec(?:h|ho|hom|homsg|hon)?\b.*\bgetline\b)\s*\d*\s*(?:$|\||(?<=[!/).]).*)`);
+  // The files an editor prints because its command line says so; opening one shows nothing to the caller.
+  const editorPrints = (args) => {
+    const w = args.map(stripQuotes);
+    const files = [];
+    let shows = false;
+    for (let k = 0; k < w.length; k += 1) {
+      if (/^(?:-[A-Za-z]*c|--cmd)$/.test(w[k])) { shows ||= EX_SHOWS.test((w[k + 1] ?? '').slice(0, 1000)); k += 1; }
+      else if (/^\+./.test(w[k])) shows ||= EX_SHOWS.test(w[k].slice(1, 1000));
+      else if (/^-[SuUiTtwW]$/.test(w[k])) k += 1;
+      else if (!/^[-+]/.test(w[k])) files.push(w[k]);
+    }
+    return shows ? files : [];
+  };
+  // The file `openssl base64 -in FILE`, `openssl rsa -in KEY` and the like write to the screen. A public half, a check,
+  // a digest or an encrypted copy shows no secret, and neither does `-out FILE`.
+  const opensslPrints = (args, inputs, segment) => {
+    const w = args.map(stripQuotes);
+    const sub = w[0] ?? '';
+    const has = (...names) => names.some((n) => w.includes(n));
+    const after = (name) => (w.includes(name) ? w[w.indexOf(name) + 1] ?? '' : null);
+    if (!/^(?:base64|enc|rsa|dsa|ec|pkey|pkcs8|pkcs12)$/.test(sub)) return [];
+    if ((after('-out') !== null && !SCREEN.test(after('-out'))) || savesOutput(segment)) return [];
+    if (sub === 'enc') {
+      const takesValue = /^-(?:in|out|pass|k|kfile|K|iv|S|md|iter|bufsize|saltlen|rand|writerand|engine|provider|propquery)$/;
+      const cipher = w.slice(1).some((a, k) => a.startsWith('-') && !takesValue.test(a) && !takesValue.test(w[k]) && !/^-(?:e|d|a|A|base64|p|P|v|z|none|salt|nosalt|nopad|debug|pbkdf2)$/.test(a));
+      if (cipher) return [];
+    } else if (sub === 'pkcs12') {
+      if (has('-export', '-nokeys', '-noout')) return [];
+    } else if (sub !== 'base64' && (has('-pubout', '-pubin', '-text_pub', '-RSAPublicKey_out', '-RSAPublicKey_in') || (has('-noout') && !has('-text')))) return [];
+    return after('-in') === null ? inputs : [after('-in')];
+  };
+
   // What the words of one substitution body name. Every enclosing level meets the same inner bodies again, so each
   // body is read once.
   const bodyFound = new Map();
@@ -1586,7 +1624,15 @@ async function evaluate({ rawInput, projectRoot, env }) {
         if (filter) found.push({ label: 'jq path reads a credential field of a settings file', value: filter, isPath: true });
       }
       // filters that print what they are fed or the files they name
-      const printed = /^(tee|tr|gtr|mapfile|readarray)$/.test(headBase) ? redirects.inputs : [];
+      // (a clipboard hands it to the next paste)
+      const printed = /^(tee|tr|gtr|mapfile|readarray|pbcopy|xclip|xsel|wl-copy|clip(\.exe)?)$/i.test(headBase) ? [...redirects.inputs] : [];
+      if (headBase === 'xclip') printed.push(...args.map(unquote).filter((a) => !a.startsWith('-')));
+      // `exec < .env` and `{ cat; } < .env` feed what runs next; zsh prints the file of a bare `< .env`
+      const onlyFeeds = redirects.inputs.length > 0 && redirects.words.every((t) => /^(exec|\})$/.test(t)) && !savesOutput(segment);
+      if (onlyFeeds) printed.push(...redirects.inputs);
+      if (/^(cp|gcp|install|ginstall)$/.test(headBase) && SCREEN.test(unquote(args.at(-1) ?? ''))) printed.push(...args.slice(0, -1).map(unquote).filter((a) => !a.startsWith('-')));
+      if (/^(n?vim?|vim?diff|ex|view|rvim|gvim)$/.test(headBase)) printed.push(...editorPrints(args));
+      if (/^openssl(\.exe)?$/.test(headBase)) printed.push(...opensslPrints(args, redirects.inputs, segment));
       if (headBase === 'dd') printed.push(...args.map(unquote).filter((a) => a.startsWith('if=')).map((a) => a.slice(3)), ...redirects.inputs);
       if (/^(perl|ruby)[\d.]*$/.test(headBase)) {
         const flags = args.map(unquote);
@@ -1598,7 +1644,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
       for (const token of printed) {
         const cleaned = cleanPathToken(token);
         const kind = classifySecretFile(cleaned);
-        if (kind && !pathAllowed(cleaned)) found.push({ label: `${headBase} reads ${kind}`, value: cleaned, isPath: true });
+        if (kind && !pathAllowed(cleaned)) found.push({ label: `${onlyFeeds ? 'an input redirect' : headBase} reads ${kind}`, value: cleaned, isPath: true });
       }
       const codeFlag = /^(python[\d.]*|py)$/.test(headBase) ? /^-[A-Za-z]*c$/
         : /^(node|nodejs)$/.test(headBase) ? /^(-[ep]{1,2}|--eval|--print)$/ : null;
