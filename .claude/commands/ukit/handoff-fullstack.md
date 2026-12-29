@@ -852,7 +852,7 @@ already on disk (task files hold the full logs, git holds the code). Do all four
    compacted or restarted for any reason, `RUN.md` plus the `SessionStart` resume hook bring
    the pipeline back exactly here.
 
-With a ~200k window and per-task returns capped at 10 lines (3b), a wave of 10 tasks costs
+With a ~240k window and per-task returns capped at 10 lines (3b), a wave of 10 tasks costs
 the orchestrator roughly 100 lines instead of the thousands that pasted RED and verification
 logs used to cost. That difference is what makes a multi-wave cycle finish in one run.
 
