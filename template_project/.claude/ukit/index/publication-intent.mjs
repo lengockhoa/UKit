@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:3f26ece371bd50742c627c80e94712327d8486a97292e6a51cb3bc697b56e584';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:65ee4b81a7c85fc9c12fb74fed8faea036ffe13e5a5cd98a5418e4d06d7d1cb2';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -1133,7 +1133,7 @@ const PLAIN_STOP_CORE = '(?:'
   + '|halt|pause|hold on|abort(?: (?:it|that|this|the task))?|cancel(?: (?:it|that|this|all|everything|the task))?'
   + String.raw`|do(?: not|n't|n’t) continue`
   + '|(?:(?:tạm|tam) )?(?:dừng|ngừng|ngưng)(?: (?:lại|laị|đã|đi|ngay|hết|tay|luôn|ở đây|làm việc|công việc(?: lại)?|(?:việc|task) (?:này|đó)(?: lại)?))*'
-  + '|(?:tam )?dung (?:lai|da|ngay|het|tay|viec nay)(?: (?:lai|da|di|ngay))*|tam dung|(?:tam )?ngung(?: (?:lai|da|di|ngay|het))*'
+  + '|(?:tam )?dung (?:lai|da|ngay|viec nay)(?: (?:lai|da|di|ngay))*|tam dung|(?:tam )?ngung(?: (?:lai|da|di|ngay|het))*'
   + '|(?:đừng|dung) (?:làm|lam) (?:(?:tiếp|tiep) )?(?:nữa|nua)|(?:không|khong) (?:làm|lam) (?:nữa|nua)'
   + '|(?:huỷ|hủy|huy)(?: (?:đi|di|hết|het|task này|task nay))+'
   + ')';
