@@ -3735,6 +3735,19 @@ const CLASS_METHOD_SKIP = new Set(['if', 'for', 'while', 'switch', 'catch', 'fun
 // Only a comment that could yield a symbol is worth blanking.
 const DECLARATION_HINT = /function|class|export|const|interface|type|enum|=>|\{|window|global/;
 
+// The `name: '...'` property of the object literal that opens just before `from`, at its own depth.
+function ownNameProperty(code, from) {
+  const token = /(["'])(?:\\.|(?!\1)[^\\\n])*\1|`(?:\\[\s\S]|[^\\`])*`|\/\/.*|\/\*[\s\S]*?\*\/|[{}[\]()]|(?<![\w$.])name\s*:\s*(["'])([^"'\n]+)\2/g;
+  token.lastIndex = from;
+  let depth = 0;
+  for (let match = token.exec(code); match; match = token.exec(code)) {
+    if ('{[('.includes(match[0])) depth += 1;
+    else if ('}])'.includes(match[0])) { if (!depth) return null; depth -= 1; }
+    else if (match[3] && !depth) return { name: match[3], index: match.index };
+  }
+  return null;
+}
+
 export function extractSymbols(filePath, rawContent) {
   // A byte-order mark would hide the first declaration from every line-anchored pattern.
   const content = rawContent.charCodeAt(0) === 0xFEFF ? rawContent.slice(1) : rawContent;
@@ -3820,9 +3833,13 @@ export function extractSymbols(filePath, rawContent) {
     if (hasDefault && hasFunction) addMatches(/export\s+default\s+(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-function');
     if (hasDefault && hasClass) addMatches(/export\s+default\s+class\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-class');
     if (hasDefault) addMatches(/export\s+default\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:;|\n|$)/g, 'default-reference');
-    if (hasDefine && has('defineOptions(')) addMatches(/defineOptions\(\s*\{[\s\S]*?name\s*:\s*['"]([^'"]+)['"]/g, 'component-name');
-    if (hasDefine && has('defineComponent(')) addMatches(/defineComponent\(\s*\{[\s\S]*?name\s*:\s*['"]([^'"]+)['"]/g, 'component-name');
-    if (hasDefault) addMatches(/export\s+default\s*\{[\s\S]*?name\s*:\s*['"]([^'"]+)['"]/g, 'component-name');
+    // A component's `name` is a property of the options object itself: a `name:` further down is data.
+    if (hasDefault || hasDefine) {
+      for (const opener of code.matchAll(/\b(?:export\s+default|(?:defineOptions|defineComponent)\s*\()\s*\{/g)) {
+        const own = ownNameProperty(code, opener.index + opener[0].length);
+        if (own) addSymbol(own.name, 'component-name', own.index);
+      }
+    }
 
     // Unexported declarations (3.5.4). Line-anchored, so `export function` / `export class`
     // (indexed above as exported) never double-count. Local types rank below exported ones.
@@ -3884,10 +3901,13 @@ export function extractSymbols(filePath, rawContent) {
     }
 
     for (const match of !hasExport ? [] : content.matchAll(/export\s*\{([^}]+)\}(\s*from\b)?/g)) {
-      for (const part of (match[1] ?? '').split(',').map((x) => x.trim()).filter(Boolean)) {
-        const parsed = part.match(/^([A-Za-z_$][A-Za-z0-9_$]*)(?:\s+as\s+([A-Za-z_$][A-Za-z0-9_$]*))?$/);
+      // Each name stands on its own line of a long list, and a comment in the list hides none of them.
+      const list = (match[1] ?? '').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, blankText);
+      const listStart = match.index + match[0].indexOf('{') + 1;
+      for (const part of list.matchAll(/[^,]+/g)) {
+        const parsed = part[0].trim().match(/^([A-Za-z_$][A-Za-z0-9_$]*)(?:\s+as\s+([A-Za-z_$][A-Za-z0-9_$]*))?$/);
         if (!parsed) continue;
-        addSymbol(parsed[2] ?? parsed[1], match[2] ? 're-export' : 'named-export', match.index);
+        addSymbol(parsed[2] ?? parsed[1], match[2] ? 're-export' : 'named-export', listStart + part.index + part[0].search(/\S/));
       }
     }
   }
