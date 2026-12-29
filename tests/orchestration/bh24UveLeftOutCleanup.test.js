@@ -60,7 +60,7 @@ describe('cleanup after landing left files behind', () => {
     ['a folder target', ['mix', 'mix/kept.txt'], 'mix/late.gen'],
   ])('keeps the worktree when a file appears after landing under %s', (_label, targets, late) => {
     const f = fx();
-    put(f, 'mix/kept.txt');
+    if (targets.includes('mix/kept.txt')) put(f, 'mix/kept.txt'); // landing refuses a changed file outside its targets
     const r = landed(f, targets);
     put(f, late);
     const c = remove(f, r.receiptPath);

@@ -296,7 +296,10 @@ describe('b38 lane1 native-rust B (V5-16 records, profiling, native boundary)', 
     expect(artifact.js.details.exactCorrect).toBeGreaterThanOrEqual(1);
     expect(artifact.native.details.exactCorrect).toBe(artifact.js.details.exactCorrect);
     expect(artifact.native.prebuildManifestSha256Match).toBe(true);
-    expect(artifact.decision.decision).toBe('keep-js');
+    // The decision follows the two times measured here; which side is 2x faster on so few files depends on the machine.
+    const [js, native] = [artifact.native.jsColdMs.medianMs, artifact.native.coldMs.medianMs];
+    expect(Math.min(js, native)).toBeGreaterThan(0);
+    expect(artifact.decision.decision).toBe(js / native >= 2 ? 'consider-native' : 'keep-js');
     expect(String(artifact.decision.reason).length).toBeGreaterThan(0);
 
     // Existing native topology: a prebuilt CLI binary, not a Node-API addon.
