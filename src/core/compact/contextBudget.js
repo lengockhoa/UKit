@@ -97,8 +97,9 @@ export function describeIgnoredWindow(compact, userWindow = null) {
       return `compact.contextWindowTokens ${n(compact.contextWindowTokens)} came from an older UKit version; UKit uses ${used}. To really use ${n(compact.contextWindowTokens)}, remove hardCapTokens, tokenThreshold and autoCompactWindowRatio from compact in .ukit/storage/config.json and run ukit install`;
     default: {
       const window = deriveHostBudget(compact).contextWindowTokens;
-      return userWindow === null || userWindow === window ? null
-        : `compact.contextWindowTokens in ~/.ukit/storage/config.json is not used, only the one in the project's .ukit/storage/config.json is; UKit uses ${n(window)}. Set it there and run ukit install`;
+      if (userWindow === null || userWindow === window) return null;
+      const next = window === SHIPPED_WINDOW.contextWindowTokens ? 'Set it there and run ukit install, or remove it from ~/.ukit' : 'Remove it from ~/.ukit';
+      return `compact.contextWindowTokens in ~/.ukit/storage/config.json is not used, only the one in the project's .ukit/storage/config.json is; UKit uses ${n(window)}. ${next}`;
     }
   }
 }

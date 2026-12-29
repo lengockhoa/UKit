@@ -54,7 +54,7 @@ gets its block only for the window, not for the other numbers. The old compact n
 `~/.ukit/storage/config.json` come from UKit's seed file and are ignored. A window there is not used either, because
 every project has its own; install and doctor say so when it differs.
 
-Ordering invariant: `100k <= bestTokens <= okTokens <= mandatoryTokens <= stopTokens` and
+Ordering invariant: `bestTokens <= okTokens <= mandatoryTokens <= stopTokens` and
 `hostAutoCompact < stopTokens`, so the host compacts before the gate ever blocks.
 
 Per engine: Claude Code and omp get the tier guard (UserPromptSubmit) and the STOP gate

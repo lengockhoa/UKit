@@ -478,10 +478,10 @@ export async function resolveCompactCapacity(config = {}, { record } = {}) {
 
 export async function buildCompactThresholds(config = {}) {
   // UKit-owned tiers (compact.bestTokens/okTokens/mandatoryTokens/stopTokens, legacy
-  // hardCapTokens -> stopTokens, tokenThreshold -> bestTokens). They are deliberately NOT
-  // clamped to contextWindowTokens or the negotiated model window: the tiers are UKit
-  // policy, and the host auto-compaction window (rendered separately) keeps sessions below
-  // stopTokens. The capacity record is still read for diagnostics only.
+  // hardCapTokens -> stopTokens, tokenThreshold -> bestTokens). They scale with the owner's
+  // compact.contextWindowTokens, up and down, but are deliberately NOT clamped to the
+  // negotiated model window: the host auto-compaction window (rendered separately) keeps
+  // sessions below stopTokens. The capacity record is still read for diagnostics only.
   const tiers = resolveContextTiers(config);
   const hardCapTokens = tiers.stopTokens;
   const softThreshold = Math.max(1, Math.min(tiers.bestTokens, hardCapTokens - 1));

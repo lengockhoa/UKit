@@ -101,6 +101,12 @@ it.each([[250_000, { hardCapTokens: 235_000 }], [50_000, {}], [400_000, {}], ['4
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+it('next to a window of the project, the one in the user file should go', () => {
+  const told = describeIgnoredWindow(withWindow(300_000), 400_000);
+  expect(told).toContain('UKit uses 300,000. Remove it from ~/.ukit');
+  expect(told).not.toContain('Set it there');
+});
+
 describe('.codex/config.toml', () => {
   const budget = deriveHostBudget(withWindow(400_000));
   it('the block goes before the first table, and taking it out gives the owner\'s bytes back', () => {

@@ -1,4 +1,4 @@
-// What counts as a run of reads and commands (38 cases, unit), as the compaction report counts it.
+// What counts as a run of reads and commands (40 cases, unit), as the compaction report counts it.
 import { describe, expect, it } from 'vitest';
 import { callKind, createRun, HELPER_REPLY, RUN_REQUESTS, RUN_TOKENS } from '../../template_project/.claude/ukit/runtime/read-runs.mjs';
 
@@ -39,6 +39,20 @@ describe('what a call does to a run', () => {
     ['TodoWrite', {}, 'skip'],
     [undefined, null, 'skip'],
   ])('%s %j: %s', (name, input, kind) => expect(callKind(name, input)).toBe(kind));
+});
+
+it('commands that write under a reading or testing name end a run', () => {
+  const kinds = (list) => list.map((command) => callKind('Bash', { command }));
+  expect(new Set(kinds([
+    'npm run lint:fix', 'yarn check:write', 'pnpm test:update', 'npm run build:format', 'npx vitest run -u', 'yarn test --updateSnapshot',
+    "sed -n '/x/w out.txt' a", "sed 's/a/b/gw out.txt' a", "sed -n '1,5 w out.txt' a", "awk -i inplace '{print}' a",
+  ]))).toEqual(new Set(['end']));
+  expect(kinds(['npm run lint:js', "sed -n '/how we/p' a", "awk '{print $1}' a | sort -u", 'git -C wt diff'])).toEqual(['skip', 'read', 'read', 'read']);
+});
+it('a long row of options is read once', () => {
+  const start = performance.now();
+  for (const option of ['-a1 ', '-C a ', '-C ']) callKind('Bash', { command: `git ${option.repeat(1_900)}x` });
+  expect(performance.now() - start).toBeLessThan(1_000);
 });
 
 describe('what a subagent would have kept out', () => {

@@ -775,7 +775,7 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
       passed: true,
       severity: 'warning',
       remediationClass: 'advisory',
-      remedy: 'Set compact.contextWindowTokens in the project to the window your model really accepts, or to 200000.',
+      remedy: 'Keep one compact.contextWindowTokens, in the project: the window your model really accepts, or 200000.',
     });
   }
   for (const override of windowOverrides({ projectRoot, homeDir, windowTokens: contextWindowTokens })) {

@@ -14,9 +14,10 @@ const COMMANDS = new Set(['bash', 'powershell', 'shell', 'local_shell', 'exec_co
 const ENDS = new Set(['edit', 'write', 'multiedit', 'notebookedit', 'apply_patch', 'ast_edit', 'multi_edit', 'notebook_edit', 'agent', 'task', 'spawn_agent', 'sendmessage', 'send_input', 'vibe_spawn']);
 
 // Only commands known to read count. Everything else ends a run, except waiting, tests and builds: they do neither, a
-// subagent is no better at them. A shell text is cut into its commands; quoted text is not looked at.
+// subagent is no better at them. A shell text is cut into its commands; quoted text is not looked at, but for the files awk and sed write.
 const PREFIX = /^(?:(?:if|then|else|elif|do|while|until|time|command|!|\w+=\S*|timeout\s+\S+|xargs(?:\s+-\w+(?:\s+(?:\d+|%))?)*)(?:\s+|$))+/;
-const OPT = String.raw`(?:\s+-\S+(?:\s+(?![a-z-]+(?:\s|$))\S+)?)*`;
+// Global options of git. A value never starts with `-`, so a long row of options can be read in one way only.
+const OPT = String.raw`(?:\s+(?:(?:-C|--git-dir|--work-tree)\s+(?!-)\S+|-\S+))*`;
 const READ_COMMANDS = new RegExp(`^(?:${[
   String.raw`(?:cat|head|tail|less|nl|ls|tree|grep|egrep|fgrep|rg|ag|cut|uniq|wc|tr|diff|cmp|comm|column|file|stat|du|df|pwd|cd|echo|printf|jq|awk|od|xxd|strings|md5|shasum|sha256sum|which|type|basename|dirname|realpath|readlink|date|uptime|lsof|seq|read|test|true|false|set|export|for|done|fi|\[|get-content|get-childitem|select-string)(?![\w.-])`,
   String.raw`find(?!.*\s-(?:exec|ok|delete|fprint|fls))(?=\s|$)`,
@@ -29,8 +30,8 @@ const READ_COMMANDS = new RegExp(`^(?:${[
 const NEUTRAL = new RegExp(`^(?:${[
   String.raw`(?:sleep|wait|pgrep|ps|jobs|start-sleep|kill\s+-0)(?![\w.-])`,
   String.raw`gh\s+(?:run\s+(?:watch|view|list)|pr\s+checks)(?![\w-])`,
-  String.raw`(?:npm|yarn|pnpm|bun)\s+(?:run\s+)?(?:test|build|lint|check|typecheck|verify)(?![a-z])`,
-  String.raw`(?:(?:npx|yarn|pnpm|bunx)\s+)?(?:\S*node_modules\/\.bin\/)?(?:vitest|jest|mocha|tsc|eslint|playwright\s+test)(?![\w-])`,
+  String.raw`(?:npm|yarn|pnpm|bun)\s+(?:run\s+)?(?:test|build|lint|check|typecheck|verify)(?![a-z])(?!\S*(?:fix|write|update|format))(?!.*\s-u(?:\s|$))`,
+  String.raw`(?:(?:npx|yarn|pnpm|bunx)\s+)?(?:\S*node_modules\/\.bin\/)?(?:vitest|jest|mocha|tsc|eslint|playwright\s+test)(?![\w-])(?!.*\s-u(?:\s|$))`,
   String.raw`(?:python3?\s+-m\s+)?(?:pytest|unittest)(?![\w-])`,
   String.raw`(?:cargo|go|dotnet)\s+(?:test|build|check|clippy|vet)(?![\w-])`,
   String.raw`make(?:\s+(?:all|test|build|check))?\s*$`,
@@ -40,8 +41,9 @@ const HARMLESS_REDIRECT = /(?:\d|&)?>{1,2}\s*(?:&\d|\/dev\/null|\/(?:private\/)?
 function shellKind(command) {
   if (command.length > 8_000 || command.includes('<<')) return 'end'; // a script
   const bare = command.replace(/\\\r?\n/g, ' ').replace(/'[^']*'|"((?:[^"\\]|\\.)*)"/g, (_all, text) => (/\$\(|`/.test(text ?? '') ? text : 'Q')).replace(HARMLESS_REDIRECT, ' ');
-  if (/\bawk\b/.test(command) && /system\s*\(|print[^}]*>/.test(command)) return 'end';
-  if (bare.includes('>') || /\s--(?:fix|write)\b/.test(bare)) return 'end';
+  if (/\bawk\b/.test(command) && /system\s*\(|print[^}]*[>|]|\binplace\b/.test(command)) return 'end';
+  if (/\bsed\b/.test(command) && /['"/\d$;{}!]\s{0,9}[gpim\d]{0,6}w(?:\s|\.{0,2}\/)/i.test(command)) return 'end'; // `w file` in the script
+  if (bare.includes('>') || /\s--(?:fix|write|update)/.test(bare)) return 'end';
   let kind = /[\\/]tasks[\\/][\w-]+\.output\b/.test(command) ? 'skip' : 'read';
   for (const part of bare.split(/[;|&\n(){}`]+|\$(?=\()/)) {
     const one = part.trim().replace(PREFIX, '').trim();
