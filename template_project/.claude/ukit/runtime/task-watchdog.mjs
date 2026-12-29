@@ -90,7 +90,6 @@ export async function loadConfig(configPath) {
 }
 
 // ─── State ────────────────────────────────────────────────────────────────
-const EMPTY_STATE = Object.freeze({ firstSeen: Object.freeze({}), hardBlocks: Object.freeze({}) });
 
 export async function readState(statePath) {
   if (!statePath) return { firstSeen: {}, hardBlocks: {} };

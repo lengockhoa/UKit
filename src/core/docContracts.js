@@ -83,14 +83,6 @@ async function existsPath(absPath) {
   }
 }
 
-async function isDir(absPath) {
-  try {
-    return (await fs.stat(absPath)).isDirectory();
-  } catch {
-    return false;
-  }
-}
-
 // Recursive repo-relative file walk under rootDir/dirRel. `filter` selects
 // files by extension etc. `pruneDir(rel)` optionally excludes a directory
 // subtree BEFORE descent (default: never prune — unrelated consumers keep the

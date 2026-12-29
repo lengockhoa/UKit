@@ -35,11 +35,6 @@ function getDeselectedAdapterKeys(optionalToolKeys) {
   return DEFAULT_OPTIONAL_TOOL_KEYS.filter((key) => !selected.has(key));
 }
 
-async function adapterHasManagedFiles(projectRoot, adapter) {
-  const existingPaths = await getExistingManagedPaths(projectRoot, adapter);
-  return existingPaths.length > 0;
-}
-
 async function getExistingManagedPaths(projectRoot, adapter) {
   const existingPaths = [];
   for (const relativePath of adapter.managedPaths) {

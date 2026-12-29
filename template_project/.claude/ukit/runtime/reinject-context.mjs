@@ -68,11 +68,6 @@ if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
 // Cross-session bound only: route state owned by the CALLING session is restored at any age
 // (multi-hour runs compact long after their last prompt).
 const STATE_TTL_MS = 24 * 60 * 60 * 1000;
-const STOPWORDS = new Set([
-  'the', 'a', 'an', 'and', 'or', 'to', 'for', 'of', 'with', 'in', 'on', 'is', 'are',
-  'this', 'that', 'it', 'as', 'by', 'be', 'use', 'using', 'implement', 'fix', 'task',
-  'cần', 'và', 'là', 'cho', 'một', 'những', 'dùng',
-]);
 const INLINE_SUMMARY_MAX_SEGMENTS = 5;
 const INLINE_SUMMARY_SIGNAL_PATTERNS = [
   /\b(error|fail(?:ed)?|warning|assertionerror|exception|fatal|deprecated|unmet peer|ignored build scripts)\b/i,
@@ -1050,14 +1045,6 @@ async function buildDuraOneHintLines(projectRoot) {
   } catch {
     return [];
   }
-}
-
-function normalize(text) {
-  return String(text ?? '')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s./:_-]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
 }
 
 function getMemoryTimestamp(item) {

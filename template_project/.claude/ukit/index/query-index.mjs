@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import * as indexCore from './lib/index-core.mjs';
-import { embedConfig, semanticCacheSignature } from './lib/semantic-lane.mjs';
+import { semanticCacheSignature } from './lib/semantic-lane.mjs';
 import {
   DEFAULT_RECENT_CACHE_MAX_ENTRIES,
   readRecentCacheEntry,

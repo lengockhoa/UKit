@@ -42,10 +42,6 @@ import { resolveSupportDir } from './paths.js';
 /** Skeleton names provision may fill in; manifest is the commit point. */
 const SKELETON_ORDER = ['README.md', 'manifest.json'];
 
-function isPlainObject(value) {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function renderReadmeStub() {
   return `# UKit Support
 

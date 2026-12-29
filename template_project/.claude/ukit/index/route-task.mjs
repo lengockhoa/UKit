@@ -10,7 +10,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { resolveAcceptPolicy } from './decision-accept.mjs';
-import { applyRouteDecisionAccept, writeAcceptCachedResult, hasAcceptCachedResult, buildAcceptBatch, observeAcceptController, ACCEPT_KEY } from './decision-accept-route.mjs';
+import { applyRouteDecisionAccept, writeAcceptCachedResult, hasAcceptCachedResult, buildAcceptBatch, observeAcceptController } from './decision-accept-route.mjs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as indexCore from './lib/index-core.mjs';
 import {
@@ -85,7 +85,7 @@ import {
 import { applyMeasuredTier, loadTierMap } from './tier-selection.mjs';
 import { resolvePlaybookRoute, projectPlaybookNote, loadRegistry, deriveRouteOrchestrationSignals, readPlaybookBody as readRegistryPlaybookBody } from './playbook-registry.mjs';
 import { extractHistorySignalsAsync } from './session-history-extractor.mjs';
-import { foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasFailureSymptomCue, hasImpactAnalysisCue, hasReleaseOrderCue, repairAsFix } from './lane-signals.mjs';
+import { foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasImpactAnalysisCue, hasReleaseOrderCue, repairAsFix } from './lane-signals.mjs';
 import { carryProgress, buildDecompositionPlan, estimateContextWindow, MIN_AUTO_SPLIT_CONFIDENCE } from '../runtime/context-budget-policy.mjs';
 import {
   applyFixLoopEscalation,
@@ -370,11 +370,6 @@ export function formatModelRolesBlock(roles = null) {
 fast-worker→${resolved['fast-worker']}, vision→${resolved.vision}. Delegate via role name; inherit-parent = same model as parent.`;
 }
 
-const STOPWORDS = new Set([
-  'the', 'a', 'an', 'and', 'or', 'to', 'for', 'of', 'with', 'in', 'on', 'is', 'are',
-  'this', 'that', 'it', 'as', 'by', 'be', 'use', 'using', 'implement', 'fix', 'task',
-  'cần', 'và', 'là', 'cho', 'một', 'những', 'dùng',
-]);
 const INLINE_SUMMARY_MAX_SEGMENTS = 5;
 const INLINE_SUMMARY_SIGNAL_PATTERNS = [
   /\b(error|fail(?:ed)?|warning|assertionerror|exception|fatal|deprecated|unmet peer|ignored build scripts)\b/i,
@@ -4201,7 +4196,6 @@ const DELEGATION_ADVICE_DECISION_KEY = 'route.delegation-role.v1';
 // no new agent file (retriever/reviewer reserved for role-bearing lanes;
 // C89-006 consumes role+contextMode only as advisory unless host-verified).
 const DELEGATION_ADVICE_ROLES = Object.freeze(['retriever', 'reasoner', 'reviewer']);
-const DELEGATION_ADVICE_CONTEXT_MODES = Object.freeze(['isolated', 'curated']);
 
 // Delegation hint → {role, contextMode, reasonCode}. The owner hints all carry
 // reasoning work; the noisy debug lane needs isolation from the noisy loop,
