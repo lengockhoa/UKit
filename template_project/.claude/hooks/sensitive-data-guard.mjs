@@ -784,8 +784,13 @@ async function evaluate({ rawInput, projectRoot, env }) {
   // `REV:path`, `:path`, `:0:path`; not `:(magic)`, `:!x`, `:/message`
   const REV_PATH_RE = /^(?:[^-:][^:]*:|:(?![(!^/])(?:[0-3]:)?)(.+)$/;
   const JQ_SECRET_FIELD_RE = /(token|secret|password|passwd|api[_-]?key|auth|credential|private)/i;
-  // `.env.X`, `.env["X"]`, `.env | .X` naming a credential field
-  const jqPullsSecret = (filter) => /^\(?\s*\.env\b/.test(filter) && JQ_SECRET_FIELD_RE.test(filter);
+  // `.env.X`, `.env["X"]`, `.env | .X` naming a credential field. `has("X")` only asks whether it is there, and a
+  // name such as MAX_OUTPUT_TOKENS is a count.
+  const jqPullsSecret = (filter) => /^\(?\s*\.env\b/.test(filter)
+    && JQ_SECRET_FIELD_RE.test(filter.replace(/\b(?:has|in)\(\s*"[^"]*"\s*\)/g, '').replace(/\b[A-Za-z_]*MAX[A-Za-z_]*_TOKENS\b/g, ''));
+  // the whole block, as `.env`, `(.env)` or `.env | .`: every token in it
+  const jqDumpsEnv = (filter) => /^[\s(]*\.env\??[\s)]*(\|[\s(]*\.[\s)]*)*$/.test(filter);
+  const isSettingsFile = (f) => /(^|\/)settings(\.local)?\.json$/.test(f) && !pathAllowed(f);
   // Literal paths a `python -c` / `node -e` one-liner opens for reading
   const CODE_READS = [
     /\bopen(?:Sync)?\(\s*(['"])([^'"\n]{1,300})\1(?!\s{0,20},\s{0,20}(?:mode\s{0,20}=\s{0,20})?['"][wax])/g,
@@ -827,7 +832,8 @@ async function evaluate({ rawInput, projectRoot, env }) {
     if (sub === 'grep') {
       // names or counts only
       if (has(/^(-[A-Za-z]*[lLcq][A-Za-z]*|--(name-only|files-with(out)?-match(es)?|count|quiet))$/)) return [];
-      const words = operands(rest, /^(-[efABCm]|--(max-depth|threads|max-count))$/);
+      // in a cluster such as `-ne` the next word is the value when the first letter that takes one comes last
+      const words = operands(rest, /^(-(?![A-Za-z]*[efABCm][A-Za-z])[A-Za-z]*[efABCm]|--(max-depth|threads|max-count|context|after-context|before-context))$/);
       return has(/^-[A-Za-z]*[ef]/) ? words : words.slice(1);
     }
     if (sub === 'archive') return operands(rest, /^(-o|--(output|format|prefix|remote|exec))$/).slice(1);
@@ -943,7 +949,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
               // a jq/yq filter is not a file, but it can pull a credential out
               // of a JSON document (`.env.API_TOKEN` in a settings file)
               const filter = segHead === 'jq' || segHead === 'yq' ? cleanPathToken(rawTok) : '';
-              if (jqPullsSecret(filter)) {
+              if (jqPullsSecret(filter) || (jqDumpsEnv(filter) && segTokens.some((t) => isSettingsFile(cleanPathToken(t))))) {
                 found.push({ label: 'jq path reads a credential field of a JSON document referenced in command substitution', value: filter, isPath: true });
               }
               return;
@@ -1167,8 +1173,8 @@ async function evaluate({ rawInput, projectRoot, env }) {
         }
         // the env block of a settings file holds tokens
         const settings = [...named, ...redirects.inputs].map((t) => cleanPathToken(t ?? ''))
-          .find((f) => /(^|\/)settings(\.local)?\.json$/.test(f) && !pathAllowed(f));
-        const filter = settings && args.map(stripQuotes).find(jqPullsSecret);
+          .find(isSettingsFile);
+        const filter = settings && args.map(stripQuotes).find((a) => jqPullsSecret(a) || jqDumpsEnv(a));
         if (filter) found.push({ label: 'jq path reads a credential field of a settings file', value: filter, isPath: true });
       }
       const codeFlag = /^(python[\d.]*|py)$/.test(headBase) ? /^-[A-Za-z]*c$/
