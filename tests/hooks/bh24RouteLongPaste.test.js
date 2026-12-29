@@ -14,6 +14,8 @@ afterEach(async () => { while (roots.length) await fs.rm(roots.pop(), { recursiv
 describe.skipIf(process.platform === 'win32')('prompt hooks on a large paste', () => {
   it.each([
     ['skill-router.sh', 'many newlines', `fix${'\n'.repeat(20000)}`],
+    ['skill-router.sh', 'newlines followed by text', `fix bug ${'\n'.repeat(40000)} end`],
+    ['skill-router.sh', 'a long command list', `fix bug ${'push and '.repeat(12000)}`],
     ['vision-router.sh', 'one long word', `fix bug ${'a'.repeat(300000)}`],
     ['vision-router.sh', 'repeated schemes', `fix ${'http://'.repeat(30000)}`],
     ['vision-router.sh', 'a long punctuation run', `fix /x.png${','.repeat(100000)})`],

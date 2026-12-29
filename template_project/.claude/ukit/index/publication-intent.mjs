@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:97bc23fe69acaf41400cc5fe069291d0dbfe030db37b581efd4257bf3cd7736c';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:573faaccc8ae7ddd0512ab394869874f25138eebe61590f0b5545ba202f65cec';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -398,7 +398,7 @@ function publicationScopeUncached(promptText = '') {
   let plain = squeezeRuns(promptText).normalize('NFC')
     .replace(/((?:^|[.;,\n])[ \t]*(?:đừng|không|chớ|khỏi)(?!\p{L})[^.;,\n]*),\s*hãy(?=\s+(?:npm|publish|release|commit|push|phát|xuất))/giu, '$1.') // "đừng sửa code, hãy phát hành": two orders
     .replace(/\bdùng\b/giu, 'su dung').replace(/đừng|(?<!\p{L})chớ(?!\p{L})/giu, 'khong').replace(/đúng(?=\s+(?:npm|publish|release|phát|xuất))/giu, 'chuan')
-    .replace(/(?=dung)(?<=(?:^[ \t]*|[\n;.]\s*|\bnhung\s+|\bkhong (?:sao(?: ca)?|van de(?: gi)?|can hoi(?: lai)?)\s*,\s*)(?:(?:[-*+•]|\d+[.)])[ \t]*)?)dung(?=\s+(?:publish|release|npm|git|run|fix|repair|sua)\b)/gi, 'khong')
+    .replace(/(?=dung)(?<=(?:^[ \t]*|[\n;.][^\S\n]*|\bnhung\s+|\bkhong (?:sao(?: ca)?|van de(?: gi)?|can hoi(?: lai)?)\s*,\s*)(?:(?:[-*+•]|\d+[.)])[ \t]*)?)dung(?=\s+(?:publish|release|npm|git|run|fix|repair|sua)\b)/gi, 'khong')
     .replace(/(\bban )dung(?= (?:npm )?(?:publish|release)\b[^.;\n]*\bduoc khong\b)/gi, '$1khong')
     .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
     .replace(/```[^]*?```|~~~[^]*?~~~/g, '').replace(/^[ \t]*>.*$/gm, '')
@@ -755,7 +755,7 @@ const PRIVATE_ORDER = /\b(?:make|set|keep|switch|change|lam|giu|chuyen|dat)\b[^.
 const ANSWER_ONLY = /\b(?:answer|reply)\s+only\b(?=\s*(?:[.,:;!?\n—-]|and\s+(?:change|edit|modify)\s+nothing\b|$))|\b(?:only|just)\s+answer\b(?=\s*(?:[.,:;!?\n—-]|(?:the|this|my)\s+question\b|$))|\bchi\s+(?:can\s+)?tra\s+loi\b(?=\s*(?:[.,:;!?\n—-]|cau\s+hoi\b|$))/;
 const CHANGE_NOTHING = /\b(?:change|edit|modify)\s+nothing\b(?=\s*(?:[.,:;!?\n—-]|$))/g;
 // "Change no file." bans every write, so whatever else the prompt asks for is reading, unless it also orders a change.
-const NO_WRITE_AT_ALL = /\b(?:(?:do not|don't|dont|never)\s+(?:change|edit|modify|touch)\s+(?:any\s+(?:files?|code)|anything)|(?:change|edit|modify|touch)\s+(?:nothing|no\s+(?:files?|code))|khong\s+(?:thay doi|sua|chinh sua)\s+(?:file|code|gi)(?:\s+(?:nao|gi|ca|het))?)\b(?=\s*(?:[.,:;!?\n—-]\s*(?!(?:except|unless|until|other than|before|but|tru|cho den)\b)|$))/;
+const NO_WRITE_AT_ALL = /\b(?:(?:do not|don't|dont|never)\s+(?:change|edit|modify|touch)\s+(?:any\s+(?:files?|code)|anything)|(?:change|edit|modify|touch)\s+(?:nothing|no\s+(?:files?|code))|khong\s+(?:thay doi|sua|chinh sua)\s+(?:file|code|gi)(?:\s+(?:nao|gi|ca|het))?)\b(?=\s*(?:[.,:;!?\n—-][^\S\n]*(?!(?:except|unless|until|other than|before|but|tru|cho den)\b)|$))/;
 function asksForAnswerOnly(prompt) {
   const plain = endBansAtOwnOrders(prompt, true);
   if (!ANSWER_ONLY.test(plain) && !NO_WRITE_AT_ALL.test(plain)) return false;
@@ -793,7 +793,7 @@ function asksOnlyToReport(promptText, written = promptText) {
   if (!(runs || clauses.some((c) => STUDY.test(c))) || !clauses.some((c) => TELL.test(c))) return null;
   const asWritten = String(written ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd');
   const lower = asWritten.toLowerCase();
-  const proper = (c) => { const i = lower.indexOf(c); return i > 0 && /[A-Z]/.test(asWritten[i]) && !/[.!?\n]\s*$/.test(asWritten.slice(0, i)) && /^\S+(?: \S+){0,3}$/.test(c); };
+  const proper = (c) => { const i = lower.indexOf(c); return i > 0 && /[A-Z]/.test(asWritten[i]) && !/[.!?\n][^\S\n]*$/.test(asWritten.slice(0, i)) && /^\S+(?: \S+){0,3}$/.test(c); };
   let named = false; // the clause before this one still lists what is studied
   const harmless = (c) => {
     if (MORE_WORK.test(c)) return false;
@@ -867,6 +867,8 @@ function neutralizeBannedLists(text) {
   const BAN = '(?:bi\\s+(?:cam|chan)|forbidden|prohibited|banned|not\\s+allowed|not\\s+permitted|disallowed)';
   const LIFT = /\b(?:was|were|previously|before|formerly|no\s+longer|even\s+though|although|though|now\s+allows?|now\s+permits?|owner\s+allows?|khong\s+bi|da\s+duoc\s+phep|except)\b/;
   const span = new RegExp(`\\b(?:(?:forbidden|prohibited|banned)\\s*:\\s*${LIST}|${LIST}\\s*:?\\s*(?:(?:is|are|remains?|van|con)\\s+)?(?:both\\s+)?${BAN})\\b`, 'g');
+  // Every span ends in or starts with a ban word; without one the list scan is quadratic for nothing.
+  if (!new RegExp(BAN).test(text)) return text;
   return text.replace(span, (m, offset, whole) => {
     const start = Math.max(whole.lastIndexOf('.', offset), whole.lastIndexOf(';', offset), whole.lastIndexOf('\n', offset)) + 1;
     const stops = [whole.indexOf('.', offset + m.length), whole.indexOf(';', offset + m.length), whole.indexOf('\n', offset + m.length)].filter((i) => i >= 0);
@@ -1269,7 +1271,7 @@ function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
     let banned = 0;
     for (const match of clause.matchAll(new RegExp(`\\b${OP}\\b`, 'g'))) {
       total += 1;
-      if (bannedAfter(clause.slice(match.index + match[0].length)) || banBefore.test(clause.slice(0, match.index))) banned += 1;
+      if (bannedAfter(clause.slice(match.index + match[0].length)) || banBefore.test(clause.slice(Math.max(0, match.index - 80), match.index))) banned += 1;
     }
     return total > 0 && banned === total;
   };
