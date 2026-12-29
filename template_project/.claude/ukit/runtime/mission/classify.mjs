@@ -705,13 +705,20 @@ export function otherSessionReqs({ prompts, reqs, sid }) {
   return { foreign: new Set(Object.values(reqs).filter((r) => { const by = askedBy(r); return by.length > 0 && by.every((id) => others.has(id)); }).map((r) => r.id)), ownPrompts };
 }
 
+/** A requirement that only asks for a check: a companion form with no change verb and no file target (a leading companion word alone is not enough). */
+function pureCheck(t) {
+  if (!COMPANION.test(t)) return false;
+  const rest = t.replace(/\bmake sure\b/g, '');
+  return !new RegExp(`(?<![\\w./-])(?:${CHANGE_EN}|${CHANGE_VI})(?=\\s)`).test(`${rest} `) && !/[\w-]+[/.][\w-]+\.\w{1,5}\b|\b\w+\.\w{1,5}\b/.test(rest);
+}
+
 /** Whether a mission's texts join several orders (several requirements, numbered, "also", several changes): one passing check cannot close those. */
 export function joinsSeveralOrders(texts) {
   const orders = (texts ?? []).map((t) => foldText(String(t ?? '')).trim().replace(/^[-*]\s+|[.!\s]+$/g, ''))
     .filter((t) => t && !NOT_AN_ORDER.some((re) => re.test(t)))
     // "... and verify / and run the tests" asks for the check of the same order, not for a second one.
     .map((t) => t.replace(/(?:,|\s)\s*(?:and|then|and then|va|roi|xong)\s+(?:verify|check|confirm|test|run (?:the )?tests?|kiem tra(?: lai)?|chay (?:lai )?(?:test|kiem thu)s?)(?: (?:it|that|this|the fix|lai|nhe))?$/, ''))
-    .filter((t) => t && !COMPANION.test(t));
+    .filter((t) => t && !pureCheck(t));
   return orders.length > 1
     || orders.some((t) => severalChanges(t) || /^\(?\d+[).]\s|;\s|\b(?:also|as well as|additionally|dong thoi|ngoai ra|them nua)\b/.test(t));
 }
