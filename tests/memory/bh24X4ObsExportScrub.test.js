@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { runMemory } from '../../src/cli/commands/memory.js';
 import { exportMemory, listPendingPatternCandidates } from '../../src/core/memory/store.js';
 import { addRecord } from '../../src/core/memory/storeV2.js';
+import { buildRuntimePaths } from '../../src/core/runtimePaths.js';
 
 const made = [];
 afterEach(async () => {
@@ -77,6 +78,19 @@ describe('ukit memory export leaves prose and other paths alone', () => {
 });
 
 describe('ukit memory propose after the export is scrubbed', () => {
+  it('masks a password of many megabytes in an old user memory file', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'x4-large-'));
+    const homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'x4-large-home-'));
+    made.push(root, homeDir);
+    const { userMemoryPath } = buildRuntimePaths(root);
+    const rules = [`${key}=${'a1'.repeat(4 * 1024 * 1024)}`];
+    await fs.outputJson(userMemoryPath, { preferences: {}, rules });
+
+    const data = await exportMemory(root, { homeDir });
+
+    expect(data.user.rules).toEqual([`${key}=[REDACTED:password]`]);
+  });
+
   it('still sees an approved note with a home path as a duplicate', async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'x4-propose-'));
     const homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'x4-propose-home-'));

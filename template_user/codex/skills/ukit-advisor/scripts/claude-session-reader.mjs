@@ -46,12 +46,12 @@ export const SECRET_RULES = [
   /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
   /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi,
   /\bssh-(?:rsa|ed25519|dss)\s+[A-Za-z0-9+/=]{20,}/g,
-  /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@[^\s]+/gi,
-  /\b[A-Za-z_](?=[A-Za-z0-9_]*?(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL))[A-Za-z0-9_]*\s*=\s*(?:"(?:(?:[^"\\]|\\[\s\S])*"|(?:[^"\\\r\n]|\\(?:\r\n|[\s\S]))*\\?)|'(?:(?:[^'\\]|\\[\s\S])*'|(?:[^'\\\r\n]|\\(?:\r\n|[\s\S]))*\\?)|[^\s"']+)/g,
+  /\b(?<!\b[a-z][a-z0-9+.-]*?)[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@[^\s]+/gi,
+  /\b[A-Za-z_](?=[A-Za-z0-9_]*?(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL))[A-Za-z0-9_]*\s*=\s*(?:"(?:[^"\\\r\n]|\\(?:\r\n|[\s\S]))*(?:"|\\?)|'(?:[^'\\\r\n]|\\(?:\r\n|[\s\S]))*(?:'|\\?)|[^\s"']+)/g,
   /\b[A-Za-z_](?=[A-Za-z0-9_]*?(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL))[A-Za-z0-9_]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"']+)/g,
   /["']?\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|secret|password|passwd|npm[_-]?token)["']?\s*:\s*["'][^"'\s]{6,}["']/gi,
   /\/\/[^\s/]+\/:_authToken=\S+/g,
-  /(?<![A-Za-z0-9])(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret)["']?\s*[=:]\s*(?:"(?:(?:[^"\\]|\\[\s\S])*"|(?:[^"\\\r\n]|\\(?:\r\n|[\s\S]))*\\?)|'(?:(?:[^'\\]|\\[\s\S])*'|(?:[^'\\\r\n]|\\(?:\r\n|[\s\S]))*\\?)|[^\s"',;&]+)/gi,
+  /(?<![A-Za-z0-9])(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret)["']?\s*[=:]\s*(?:"(?:[^"\\\r\n]|\\(?:\r\n|[\s\S]))*(?:"|\\?)|'(?:[^'\\\r\n]|\\(?:\r\n|[\s\S]))*(?:'|\\?)|[^\s"',;&]+)/gi,
   /(?<![A-Za-z0-9])(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret)["']?\s*[=:]\s*(?:"[^"]*"|'[^']*'|[^\s"',;&]+)/gi,
   /\bBasic\s+[A-Za-z0-9+/]{8,}={0,2}/g,
 ];
@@ -65,7 +65,9 @@ function maskSecrets(text, rules, marker) {
   let seen = text;
   for (const re of rules) {
     let inSeen = false; // did the last input, `seen`, hold a hit?
-    for (const input of seen === text ? [text] : [text, seen]) {
+    // a rule anchored at the start would take everything before a complete key block: it reads `seen` only
+    const inputs = re.source.startsWith('^') ? [seen] : seen === text ? [text] : [text, seen];
+    for (const input of inputs) {
       inSeen = false;
       re.lastIndex = 0;
       for (const hit of input.matchAll(re)) {

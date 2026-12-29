@@ -50,6 +50,37 @@ describe('redaction reaches past quotes and spaces', () => {
     expect(redact(`Copied ${text}`)).toBe(`Copied ${expected}`);
   });
 
+  it('keeps the lines before a complete key block in the session reader', () => {
+    const edge = (word) => `-----${word} ${['PRIVATE', 'KEY'].join(' ')}-----`;
+    const out = redactSecrets(`npm error 401\n${edge('BEGIN')}\nMIIEow\n${edge('END')}`);
+    expect(out).toBe('npm error 401\n[đã ẩn]');
+  });
+
+  it.each([
+    ['C:\\src\\App\\Startup.cs(12,5): error CS1002: ; expected [C:\\src\\App\\App.csproj]', '[REDACTED:path] error CS1002: ; expected [[REDACTED:path]'],
+    ['C:\\src\\a.ts:3:5 - error TS2322 in C:\\src\\b.ts', '[REDACTED:path] - error TS2322 in [REDACTED:path]'],
+    ['C:\\src\\test.py FAILED - see src\\log.txt', '[REDACTED:path] FAILED - see src\\log.txt'],
+    ['C:\\bin\\tool.exe exited 1, log at D:\\x.log', '[REDACTED:path] exited 1, log at [REDACTED:path]'],
+    ['C:\\src\\app is missing src\\x.js', '[REDACTED:path] is missing src\\x.js'],
+    ['/Users/me/app build failed at src/x.js', '[REDACTED:path] build failed at src/x.js'],
+  ])('keeps the error text between two paths: %s', (text, expected) => {
+    expect(redact(text)).toBe(expected);
+  });
+
+  it('keeps the lines after a quoted value that ends in a backslash', () => {
+    const rest = `${'a harmless line\n'.repeat(3)}it don't matter`;
+    const out = redactSecrets(`${key} = 'C:\\tmp\\'\n${rest}`);
+    expect(out.endsWith(`\n${rest}`)).toBe(true);
+  });
+
+  // Milliseconds when linear, several seconds when the URL or e-mail rule rescans the name.
+  it('reads a very long dashed name once', () => {
+    const text = 'a-KEY-'.repeat(40_000);
+    const started = Date.now();
+    expect(redactString(text, { maxChars: text.length })).toBe(text);
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
+
   // A few milliseconds when linear, over ten seconds when a KEY= rule rescans the name, so the limit has wide room.
   it('reads a very long key-like name once', () => {
     const text = 'a_KEY'.repeat(40_000);

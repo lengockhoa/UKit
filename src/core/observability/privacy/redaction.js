@@ -32,12 +32,12 @@ export const REDACTION_RULES = [
   { tag: 'secret', re: /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi },
   { tag: 'secret', re: /\bssh-(?:rsa|ed25519|dss)\s+[A-Za-z0-9+/=]{20,}/g },
   // scheme://user:pass@host — credentials and embedded hostnames
-  { tag: 'secret', re: /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@[^\s]+/gi },
+  { tag: 'secret', re: /\b(?<!\b[a-z][a-z0-9+.-]*?)[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@[^\s]+/gi },
   // KEY=value assignments for well-known secret names (.env content)
   // the keyword is looked for once per name, so a long name is read in linear time
   {
     tag: 'secret',
-    re: /\b[A-Za-z_](?=[A-Za-z0-9_]*?(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL))[A-Za-z0-9_]*\s*=\s*(?:"(?:(?:[^"\\]|\\[\s\S])*"|(?:[^"\\\r\n]|\\(?:\r\n|[\s\S]))*\\?)|'(?:(?:[^'\\]|\\[\s\S])*'|(?:[^'\\\r\n]|\\(?:\r\n|[\s\S]))*\\?)|[^\s"']+)/g,
+    re: /\b[A-Za-z_](?=[A-Za-z0-9_]*?(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL))[A-Za-z0-9_]*\s*=\s*(?:"(?:[^"\\\r\n]|\\(?:\r\n|[\s\S]))*(?:"|\\?)|'(?:[^'\\\r\n]|\\(?:\r\n|[\s\S]))*(?:'|\\?)|[^\s"']+)/g,
   },
   {
     tag: 'secret',
@@ -46,7 +46,7 @@ export const REDACTION_RULES = [
   // bare credential assignments: password=…, token: …, "password":"…", ?access_token=…
   {
     tag: 'secret',
-    re: /(?<![A-Za-z0-9])(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret)["']?\s*[=:]\s*(?:"(?:(?:[^"\\]|\\[\s\S])*"|(?:[^"\\\r\n]|\\(?:\r\n|[\s\S]))*\\?)|'(?:(?:[^'\\]|\\[\s\S])*'|(?:[^'\\\r\n]|\\(?:\r\n|[\s\S]))*\\?)|[^\s"',;&]+)/gi,
+    re: /(?<![A-Za-z0-9])(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret)["']?\s*[=:]\s*(?:"(?:[^"\\\r\n]|\\(?:\r\n|[\s\S]))*(?:"|\\?)|'(?:[^'\\\r\n]|\\(?:\r\n|[\s\S]))*(?:'|\\?)|[^\s"',;&]+)/gi,
   },
   {
     tag: 'secret',
@@ -57,13 +57,14 @@ export const REDACTION_RULES = [
   // UNC paths (\\host\share\…)
   { tag: 'path', re: /\\\\[\w.$-]+(?:\\[^\s"'\\]+)+/g },
   // absolute POSIX paths (two or more segments); a folder name may have letters of any language
-  // under a home or volume root, a folder name with spaces is part of the path while a slash follows it
-  { tag: 'path', re: /(?<![\p{L}\p{N}_.-])\/(?:Users|home|Volumes)\/(?:[\p{L}\p{M}\p{N}_.@+-]+(?:(?!(?<=\.[A-Za-z][A-Za-z0-9]{0,7}) (?:to|into|onto|from|and|or|in|on|at|is|was|with|as|of|for|by|but|because|failed|then|vs|not)(?![\p{L}\p{N}_])) [\p{L}\p{M}\p{N}_.@+-]+){0,5}\/)*[\p{L}\p{M}\p{N}_.@+-]+/gu },
+  // a folder name with spaces is part of the path while a separator follows it; it never runs past a file
+  // extension, a `(line,col)`, a colon or a word that starts error text
+  { tag: 'path', re: /(?<![\p{L}\p{N}_.-])\/(?:Users|home|Volumes)\/(?:[\p{L}\p{M}\p{N}_.@+-]+(?:(?<![^\s\/]\.[A-Za-z][A-Za-z0-9]{0,7}) (?!(?:[Ii]s|[Ww]as|[Nn]ot|at|to|from|because|[Ff]ailed|FAILED|[Ee]rrors?|ERROR|[Ww]arning|WARNING|exited|[Cc]annot|[Cc]ould|then|see)(?![\p{L}\p{N}_]))[\p{L}\p{M}\p{N}_.@+-]+){0,5}\/)*[\p{L}\p{M}\p{N}_.@+-]+/gu },
   { tag: 'path', re: /\/[\p{L}\p{M}\p{N}_.@+-]+(?:\/[\p{L}\p{M}\p{N}_.@+-]+)+/gu },
   // absolute Windows paths
-  { tag: 'path', re: /\b[A-Za-z]:\\(?:[^\s"'\\]*(?:(?!(?<=\.[A-Za-z][A-Za-z0-9]{0,7}) (?:to|into|onto|from|and|or|in|on|at|is|was|with|as|of|for|by|but|because|failed|then|vs|not)(?![A-Za-z0-9_])) [^\s"'\\]+){0,5}\\)*[^\s"']*/g },
+  { tag: 'path', re: /\b[A-Za-z]:\\(?:[^\s"'\\]*(?:(?<![^\s\\]\.[A-Za-z][A-Za-z0-9]{0,7}|\(\d+(?:,\d+)*\)|[:;<>|?*][^\s"'\\]*) (?!(?:[Ii]s|[Ww]as|[Nn]ot|at|to|from|because|[Ff]ailed|FAILED|[Ee]rrors?|ERROR|[Ww]arning|WARNING|exited|[Cc]annot|[Cc]ould|then|see)(?![A-Za-z0-9_]))[^\s"'\\:<>|?*]+){0,5}\\)*[^\s"']*/g },
   // email addresses
-  { tag: 'pii', re: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
+  { tag: 'pii', re: /\b(?<!(?<![.A-Za-z0-9_])[A-Za-z0-9_]+[.%+-]*)(?<!\b[A-Za-z][.%+-]*)[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
 ];
 
 /** C0/C1 controls, DEL, bidi/format overrides, zero-width chars, BOM. */
@@ -104,7 +105,9 @@ function maskSecrets(text, rules, marker) {
   let seen = text;
   for (const re of rules) {
     let inSeen = false; // did the last input, `seen`, hold a hit?
-    for (const input of seen === text ? [text] : [text, seen]) {
+    // a rule anchored at the start would take everything before a complete key block: it reads `seen` only
+    const inputs = re.source.startsWith('^') ? [seen] : seen === text ? [text] : [text, seen];
+    for (const input of inputs) {
       inSeen = false;
       re.lastIndex = 0;
       for (const hit of input.matchAll(re)) {
