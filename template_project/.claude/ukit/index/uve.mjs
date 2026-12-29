@@ -569,16 +569,27 @@ export function evidenceFingerprint(testFile, graph, hasher, shared) {
   if (!ext.ok) reason ??= ext.reason;
   const needed = needsOf(shared.needs ?? [], testFile); const loose = needed.find((n) => !n.version); // a named version is the project's word that the same version gives the same answer
   if (loose) reason ??= `needs ${loose.kind} "${loose.name}", whose version is not declared`;
-  const env = Object.fromEntries([...new Set([...Object.keys(shared.envValues ?? {}), ...ext.env, ...run.env])].sort().map((n) => [n, valueDigest(n)]));
+  const env = Object.fromEntries([...new Set([...Object.keys(shared.envValues ?? {}), ...ext.env, ...run.env, ...dotenvNames(testFile)])].sort().map((n) => [n, valueDigest(n, hasher.root)]));
   const inputs = { ...keyed('file', ext.inputs), ...sourceInputs({ ...ext.sources, ...files, [testFile]: own }), ...keyed('package', ext.packages), ...contractInputs(testFile, contract), ...keyed('service', Object.fromEntries(needed.map(({ kind, name }) => [`${kind} ${name}`, digestOf(needed.filter((n) => n.kind === kind && n.name === name))]))) };
   const setup = setupOf(shared, run); const { digest: key } = computation('pass', keyOf('test', testFile), { ...inputs, ...keyed('environment', env), [keyOf('suite', shared.runner)]: setup.digest });
   const secret = readIntegrityKey(); const short = (m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, digestOf(v).slice(0, 16)]));
   setup.short ??= short(setup.inputs);
-  const parts = { ...setup.short, ...short(inputs), ...(secret ? keyed('environment', Object.fromEntries(Object.keys(env).map((n) => [n, keyedValue(secret, n) ?? 'unset']))) : {}) };
-  return { key, reason, parts, env: secret ? Object.fromEntries(Object.keys(env).map((n) => [n, keyedValue(secret, n)])) : null };
+  const parts = { ...setup.short, ...short(inputs), ...(secret ? keyed('environment', Object.fromEntries(Object.keys(env).map((n) => [n, keyedValue(secret, n, hasher.root) ?? 'unset']))) : {}) };
+  return { key, reason, parts, env: secret ? Object.fromEntries(Object.keys(env).map((n) => [n, keyedValue(secret, n, hasher.root)])) : null };
 }
-const valueDigest = (name) => (process.env[name] === undefined ? null : sha256(`${name}\0${process.env[name]}`));
-const keyedValue = (secret, name) => { const v = valueDigest(name); return v && crypto.createHmac('sha256', secret).update(v).digest('hex').slice(0, 16); };
+// The `.env*` files of the folders a test lives under: git names no change of an ignored one. Each folder is one more name of the
+// environment (no variable name holds a colon), there also without such a file, so that a new one counts.
+const DOTENV = 'dotenv:';
+const dotenvNames = (testFile) => ['', ...testFile.split('/').slice(0, -1)].map((_, i, dirs) => DOTENV + dirs.slice(1, i + 1).join('/'));
+function dotenvValue(dir) {
+  let names; try { names = fs.readdirSync(dir).filter((n) => /^\.env(\..*)?$/.test(n)).sort(); } catch { return undefined; }
+  return names.length ? JSON.stringify(names.map((n) => { try { return [n, sha256(fs.readFileSync(path.join(dir, n)))]; } catch { return [n, null]; } })) : undefined;
+}
+const valueDigest = (name, root) => {
+  const value = name.startsWith(DOTENV) ? dotenvValue(path.join(root, name.slice(DOTENV.length))) : process.env[name];
+  return value === undefined ? null : sha256(`${name}\0${value}`);
+};
+const keyedValue = (secret, name, root) => { const v = valueDigest(name, root); return v && crypto.createHmac('sha256', secret).update(v).digest('hex').slice(0, 16); };
 export const evidenceKey = (testFile, graph, hasher, shared) => evidenceFingerprint(testFile, graph, hasher, shared).key;
 
 // ---------------------------------------------------------------- content-addressed evidence store
@@ -649,7 +660,7 @@ function readEnvironments(root, shared) {
 /** (test) => the recorded environment of its last pass is the present one. `names`: variables that count for every test now. */
 function sameEnvironment(root, shared, names) {
   const kept = readEnvironments(root, shared); const secret = readIntegrityKey(); if (!kept || !secret) return () => false;
-  const now = kept.groups.map((g) => names.every((n) => n in g.env) && Object.entries(g.env).every(([n, v]) => keyedValue(secret, n) === v));
+  const now = kept.groups.map((g) => names.every((n) => n in g.env) && Object.entries(g.env).every(([n, v]) => keyedValue(secret, n, root) === v));
   return (f) => { const g = Object.hasOwn(kept.tests, f) ? kept.tests[f] : -1; return now[g] === true && kept.groups[g].contract === contractOf(shared, f); };
 }
 /** Notes `envs` (test -> environment; none: its old note goes). False: it could not be stored, and no state may be called verified. */
@@ -1131,7 +1142,7 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
     Object.defineProperty(plan, 'asked', { value: { tests: answer.asked.length, shardsRead: r.value?.shardsRead ?? null }, configurable: true, enumerable: false });
     cost.cachingMs += performance.now() - t0;
     if (!r.ok) return null;
-    environmentSame ??= sameEnvironment(root, shared, [...Object.keys(shared.envValues ?? {}), ...(hasher.runner ??= runnerInputs(planGraph, hasher)).env]);
+    environmentSame ??= sameEnvironment(root, shared, [DOTENV, ...Object.keys(shared.envValues ?? {}), ...(hasher.runner ??= runnerInputs(planGraph, hasher)).env]);
     const rows = new Map(universe.map((f) => [f, { class: 'unaffected', why: 'proven' }]));
     for (const [i, f] of answer.asked.entries()) {
       const row = r.value.tests[i]; const print = prints.get(f);
