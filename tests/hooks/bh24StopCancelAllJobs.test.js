@@ -18,6 +18,13 @@ describe('cancelling every scheduled job', () => {
   it('completes once each tried job was deleted and the list is empty', () => {
     expect(operationEvidenceStatus(goal, ledger([], ['aaaaaaaa', 'bbbbbbbb'])).complete).toBe(true);
   });
+  it('is not held open by a failed delete beside one that worked', () => {
+    const l = ledger([], ['aaaaaaaa', 'bbbbbbbb']);
+    l.operationBank.bbbbbbbb.mutation.success = false;
+    expect(operationEvidenceStatus(goal, l).complete).toBe(true);
+    l.operationBank.aaaaaaaa.mutation.success = false;
+    expect(operationEvidenceStatus(goal, l).complete).toBe(false);
+  });
   it('stays open while a job is left, or when nothing was deleted', () => {
     expect(operationEvidenceStatus(goal, ledger(['cccccccc'], ['aaaaaaaa'])).complete).toBe(false);
     expect(operationEvidenceStatus(goal, ledger([], [])).complete).toBe(false);

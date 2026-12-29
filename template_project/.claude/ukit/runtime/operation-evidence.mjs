@@ -123,7 +123,9 @@ export function operationEvidenceStatus(goal, ledger = {}) {
   const latestFor = (target) => attempts.filter((r) => r.operation.target === target).sort((a, b) => b.sequence - a.sequence)[0];
   // "Cancel every job" names no id: each job it did try to delete stands for itself (the empty list proves the rest).
   const everyJob = goal.domain === 'scheduled-job' && goal.target === null && attempts.length > 0;
-  const proofs = (everyJob ? [...new Set(attempts.map((r) => r.operation.target))] : requiredTargets).map(latestFor);
+  let proofs = (everyJob ? [...new Set(attempts.map((r) => r.operation.target))] : requiredTargets).map(latestFor);
+  // A delete that failed (a mistyped id) beside one that worked is not a job left over: the final list decides that.
+  if (everyJob && proofs.some((r) => r.success === true)) proofs = proofs.filter((r) => r.success === true || r.exitStatusUnproven);
   const attempt = proofs[0];
   const observation = entries.map((e) => e.state).filter(matches).sort((a, b) => b.sequence - a.sequence)[0];
   const op = observation?.operation;
