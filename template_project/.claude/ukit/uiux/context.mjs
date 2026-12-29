@@ -43,6 +43,80 @@ const head = (root, rel) => {
 };
 const major = (range) => { const m = /(\d+)/.exec(String(range ?? '')); return m ? Number(m[1]) : null; };
 
+const depsOf = (pkg) => ({ ...pkg?.dependencies, ...pkg?.devDependencies });
+const frameworkIn = (deps) => FRAMEWORKS.find(([, pk]) => pk.some((p) => deps[p]))?.[0];
+const META = [['next', 'react'], ['nuxt', 'vue'], ['sveltekit', 'svelte']];
+const VERSIONED = ['tailwindcss', 'bootstrap', 'vue', 'react', 'next', 'nuxt'];
+const cssId = (name) => LIB_PKGS.find(([, re]) => re.test(name))?.[0] ?? (/^(styled-components|@emotion\/(react|styled)|@vanilla-extract\/css)$/.test(name) ? name : null);
+
+// The only member dependencies the scan reads; a large workspace declares tens of thousands of others.
+const BUILD_TOOLS = ['vite', 'webpack', 'parcel', 'esbuild'];
+const readsDep = (name) => cssId(name) != null || VERSIONED.includes(name) || BUILD_TOOLS.includes(name) || FRAMEWORKS.some(([, pk]) => pk.includes(name));
+
+function pnpmPackages(text) {
+  const key = /^packages[ \t]*:[ \t]*(\[[^\]]*\])?[ \t]*(?:#.*)?$/m.exec(text);
+  if (!key) return [];
+  const bare = (s) => s.trim().replace(/^(['"])(.*)\1$/, '$2');
+  if (key[1]) return key[1].slice(1, -1).split(',').map(bare).filter(Boolean);
+  const out = [];
+  for (const line of text.slice(key.index + key[0].length).split('\n').slice(1)) {
+    const item = /^\s*-\s+('[^']*'|"[^"]*"|[^#\s]+)/.exec(line);
+    if (item) out.push(bare(item[1]));
+    else if (line.trim() && !line.trim().startsWith('#')) break;
+  }
+  return out;
+}
+
+const literal = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function globRe(pattern) {
+  const tokens = pattern.replace(/^\.\//, '').replace(/\/+$/, '').replace(/\/\*\*$/, '\0').split(/(\*\*\/|\*\*|\*|\?|\{[^{}]*\}|\0)/);
+  const body = tokens.map((t) => {
+    if (t === '**/') return '(?:.*/)?';
+    if (t === '**') return '.*';
+    if (t === '*') return '[^/]*';
+    if (t === '?') return '[^/]';
+    if (t === '\0') return '(?:/.*)?';
+    return /^\{.*\}$/.test(t) ? `(?:${t.slice(1, -1).split(',').map(literal).join('|')})` : literal(t);
+  });
+  return new RegExp(`^${body.join('')}$`);
+}
+
+/** Dependencies of the packages the root declares as workspace members (npm/yarn/bun, pnpm, lerna). */
+function workspaceMembers(root, pkg, fileOnly) {
+  const declared = pkg.workspaces?.packages ?? pkg.workspaces;
+  const patterns = [...(Array.isArray(declared) ? declared : []), ...pnpmPackages(head(root, 'pnpm-workspace.yaml'))];
+  const lerna = rj(path.join(root, 'lerna.json'));
+  if (lerna) patterns.push(...(Array.isArray(lerna.packages) ? lerna.packages : patterns.length ? [] : ['packages/*']));
+  const include = []; const exclude = [];
+  for (const p of patterns.filter((x) => typeof x === 'string')) (p.startsWith('!') ? exclude : include).push(globRe(p.replace(/^!/, '')));
+  return fileOnly
+    .filter((f) => f.endsWith('/package.json'))
+    .filter((f) => { const dir = path.posix.dirname(f); return include.some((re) => re.test(dir)) && !exclude.some((re) => re.test(dir)); })
+    .map((f) => Object.fromEntries(Object.entries(depsOf(rj(path.join(root, f)))).filter(([name]) => readsDep(name))));
+}
+
+/**
+ * The root's own dependencies; when they name no framework, those of the workspace members are added.
+ * Members are separate apps: versions and CSS libraries they disagree on are left out.
+ */
+function projectDeps(root, pkg, fileOnly) {
+  const deps = depsOf(pkg); const mixed = new Set();
+  if (frameworkIn(deps)) return { deps, mixed, conflict: false };
+  const members = workspaceMembers(root, pkg, fileOnly);
+  const found = new Set(members.map(frameworkIn).filter(Boolean));
+  for (const [meta, base] of META) if (found.has(meta)) found.delete(base);
+  if (found.size > 1) return { deps, mixed, conflict: true };
+  const libSets = members.map((m) => new Set(Object.keys(m).map(cssId).filter(Boolean))).filter((set) => set.size);
+  for (const member of members) {
+    for (const [name, range] of Object.entries(member)) {
+      const id = cssId(name);
+      if (!id || libSets.every((set) => set.has(id))) deps[name] ??= range;
+    }
+  }
+  for (const name of VERSIONED) if (new Set([deps, ...members].map((d) => major(d[name])).filter((v) => v != null)).size > 1) mixed.add(name);
+  return { deps, mixed, conflict: false };
+}
+
 function themeAndTailwind(root, fileOnly, libs, deps) {
   const styles = fileOnly.filter(isStyleFile).slice(0, STYLE_SCAN).map((f) => head(root, f));
   const cfgs = fileOnly.filter((f) => /(^|\/)tailwind\.config\.[a-z]+$/.test(f)).slice(0, 3).map((f) => head(root, f));
@@ -60,7 +134,8 @@ function themeAndTailwind(root, fileOnly, libs, deps) {
 }
 
 function fingerprintOf(root, files) {
-  const parts = ['package.json', ...LOCKS, ...MEMORY_CANDIDATES];
+  const parts = ['package.json', 'pnpm-workspace.yaml', 'lerna.json', ...LOCKS, ...MEMORY_CANDIDATES];
+  for (const f of files) if (f.endsWith('/package.json')) parts.push(f);
   for (const f of files) if (!f.endsWith('/') && (CONFIG_RE.test(path.posix.basename(f)) || TOKEN_RE.test(f)) && f.split('/').length <= 4) parts.push(f);
   for (const f of files.filter(isStyleFile).slice(0, STYLE_SCAN)) parts.push(f);
   const dirs = files.filter((f) => f.endsWith('/') && COMP_DIRS.test(f.slice(0, -1)));
@@ -77,16 +152,15 @@ export const cachePath = (root) => path.join(root, '.ukit', 'storage', 'uiux', '
 
 export function scanDesignContext(root) {
   const pkg = rj(path.join(root, 'package.json')) ?? {};
-  const deps = { ...pkg.dependencies, ...pkg.devDependencies };
-  const names = Object.keys(deps);
   const { files, truncated } = walk(root);
   const fileOnly = files.filter((f) => !f.endsWith('/'));
   const exists = (f) => fs.existsSync(path.join(root, f));
+  const { deps, mixed, conflict } = projectDeps(root, pkg, fileOnly);
+  const names = Object.keys(deps);
   const ext = (e) => fileOnly.some((f) => f.endsWith(e));
 
-  let framework = 'unknown';
-  for (const [id, pk] of FRAMEWORKS) if (pk.some((p) => deps[p])) { framework = id; break; }
-  if (framework === 'unknown') {
+  let framework = frameworkIn(deps) ?? 'unknown';
+  if (framework === 'unknown' && !conflict) {
     if (exists('pubspec.yaml')) framework = 'flutter';
     else if (fileOnly.some((f) => /\.swift$/.test(f)) && fileOnly.some((f) => /\.(xcodeproj|xcworkspace)\/|Package\.swift$/.test(f) || f.endsWith('Package.swift'))) framework = 'swiftui';
     else if (exists('build.gradle.kts') || exists('app/build.gradle') || exists('app/build.gradle.kts')) framework = ext('.kt') ? 'compose' : 'unknown';
@@ -120,7 +194,8 @@ export function scanDesignContext(root) {
   if (ta.cssFirst && !componentLibraries.includes('tailwind')) { componentLibraries.push('tailwind'); if (styling === 'plain-css' || styling === 'scss') styling = 'tailwind'; }
   let twMajor = componentLibraries.includes('tailwind') ? major(deps.tailwindcss) : null;
   if (componentLibraries.includes('tailwind') && twMajor == null) twMajor = ta.cssFirst ? 4 : ta.hasCfg ? 3 : null;
-  const versions = { tailwind: twMajor, bootstrap: major(deps.bootstrap), vue: major(deps.vue), react: major(deps.react), next: major(deps.next), nuxt: major(deps.nuxt) };
+  const versionOf = (name) => (mixed.has(name) ? null : major(deps[name]));
+  const versions = { tailwind: mixed.has('tailwindcss') ? null : twMajor, bootstrap: versionOf('bootstrap'), vue: versionOf('vue'), react: versionOf('react'), next: versionOf('next'), nuxt: versionOf('nuxt') };
   let buildTool = 'none';
   if (deps.next) buildTool = 'next'; else if (deps.nuxt) buildTool = 'nuxt';
   else if (deps.vite || fileOnly.some((f) => /(^|\/)vite\.config\.[a-z]+$/.test(f))) buildTool = 'vite';

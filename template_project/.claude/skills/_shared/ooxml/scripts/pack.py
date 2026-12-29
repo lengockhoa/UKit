@@ -97,13 +97,11 @@ def pack_document(input_dir, output_file, validate=False):
 def validate_document(doc_path):
     """Validate document by converting to HTML with soffice."""
     # Determine the correct filter based on file extension
-    match doc_path.suffix.lower():
-        case ".docx":
-            filter_name = "html:HTML"
-        case ".pptx":
-            filter_name = "html:impress_html_Export"
-        case ".xlsx":
-            filter_name = "html:HTML (StarCalc)"
+    filter_name = {
+        ".docx": "html:HTML",
+        ".pptx": "html:impress_html_Export",
+        ".xlsx": "html:HTML (StarCalc)",
+    }[doc_path.suffix.lower()]
 
     with tempfile.TemporaryDirectory() as temp_dir:
         try:
@@ -137,6 +135,48 @@ def validate_document(doc_path):
             return False
 
 
+# Stand-ins (Unicode noncharacters) for the control characters minidom writes raw.
+_MARKS = {"\r": "\ufdd0", "\n": "\ufdd1", "\t": "\ufdd2"}
+
+
+def serialize(dom, encoding, indent=""):
+    """dom.toxml/toprettyxml that keeps &#13; &#10; &#9; as references.
+
+    Written raw, a reader turns them into spaces in attributes (alt text,
+    validation messages) and a carriage return in text into a newline.
+    """
+    changed = []
+    for element in dom.getElementsByTagName("*"):
+        nodes = [(attr, "value", "\r\n\t") for attr in element.attributes.values()]
+        nodes += [
+            (child, "data", "\r")
+            for child in element.childNodes
+            if child.nodeType == child.TEXT_NODE
+        ]
+        for node, name, chars in nodes:
+            old = new = getattr(node, name)
+            for char in chars:
+                new = new.replace(char, _MARKS[char])
+            if new != old:
+                changed.append((node, name, old))
+                setattr(node, name, new)
+    try:
+        if indent:
+            data = dom.toprettyxml(indent=indent, encoding=encoding)
+        else:
+            data = dom.toxml(encoding=encoding)
+    finally:
+        for node, name, old in changed:
+            setattr(node, name, old)
+    if not changed:
+        return data
+    text = data.decode(encoding)
+    for char, mark in _MARKS.items():
+        reference = f"&#{ord(char)};"
+        text = text.replace(mark, reference).replace(f"&#{ord(mark)};", reference)
+    return text.encode(encoding, "xmlcharrefreplace")
+
+
 def condense_xml(xml_file):
     """Strip unnecessary whitespace and remove comments."""
     # UTF-8 first: a hand-edited part may declare something else and hold UTF-8.
@@ -168,7 +208,7 @@ def condense_xml(xml_file):
 
     # Write back the condensed XML
     with open(xml_file, "wb") as f:
-        f.write(dom.toxml(encoding="UTF-8"))
+        f.write(serialize(dom, "UTF-8"))
 
 
 if __name__ == "__main__":

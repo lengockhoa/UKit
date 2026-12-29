@@ -19,7 +19,8 @@ const uniq = (a) => [...new Set(a)];
 const norm = (n) => n.replace(/[-_]/g, '').toLowerCase();
 const pascal = (n) => n.replace(/(^|[-_ ]+)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
 // Drop comments (strings and regex literals are kept) so a documented entry still starts with its key.
-const LITERALS = /(\\.|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|\/(?![*/])(?<=(?:[=(,:[!&|?]|=>|\breturn)\s*\/)(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/[a-z]*)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+// A regex class is read up to 200 characters: unbounded, every unclosed `=/[` scans to the end of the line.
+const LITERALS = /(\\.|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|\/(?![*/])(?<=(?:[=(,:[!&|?]|=>|\breturn)\s*\/)(?:\\.|\[(?:\\.|[^\]\\\n]){0,200}\]|[^/\\\n[])+\/[a-z]*)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
 const stripComments = (s) => s.replace(LITERALS, (_, str) => str ?? ' ');
 // Strings are emptied too where brackets are counted: a `')'` literal type is not one.
 const blankLiterals = (s) => s.replace(LITERALS, (_, str) => (!str ? ' ' : str[0] === '\\' ? str : "''"));
@@ -38,6 +39,25 @@ const ownLevel = (s) => { let d = 0; let out = ''; for (const ch of blankLiteral
 const membersOf = (body) => uniq([...ownLevel(body).matchAll(MEMBER_NAME)].map((m) => m[1]));
 const unionValues = (src, prop) => { const m = new RegExp(`\\b${prop}\\??\\s*:\\s*((?:\\|?\\s*['"][\\w-]+['"]\\s*)+)`).exec(src); return m ? [...m[1].matchAll(/['"]([\w-]+)['"]/g)].map((x) => x[1]) : []; };
 
+// `forwardRef<Ref, Props>(` reads like `forwardRef(`: type arguments may nest and hold `=>`.
+function dropTypeArguments(src) {
+  const code = maskLiterals(src);
+  const opens = [...code.matchAll(/\b(?:forwardRef|memo)\s*</g)].map((m) => m.index + m[0].length - 1);
+  if (!opens.length) return src;
+  // One pass pairs every bracket; searching for the end of each one in turn is quadratic.
+  const close = new Map(); const stack = [];
+  for (let k = opens[0]; k < code.length; k++) {
+    if (code[k] === '<') stack.push(k);
+    else if (code[k] === '>' && code[k - 1] !== '=' && stack.length) close.set(stack.pop(), k);
+  }
+  let out = ''; let from = 0;
+  for (const open of opens) {
+    if (open < from || !close.has(open)) continue;
+    out += src.slice(from, open); from = close.get(open) + 1;
+  }
+  return out + src.slice(from);
+}
+
 function extractProps(src, framework, name) {
   let props = [];
   if (framework === 'vue') {
@@ -55,7 +75,7 @@ function extractProps(src, framework, name) {
   } else {
     const iface = new RegExp(`(?:interface|type)\\s+(?:${name}Props|Props)\\b[^{=]*=?\\s*\\{`).exec(src);
     if (iface) props = membersOf(balanced(src, iface.index + iface[0].length - 1));
-    if (!props.length) { const d = /(?:function\s+[A-Z]\w*|const\s+[A-Z]\w*\s*=\s*(?:React\.)?(?:memo\(|forwardRef\(|\())\s*(?:<[^>]*>)?\(?\s*\{/.exec(src); if (d) props = keysOfObj(balanced(src, d.index + d[0].length - 1)); }
+    if (!props.length) { const code = dropTypeArguments(src); const d = /(?:function\s+[A-Z]\w*|const\s+[A-Z]\w*\s*=\s*(?:(?:(?:React\.)?(?:memo|forwardRef)\(\s*)+|\())\s*(?:<[^>]*>)?\(?\s*\{/.exec(code); if (d) props = keysOfObj(balanced(code, d.index + d[0].length - 1)); }
   }
   return uniq(props);
 }

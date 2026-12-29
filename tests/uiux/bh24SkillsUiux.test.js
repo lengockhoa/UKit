@@ -3,6 +3,9 @@ import { describe, it, expect, afterAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { discoverDesignContext } from '../../template_project/.claude/ukit/uiux/context.mjs';
 import { analyzeFile, buildInventory, invCachePath } from '../../template_project/.claude/ukit/uiux/inventory.mjs';
 import { auditInPage } from '../../template_project/.claude/ukit/uiux/audit-script.mjs';
 import { initDesignMemory, memoryPath } from '../../template_project/.claude/ukit/uiux/memory.mjs';
@@ -32,6 +35,30 @@ describe('uiux helpers', () => {
     ['vue', "defineProps({ code: { validator: (v) => /[}]/.test(v) },\n  label: String })", ['code', 'label']],
   ])('reads every %s prop when a bracket or slash sits in a literal: %s', (framework, src, props) => {
     expect(analyzeFile(src, framework, 'Card').props).toEqual(props);
+  });
+
+  // unbounded class scanning took over 4 s on this input
+  it('reads a long line of unclosed regex classes in linear time', () => {
+    const src = `export default { props: {\n a: String, x: ${'=/['.repeat(20000)}\n} }`;
+    const started = Date.now();
+    analyzeFile(src, 'vue', 'Card');
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+
+  it('skips unclosed type arguments in linear time', () => {
+    const started = Date.now();
+    analyzeFile(`const A = () => null;\n${'memo<'.repeat(13000)}`, 'react', 'A');
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
+  it.each([
+    'React.forwardRef<HTMLButtonElement, ButtonProps>(({ variant, size }, ref) => null)',
+    'forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(({ variant, size }, ref) => null)',
+    'forwardRef<HTMLButtonElement, { onPick: (v: string) => void }>(({ variant, size }, ref) => null)',
+    'memo(forwardRef<HTMLButtonElement, P>(({ variant, size }, ref) => null))',
+    'memo<P>(({ variant, size }) => null)',
+  ])('reads the props of a wrapped component: %s', (wrapped) => {
+    expect(analyzeFile(`const Btn = ${wrapped}`, 'react', 'Btn').props).toEqual(['variant', 'size']);
   });
 
   it.each([
@@ -81,5 +108,34 @@ describe('uiux helpers', () => {
     const text = fs.readFileSync(path.join(root, memoryPath(root).rel), 'utf8');
     expect(text).toContain('- button');
     expect(text).not.toContain('- ui\n');
+  });
+
+  const project = (files) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bh24-uiux-'));
+    dirs.push(root);
+    for (const [name, body] of Object.entries(files)) {
+      fs.mkdirSync(path.join(root, path.dirname(name)), { recursive: true });
+      fs.writeFileSync(path.join(root, name), body);
+    }
+    return root;
+  };
+  const cli = fileURLToPath(new URL('../../template_project/.claude/ukit/uiux/uiux.mjs', import.meta.url));
+  const uiux = (root, ...args) => execFileSync(process.execPath, [cli, ...args], { cwd: root, encoding: 'utf8', timeout: 30000 });
+
+  it.each([
+    ['web app/Card.jsx', '"web app/Card.jsx"'],
+    ['app/(shop)/page.jsx', '"app/(shop)/page.jsx"'],
+    ['routes/users.$id.jsx', "'routes/users.$id.jsx'"],
+    ['a!b.jsx', "'a!b.jsx'"],
+    ['~draft.jsx', '"~draft.jsx"'],
+    ['=ls', '"=ls"'],
+  ])('prints a debt command a shell can run for %s', (name, quoted) => {
+    const root = project({ [name]: 'export const A = () => <div />;\n' });
+    expect(uiux(root, 'route', 'make the button prettier', '--files', name)).toContain(`debt --files ${quoted}\``);
+  });
+
+  it('names the files it could not check instead of only reporting zero findings', () => {
+    const root = project({ 'src/Card.jsx': 'export const A = () => <div />;\n' });
+    expect(uiux(root, 'debt', '--files', 'src/Card.jsx,src/Missing.jsx,src')).toMatch(/Not checked[^\n]*: src\/Missing\.jsx, src\n/);
   });
 });

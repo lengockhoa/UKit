@@ -217,3 +217,46 @@ describe('pdf forms.md', () => {
     expect(named.filter((name) => !fs.existsSync(path.join(SKILLS, 'pdf', name)))).toEqual([]);
   });
 });
+
+describe('skill scripts on the Python macOS ships (3.9)', () => {
+  it('use no newer syntax', () => {
+    const dir = workdir();
+    const out = py(dir, `
+import ast, pathlib, sys
+for file in pathlib.Path(sys.argv[1]).rglob('*.py'):
+    try:
+        ast.parse(file.read_bytes(), feature_version=(3, 9))
+    except SyntaxError as error:
+        print(file.name, error.msg)
+print('checked')
+`, [SKILLS]);
+    expect(out.trim()).toBe('checked');
+  });
+});
+
+describe('ooxml round trips with escaped control characters', () => {
+  it('keep line breaks and tabs in attributes and carriage returns in text', () => {
+    const dir = workdir();
+    unpackedDocx(dir, '<w:p><w:r><w:pict descr="one&#10;two&#9;three&#13;four"/></w:r><w:r><w:t>first&#13;second</w:t></w:r></w:p>');
+    const out = py(dir, `
+import os, runpy, sys, zipfile
+from xml.dom.minidom import parseString
+scripts = sys.argv[1]
+def run(script, *args):
+    sys.argv = [script, *args]
+    runpy.run_path(os.path.join(scripts, script), run_name='__main__')
+with zipfile.ZipFile('in.docx', 'w') as z:
+    z.write('un/word/document.xml', 'word/document.xml')
+run('unpack.py', 'in.docx', 'out')
+from scripts.utilities import XMLEditor
+editor = XMLEditor('out/word/document.xml')
+editor.save()
+editor.save()
+run('pack.py', 'out', 'back.docx', '--force')
+dom = parseString(zipfile.ZipFile('back.docx').read('word/document.xml'))
+print(ascii(dom.getElementsByTagName('w:pict')[0].getAttribute('descr')))
+print(ascii(dom.getElementsByTagName('w:t')[0].firstChild.data))
+`, [path.join(SKILLS, '_shared/ooxml/scripts')]);
+    expect(out.trim().split('\n').slice(-2)).toEqual(["'one\\ntwo\\tthree\\rfour'", "'first\\rsecond'"]);
+  });
+});
