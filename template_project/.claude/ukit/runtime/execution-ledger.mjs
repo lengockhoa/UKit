@@ -923,7 +923,10 @@ function runnerWordKind(word) {
   return null;
 }
 
+// `test-unit` is a test script, `test-data-seed` is not: a hyphen suffix counts only when it names a kind of test.
+const HYPHEN_TEST_SCRIPT = /^test[-_](?:unit|units|integration|int|e2e|ci|all|smoke|coverage|cov|components?|api|ui|functional|acceptance|node|browser|server|client)$/;
 function pmScriptKind(script) {
+  if (HYPHEN_TEST_SCRIPT.test(script)) return 'test';
   if (!PM_SCRIPT.test(script)) return null;
   const isTest = /^(?:test|release:verify)$/.test(script) || (/^test:/.test(script) && !NON_TEST_SCRIPT_SUFFIX.test(script.slice(5)));
   return isTest ? 'test' : 'check';
@@ -962,6 +965,40 @@ function asksOnly(runner, args) {
   return runner === 'vitest' && args[0] === 'list';
 }
 
+// Runners whose verb decides. `nx affected` stays out: with nothing affected it runs no task and still exits 0.
+const SUB_TOOLS = new Set(['playwright', 'cypress', 'ng', 'turbo', 'nx']);
+const taskKind = (task) => (/^e2e(?:$|:)/.test(task) ? 'test' : pmScriptKind(task));
+function subToolKind(tool, args) {
+  if (args.some((a) => NO_RUN_FLAGS.test(a) || /^--(?:list|ui|dry|graph)(?:=|$)/.test(a))) return null;
+  if (tool === 'playwright') return args[0] === 'test' ? 'test' : null;
+  if (tool === 'cypress') return args[0] === 'run' ? 'test' : null;
+  let tasks = args.slice(0, 1);
+  if (tool === 'turbo') {
+    const words = dropOptions(args, new Set(['--filter', '-F', '--concurrency', '--cwd']));
+    tasks = (words[0] === 'run' ? words.slice(1) : words);
+    const end = tasks.findIndex((a) => a.startsWith('-'));
+    if (end >= 0) tasks = tasks.slice(0, end);
+  } else if (tool === 'nx' && args[0] === 'run') {
+    tasks = [String(args[1] || '').split(':')[1] || ''];
+  } else if (tool === 'nx' && args[0] === 'run-many') {
+    tasks = [];
+    for (let i = 1; i < args.length; i += 1) {
+      const inline = args[i].match(/^(?:-t|--targets?)=(.+)$/);
+      if (inline) tasks.push(...inline[1].split(','));
+      else if (/^(?:-t|--targets?)$/.test(args[i])) while (args[i + 1] && !args[i + 1].startsWith('-')) tasks.push(...args[i += 1].split(','));
+    }
+  }
+  const kinds = tasks.map(taskKind);
+  return kinds.includes('test') ? 'test' : kinds.includes('check') ? 'check' : null;
+}
+// Programs that only set the environment of the command after them (their options that take a value).
+const EXEC_WRAPPERS = {
+  'cross-env': new Set(),
+  nice: new Set(['-n', '--adjustment']),
+  stdbuf: new Set(['-i', '-o', '-e']),
+  'xvfb-run': new Set(['-n', '--server-num', '-s', '--server-args', '-e', '--error-file', '-f', '--auth-file', '-p', '--xauth-protocol', '-w', '--wait']),
+};
+
 // Returns 'test' | 'check' | null for one simple command (already quote-masked).
 function simpleCommandVerifierKind(tokens) {
   let t = tokens.slice();
@@ -978,7 +1015,8 @@ function simpleCommandVerifierKind(tokens) {
       }
       continue;
     }
-    if (head === 'timeout') { t = dropOptions(t.slice(1), new Set(['-s', '--signal', '-k', '--kill-after'])); t.shift(); continue; }
+    if (head === 'timeout' || head === 'gtimeout') { t = dropOptions(t.slice(1), new Set(['-s', '--signal', '-k', '--kill-after'])); t.shift(); continue; }
+    if (Object.hasOwn(EXEC_WRAPPERS, head)) { t = dropOptions(t.slice(1), EXEC_WRAPPERS[head]); continue; }
     if (head === 'sudo') { t = dropOptions(t.slice(1), new Set(['-u', '--user', '-g', '--group'])); continue; }
     break;
   }
@@ -988,6 +1026,7 @@ function simpleCommandVerifierKind(tokens) {
   if (direct) return asksOnly(head, rest) ? null : direct;
   if (rest.some((a) => NO_RUN_FLAGS.test(a))) return null;
   if (Object.hasOwn(TOOL_VERBS, head)) return toolVerbKind(head, rest);
+  if (SUB_TOOLS.has(head)) return subToolKind(head, rest);
   if (/^(?:rspec|phpunit|pest|ctest)$/.test(head)) return 'test';
   if (head === 'bundle' && rest[0] === 'exec') return simpleCommandVerifierKind(rest.slice(1));
   if (head === 'php' && rest[0] === 'artisan') return rest[1] === 'test' ? 'test' : null;
@@ -997,12 +1036,16 @@ function simpleCommandVerifierKind(tokens) {
     if (r[0] === 'run' || r[0] === 'run-script' || r[0] === 'exec' || r[0] === 'dlx' || r[0] === 'x') r = dropOptions(r.slice(1), PM_SUBCOMMAND_VALUE_FLAGS);
     if (!r[0]) return null;
     if (head === 'npm' && (r[0] === 't' || r[0] === 'tst')) return 'test';
+    if (SUB_TOOLS.has(r[0])) return subToolKind(r[0], r.slice(1));
+    if (Object.hasOwn(EXEC_WRAPPERS, r[0])) return simpleCommandVerifierKind(r);
     const word = runnerWordKind(r[0]);
     if (word) return asksOnly(r[0].replace(/^.*\//, ''), r.slice(1)) ? null : word;
     return pmScriptKind(r[0]);
   }
   if (head === 'npx' || head === 'bunx' || head === 'pnpx') {
     const r = dropOptions(rest, NPX_VALUE_FLAGS);
+    if (SUB_TOOLS.has(r[0])) return subToolKind(r[0], r.slice(1));
+    if (r[0] && Object.hasOwn(EXEC_WRAPPERS, r[0])) return simpleCommandVerifierKind(r);
     const word = r[0] ? runnerWordKind(r[0]) : null;
     return word && !asksOnly(r[0].replace(/^.*\//, ''), r.slice(1)) ? word : null;
   }
@@ -1028,6 +1071,7 @@ function simpleCommandVerifierKind(tokens) {
     for (let i = 0; i < rest.length; i += 1) {
       const arg = rest[i];
       if (arg === '--test') return 'test';
+      if (arg === '--run') return pmScriptKind(rest[i + 1] || '');
       if (arg === '--check') return 'check';
       if (/^(?:-e|-p|--eval|--print)$/.test(arg)) return null; // inline code: later words are its argv
       if (/^(?:-r|--require|--import|--loader|--experimental-loader|-C|--conditions)$/.test(arg)) { i += 1; continue; }
@@ -1064,6 +1108,25 @@ function classifyVerifierCommand(command, depth = 0) {
     if (kind) { result.any = true; if (kind === 'test') result.test = true; }
   }
   return result;
+}
+
+// `npm test --if-present` in a package without that script exits 0 having run nothing. Only one bare package-manager call in
+// the directory that holds its own package.json is judged; any other shape keeps the usual reading.
+function skippedAbsentScript(command, cwd) {
+  const words = String(command || '').replace(/\s+2>&1\s*$/, '').trim().split(/\s+/);
+  const at = words.indexOf('--if-present');
+  if (at < 0 || words.slice(0, at).includes('--') || /[;&|<>$`()\n]/.test(words.join(' '))) return false;
+  if (words.some((w) => /^(?:--prefix|--workspaces?|-w|--filter|-F|-C|--dir|--cwd|--recursive|-r)(?:=|$)/.test(w))) return false;
+  const [pm, first, second] = words.filter((w) => w !== '--if-present');
+  if (!PM_WORDS.has(pm)) return false;
+  const viaRun = first === 'run' || first === 'run-script';
+  if (pm === 'bun' && !viaRun) return false;
+  const script = viaRun ? second : (pm === 'npm' && (first === 't' || first === 'tst') ? 'test' : first);
+  if (!script || script.startsWith('-')) return false;
+  try {
+    const scripts = JSON.parse(fsSync.readFileSync(path.join(cwd, 'package.json'), 'utf8'))?.scripts;
+    return !Object.hasOwn(scripts || {}, script);
+  } catch { return false; }
 }
 
 function isVerificationCommand(command, depth = 0) {
@@ -4509,7 +4572,8 @@ export async function recordExecutionReceipt({
         return { rejected: true, eventId: null, reason: 'outside-product-workspace' };
       }
     }
-  } else if (toolName === 'Bash' && !bashScope.foreign && (isVerificationCommand(toolInput.command) || evidence || ownerCheck)) {
+  } else if (toolName === 'Bash' && !bashScope.foreign && !skippedAbsentScript(toolInput.command, payload.cwd || projectRoot)
+    && (isVerificationCommand(toolInput.command) || evidence || ownerCheck)) {
     // TASK-009 (BL-011): a Bash command carrying an evidence attestation
     // records as a verification receipt even when the command is not a known
     // test runner — a repro command, a trace, a one-off check. The typed
