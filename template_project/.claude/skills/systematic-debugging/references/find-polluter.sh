@@ -37,19 +37,22 @@ TOTAL=$(printf '%s\n' "$TEST_FILES" | grep -c . | tr -d ' ')
 echo "Found $TOTAL test files"
 echo ""
 
+# Neither case runs a single test, so neither may end in "all clean".
+if [ "$TOTAL" -eq 0 ]; then
+  echo "No file matches the pattern: nothing was tested."
+  exit 2
+fi
+if [ -e "$POLLUTION_CHECK" ]; then
+  echo "$POLLUTION_CHECK already exists: remove it, then run again."
+  exit 2
+fi
+
 COUNT=0
 # C80-22: iterate line-wise — `for x in $files` splits on whitespace and
 # breaks test filenames containing spaces.
 while IFS= read -r TEST_FILE; do
   [ -z "$TEST_FILE" ] && continue
   COUNT=$((COUNT + 1))
-
-  # Skip if pollution already exists
-  if [ -e "$POLLUTION_CHECK" ]; then
-    echo "⚠️  Pollution already exists before test $COUNT/$TOTAL"
-    echo "   Skipping: $TEST_FILE"
-    continue
-  fi
 
   echo "[$COUNT/$TOTAL] Testing: $TEST_FILE"
 
