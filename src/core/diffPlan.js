@@ -70,8 +70,13 @@ async function resolveManagedTemplateAction(entry, recordedHashes, recordedSecti
     return { ...entry, exists: true, action: 'update', existingContent: installed, managedHash: templateHash, managedSections };
   }
   // Owner-edited (or legacy, no recorded hash): merge by section, never a sidecar.
+  const ownerText = decodeOwnerText(installed);
+  if (ownerText === null) {
+    console.warn(`[UKit] Warning: ${entry.targetPath} is not saved as UTF-8 — left untouched, so UKit's rules are not in it. Save it as UTF-8, then run \`ukit install\`.`);
+    return { ...entry, exists: true, action: 'conflict', existingContent: null };
+  }
   const merged = mergeManagedTemplate({
-    existing: decodeOwnerText(installed),
+    existing: ownerText,
     template: templateText,
     recorded: recordedSections?.get(entry.targetPath) ?? null,
     markdown,
@@ -91,10 +96,22 @@ async function resolveManagedTemplateAction(entry, recordedHashes, recordedSecti
   };
 }
 
-// Windows PowerShell saves `echo x > CLAUDE.md` as UTF-16; read as UTF-8 the owner's rules would turn into noise.
+// The owner's text when it can be read without losing a character, else null. UTF-8, or UTF-16 with a BOM (what
+// Windows PowerShell writes for `echo x > CLAUDE.md`). A NUL means UTF-16/32 without a usable BOM, or no text at all.
 function decodeOwnerText(bytes) {
-  if (bytes[0] === 0xff && bytes[1] === 0xfe) return bytes.subarray(2).toString('utf16le');
-  return bytes.toString('utf8');
+  const mark = bytes.subarray(0, 2).toString('hex');
+  let text = null;
+  if (mark === 'fffe' || mark === 'feff') {
+    if (bytes.length % 2) return null;
+    const units = Buffer.from(bytes.subarray(2));
+    if (mark === 'feff') units.swap16();
+    text = units.toString('utf16le');
+    if (/\p{Surrogate}/u.test(text)) return null;
+  } else {
+    text = bytes.toString('utf8');
+    if (!Buffer.from(text, 'utf8').equals(bytes)) return null;
+  }
+  return text.includes('\0') ? null : text;
 }
 
 // A CRLF checkout (git autocrlf) of an unedited file is not drift. Shell scripts are excluded: bash rejects CRLF.
