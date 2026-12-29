@@ -158,3 +158,47 @@ describe('omp bash env', () => {
     expect(result.block).toBe(false);
   });
 });
+
+describe('omp tools that do what a guarded tool does', () => {
+  const run = async (toolName, input) => {
+    const seen = [];
+    const result = await runToolCall(
+      // Stands in for the guards: records what it was asked to judge and refuses whatever names .env or /forbidden.
+      fakePi((name, payload) => {
+        if (name !== 'sensitive-data-guard.mjs') return null;
+        const said = payload.tool_input.command ?? payload.tool_input.path;
+        seen.push([payload.tool_name, said]);
+        return /\.env|forbidden/.test(said ?? '') ? { code: 2, stderr: 'refused' } : null;
+      }),
+      { toolName, input, toolCallId: 'x', sessionId: 's1' },
+      { projectRoot, context: { cwd: projectRoot } },
+    );
+    return { result, seen };
+  };
+
+  it.each(['ast_grep', 'find'])('gives %s the search guard', async (toolName) => {
+    const { result, seen } = await run(toolName, { pat: '$A', path: '.env' });
+    expect(result.block).toBe(true);
+    expect(seen).toEqual([['Grep', '.env']]);
+  });
+
+  it.each([
+    ['lsp', { action: 'rename_file', file: 'a.js', new_name: '/forbidden' }, 'mv a.js /forbidden'],
+    ['debug', { action: 'launch', program: 'sh', args: ['-c', 'ls /forbidden'] }, "sh -c 'ls /forbidden'"],
+    ['github', { op: 'pr_push', forceWithLease: true }, 'git push --force-with-lease'],
+  ])('shows the shell guards what %s would run', async (toolName, input, command) => {
+    const { seen } = await run(toolName, input);
+    expect(seen).toEqual([['Bash', command]]);
+  });
+
+  it.each([
+    ['lsp', { action: 'diagnostics', file: '/forbidden' }],
+    ['lsp', { action: 'rename_file', file: '.env', new_name: 'b', apply: false }],
+    ['debug', { action: 'evaluate', expression: '.env' }],
+    ['github', { op: 'pr_push' }],
+  ])('adds no look to %s %j', async (toolName, input) => {
+    const { result, seen } = await run(toolName, input);
+    expect(seen).toEqual([]);
+    expect(result.block).toBe(false);
+  });
+});

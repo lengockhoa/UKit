@@ -110,6 +110,9 @@ const TOOL_NAME_MAP = {
   read_file: 'Read',
   grep: 'Grep',
   glob: 'Glob',
+  // Both print the lines of the files their `path` names, so they are searches to the guards.
+  ast_grep: 'Grep',
+  find: 'Grep',
   edit: 'Edit',
   write: 'Write',
   ast_edit: 'Edit',
@@ -964,6 +967,24 @@ export async function runScriptChain(
 
 const expandHome = (dir) => (dir === '~' || dir.startsWith('~/') ? path.join(os.homedir(), dir.slice(1)) : dir);
 
+// One shell word that stands for `value` exactly.
+const shellWord = (value) => (/^[\w./:=@%+,~-]+$/.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`);
+
+// omp tools that move a file, start a program or force a push without going through bash, as the command that does
+// the same. The shell guards judge it; anything else these tools do has none.
+function asShellCommand(tool, input) {
+  const name = String(tool ?? '').trim().toLowerCase();
+  const text = (value) => typeof value === 'string' && value.trim() !== '';
+  if (name === 'lsp' && input?.action === 'rename_file' && input.apply !== false && text(input.file) && text(input.new_name)) {
+    return `mv ${shellWord(input.file)} ${shellWord(input.new_name)}`;
+  }
+  if (name === 'debug' && input?.action === 'launch' && text(input.program)) {
+    return [input.program, ...(Array.isArray(input.args) ? input.args : []).map(String)].map(shellWord).join(' ');
+  }
+  if (name === 'github' && input?.op === 'pr_push' && input.forceWithLease === true) return 'git push --force-with-lease';
+  return '';
+}
+
 // The command with `$NAME` and `${NAME}` replaced from a bash call's `env`, quoted so that each value stays the
 // data the shell would make of it. Single-quoted and escaped references are not expanded by the shell, nor here.
 function withEnv(command, env) {
@@ -979,7 +1000,7 @@ function withEnv(command, env) {
     const value = String(env[name]);
     if (quote) return value.replace(/["\\$`]/g, '\\$&');
     return value.split(/\s+/).filter(Boolean)
-      .map((word) => (/^[\w./:=@%+,~*?-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`)).join(' ');
+      .map((word) => (/[*?]/.test(word) && /^[\w./:=@%+,~*?-]+$/.test(word) ? word : shellWord(word))).join(' ');
   });
 }
 
@@ -1187,16 +1208,19 @@ export async function runToolCall(pi, event, { projectRoot, context: extensionCo
       if (again.block || again.ask) verdict = again;
     }
   }
-  // The same for its `env`: the guards read the command, so they look once more with the variables it names filled
-  // in. Only a refusal is taken from that look, and the receipt keeps the command as sent.
+  // The same for its `env` and for the tools that act like a shell command: the shell guards read a command, so they
+  // look at one with the variables it names filled in, or at the one the tool stands for. Only a refusal is taken
+  // from that look, and the receipt keeps the call as sent.
   const sent = toolName === 'Bash' ? payload.tool_input?.command : null;
   const filled = typeof sent === 'string' ? withEnv(sent, event.input?.env) : sent;
-  if (filled !== sent && !verdict.block && !verdict.ask) {
+  const second = filled !== sent ? filled : asShellCommand(rawToolName, event.input);
+  if (second && !verdict.block && !verdict.ask) {
     const guards = ['block-dangerous.mjs', 'protect-files.mjs', 'sensitive-data-guard.mjs'];
-    const cwd = runIn ? path.resolve(metadata.cwd || projectRoot, expandHome(runIn)) : payload.cwd;
-    const again = await runScriptChain(pi, scriptsForToolCall(toolName).filter((name) => guards.includes(name)),
-      { ...payload, ...(cwd ? { cwd } : {}), tool_input: { ...payload.tool_input, command: filled } },
-      { projectRoot, failClosedOnTransportError });
+    const where = typeof event.input?.cwd === 'string' && event.input.cwd.trim();
+    const cwd = where ? path.resolve(metadata.cwd || projectRoot, expandHome(where)) : payload.cwd;
+    const again = await runScriptChain(pi, scriptsForToolCall('Bash').filter((name) => guards.includes(name)),
+      { ...payload, ...(cwd ? { cwd } : {}), tool_name: 'Bash', tool_input: { command: second } },
+      { projectRoot, failClosedOnTransportError: !bashFailOpenOverride });
     if (again.block || again.ask) verdict = again;
   }
   const merged = { ...verdict, context: [...priorContext, ...(result.context || [])] };
