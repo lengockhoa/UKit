@@ -619,7 +619,9 @@ async function writeTextAtomic(filePath, text) {
   // The rename replaces the file, so carry its permissions over to the new one.
   const mode = await fs.stat(target).then((st) => st.mode & 0o7777, () => null);
   const tmp = `${target}.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`;
-  await fs.writeFile(tmp, text);
+  // Created with the mode, so the text is never readable by more users than the target allows;
+  // chmod then restores the bits the umask took away.
+  await fs.writeFile(tmp, text, mode === null ? {} : { mode });
   if (mode !== null) await fs.chmod(tmp, mode);
   await fs.rename(tmp, target);
 }
