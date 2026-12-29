@@ -126,6 +126,13 @@ function runsElsewhere(script, scripts, seen = new Set(['test'])) {
   });
 }
 const OTHER_LANGUAGE_TEST = /\.(?:py|go|rs|rb|java|kt|php|swift|cs|dart|exs?)$/i;
+/** What a test script can be handed: `runs(file)` is false for another language under a JavaScript runner,
+ * `delegated` is true when the script runs in other folders and no file path may be appended. */
+export function testScriptReach(scripts = {}) {
+  const script = String(scripts.test ?? '');
+  const jsOnly = scriptKind(script, scripts) === 'js';
+  return { runs: (file) => !(jsOnly && OTHER_LANGUAGE_TEST.test(file)), delegated: runsElsewhere(script, scripts) };
+}
 const TRACKED_VERIFICATION_FILES = [
   'package.json',
   'package-lock.json',
@@ -208,9 +215,7 @@ export async function deriveVerificationPlan({
         ...(context.relatedTests ?? []),
         ...(targetFile && isTestLikeFile(targetFile) ? [targetFile] : []),
       ]);
-    const jsOnly = scriptKind(String(scripts.test ?? ''), scripts) === 'js';
-    const runsUnderScript = (testFile) => !(jsOnly && OTHER_LANGUAGE_TEST.test(testFile));
-    const delegated = runsElsewhere(String(scripts.test ?? ''), scripts);
+    const { runs: runsUnderScript, delegated } = testScriptReach(scripts);
     const testCommand = (testFile) => buildScriptCommand(packageManager, 'test', delegated ? [] : [testFile]);
     const commands = [];
     const fallbackCommands = [];

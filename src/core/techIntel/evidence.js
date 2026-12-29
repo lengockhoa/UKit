@@ -115,8 +115,16 @@ export function diffInventory(a, b) {
     return set;
   };
   const A = sig(a); const B = sig(b);
-  const added = [...B].filter((x) => !A.has(x)).sort();
-  const removed = [...A].filter((x) => !B.has(x)).sort();
+  // absence from a side that did not read a whole category proves nothing about it
+  const known = (other, x) => {
+    const at = x.indexOf(':');
+    const kind = x.slice(0, at);
+    if (other?.inventory?.capped?.includes(kind)) return false;
+    const name = x.slice(at + 1);
+    return kind !== 'file' || !other?.inventory?.unread?.some((p) => name === p || name.startsWith(`${p}/`));
+  };
+  const added = [...B].filter((x) => !A.has(x) && known(a, x)).sort();
+  const removed = [...A].filter((x) => !B.has(x) && known(b, x)).sort();
   const cap = (arr) => arr.slice(0, 60);
   return { added, removed, observations: [...cap(added).map((x) => ({ type: 'inference', kind: 'diff', change: 'added', item: x })), ...cap(removed).map((x) => ({ type: 'inference', kind: 'diff', change: 'removed', item: x }))] };
 }

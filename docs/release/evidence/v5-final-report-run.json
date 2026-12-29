@@ -1,9 +1,9 @@
 {
  "kind": "ukit-v5-final-report-run",
- "candidate": "992dfca2691c82276eb16b956531e2b007b4393a",
- "githubRun": 52189592353,
- "startedAt": "2026-12-27T23:41:37.235Z",
- "endedAt": "2026-12-28T01:22:55.986Z",
+ "candidate": "abf2ce5260cf339ec22f2137acf4852fcbd004d4",
+ "githubRun": 52480454784,
+ "startedAt": "2026-12-29T08:20:07.280Z",
+ "endedAt": "2026-12-29T08:48:52.861Z",
  "platform": "GitHub Actions (darwin arm64 và linux x64, Node v22.24.0)",
  "passed": 2560,
  "failed": 0,
@@ -1152,7 +1152,7 @@
    "file": "tests/trace/b48/l5-removals.test.js",
    "passed": 6,
    "failed": 0,
-   "sha256": "4c42c2a0ced2221e72c049724a18790f4702a656cdbbc80eb648e177163e18f0"
+   "sha256": "c5a8dc2c1e079e784276e6f1bf8232fa6424ba15f08b18358c2e2f2d10373f02"
   },
   {
    "file": "tests/trace/b48/l5-small-change.test.js",

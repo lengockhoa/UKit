@@ -276,14 +276,14 @@ describe('PROJECT_IMPORTANT mandate ordering + once-per-epoch (TASK-041, spec §
     // mandate must still be the FIRST script arg, before every dynamic producer.
     const chainCmd = commands[0] ?? '';
     expect(chainCmd).toContain('hook-chain-runner.mjs');
-    expect(chainCmd.indexOf('project-important.sh')).toBeGreaterThan(-1);
-    expect(chainCmd.indexOf('project-important.sh'))
+    expect(chainCmd.indexOf('project-important.mjs')).toBeGreaterThan(-1);
+    expect(chainCmd.indexOf('project-important.mjs'))
       .toBeLessThan(chainCmd.indexOf('auto-prune-bash.sh'));
-    expect(chainCmd.indexOf('project-important.sh'))
+    expect(chainCmd.indexOf('project-important.mjs'))
       .toBeLessThan(chainCmd.indexOf('handoff-resume.sh'));
     // Once per epoch: exactly one wiring entry, not repeated across hook events.
     const allHookCommands = JSON.stringify(settings.hooks ?? {});
-    expect(allHookCommands.match(/project-important\.sh/g)?.length ?? 0).toBe(1);
+    expect(allHookCommands.match(/project-important\.mjs/g)?.length ?? 0).toBe(1);
   });
 
   it('emits the mandate envelope exactly once per hook run (one epoch = one block)', async () => {

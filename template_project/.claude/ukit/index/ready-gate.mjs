@@ -54,7 +54,7 @@ function hasValidatorRecord(markdown) {
 
 // INDEX.md is a markdown table whose header row locates the Status column; rows before the
 // table or with fewer cells are ignored (history prose, not rows).
-function indexStatuses(root) {
+export function indexStatuses(root) {
   const raw = readFileSafe(path.join(root, 'INDEX.md'));
   if (raw == null) return null;
   const statuses = new Map();
@@ -62,7 +62,10 @@ function indexStatuses(root) {
   let statusCol = -1;
   for (const line of lines) {
     if (!line.startsWith('|')) continue;
-    const cells = line.split('|').slice(1, -1).map((c) => c.trim().replace(/^`+|`+$/g, '').trim());
+    // An escaped pipe is text; a row that only comes to 8 columns when every pipe counts has a cell ending in a backslash.
+    const cut = (by) => line.split(by).slice(1, -1).map((c) => c.trim().replace(/^`+|`+$/g, '').trim());
+    const escaped = cut(/(?<!\\)\|/);
+    const cells = escaped.length !== 8 && cut('|').length === 8 ? cut('|') : escaped;
     if (statusCol < 0) {
       statusCol = cells.findIndex((c) => /^status$/i.test(c));
       continue;

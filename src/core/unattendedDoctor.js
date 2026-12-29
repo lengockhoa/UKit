@@ -75,7 +75,7 @@ async function readTemplateDenyMatches() {
 async function readRuntimeConfigSurface(projectRoot) {
   const configPath = path.join(projectRoot, '.ukit', 'storage', 'config.json');
   try {
-    return { exists: true, parsed: JSON.parse(await fs.readFile(configPath, 'utf8')), parseError: null };
+    return { exists: true, parsed: JSON.parse((await fs.readFile(configPath, 'utf8')).replace(/^\uFEFF/, '')), parseError: null };
   } catch (error) {
     if (error?.code === 'ENOENT') return { exists: false, parsed: null, parseError: null };
     return { exists: true, parsed: null, parseError: error?.message ?? String(error) };

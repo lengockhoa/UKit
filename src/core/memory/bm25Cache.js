@@ -42,6 +42,11 @@ const termView = (terms) => ({
     return count || undefined;
   },
   keys: () => new Set(terms.split(' ').filter(Boolean)).keys(),
+  // [term, 1] for every occurrence of a term beyond ASCII, the only ones that can be
+  // read without their accents. Most documents have none and are not split at all.
+  accented: () => (/[^\x00-\x7f]/.test(terms)
+    ? terms.split(' ').filter((term) => /[^\x00-\x7f]/.test(term)).map((term) => [term, 1])
+    : []),
 });
 
 async function readEntries(file) {

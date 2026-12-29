@@ -1,4 +1,6 @@
 from playwright.sync_api import sync_playwright
+import os
+import tempfile
 
 # Example: Capturing console logs during browser automation
 
@@ -28,8 +30,9 @@ with sync_playwright() as p:
     browser.close()
 
 # Save console logs to file
-with open('/mnt/user-data/outputs/console.log', 'w') as f:
+log_path = os.path.join(tempfile.gettempdir(), 'console.log')
+with open(log_path, 'w', encoding='utf-8') as f:
     f.write('\n'.join(console_logs))
 
 print(f"\nCaptured {len(console_logs)} console messages")
-print(f"Logs saved to: /mnt/user-data/outputs/console.log")
+print(f"Logs saved to: {log_path}")

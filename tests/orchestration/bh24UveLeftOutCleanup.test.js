@@ -55,6 +55,20 @@ describe('cleanup after landing left files behind', () => {
     expect(remove(f, r.receiptPath).json).toMatchObject({ status: expect.stringMatching(/^removed/) });
   });
 
+  it.each([
+    ['an ignored file target', ['gen/late.sql'], 'gen/late.sql'],
+    ['a folder target', ['mix', 'mix/kept.txt'], 'mix/late.gen'],
+  ])('keeps the worktree when a file appears after landing under %s', (_label, targets, late) => {
+    const f = fx();
+    if (targets.includes('mix/kept.txt')) put(f, 'mix/kept.txt'); // landing refuses a changed file outside its targets
+    const r = landed(f, targets);
+    put(f, late);
+    const c = remove(f, r.receiptPath);
+    expect(c.json).toMatchObject({ status: 'retained', reason: 'left-out-present' });
+    expect(c.res.stderr).toContain(JSON.stringify(late));
+    expect(fs.existsSync(path.join(f.src, late))).toBe(true);
+  });
+
   it('keeps the worktree when the receipt has no leftOut list', () => {
     const f = fx();
     const r = landed(f, []);
@@ -63,7 +77,9 @@ describe('cleanup after landing left files behind', () => {
     fs.writeFileSync(r.receiptPath, JSON.stringify(receipt));
     const approval = approve(f, r.receiptPath);
     expect(JSON.parse(fs.readFileSync(approval, 'utf8')).receiptSha256).toBe(sha(r.receiptPath));
-    expect(cleanup(['--receipt', r.receiptPath, '--approval', approval, '--apply']).json).toMatchObject({ status: 'retained', reason: 'left-out-unknown' });
+    const c = cleanup(['--receipt', r.receiptPath, '--approval', approval, '--apply']);
+    expect(c.json).toMatchObject({ status: 'retained', reason: 'left-out-unknown' });
+    expect(c.res.stderr).toContain('--adopt-applied');
     expect(fs.existsSync(f.src)).toBe(true);
   });
 });

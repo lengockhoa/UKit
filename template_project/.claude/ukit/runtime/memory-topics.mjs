@@ -33,7 +33,6 @@ const AGENT_START = '<!-- ukit-topic:agent-start -->';
 const AGENT_END = '<!-- ukit-topic:agent-end -->';
 const AGENT_PLACEHOLDER = '_Not filled in. The agent working in this module may replace this line with what it learned; keep it short and cite files._';
 const HEADER_RE = /^<!--\s*ukit-topic\s+dir=(\S+)\s+fingerprint=([0-9a-f]{40}|none)\s+files=(\d+)\s*-->\s*$/m;
-export const TOPIC_STALE_MARKER = '[module changed since this page was built - verify]';
 
 // One spelling per path: `src/./x`, `src//x` and `./src/x/` are the same module, so they
 // must share one slug, one page and one fingerprint (and `.` alone is not a module).

@@ -447,7 +447,18 @@ function cargoProduct(crate, sub, kind) {
     return sub === `src/bin/${name}.rs` || sub === `src/bin/${name}/main.rs` || (sub === 'src/main.rs' && name === crate.name);
   });
   const inBin = /^src\/bin\/([^/]+?)(?:\.rs|\/main\.rs)$/.exec(sub)?.[1];
-  return { binary: (own && value(own, 'name')) || inBin || crate.name, gated: Boolean(own) && /^\s*required-features\s*=/m.test(own) };
+  const needs = own ? /^\s*required-features\s*=\s*\[([^\]]*)\]/m.exec(own.replace(/#.*$/gm, ''))?.[1].match(/[^"'\s,]+/g)?.join(', ') : null;
+  return { binary: (own && value(own, 'name')) || inBin || crate.name, gated: Boolean(own) && /^\s*required-features\s*=/m.test(own), needs: needs ?? null };
+}
+
+// The integration tests of this batch (name and package) that cargo may refuse: behind required-features, and the only one of that name here
+// (with two, cargo's refusal does not say that the other one is off too). One the user's own cargo arguments ask for stays asked for.
+function gatedTestNames(ctx, targets) {
+  const crates = walkCrates(ctx.root);
+  const gated = (t) => { const crate = crates.find((c) => c.name === t.crate); return cargoProduct(crate, toPosix(path.relative(crate.dir, path.resolve(ctx.root, t.file))), 'test').gated; };
+  const tests = targets.filter((t) => t.kind === 'test');
+  const asked = (name) => ctx.extra.some((a, i) => a === `--test=${name}` || (a === '--test' && ctx.extra[i + 1] === name));
+  return tests.filter((t) => tests.every((o) => o === t || o.name !== t.name) && !asked(t.name) && gated(t)).map((t) => [t.name, t.crate]);
 }
 
 // Cargo names a target by its path inside the package. Map it back to the path from the project root, so two crates'
@@ -474,18 +485,37 @@ const CARGO_WRAPPER = `const { spawnSync } = require('child_process');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const readline = require('readline');
 const [report, ...argv] = process.argv.slice(1);
 const dir = fs.mkdtempSync(path.join(process.env.UKIT_TEST_TMPDIR || os.tmpdir(), 'cargo-')); const files = ['out', 'err'].map((n) => path.join(dir, n));
-const fds = files.map((f) => fs.openSync(f, 'w'));
-const r = spawnSync('cargo', argv, { stdio: ['ignore', ...fds] });
-fds.forEach((fd) => fs.closeSync(fd));
+// cargo refuses the whole command when a target named with --test needs features that are not enabled, although an ordinary
+// \`cargo test\` only leaves it out. It alone knows which features are on, so it says which target goes and the rest runs.
+const gated = JSON.parse(process.env.UKIT_CARGO_GATED || '[]'); delete process.env.UKIT_CARGO_GATED;
+let r; const left = [];
+for (;;) {
+  const fds = files.map((f) => fs.openSync(f, 'w'));
+  r = spawnSync('cargo', argv, { stdio: ['ignore', ...fds] });
+  fds.forEach((fd) => fs.closeSync(fd));
+  if (r.status !== 101 || fs.statSync(files[1]).size > 65536) break;
+  const said = fs.readFileSync(files[1], 'utf8').replace(/\\x1b\\[[0-9;]*m/g, '');
+  // A target header means cargo ran something: the line is then a test's own output, and the failure stands.
+  if (/^\\s*(Running|Doc-tests)\\s/m.test(said)) break;
+  // The refusal is about one package: a test of the same name in another one may well be enabled.
+  const [, name, pkg] = /^error: target \\x60([^\\x60]+)\\x60 in package \\x60([^\\x60]+)\\x60 requires the features:/m.exec(said) ?? [];
+  const at = gated.some(([n, p]) => n === name && p === pkg) ? argv.findIndex((a, i) => a === '--test' && argv[i + 1] === name) : -1;
+  if (at < 0) break;
+  argv.splice(at, 2); left.push([name, pkg]);
+  // No target selected any more, by the batch or by the user's own arguments: cargo would run every one.
+  const end = argv.indexOf('--');
+  if (!argv.slice(0, end < 0 ? argv.length : end).some((a) => /^--(?:(?:test|bin|example|bench)(?:=|$)|(?:lib|bins|tests|benches|examples|all-targets|doc)$)/.test(a))) { files.forEach((f) => fs.writeFileSync(f, '')); r = { status: 0 }; break; }
+}
 const each = async (file, on) => { for await (const line of readline.createInterface({ input: fs.createReadStream(file), crlfDelay: Infinity })) on(line); };
 (async () => {
 // Cargo prints each target header ("Running <path>", "Doc-tests <crate>") on stderr and libtest prints that
 // target's "running N tests" block on stdout, in the same order: re-attach the k-th header to the k-th block so
 // every result row keeps its target. Stderr error lines (compile/toolchain) are kept for the diagnosis. Both are read line by line.
 const headers = []; const errors = []; let k = 0;
-await each(files[1], (line) => { process.stderr.write(line + '\\n'); const l = line.trim(); if (/^(Running|Doc-tests)\\s/.test(l)) headers.push(l); else if (/^error(\\[E\\d+\\])?:/.test(l)) errors.push(l); });
+await each(files[1], (line) => { process.stderr.write(line + '\\n'); const l = line.trim(); if (/^(Running|Doc-tests)\\s/.test(l)) headers.push(l); else { const plain = l.replace(/\\x1b\\[[0-9;]*m/g, ''); if (/^error(\\[E\\d+\\])?:/.test(plain)) errors.push(plain); } });
 const out = fs.openSync(report, 'w');
 await each(files[0], (line) => { process.stdout.write(line + '\\n'); fs.writeSync(out, (/^running \\d+ tests?$/.test(line.trim()) && k < headers.length ? headers[k++] + '\\n' : '') + line + '\\n'); });
+for (const [name, pkg] of left) fs.writeSync(out, 'ukit-left-out: ' + name + ' ' + pkg + '\\n');
 if (errors.length) fs.writeSync(out, errors.join('\\n') + '\\n');
 if (r.error) fs.writeSync(out, 'error: ' + r.error.message + '\\n');
 fs.closeSync(out); fs.rmSync(dir, { recursive: true, force: true });
@@ -515,16 +545,19 @@ const cargo = {
       else if (t.kind === 'bin' && !args.includes('--bins')) args.push('--bins');
     }
     args.push(...ctx.extra);
-    return { cmd: process.execPath, args: ['-e', CARGO_WRAPPER, report, ...args], env: {} };
+    return { cmd: process.execPath, args: ['-e', CARGO_WRAPPER, report, ...args], env: { UKIT_CARGO_GATED: JSON.stringify(gatedTestNames(ctx, targets)) } };
   },
   parseReport(ctx, files, report) {
     if (!fs.existsSync(report)) return { ok: false, results: [], fileErrors: [], error: 'no result file written (cargo died before finishing?)' };
     // V5-16 L287: an unavailable cargo/rustup toolchain is reported as such, never as a run with zero failures.
     let missing = null; let rustup = null;
+    const dropped = new Set(); const refusals = new Set(); // "name package": targets the wrapper dropped, and cargo's own refusal
     const lines = function* lines() {
       for (const line of linesOf(report)) {
         missing ??= /error: spawn(?:Sync)? cargo (ENOENT|EACCES)/.exec(line);
         rustup ??= /error: (?:no override and no default toolchain|rustup could not choose a version of cargo|toolchain '[^']+' is not installed).*/.exec(line);
+        const gone = /^ukit-left-out: (\S+) (\S+)$/.exec(line); if (gone) dropped.add(`${gone[1]} ${gone[2]}`);
+        const no = /^error: target `([^`]+)` in package `([^`]+)` requires the features:/.exec(line); if (no) refusals.add(`${no[1]} ${no[2]}`);
         yield line;
       }
     };
@@ -543,13 +576,23 @@ const cargo = {
       const crate = crates.find((c) => c.name === t.crate);
       // Without a library the one listed target stands for every binary, so a gated one under src/bin is looked up here.
       const all = t.kind === 'test' || fs.existsSync(path.join(crate.dir, 'src', 'lib.rs')) ? [t.file] : [t.file, ...binsWithTests(crate.dir).map((f) => rel(ctx.root, f))];
-      for (const file of all) listed.set(file, { crate, kind: t.kind });
+      for (const file of all) listed.set(file, { crate, kind: t.kind, name: t.name });
     }
-    const notes = [...listed].filter(([file, { crate, kind }]) => {
+    // A missing summary says nothing when cargo was asked not to run or not to print the target headers.
+    const end = ctx.extra?.indexOf('--') ?? -1;
+    const blind = parsed.summaries.some((s) => !s.file) || (ctx.extra ?? []).slice(0, end < 0 ? undefined : end).some((a) => a === '-q' || a === '--quiet' || a === '--no-run');
+    const notes = [...listed].filter(([file, { crate, kind, name }]) => {
       const sub = toPosix(path.relative(crate.dir, path.resolve(ctx.root, file)));
-      return !ran.has(file) && !ran.has(sub) && cargoProduct(crate, sub, kind).gated;
-    }).map(([file, { kind }]) => `${file}: its tests did not run, the ${kind === 'bin' ? 'binary' : 'integration test'} needs features (required-features) that were not enabled`);
-    return { ok: true, results: parsed.results, fileErrors: parsed.fileErrors, ...(notes.length ? { notes } : {}) };
+      const product = cargoProduct(crate, sub, kind);
+      const id = `${kind === 'test' ? name : product.binary} ${crate.name}`;
+      if (dropped.has(id)) return true;
+      if (!product.gated) return false;
+      // After a refusal nothing ran, and only the target cargo named is known to lack its features.
+      if (refusals.size) return refusals.has(id);
+      return !blind && !ran.has(file) && !ran.has(sub);
+    });
+    const told = notes.map(([file, { crate, kind }]) => { const { needs } = cargoProduct(crate, toPosix(path.relative(crate.dir, path.resolve(ctx.root, file))), kind); return `${file}: its tests did not run, the ${kind === 'bin' ? 'binary' : 'integration test'} needs features (required-features${needs ? `: ${needs}` : ''}) that were not enabled`; });
+    return { ok: true, results: parsed.results, fileErrors: parsed.fileErrors, ...(told.length ? { notes: told } : {}), ...(dropped.size ? { refused: true } : {}) };
   },
 };
 

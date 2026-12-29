@@ -12,6 +12,7 @@ import path from 'node:path';
 import { spawnSync as defaultSpawnSync } from 'node:child_process';
 import { appendEvent, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, readScopeRef, missionDir, writeJsonAtomicFile } from './store.mjs';
 import { listPrompts, readPromptText } from './journal.mjs';
+import { isPeerMessagePrompt } from '../../index/publication-intent.mjs';
 import { bannedEffect, buttonAnswers, commandEffects, EFFECTS, standingEffectBans } from './effect-ban.mjs';
 import { asksToHold, bansAllWork, bansShipping, carriesOrder, classifyKind, continuesEarlierWork } from './classify.mjs';
 import { controllerStatus, guardController } from './controller.mjs';
@@ -52,11 +53,16 @@ async function emit(projectRoot, missionId, kind, data) {
 export async function setPlan({ projectRoot, missionId, objective, scope = '', revision, milestones = [], maxJobAttempts, releaseGates, roleSignals, roleFlow, exclusions, effects, sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!objective || !Array.isArray(milestones)) return { ok: false, reason: 'invalid' };
-  const ms = milestones.filter((m) => m && m.id).slice(0, 40).map((m) => ({
+  const listed = milestones.filter((m) => m && m.id);
+  // Refused, never cut: a plan that silently kept only the first 40 would read `complete` with work left.
+  if (listed.length > 40) return { ok: false, reason: 'too-many-milestones (40 at most)' };
+  const ms = listed.map((m) => ({
     id: clean(m.id, 40), title: clean(m.title || m.id, 160), acceptance: clean(m.acceptance || '', 400),
     status: MILESTONE_STATUS.has(m.status) ? m.status : 'pending', note: clean(m.note || '', 300),
     ...(Array.isArray(m.after) && m.after.length ? { after: m.after.slice(0, 20).map((x) => clean(x, 40)).filter(Boolean) } : {}),
   }));
+  // An update reaches the first milestone of an id only: a second one would stay pending and the plan never completes.
+  if (new Set(ms.map((m) => m.id)).size !== ms.length) return { ok: false, reason: 'duplicate-milestone-id' };
   return emit(projectRoot, missionId, 'plan.set', {
     v: PLAN_VERSION, objective: clean(objective, 600), scope: clean(scope, 600),
     revision: Number.isFinite(revision) ? revision : null, milestones: ms,
@@ -111,6 +117,23 @@ export async function addRoleEvidence({ projectRoot, missionId, role, scope = ''
 // V5-09: a STOP stands on the journal whether or not a plan exists (a plan-less mission, e.g. a Codex CLI intent, must refuse too).
 const stopStands = (projectRoot, missionId, st, sessionKey) => Boolean(st?.ownerStop || (projectRoot && missionId && standingStopOf(projectRoot, missionId, sessionKey)));
 const sameJob = (j, kind, cand, key) => j.kind === kind && j.candidate === cand && (j.key || '') === key;
+// Every job id the journal has ever started (job-ids.json = {seq, anchorId, ids}), read forward from the last event seen:
+// a new id is found in no segment, so looking for it in the journal meant reading all of it on every start.
+function startedJobIds(projectRoot, missionId) {
+  const file = path.join(missionDir(projectRoot, missionId), 'job-ids.json');
+  let snap = null;
+  try { snap = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none yet */ }
+  if (!Number.isFinite(snap?.seq) || !Array.isArray(snap.ids)) snap = null;
+  let tail = snap ? readEventsTail(projectRoot, missionId, snap.seq) : null;
+  if (tail && (tail.anchorSeq !== snap.seq || tail.anchorId !== snap.anchorId)) snap = null;
+  // First use (or a journal that no longer holds the anchor): collect the starts alone, anchored at the newest of them.
+  const events = snap ? tail.events : readEventsOfKinds(projectRoot, missionId, ['job.start']);
+  const ids = new Set(snap?.ids);
+  for (const e of events) if (e.kind === 'job.start' && e.data?.jobId) ids.add(e.data.jobId);
+  const last = events.at(-1);
+  if (last) { try { writeJsonAtomicFile(file, { seq: last.seq, anchorId: last.id, ids: [...ids] }, { sync: false }); } catch { /* cache is best effort */ } }
+  return ids;
+}
 export async function startJob({ projectRoot, missionId, jobId, kind, candidate, key = '', hostId = '', blocks = '', scope = '', deadlineMs = DEFAULT_JOB_DEADLINE_MS, owner = '', command = '', now = Date.now(), sessionKey = null, actor = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!jobId || !kind) return { ok: false, reason: 'invalid' };
@@ -119,8 +142,9 @@ export async function startJob({ projectRoot, missionId, jobId, kind, candidate,
   const cand = candidate === undefined ? (st?.candidate?.id || '') : String(candidate || '');
   const k = clean(key, 60);
   if (st?.jobs.some((j) => j.jobId === jobId)) return { ok: false, reason: 'duplicate-job-id' };
-  // V5-02: a plan-less mission has no folded job list; a replayed host start must still not reserve the same job twice.
-  if (!st && readKeyedEvents(projectRoot, missionId, clean(jobId, 80), { field: 'jobId', kinds: /^job\.start$/, open: 'job.start' }).length) return { ok: false, reason: 'duplicate-job-id' };
+  // V5-02: the folded list keeps the last 40 jobs (none without a plan); the journal still has every start, so a replayed
+  // or reused id never reserves a second job whose result would be taken for the first one's.
+  if (startedJobIds(projectRoot, missionId).has(clean(jobId, 80))) return { ok: false, reason: 'duplicate-job-id' };
   const prior = st?.jobs.filter((j) => sameJob(j, kind, cand, k)) || [];
   if (prior.some((j) => j.status === 'running')) return { ok: false, reason: 'already-running' };
   if (prior.some((j) => j.derived === 'deadline-passed')) return { ok: false, reason: 'unreconciled-timeout' };
@@ -364,8 +388,17 @@ export function isBareAcknowledgement(text) {
 }
 // "Tiếp tục đừng chờ anh.", "Continue, don't stop": the ban is on waiting.
 const GO_ON_WITHOUT_WAITING = /^(?:(?:ok|em|cứ|hãy|please)[\s,]+)*(?:tiếp tục|làm tiếp|chạy tiếp|continue|keep going|go on)(?:\s+(?:đi|nhé|làm|em))*[,.]?\s+(?:và\s+|and\s+)?(?:đừng|không(?:\s+(?:cần|được))?|don['’]?t|do not)\s+(?:chờ|đợi|dừng|ngừng|nghỉ|stop|wait)(?:\s+(?:anh|chị|tôi|mình|lại|nữa|nhé|for me|now|again))*[.!\s]*$/iu;
+// A STOP is lifted by the owner's own words. A host or hook message, a peer agent's message and text that is only a
+// quote or a code block carry none, however much they say "continue".
+function carriesNoOwnerWords(text) {
+  if (/^(?:Stop hook feedback:|UKit completion gate:|\[ukit-(?:stop|completion|shell)[-\w]*\])/i.test(text) || isPeerMessagePrompt(text)) return true;
+  const own = text.replace(/<(system-reminder|task-notification)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/```[\s\S]*?(?:```|$)/g, ' ').replace(/^[ \t]*>.*$/gm, ' ').trim();
+  return /^<(?:system-reminder|task-notification)\b/i.test(own) || /^(?:"[^"]*"|“[^”]*”|`[^`]*`|'[^']*'|)[\s.!]*$/.test(own);
+}
 export function keepsOwnerStop(prompt) {
   const text = String(prompt ?? '').normalize('NFC').replace(/[^\S\n]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim(); // long blank runs make the patterns slow
+  if (text && carriesNoOwnerWords(text)) return true;
   if (GO_ON_WITHOUT_WAITING.test(text)) return false;
   if (isBareAcknowledgement(text) || asksToHold(text)) return true;
   const k = classifyKind(text);
@@ -1022,7 +1055,7 @@ function destinationConsult(m, destination, version) {
   const text = `${m.action ?? ''} ${m.target ?? ''}`;
   // A removal succeeds when the target is ABSENT: the presence probes below would read it backwards.
   if (/\b(?:delete|remove|unpublish|deprecate|retract)\b|(?:^|\s)(?:-d|--delete)(?=\s|$)/i.test(text)) return null;
-  const tag = /(?:\bgit\s+tag|\btag)\s+(\S+)/i.exec(text)?.[1];
+  const tag = /(?:\bgit\s+tag|(?<![\w-])tag)\s+(\S+)/i.exec(text)?.[1]; // not `--tag next` / `dist-tag add`
   // A pushed tag lives on the remote: a local tag proves only that it was created here, never that the push happened.
   if (tag) return (/\bpush/i.test(text) ? destination.gitRemote : destination.git)?.(tag, { cwd: destination.cwd });
   if (/publish/i.test(text)) {

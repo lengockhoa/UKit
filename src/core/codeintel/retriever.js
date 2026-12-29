@@ -303,8 +303,25 @@ function concatMerge(lanes) {
 // append landing between a sibling process's snapshot-read and its truncating
 // writeFile was silently destroyed. The mutation now runs under withFileLock;
 // an expired lock wait drops this event whole (journaled), never torn.
-const RETRIEVER_LANES_MAX_BYTES = 256 * 1024;
+// The file is cut back well under its limit, so that it is not rewritten on every retrieval.
+// Some 180 events of 11 KiB remain: tuning (learning/tuning.js) needs at least 50.
+const RETRIEVER_LANES_MAX_BYTES = 3 * 1024 * 1024;
+const RETRIEVER_LANES_KEEP_BYTES = 2 * 1024 * 1024;
 const RETRIEVER_LANES_KEEP_LINES = 2000;
+
+// The newest lines that fit both limits (the newest one always stays). An event can be over
+// 10 KiB, so a line count alone let the file grow to tens of megabytes, rewritten every time.
+function newestLines(text) {
+  const lines = text.split('\n').filter(Boolean);
+  let from = lines.length;
+  let bytes = 0;
+  while (from > 0 && lines.length - from < RETRIEVER_LANES_KEEP_LINES) {
+    bytes += Buffer.byteLength(lines[from - 1], 'utf8') + 1;
+    if (bytes > RETRIEVER_LANES_KEEP_BYTES && from < lines.length) break;
+    from -= 1;
+  }
+  return lines.slice(from);
+}
 
 async function emitRetrieverLaneTelemetry(rootDir, { query, mode, lanes, omitted, mergedPaths, merge, weights }) {
   try {
@@ -331,12 +348,11 @@ async function emitRetrieverLaneTelemetry(rootDir, { query, mode, lanes, omitted
     const filePath = path.join(rootDir, '.ukit', 'storage', 'cache', 'retriever-lanes.jsonl');
     await fs.mkdir(path.dirname(filePath), { recursive: true });
     await withFileLock(filePath, async () => {
-      // Best-effort cap: past 256 KiB keep only the newest ~2000 lines.
+      // Best-effort cap: past 3 MiB keep only the newest lines.
       try {
         const st = await fs.stat(filePath);
         if (st.size > RETRIEVER_LANES_MAX_BYTES) {
-          const kept = (await fs.readFile(filePath, 'utf8')).split('\n').filter(Boolean)
-            .slice(-RETRIEVER_LANES_KEEP_LINES);
+          const kept = newestLines(await fs.readFile(filePath, 'utf8'));
           await fs.writeFile(filePath, kept.length ? `${kept.join('\n')}\n` : '', 'utf8');
         }
       } catch {

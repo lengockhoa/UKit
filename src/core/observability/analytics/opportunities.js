@@ -49,10 +49,6 @@ function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function num(value) {
-  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
-}
-
 /**
  * Recompute the causal critical path over a summary's spans (same rules as
  * summarizeTrace) and return the set of span_ids that lie on it. A node is

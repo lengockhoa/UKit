@@ -65,7 +65,7 @@ with no READY independent work. Planning gates are mechanical, disk-read: `needs
 tasks flip `ready` only on a recorded validator `VERDICT: ok` + `PLAN_REVIEW: Approved`, with
 `node .claude/ukit/index/ready-gate.mjs docs/AI_HANDOFF` printing `READY_GATE: ok` before the
 flip; owner docs persist via `source-snapshot.mjs`, work lands via `land-worktree.mjs` — all bare
-single `node` commands.
+single `node` commands. Landing `leftOut` = ignored files NOT landed: carry over or report.
 
 ## 9. Never end a turn silently
 

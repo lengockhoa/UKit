@@ -11,12 +11,16 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import defusedxml.minidom
 import zipfile
 from pathlib import Path
+from xml.parsers import expat
 
 
 TEXT_ELEMENTS = {"t", "delText", "instrText", "delInstrText"}
+
+# A DOM takes about 30 times the size of the part. Above this a part is kept
+# byte for byte, so a 50 MB sheet does not take gigabytes and many minutes.
+LARGE_PART = 10 * 1024 * 1024
 
 
 def main():
@@ -97,13 +101,11 @@ def pack_document(input_dir, output_file, validate=False):
 def validate_document(doc_path):
     """Validate document by converting to HTML with soffice."""
     # Determine the correct filter based on file extension
-    match doc_path.suffix.lower():
-        case ".docx":
-            filter_name = "html:HTML"
-        case ".pptx":
-            filter_name = "html:impress_html_Export"
-        case ".xlsx":
-            filter_name = "html:HTML (StarCalc)"
+    filter_name = {
+        ".docx": "html:HTML",
+        ".pptx": "html:impress_html_Export",
+        ".xlsx": "html:HTML (StarCalc)",
+    }[doc_path.suffix.lower()]
 
     with tempfile.TemporaryDirectory() as temp_dir:
         try:
@@ -137,10 +139,105 @@ def validate_document(doc_path):
             return False
 
 
+# Stand-ins (Unicode noncharacters) for the control characters minidom writes raw.
+_MARKS = {"\r": "\ufdd0", "\n": "\ufdd1", "\t": "\ufdd2"}
+
+
+def package_problem(path):
+    """Why a file cannot be opened as an Office package, or None when it can."""
+    path = Path(path)
+    if not path.is_file():
+        return f"{path} not found"
+    with path.open("rb") as handle:
+        head = handle.read(8)
+    # Office stores an encrypted .docx/.pptx/.xlsx in the old binary container
+    if head == bytes.fromhex("D0CF11E0A1B11AE1"):
+        return (
+            f"{path} is password protected or in the old binary format. Open it "
+            "in Office, remove the password and save it as .docx, .pptx or .xlsx."
+        )
+    if not zipfile.is_zipfile(path):
+        return f"{path} is not an Office package: it is damaged or incomplete."
+    return None
+
+
+def serialize(dom, encoding, indent=""):
+    """dom.toxml/toprettyxml that keeps &#13; &#10; &#9; as references.
+
+    Written raw, a reader turns them into spaces in attributes (alt text,
+    validation messages) and a carriage return in text into a newline.
+    """
+    changed = []
+    for element in dom.getElementsByTagName("*"):
+        nodes = [(attr, "value", "\r\n\t") for attr in element.attributes.values()]
+        nodes += [
+            (child, "data", "\r")
+            for child in element.childNodes
+            if child.nodeType == child.TEXT_NODE
+        ]
+        for node, name, chars in nodes:
+            old = new = getattr(node, name)
+            for char in chars:
+                new = new.replace(char, _MARKS[char])
+            if new != old:
+                changed.append((node, name, old))
+                setattr(node, name, new)
+    try:
+        if indent:
+            data = dom.toprettyxml(indent=indent, encoding=encoding)
+        else:
+            data = dom.toxml(encoding=encoding)
+    finally:
+        for node, name, old in changed:
+            setattr(node, name, old)
+    if not changed:
+        return data
+    text = data.decode(encoding)
+    for char, mark in _MARKS.items():
+        reference = f"&#{ord(char)};"
+        text = text.replace(mark, reference).replace(f"&#{ord(mark)};", reference)
+    return text.encode(encoding, "xmlcharrefreplace")
+
+
+def check_large_part(xml_file):
+    """Stream a part too large for a DOM, refusing entity declarations and bad XML.
+
+    Returns True when it only reads as UTF-8 against its declaration (hand-edited),
+    so it still has to go through the DOM to be rewritten.
+    """
+    name = Path(xml_file).name
+
+    def refuse(entity, *_):
+        raise ValueError(f"{name} declares the XML entity {entity!r}: not accepted")
+
+    error = None
+    for encoding in (None, "utf-8"):
+        parser = expat.ParserCreate(encoding)
+        parser.EntityDeclHandler = parser.UnparsedEntityDeclHandler = refuse
+        try:
+            with open(xml_file, "rb") as f:
+                parser.ParseFile(f)
+            return encoding is not None
+        except expat.ExpatError as e:
+            error = error or e
+    raise ValueError(f"{name} is not well-formed XML: {error}")
+
+
 def condense_xml(xml_file):
     """Strip unnecessary whitespace and remove comments."""
-    with open(xml_file, "r", encoding="utf-8") as f:
-        dom = defusedxml.minidom.parse(f)
+    if Path(xml_file).stat().st_size > LARGE_PART and not check_large_part(xml_file):
+        return
+    # Imported here so that validate.py, which imports this module, can do without it
+    import defusedxml.minidom
+
+    # UTF-8 first: a hand-edited part may declare something else and hold UTF-8.
+    # Otherwise bytes, so the parser honours the declared encoding (UTF-16 is legal).
+    with open(xml_file, "rb") as f:
+        data = f.read()
+    try:
+        dom = defusedxml.minidom.parseString(data.decode("utf-8"))
+    except UnicodeDecodeError:
+        dom = defusedxml.minidom.parseString(data)
 
     # Process each element to remove whitespace and comments
     for element in dom.getElementsByTagName("*"):
@@ -162,7 +259,7 @@ def condense_xml(xml_file):
 
     # Write back the condensed XML
     with open(xml_file, "wb") as f:
-        f.write(dom.toxml(encoding="UTF-8"))
+        f.write(serialize(dom, "UTF-8"))
 
 
 if __name__ == "__main__":

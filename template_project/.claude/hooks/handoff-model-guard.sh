@@ -1248,7 +1248,7 @@ async function taskClaimGate() {
   // on a reused id is then reconciled (takeover) instead of denying this cycle's dispatch,
   // while a live same-cycle worker stays protected. No/blank Cycle → legacy cycle-blind deny.
   const runCycle = mod.normalizeClaimCycle
-    ? mod.normalizeClaimCycle(((await readTextSafe(path.join(projectRoot, 'docs/AI_HANDOFF/RUN.md')) || '').match(/^Cycle:\s*(.+)$/m) || [])[1] || '')
+    ? mod.normalizeClaimCycle(((await readTextSafe(path.join(projectRoot, 'docs/AI_HANDOFF/RUN.md')) || '').match(/^Cycle:[^\S\r\n]*(.*)$/m) || [])[1] || '')
     : null;
   const rowFor = (id) => indexText.split('\n').find((line) => new RegExp(`^\\|\\s*${id}\\s*\\|`, 'i').test(line));
   const targets = mod.delegatedClaimTargets(input, { isKnownTask: (id) => Boolean(rowFor(id)) });
@@ -1257,7 +1257,9 @@ async function taskClaimGate() {
   for (const { taskId } of targets) {
     const row = rowFor(taskId);
     if (!row) continue; // not a task of this cycle
-    const status = (row.split('|')[5] || '').trim().toLowerCase();
+    // Same reading as resumable-run's rowCells (8 columns plus the two outer edges).
+    const escaped = row.split(/(?<!\\)\|/);
+    const status = ((escaped.length !== 10 && row.trim().split('|').length === 10 ? row.split('|') : escaped)[5] || '').trim().toLowerCase();
     if (status === 'done' || status === 'cancelled' || status === 'cancelled_superseded' || status === 'archived') {
       block(`${taskId} is already ${status} in docs/AI_HANDOFF/INDEX.md — it will not be dispatched again. Pick the next open task or reopen it explicitly in INDEX.md first.`);
     }

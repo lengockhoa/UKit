@@ -236,7 +236,11 @@ function normalizePromptCacheDocument(raw, { maxEntries = DEFAULT_PROMPT_CACHE_M
 
 async function readPromptCacheDocument(projectRoot, options = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
-  const raw = await readJsonIfExists(runtimePaths.promptCachePath);
+  // A cache/log that cannot be parsed is rebuilt, never a reason to fail the command.
+  const raw = await readJsonIfExists(runtimePaths.promptCachePath).catch((error) => {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  });
   return normalizePromptCacheDocument(raw, options);
 }
 

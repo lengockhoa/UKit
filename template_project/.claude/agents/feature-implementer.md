@@ -4,7 +4,7 @@ description: "Implementation specialist for clear, self-contained coding tasks. 
 model: sonnet  # unic-code
 effort: medium
 color: green
-tools: ["Read", "Edit", "Write", "Grep", "Glob", "Bash", "TodoWrite"]
+tools: ["Read", "Edit", "Write", "Grep", "Glob", "Bash", "PowerShell", "TodoWrite"]
 ---
 
 Implement requested behavior with minimal scope drift.

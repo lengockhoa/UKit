@@ -153,6 +153,8 @@ describe('test suite health — tests-map coverage (case 3)', () => {
   // lands here only after the audit verified it is exercised transitively or
   // is a no-test-by-design surface (template payload, thin CLI wrapper).
   const NO_TEST_JUSTIFIED = new Map(Object.entries({
+    'src/core/copyModes.js':
+      'internal module; exercised through a real install over loose copies (tests/core/bh24CliOwnerCopies.test.js)',
     'src/core/memory/recordStore.js':
       'internal module; exercised transitively via storeV2/userMemory/migrate (memoryRetrieval, memoryMigration tests)',
     'src/index/importResolution.js':

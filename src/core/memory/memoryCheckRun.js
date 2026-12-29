@@ -1,15 +1,16 @@
 // memoryCheckRun.js — `ukit memory check [--json] [--file <rel>]...` runner (3.5.4).
 // Binds the shared checker (memoryCheck.js) to the real engine, secret scanner and config.
+import { typedPath } from '../projectRoot.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { loadSensitiveAllowlist, scanText } from '../sensitiveValueScanner.js';
 import { checkMemorySources } from './memoryCheck.js';
 import { checkTopics } from './topicPages.js';
 import { expandMemorySources, normalizeMemorySources, parseMarkdownBullets, tokenize } from './recallEngine.js';
 
-export async function runMemoryCheck(projectRoot, args = []) {
+export async function runMemoryCheck(projectRoot, args = [], { cwd = projectRoot } = {}) {
   const json = args.includes('--json');
   const files = [];
-  for (let i = 0; i < args.length; i += 1) if (args[i] === '--file' && args[i + 1]) files.push(args[i + 1]);
+  for (let i = 0; i < args.length; i += 1) if (args[i] === '--file' && args[i + 1]) files.push(typedPath(args[i + 1], cwd, projectRoot));
   const config = await loadRuntimeConfig(projectRoot).catch(() => ({}));
   const allowlistHashes = loadSensitiveAllowlist(config);
   const res = await checkMemorySources(projectRoot, {

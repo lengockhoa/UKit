@@ -20,6 +20,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { parseHostJson } from './fileOps.js';
+import { fetchWithOwnRedirect, REDIRECT_HINT } from '../../template_project/.claude/ukit/index/unic-decision.mjs';
 
 const GATEWAY_DOC = 'docs/GATEWAY.md';
 const SETTINGS_RELATIVE_PROBE_PATH = path.join('.claude', 'settings.json');
@@ -102,7 +104,7 @@ function safeReadJson(filePath) {
   const raw = safeReadFile(filePath);
   if (raw == null) return null;
   try {
-    return JSON.parse(raw);
+    return parseHostJson(raw);
   } catch {
     return null;
   }
@@ -365,7 +367,7 @@ async function runStreamingProbe({ url, headers, body: requestBody, fetchImpl, t
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const startedAt = Date.now();
   try {
-    const response = await fetchImpl(url, {
+    const response = await fetchWithOwnRedirect(fetchImpl, url, {
       method: 'POST',
       headers,
       body: requestBody,
@@ -379,7 +381,7 @@ async function runStreamingProbe({ url, headers, body: requestBody, fetchImpl, t
         chunks: 0,
         buffered: false,
         error: `HTTP ${response?.status ?? 'unknown'}`,
-        errorDetail: await extractErrorDetail(response),
+        errorDetail: response?.status >= 300 && response?.status < 400 ? REDIRECT_HINT : await extractErrorDetail(response),
       };
     }
     const body = response.body;
@@ -475,7 +477,7 @@ async function runNonStreamingProbe({ url, headers, body: requestBody, fetchImpl
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetchImpl(url, {
+    const response = await fetchWithOwnRedirect(fetchImpl, url, {
       method: 'POST',
       headers,
       body: requestBody,
@@ -491,7 +493,7 @@ async function runNonStreamingProbe({ url, headers, body: requestBody, fetchImpl
         requestIdPresent,
         bodyBytes: null,
         error: `HTTP ${response?.status ?? 'unknown'}`,
-        errorDetail: await extractErrorDetail(response),
+        errorDetail: response?.status >= 300 && response?.status < 400 ? REDIRECT_HINT : await extractErrorDetail(response),
       };
     }
     const body = response.body;

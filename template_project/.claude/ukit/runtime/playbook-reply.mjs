@@ -80,16 +80,28 @@ export function parseReplyContract(raw) {
 const hasAnchor = (low, a) => { for (let i = low.indexOf(a); i !== -1; i = low.indexOf(a, i + 1)) { if (i === 0 || !/\p{L}/u.test(low[i - 1])) return true; } return false; };
 const missingOf = (fields, low) => fields.filter((f) => !f.anchors.some((a) => hasAnchor(low, a))).map((f) => f.label);
 
+// The anchors are English words, so a reply written in Vietnamese, Chinese, ... cannot be judged by them.
+// Quoted messages and code are someone else's words: only the reply's own prose says what language it is in.
+// A single quote opens or closes only beside a non-letter, so "don't" and "it's" stay prose. Table rows and bold
+// spans carry messages and file contents as often as the writer's own words.
+const ownProse = (text) => text.replace(/(```|~~~)[\s\S]*?(?:\1|(?![\s\S]))|`[^`\n]*`|"[^"\n]{0,500}"|“[^”\n]{0,500}”|«[^»\n]{0,500}»|(?<![\p{L}\p{N}])['‘][^'’\n]{0,500}['’](?![\p{L}\p{N}])|^[ \t]*(?:>.*|\|.*\|[ \t]*)$|\*\*[^*\n]{0,500}\*\*/gmu, ' ');
+const nonEnglish = (raw) => {
+  const lettersOf = (s) => s.normalize('NFC').match(/\p{L}/gu) || [];
+  let letters = lettersOf(ownProse(raw));
+  if (!letters.length) letters = lettersOf(raw); // a reply that is only a table or one bold block is still its own words
+  return letters.length > 0 && letters.filter((c) => c > '\x7f').length / letters.length > 0.08;
+};
+const verdictOf = (missing, text) => (missing.length && nonEnglish(text) ? { ok: true, missing: [], checked: false, reason: 'language' } : { ok: missing.length === 0, missing, checked: true });
+
 export function checkReply(contract, text) {
   if (!contract?.ok) return { ok: true, missing: [], checked: false };
   const low = String(text ?? '').toLowerCase();
   if (contract.alternatives) {
     const scored = contract.alternatives.map((a) => ({ a, missing: missingOf(a.fields, low) }));
     const best = scored.reduce((x, y) => (y.missing.length < x.missing.length ? y : x));
-    return { ok: best.missing.length === 0, missing: best.missing, checked: true };
+    return verdictOf(best.missing, low);
   }
-  const missing = missingOf(contract.fields, low);
-  return { ok: missing.length === 0, missing, checked: true };
+  return verdictOf(missingOf(contract.fields, low), low);
 }
 
 export function auditPlaybook(raw, fileName = '') {

@@ -156,8 +156,21 @@ function rotate(base) {
   const live = `${base}.jsonl`;
   for (let i = segmentFiles(base).length; i < 100000; i += 1) {
     const target = `${base}.${String(i).padStart(4, '0')}.jsonl`;
-    try { fs.linkSync(live, target); fs.unlinkSync(live); return; } catch (e) { if (e.code !== 'EEXIST') return; }
+    try { fs.linkSync(live, target); fs.unlinkSync(live); return; } catch (e) {
+      if (e.code === 'EEXIST') continue;
+      // No hard links here (exFAT, FAT, some network mounts): take the name with an exclusive create, then rename over our
+      // own empty file, so two writers can never put their segments under one name.
+      try { fs.closeSync(fs.openSync(target, 'wx')); } catch (claim) { if (claim.code === 'EEXIST') continue; return; }
+      try { fs.renameSync(live, target); } catch { try { fs.unlinkSync(target); } catch { /* an empty segment reads as nothing */ } }
+      return;
+    }
   }
+}
+
+// True when a crash left the last line unterminated: a record appended straight after it is glued to it and lost.
+function tornTail(fd) {
+  const { size } = fs.fstatSync(fd); const last = Buffer.alloc(1);
+  return size > 0 && fs.readSync(fd, last, 0, 1, size - 1) === 1 && last[0] !== 0x0a;
 }
 
 export function appendJsonlSync(base, obj, { maxBytes = SEGMENT_MAX_BYTES, raw = false } = {}) {
@@ -165,8 +178,8 @@ export function appendJsonlSync(base, obj, { maxBytes = SEGMENT_MAX_BYTES, raw =
     fs.mkdirSync(path.dirname(base), { recursive: true });
     const live = `${base}.jsonl`;
     try { if (fs.statSync(live).size >= maxBytes) rotate(base); } catch { /* absent */ }
-    const fd = fs.openSync(live, 'a');
-    try { fs.writeSync(fd, `${raw ? obj : JSON.stringify(obj)}\n`); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    const fd = fs.openSync(live, 'a+');
+    try { fs.writeSync(fd, `${tornTail(fd) ? '\n' : ''}${raw ? obj : JSON.stringify(obj)}\n`); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
     return true;
   } catch { return false; }
 }
@@ -298,8 +311,10 @@ export function readJsonl(base) {
 export function repairTornTail(base) {
   try {
     const live = `${base}.jsonl`;
+    // One byte decides; the whole segment (up to 4 MiB) is read only when there is something to cut.
+    const fd = fs.openSync(live, 'r');
+    try { if (!tornTail(fd)) return false; } finally { fs.closeSync(fd); }
     const buf = fs.readFileSync(live);
-    if (!buf.length || buf[buf.length - 1] === 0x0a) return false;
     const cut = buf.lastIndexOf(0x0a) + 1;
     fs.truncateSync(live, cut);
     return true;
@@ -351,11 +366,49 @@ function eventId(kind, dedupeKey) {
   return crypto.createHash('sha1').update(`${kind}|${dedupeKey}`).digest('hex');
 }
 
+// A crash between the event append and the meta.json write leaves meta one batch behind the log: the next event would
+// reuse a seq, and a graph save would not see the batch (meta.seq is its conflict check). Meta is caught up only from
+// lines that follow the last event it knows. The usual case ends at the last line of a 64 KiB window; a longer batch, or a
+// rotation in between, is found in the whole live segment and then in the one before it.
+function readMeta(dir) {
+  const meta = readJson(path.join(dir, 'meta.json'), { seq: 0, ring: [] });
+  const known = meta.ring?.at(-1);
+  if (!known) return meta;
+  const after = [];
+  // Newest line first; true once the last known event is reached.
+  const reached = (text) => {
+    const lines = text.split('\n');
+    for (let i = lines.length - 1; i >= 0; i -= 1) {
+      let e; try { e = JSON.parse(lines[i]); } catch { continue; }
+      if (e?.id === known && e.seq === meta.seq) return true;
+      if (Number.isSafeInteger(e?.seq) && typeof e.id === 'string') after.push(e);
+    }
+    return false;
+  };
+  const base = path.join(dir, 'events');
+  try {
+    let found = false;
+    let whole = false;
+    try {
+      const fd = fs.openSync(`${base}.jsonl`, 'r');
+      try {
+        const { size } = fs.fstatSync(fd); const tail = Buffer.alloc(Math.min(size, 64 * 1024));
+        fs.readSync(fd, tail, 0, tail.length, size - tail.length);
+        found = reached(tail.toString('utf8')); whole = tail.length === size;
+      } finally { fs.closeSync(fd); }
+      if (!found && !whole) { after.length = 0; found = reached(fs.readFileSync(`${base}.jsonl`, 'utf8')); }
+    } catch (e) { if (e?.code !== 'ENOENT') throw e; }
+    if (!found) { const previous = segmentFiles(base).filter((f) => f !== `${base}.jsonl`).at(-1); found = Boolean(previous) && reached(fs.readFileSync(previous, 'utf8')); }
+    if (found) for (const x of after.reverse()) { meta.seq = Math.max(meta.seq, x.seq); meta.ring.push(x.id); }
+  } catch { /* unreadable segment: meta stands */ }
+  return meta;
+}
+
 function applyEventLocked(projectRoot, mid, input) {
   const dir = missionDir(projectRoot, mid);
   const metaFile = path.join(dir, 'meta.json');
-  const meta = readJson(metaFile, { seq: 0, ring: [] });
   repairTornTail(path.join(dir, 'events'));
+  const meta = readMeta(dir);
   const id = eventId(input.kind, input.dedupeKey ?? JSON.stringify(input.data ?? null));
   if (meta.ring.includes(id)) return { ok: true, duplicate: true, event: null };
   const seq = meta.seq + 1;
@@ -378,8 +431,8 @@ function applyEventLocked(projectRoot, mid, input) {
 export function appendEventsLocked(projectRoot, mid, inputs) {
   const dir = missionDir(projectRoot, mid);
   const metaFile = path.join(dir, 'meta.json');
-  const meta = readJson(metaFile, { seq: 0, ring: [] });
   repairTornTail(path.join(dir, 'events'));
+  const meta = readMeta(dir);
   const ring = new Set(meta.ring); const lines = []; const results = [];
   for (const input of inputs) {
     const id = eventId(input.kind, input.dedupeKey ?? JSON.stringify(input.data ?? null));
@@ -399,13 +452,38 @@ export function appendEventsLocked(projectRoot, mid, inputs) {
   return results;
 }
 
-function spool(projectRoot, mid, input) {
+// Read-modify-write under its own short lock (never the mission lock), so two spooling processes cannot overwrite each
+// other. A lock that cannot be had still spools, into a file of its own: rewriting the shared one unlocked loses the
+// entries of the other writers. One wait per held lock: after a timeout, later events of this process
+// try once and spool, until the lock is had again (a batch of events must not wait 500 ms each).
+const heldSpools = new Set();
+async function spool(projectRoot, mid, input) {
   const file = path.join(missionDir(projectRoot, mid), 'pending.jsonl');
+  try { fs.mkdirSync(path.dirname(file), { recursive: true }); } catch { return false; }
+  const r = await withAsyncLock(file, { deadlineMs: heldSpools.has(file) ? 0 : 500 }, () => writeSpool(file, input)).catch(() => null);
+  if (r?.ok) heldSpools.delete(file); else if (r?.reason === 'busy') heldSpools.add(file);
+  return r?.ok ? r.value : spoolAlone(file, input);
+}
+
+let aloneCount = 0;
+function spoolAlone(file, input) {
+  try {
+    const dir = path.dirname(file);
+    const name = `pending.draining-${Date.now()}-${process.pid}-${String(++aloneCount).padStart(6, '0')}.jsonl`;
+    const tmpFile = `${file}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmpFile, `${JSON.stringify({ ...input, spooledAt: Date.now() })}\n`);
+    fs.renameSync(tmpFile, path.join(dir, name));
+    // The same cap as the shared spool, oldest dropped.
+    for (const old of fs.readdirSync(dir).filter((n) => ALONE_SPOOL.test(n)).sort().slice(0, -SPOOL_CAP)) fs.rmSync(path.join(dir, old), { force: true });
+    return true;
+  } catch { return false; }
+}
+
+function writeSpool(file, input) {
   try {
     const lines = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
     lines.push(JSON.stringify({ ...input, spooledAt: Date.now() }));
     const kept = lines.slice(-SPOOL_CAP);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
     // Write-then-rename: a drain renaming pending.jsonl never claims a truncated or half-written file. If the drain
     // claimed the old file between our read and this rename, the re-written lines are replayed and deduped by id.
     const tmpFile = `${file}.${process.pid}.${Date.now()}.tmp`;
@@ -415,13 +493,20 @@ function spool(projectRoot, mid, input) {
   } catch { return false; }
 }
 
-export async function appendEvent(projectRoot, mid, input, { locked = false, deadlineMs = 600 } = {}) {
+// One full wait per held mission lock, as for the spool: after a timeout, later events of this process wait only
+// briefly and spool, until the lock is had again. Not zero: a waiter with no budget never reclaims the lock of a dead
+// holder before the full stale age. A caller that names its own deadline always gets it.
+const heldMissions = new Set();
+export async function appendEvent(projectRoot, mid, input, { locked = false, deadlineMs } = {}) {
   try {
     if (!input || !input.kind) return { ok: false, reason: 'invalid' };
     if (locked) return applyEventLocked(projectRoot, mid, input);
-    const r = await withMissionLock(projectRoot, mid, () => applyEventLocked(projectRoot, mid, input), { deadlineMs });
-    if (r.ok) return r.value;
-    return { ok: false, spooled: spool(projectRoot, mid, input), reason: r.reason };
+    const held = missionDir(projectRoot, mid);
+    const wait = deadlineMs ?? (heldMissions.has(held) ? 20 : 600);
+    const r = await withMissionLock(projectRoot, mid, () => applyEventLocked(projectRoot, mid, input), { deadlineMs: wait });
+    if (r.ok) { heldMissions.delete(held); return r.value; }
+    if (r.reason === 'busy') heldMissions.add(held);
+    return { ok: false, spooled: await spool(projectRoot, mid, input), reason: r.reason };
   } catch { return { ok: false, reason: 'error' }; }
 }
 
@@ -435,9 +520,9 @@ export async function appendEvents(projectRoot, mid, inputs, { deadlineMs = 600,
     const r = await withMissionLock(projectRoot, mid, () => {
       const dir = missionDir(projectRoot, mid);
       const metaFile = path.join(dir, 'meta.json');
-      const meta = readJson(metaFile, { seq: 0, ring: [] });
       const base = path.join(dir, 'events');
       repairTornTail(base);
+      const meta = readMeta(dir);
       // Optimistic concurrency: refuse the batch when a conflicting-kind event landed after the caller's snapshot.
       if (Number.isFinite(expectGraphSeq) && conflictKinds && meta.seq > expectGraphSeq
         && readEventsTail(projectRoot, mid, expectGraphSeq).events.some((e) => conflictKinds.has(e.kind))) return CONFLICT;
@@ -476,7 +561,7 @@ export async function appendEvents(projectRoot, mid, inputs, { deadlineMs = 600,
     }, { deadlineMs });
     if (r.ok && r.value === CONFLICT) return { ok: false, conflict: true, events: [], spooled: 0 };
     if (r.ok) return { ok: true, events: r.value, spooled: 0 };
-    let spooled = 0; for (const input of list) if (spool(projectRoot, mid, input)) spooled += 1;
+    let spooled = 0; for (const input of list) if (await spool(projectRoot, mid, input)) spooled += 1;
     return { ok: false, events: [], spooled, reason: r.reason };
   } catch { return { ok: false, events: [], spooled: 0, reason: 'error' }; }
 }
@@ -484,7 +569,8 @@ export async function appendEvents(projectRoot, mid, inputs, { deadlineMs = 600,
 // spool() writes without the lock, so the drain claims pending.jsonl by renaming it under the lock (an atomic move):
 // an entry spooled after the rename starts a fresh pending.jsonl instead of being deleted unread. A claimed file left
 // by a crashed drain is applied on the next drain (the dedupe ring drops repeats).
-const CLAIMED_SPOOL = /^pending\.draining-\d+-\d+\.jsonl$/;
+const CLAIMED_SPOOL = /^pending\.draining-\d+-\d+(-\d+)?\.jsonl$/;
+const ALONE_SPOOL = /^pending\.draining-\d+-\d+-\d+\.jsonl$/;
 const STALE_SPOOL_TMP = /^pending\.jsonl\.\d+\.\d+\.tmp$/;
 export async function drainSpool(projectRoot, mid, { deadlineMs = 600 } = {}) {
   try {
@@ -492,18 +578,25 @@ export async function drainSpool(projectRoot, mid, { deadlineMs = 600 } = {}) {
     const file = path.join(dir, 'pending.jsonl');
     const leftover = () => fs.readdirSync(dir).filter((n) => CLAIMED_SPOOL.test(n));
     if (!fs.existsSync(file) && !leftover().length) return 0;
-    const r = await withMissionLock(projectRoot, mid, () => {
-      if (fs.existsSync(file)) fs.renameSync(file, path.join(dir, `pending.draining-${Date.now()}-${process.pid}.jsonl`));
-      let n = 0;
-      for (const name of leftover().sort()) {
-        const p = path.join(dir, name);
-        for (const l of fs.readFileSync(p, 'utf8').split('\n')) {
+    const r = await withMissionLock(projectRoot, mid, async () => {
+      const claim = () => { if (fs.existsSync(file)) fs.renameSync(file, path.join(dir, `pending.draining-${Date.now()}-${process.pid}.jsonl`)); };
+      // Busy: a writer is mid-spool. Claim all the same, so its older entries are not applied after newer ones; the
+      // entries it writes back are dropped as repeats.
+      if (!(await withAsyncLock(file, { deadlineMs: 500 }, claim)).ok) claim();
+      const names = leftover().sort();
+      const items = [];
+      for (const name of names) {
+        let raw = ''; try { raw = fs.readFileSync(path.join(dir, name), 'utf8'); } catch { continue; } // capped away
+        for (const l of raw.split('\n')) {
           if (!l) continue;
-          let it = null; try { it = JSON.parse(l); } catch { /* torn line */ }
-          if (it && applyEventLocked(projectRoot, mid, it).ok) n += 1;
+          try { const it = JSON.parse(l); if (it) items.push(it); } catch { /* torn line */ }
         }
-        fs.unlinkSync(p);
       }
+      // Oldest first across all files (stable), so an older STOP is never applied after a newer resume.
+      items.sort((a, b) => (a.spooledAt || 0) - (b.spooledAt || 0));
+      let n = 0;
+      for (const it of items) if (applyEventLocked(projectRoot, mid, it).ok) n += 1;
+      for (const name of names) fs.rmSync(path.join(dir, name), { force: true });
       // A spool that crashed between write and rename leaves pending.jsonl.<pid>.<ms>.tmp behind; a live writer
       // renames within milliseconds, so only temp files older than a minute are removed.
       for (const name of fs.readdirSync(dir).filter((x) => STALE_SPOOL_TMP.test(x))) {
@@ -553,13 +646,27 @@ export function readEventsTail(projectRoot, mid, sinceSeq = 0) {
   return out;
 }
 
-// Lines of a segment containing any needle, found on the raw buffer: only matching lines are decoded, so memory
-// tracks the matches (not the segment) and an oversized legacy segment never hits the V8 string-length limit.
+// Lines of a segment containing any needle: only matching lines are decoded, so memory tracks the matches (not the
+// segment). One indexOf pass per needle made a kind-filtered read cost (needles x journal bytes), so several needles
+// share one regex pass over a latin1 view (one char per byte: same offsets). An oversized legacy segment stays on the
+// raw buffer and never hits the V8 string-length limit. This shortens the scan, it does not bound it: with a 240 MB journal
+// a restore still misses its 3 s hook deadline.
+const LATIN1_VIEW_MAX_BYTES = 64 * 1024 * 1024;
 function matchingLines(file, needles) {
   let buf;
   try { buf = fs.readFileSync(file); } catch { return []; }
   const starts = new Map();
-  for (const n of needles) {
+  const view = needles.length > 1 && buf.length <= LATIN1_VIEW_MAX_BYTES ? buf.toString('latin1') : null;
+  if (view !== null) {
+    const any = new RegExp(needles.map((n) => Buffer.from(n).toString('latin1').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+    for (let m = any.exec(view); m; m = any.exec(view)) {
+      const start = m.index === 0 ? 0 : view.lastIndexOf('\n', m.index - 1) + 1;
+      let end = view.indexOf('\n', m.index);
+      if (end < 0) end = view.length;
+      starts.set(start, end);
+      any.lastIndex = end;
+    }
+  } else for (const n of needles) {
     const nb = Buffer.from(n);
     for (let at = buf.indexOf(nb); at >= 0; at = buf.indexOf(nb, at + nb.length)) {
       const start = at === 0 ? 0 : buf.lastIndexOf(0x0a, at - 1) + 1;

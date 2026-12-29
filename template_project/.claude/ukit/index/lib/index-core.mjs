@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { createReadStream, realpathSync } from 'node:fs';
+import { createReadStream, realpathSync, statSync } from 'node:fs';
 import { execFile, spawnSync } from 'node:child_process';
 import { withFileLock } from '../../runtime/token-utils.mjs';
 import { withAsyncLock } from '../../runtime/async-lock.mjs';
@@ -149,7 +149,7 @@ const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less']);
 const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.svelte', '.py', '.go', '.java', '.cs', '.php', '.rb', '.rs', '.sql', '.json', '.yaml', '.yml', '.md', '.sh']);
 const DISCOVERED_EXTENSIONS = new Set([...TRACKED_EXTENSIONS, ...STYLE_EXTENSIONS]);
 // Bump whenever extraction output changes, so older artifacts are never reused.
-export const INDEX_SCHEMA_VERSION = 18;
+export const INDEX_SCHEMA_VERSION = 19;
 // Files above this size are fingerprinted by size+mtime only (sha256 null) —
 // the same cap the native backend applies, so both backends agree.
 export const MAX_CONTENT_HASH_BYTES = 8 * 1024 * 1024;
@@ -596,12 +596,9 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
   const previousTestsMapArtifact = canReuseTestsMapCandidate
     ? await readOwn(INDEX_ARTIFACTS.testsMap)
     : null;
-  const canReuseTestsMap = canReuseTestsMapCandidate
+  let canReuseTestsMap = canReuseTestsMapCandidate
     && previousTestsMapArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
     && Array.isArray(previousTestsMapArtifact.items);
-  const testsMap = canReuseTestsMap
-    ? previousTestsMapArtifact.items
-    : buildTestsMap(fileRecords);
   const bugIndexSnapshot = await readBugIndexSnapshot(absoluteRoot);
   const previousHotspotsArtifact = canReusePrevious
     ? await readOwn(INDEX_ARTIFACTS.hotspots)
@@ -632,7 +629,12 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
   imports = resolvePolyglotImports(imports, new Set(codeFiles.map((f) => f.filePath)), { rootDir: absoluteRoot });
   const needsAliasContext = importsNeedAliasContext(imports);
   const sameSymbols = canReuseAllParsedArtifacts || (previousRows !== null && sameRowsByOwner(previousRows.symbols, symbols, (item) => item?.filePath));
-  const sameImports = canReuseAllParsedArtifacts || (previousRows !== null && sameRowsByOwner(previousRows.imports, imports, (item) => item?.from));
+  // Links also depend on path settings (pythonpath, package-dir) that no code edit shows: always compare them.
+  const sameImports = (previousRows !== null && sameRowsByOwner(previousRows.imports, imports, (item) => item?.from));
+  canReuseTestsMap &&= sameImports;
+  const testsMap = canReuseTestsMap
+    ? previousTestsMapArtifact.items
+    : buildTestsMap(fileRecords, imports);
   const sameCalls = canReuseAllParsedArtifacts || (previousRows !== null && sameRowsByOwner(previousRows.calls, calls, (item) => item?.filePath));
   const canReuseGraphArtifactsCandidate = canReusePrevious
     && (filesToParse.length === 0 || (sameImports && canReuseArchetypes))
@@ -980,6 +982,15 @@ async function resolveChangedHintUpdates(rootDir, changedPaths, previousRecordsB
     // it too — the hint is a safe no-op.
   }
 
+  const unlisted = pathsDiscoveryLeavesOut(rootDir, [...upserts.keys(), ...styleUpserts].filter((p) => !previousRecordsByPath.has(p)));
+  if (!unlisted) return null;
+  for (const relativePath of unlisted) {
+    upserts.delete(relativePath);
+    styleUpserts.delete(relativePath);
+    const at = pendingHash.indexOf(relativePath);
+    if (at >= 0) pendingHash.splice(at, 1);
+  }
+
   // One native batch when available; any miss falls to the JS reference.
   const nativeHashes = await hashInBatch(rootDir, pendingHash, { maxBytes: MAX_CONTENT_HASH_BYTES });
   for (const relativePath of pendingHash) {
@@ -990,6 +1001,22 @@ async function resolveChangedHintUpdates(rootDir, changedPaths, previousRecordsB
   }
 
   return { upserts, removals, styleUpserts, styleRemovals };
+}
+
+// A path the index does not hold yet is taken only if discovery would list it too: not git-ignored, and without
+// git not under a dot-directory. Returns the ones to leave out, or null when git has a repository here but no answer.
+function pathsDiscoveryLeavesOut(rootDir, paths) {
+  if (paths.length === 0) return [];
+  const list = ['ls-files', '-z', '--cached', '--others', '--exclude-standard'];
+  const outsideGit = () => paths.filter((p) => p.split('/').slice(0, -1).some(shouldSkipDirectory));
+  const listed = runGit(rootDir, ['--literal-pathspecs', ...list, '--', ...paths], DEFAULT_DISCOVERY_DEADLINE_MS);
+  if (listed === null) {
+    return runGit(rootDir, ['rev-parse', '--is-inside-work-tree'], DEFAULT_DISCOVERY_DEADLINE_MS) !== null ? null : outsideGit();
+  }
+  // Nothing listed for the whole project (ignored by an outer repository) reads as no git, as in discovery.
+  if (listed === '' && runGit(rootDir, list, DEFAULT_DISCOVERY_DEADLINE_MS) === '') return outsideGit();
+  const known = new Set(listed.split('\0').map((p) => p.normalize('NFC')));
+  return paths.filter((p) => !known.has(p.normalize('NFC')));
 }
 
 async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths, signal }) {
@@ -1221,11 +1248,10 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   recordFacts([...hintUpdates.upserts.values()].filter((r) => CODE_EXTENSIONS.has(r.ext)), previousRecordsByPath, parsedFiles, parsed);
   // Derived artifacts are recomputed in memory from the merged inputs — the
   // expensive work being avoided is discovery and re-parsing, not these pure
-  const canReuseTestsMap = haveStableTrackedFileIdentities(filesArtifact.items, mergedFileRecords)
+  let canReuseTestsMap = haveStableTrackedFileIdentities(filesArtifact.items, mergedFileRecords)
     && intact.has(INDEX_ARTIFACTS.testsMap)
     && testsMapArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
     && Array.isArray(testsMapArtifact.items);
-  const testsMap = canReuseTestsMap ? testsMapArtifact.items : buildTestsMap(mergedFileRecords);
 
   const bugIndexSnapshot = await readBugIndexSnapshot(absoluteRoot);
 
@@ -1254,7 +1280,10 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   };
 
   const sameSymbols = !parsedArtifactsChanged || sameRowsByOwner(symbolsArtifact.items, symbols, (item) => item?.filePath);
-  const sameImports = !parsedArtifactsChanged || sameRowsByOwner(importsArtifact.items, imports, (item) => item?.from);
+  // Links also depend on path settings (pythonpath, package-dir) that no code edit shows: always compare them.
+  const sameImports = sameRowsByOwner(importsArtifact.items, imports, (item) => item?.from);
+  canReuseTestsMap &&= sameImports;
+  const testsMap = canReuseTestsMap ? testsMapArtifact.items : buildTestsMap(mergedFileRecords, imports);
   const sameCalls = !parsedArtifactsChanged || sameRowsByOwner(callsArtifact.items, calls, (item) => item?.filePath);
   const graphInputsChanged = codeIdentitiesChanged || !sameImports || !canReuseArchetypes || !canReuseTestsMap || styleListChanged;
   const canReuseRelations = !graphInputsChanged
@@ -1430,8 +1459,10 @@ export async function getFileOutline({ rootDir = process.cwd(), filePath, limit 
     return Object.freeze([]);
   }
 
+  // The index stores root-relative paths; callers also pass ./x and absolute ones.
+  const wanted = normalizeRelative(absoluteRoot, path.resolve(absoluteRoot, filePath));
   const rows = safeItems(safeSymbolsArtifact)
-    .filter((item) => item?.filePath === filePath && item?.line !== null && item?.line !== undefined)
+    .filter((item) => item?.filePath === wanted && item?.line !== null && item?.line !== undefined)
     .filter((item) => item?.type !== 'callable' || isFunctionLikeSignature(item?.signature))
     .sort((a, b) => a.line - b.line);
 
@@ -1753,8 +1784,17 @@ async function emitFusionTelemetry(absoluteRoot, { query, indexPaths, vectorPath
     await withFileLock(filePath, async () => {
       try {
         const st = await fs.stat(filePath);
-        if (st.size > 256 * 1024) {
-          const kept = (await fs.readFile(filePath, 'utf8')).split('\n').filter(Boolean).slice(-2000);
+        if (st.size > 3 * 1024 * 1024) {
+          // Same limits as retriever.js: the newest lines within 2 MiB and 2000 lines.
+          const lines = (await fs.readFile(filePath, 'utf8')).split('\n').filter(Boolean);
+          let from = lines.length;
+          let bytes = 0;
+          while (from > 0 && lines.length - from < 2000) {
+            bytes += Buffer.byteLength(lines[from - 1], 'utf8') + 1;
+            if (bytes > 2 * 1024 * 1024 && from < lines.length) break;
+            from -= 1;
+          }
+          const kept = lines.slice(from);
           await fs.writeFile(filePath, kept.length ? `${kept.join('\n')}\n` : '', 'utf8');
         }
       } catch {
@@ -2440,12 +2480,10 @@ export async function triageBug({ rootDir = process.cwd(), signature } = {}) {
 
   const deepKeywords = ['race', 'flaky', 'intermittent', 'timeout', 'deadlock'];
   const queryResults = await queryCodeIndex({ rootDir, query: signature, limit: 3 });
-  const prioritized = [...queryResults].sort((a, b) => {
-    const as = a.filePath.startsWith('src/') ? 1 : 0;
-    const bs = b.filePath.startsWith('src/') ? 1 : 0;
-    if (as !== bs) return bs - as;
-    return b.score - a.score;
-  });
+  // src/ goes first among comparable matches only: a weak src/ hit must not outrank the file the signature names.
+  const comparable = Math.max(0, ...queryResults.map((item) => item.score)) / 2;
+  const preferred = (item) => (item.filePath.startsWith('src/') && item.score >= comparable ? 1 : 0);
+  const prioritized = [...queryResults].sort((a, b) => preferred(b) - preferred(a) || b.score - a.score);
 
   const top = prioritized[0] ?? null;
   const lane = deepKeywords.some((k) => new RegExp(`\\b${k}`, 'i').test(signature))
@@ -2596,7 +2634,7 @@ export function classifyArchetypes(fileRecords, symbols) {
   return fileRecords
     .filter((f) => CODE_EXTENSIONS.has(f.ext))
     .map((file) => {
-      if (isLikelyTestFile(file.filePath)) {
+      if (isLikelyTestFilePath(file.filePath)) {
         return { filePath: file.filePath, archetype: 'test' };
       }
 
@@ -3710,6 +3748,19 @@ const CLASS_METHOD_SKIP = new Set(['if', 'for', 'while', 'switch', 'catch', 'fun
 // Only a comment that could yield a symbol is worth blanking.
 const DECLARATION_HINT = /function|class|export|const|interface|type|enum|=>|\{|window|global/;
 
+// The `name: '...'` property of the object literal that opens just before `from`, at its own depth.
+function ownNameProperty(code, from) {
+  const token = /(["'])(?:\\.|(?!\1)[^\\\n])*\1|`(?:\\[\s\S]|[^\\`])*`|\/\/.*|\/\*[\s\S]*?\*\/|[{}[\]()]|(?<![\w$.])name\s*:\s*(["'])([^"'\n]+)\2/g;
+  token.lastIndex = from;
+  let depth = 0;
+  for (let match = token.exec(code); match; match = token.exec(code)) {
+    if ('{[('.includes(match[0])) depth += 1;
+    else if ('}])'.includes(match[0])) { if (!depth) return null; depth -= 1; }
+    else if (match[3] && !depth) return { name: match[3], index: match.index };
+  }
+  return null;
+}
+
 export function extractSymbols(filePath, rawContent) {
   // A byte-order mark would hide the first declaration from every line-anchored pattern.
   const content = rawContent.charCodeAt(0) === 0xFEFF ? rawContent.slice(1) : rawContent;
@@ -3795,9 +3846,13 @@ export function extractSymbols(filePath, rawContent) {
     if (hasDefault && hasFunction) addMatches(/export\s+default\s+(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-function');
     if (hasDefault && hasClass) addMatches(/export\s+default\s+class\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-class');
     if (hasDefault) addMatches(/export\s+default\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:;|\n|$)/g, 'default-reference');
-    if (hasDefine && has('defineOptions(')) addMatches(/defineOptions\(\s*\{[\s\S]*?name\s*:\s*['"]([^'"]+)['"]/g, 'component-name');
-    if (hasDefine && has('defineComponent(')) addMatches(/defineComponent\(\s*\{[\s\S]*?name\s*:\s*['"]([^'"]+)['"]/g, 'component-name');
-    if (hasDefault) addMatches(/export\s+default\s*\{[\s\S]*?name\s*:\s*['"]([^'"]+)['"]/g, 'component-name');
+    // A component's `name` is a property of the options object itself: a `name:` further down is data.
+    if (hasDefault || hasDefine) {
+      for (const opener of code.matchAll(/\b(?:export\s+default|(?:defineOptions|defineComponent)\s*\()\s*\{/g)) {
+        const own = ownNameProperty(code, opener.index + opener[0].length);
+        if (own) addSymbol(own.name, 'component-name', own.index);
+      }
+    }
 
     // Unexported declarations (3.5.4). Line-anchored, so `export function` / `export class`
     // (indexed above as exported) never double-count. Local types rank below exported ones.
@@ -3835,15 +3890,20 @@ export function extractSymbols(filePath, rawContent) {
     // Vue options-API methods: `methods: { submit() {...}, validate: () => ... }`.
     // Names inside the balanced `methods` block only — body-level matches keep
     // their real file line through the absolute-index offset.
-    for (const methodsMatch of !has('methods') ? [] : content.matchAll(/\bmethods\s*:\s*\{/g)) {
-      const methodsBody = sliceBalancedBlock(content, methodsMatch.index + methodsMatch[0].length);
+    for (const methodsMatch of !has('methods') ? [] : code.matchAll(/\bmethods\s*:\s*\{/g)) {
+      const methodsBody = sliceBalancedBlock(code, methodsMatch.index + methodsMatch[0].length);
       if (!methodsBody) {
         continue;
       }
       const methodsStart = methodsMatch.index + methodsMatch[0].length;
-      for (const methodMatch of methodsBody.matchAll(/(?:^|[,{\n]\s*)([A-Za-z_$][A-Za-z0-9_$]*)\s*\((?:[^()]|\([^)]*\))*\)\s*\{/g)) {
+      // No two adjacent runs of blanks: long blank stretches would be matched quadratically.
+      for (const methodMatch of methodsBody.matchAll(/(?:^|[,{\n])[^\S\n]*(?:async\s+)?(?:\*\s*)?([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:<[^()\n{}]*>\s*)?\((?:[^()]|\([^)]*\))*\)\s*(?::[^;{}\n=]*(?:=>[^;{}\n=]*)?)?\{/g)) {
         if (CLASS_METHOD_SKIP.has(methodMatch[1])) continue;
-        addSymbol(methodMatch[1], 'method', methodsStart + methodMatch.index + methodMatch[0].indexOf(methodMatch[1]));
+        const at = methodMatch.index + methodMatch[0].indexOf(methodMatch[1]);
+        // `cond ?\n pick(x) : {}` is a call: the line above ends the ternary's condition.
+        const before = methodsBody.slice(Math.max(0, at - 200), at).trimEnd();
+        if (before.endsWith('?') && !/^\s*[/*]/.test(before.slice(before.lastIndexOf('\n') + 1))) continue;
+        addSymbol(methodMatch[1], 'method', methodsStart + at);
       }
       for (const methodMatch of methodsBody.matchAll(/(?:^|[,{]\s*)([A-Za-z_$][A-Za-z0-9_$]*)\s*:\s*(?:async\s+)?(?:function\b|\([^)]*\)\s*=>|[A-Za-z_$][A-Za-z0-9_$]*\s*=>)/g)) {
         addSymbol(methodMatch[1], 'method', methodsStart + methodMatch.index + methodMatch[0].indexOf(methodMatch[1]));
@@ -3855,10 +3915,13 @@ export function extractSymbols(filePath, rawContent) {
     }
 
     for (const match of !hasExport ? [] : content.matchAll(/export\s*\{([^}]+)\}(\s*from\b)?/g)) {
-      for (const part of (match[1] ?? '').split(',').map((x) => x.trim()).filter(Boolean)) {
-        const parsed = part.match(/^([A-Za-z_$][A-Za-z0-9_$]*)(?:\s+as\s+([A-Za-z_$][A-Za-z0-9_$]*))?$/);
+      // Each name stands on its own line of a long list, and a comment in the list hides none of them.
+      const list = (match[1] ?? '').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, blankText);
+      const listStart = match.index + match[0].indexOf('{') + 1;
+      for (const part of list.matchAll(/[^,]+/g)) {
+        const parsed = part[0].trim().match(/^([A-Za-z_$][A-Za-z0-9_$]*)(?:\s+as\s+([A-Za-z_$][A-Za-z0-9_$]*))?$/);
         if (!parsed) continue;
-        addSymbol(parsed[2] ?? parsed[1], match[2] ? 're-export' : 'named-export', match.index);
+        addSymbol(parsed[2] ?? parsed[1], match[2] ? 're-export' : 'named-export', listStart + part.index + part[0].search(/\S/));
       }
     }
   }
@@ -4348,21 +4411,52 @@ function extractFunctionCalls(filePath, content) {
   });
 }
 
-function buildTestsMap(fileRecords) {
-  const tests = fileRecords.filter((x) => isLikelyTestFile(x.filePath));
-  const sources = fileRecords.filter((x) => CODE_EXTENSIONS.has(x.ext) && !isLikelyTestFile(x.filePath));
+// The files each test imports, as project paths without their extension. An alias ("@/x") keeps only its tail.
+function importedByTest(imports) {
+  const targets = new Map();
+  for (const { from, to } of imports) {
+    if (typeof to !== 'string' || !isLikelyTestFilePath(from)) continue;
+    const target = to.startsWith('.') ? path.posix.join(path.posix.dirname(from), to)
+      : /^[@~]\//.test(to) ? to.slice(2) : null;
+    if (!target) continue;
+    if (!targets.has(from)) targets.set(from, []);
+    targets.get(from).push({ path: target.replace(/\.(?:[cm]?[jt]sx?|vue|svelte|py|java)$/, ''), tail: !to.startsWith('.') });
+  }
+  return targets;
+}
+
+function importsSource(targets, sourceFilePath) {
+  const bare = sourceFilePath.slice(0, -path.extname(sourceFilePath).length || undefined);
+  const names = [bare, bare.replace(/\/(?:index|__init__)$/, '')];
+  return (targets ?? []).some((target) => names.some((name) => name === target.path || (target.tail && name.endsWith(`/${target.path}`))));
+}
+
+function buildTestsMap(fileRecords, imports = []) {
+  // A package marker under test/ is not a test of every package.
+  const tests = fileRecords.filter((x) => isLikelyTestFilePath(x.filePath) && !/(?:^|\/)__init__\.py$/.test(x.filePath));
+  const sources = fileRecords.filter((x) => CODE_EXTENSIONS.has(x.ext) && !isLikelyTestFilePath(x.filePath));
   // Every source meets every test: take each path apart once, not once per pair.
   const testParts = tests.map((test) => testPathParts(test.filePath));
+  const allSourceParts = sources.map((source) => sourcePathParts(source.filePath));
+  // user.test.ts belongs to user.ts: a test with a same-named source in its own language is not another language's test.
+  const owned = new Set(sources.map((source, i) => `${languageFamily(source.filePath)}:${allSourceParts[i].stem}`));
 
-  return sources.map((source) => {
-    const sourceParts = sourcePathParts(source.filePath);
+  const imported = importedByTest(imports);
+
+  return sources.map((source, sourceIndex) => {
+    const sourceParts = allSourceParts[sourceIndex];
+    const family = languageFamily(source.filePath);
+    // SQL and Rust are commonly tested from a host language.
+    const keepsForeignTests = family === '.sql' || family === '.rs';
     const matches = tests
       .map((test, i) => ({
         filePath: test.filePath,
-        score: scoreTestMatch(sourceParts, testParts[i]),
+        native: testParts[i].family === family,
+        score: scoreTestMatch(sourceParts, testParts[i], () => importsSource(imported.get(test.filePath), source.filePath)),
       }))
-      .filter((match) => match.score > 0)
-      .sort((a, b) => b.score - a.score || a.filePath.localeCompare(b.filePath))
+      .filter((match, i) => match.score > 0 && (keepsForeignTests
+        || testParts[i].family === family || !owned.has(`${testParts[i].family}:${testParts[i].stem}`)))
+      .sort((a, b) => b.native - a.native || b.score - a.score || a.filePath.localeCompare(b.filePath))
       .map((match) => match.filePath)
       .slice(0, 10);
 
@@ -5999,7 +6093,7 @@ function isLikelyTestFilePath(rawFilePath) {
     || lower.endsWith('.spec.jsx')
     || lower.endsWith('.spec.mjs')
     || lower.endsWith('.spec.cjs')
-    || /(?:_test\.(?:go|py|rb|rs)|_spec\.rb|(?:^|\/)test_[^/]+\.py|[a-z0-9]Tests?\.(?:java|cs))$/.test(filePath)
+    || /(?:_test\.(?:go|py|rb|rs)|_spec\.rb|(?:^|\/)test_[^/]+\.py|[a-z0-9]Tests?\.(?:java|cs|php))$/.test(filePath)
   );
 }
 
@@ -6378,17 +6472,34 @@ function sourcePathParts(sourceFilePath) {
   const base = path.basename(lower, path.extname(lower));
   const parentDir = path.posix.basename(path.posix.dirname(lower));
   const stem = base === 'index' ? parentDir : base;
-  return { base, parentDir, stem, asFile: `/${stem}.`, asDir: `/${stem}/` };
+  const cased = base === 'index' ? path.posix.basename(path.posix.dirname(sourceFilePath))
+    : path.basename(sourceFilePath, path.extname(sourceFilePath));
+  return { base, parentDir, stem, cased, asFile: `/${stem}.`, asDir: `/${stem}/` };
+}
+
+const MIN_UNBOUNDED_NAME = 5;
+
+function languageFamily(filePath) {
+  const ext = path.extname(filePath).toLowerCase();
+  return /^\.(?:[cm]?jsx?|tsx?|vue|svelte)$/.test(ext) ? 'js' : ext;
 }
 
 function testPathParts(testFilePath) {
   const lower = testFilePath.toLowerCase();
-  return { lower, stem: normalizeTestStem(path.basename(lower, path.extname(lower))) };
+  // Python names a test test_foo, Java/C#/PHP FooTest(s): that marker is not part of the stem.
+  const ext = path.extname(testFilePath);
+  const base = path.basename(testFilePath, ext);
+  const named = ext === '.py' ? base.replace(/^test_/, '')
+    : /^\.(?:java|cs|php)$/.test(ext) ? base.replace(/(?<=[a-z0-9])Tests?$/, '')
+      : base;
+  const cased = normalizeTestStem(named);
+  return { lower, cased, stem: cased.toLowerCase(), family: languageFamily(testFilePath) };
 }
 
 function scoreTestMatch(
-  { base: sourceBase, parentDir: sourceParentDir, stem: sourceStem, asFile, asDir },
-  { lower: testPathLower, stem: testStem },
+  { base: sourceBase, parentDir: sourceParentDir, stem: sourceStem, cased: sourceCased, asFile, asDir },
+  { lower: testPathLower, stem: testStem, cased: testCased },
+  testImportsSource,
 ) {
   let score = 0;
 
@@ -6396,10 +6507,15 @@ function scoreTestMatch(
   if (testPathLower.includes(asFile) || testPathLower.includes(asDir)) score += 50;
   if (sourceBase === 'index' && testStem === 'index' && testPathLower.includes(`/${sourceParentDir}/`)) score += 90;
   if (sourceBase === 'index' && testStem === sourceParentDir) score += 80;
+  // A private module (_zoneinfo.py) is tested under its public name.
+  const bare = sourceStem.startsWith('_') ? sourceStem.replace(/^_+/, '') : sourceStem;
   if (
     sourceStem.length >= 4
     && testStem !== sourceStem
-    && (testStem.includes(sourceStem) || sourceStem.includes(testStem))
+    && sourceBase !== '__init__' // test_init.py is not the test of every package
+    && (containsName(testStem, bare, testCased) || containsName(sourceStem, testStem, sourceCased)
+      // A test that imports the file needs no word edge: userflow imports user.js.
+      || ((testStem.includes(bare) || sourceStem.includes(testStem)) && testImportsSource()))
   ) {
     score += 20;
   }
@@ -6407,11 +6523,29 @@ function scoreTestMatch(
   return score;
 }
 
+// A short name counts only as a whole word of the longer one: "db" is not in feedback, nor "api" in Rapid.
+function containsName(outer, inner, cased) {
+  if (!inner) return false;
+  for (let at = outer.indexOf(inner); at >= 0; at = outer.indexOf(inner, at + 1)) {
+    const end = at + inner.length;
+    // users.test.js tests user.js: a plural "s" may follow.
+    if (inner.length >= MIN_UNBOUNDED_NAME || (isWordEdge(cased, at)
+      && (isWordEdge(cased, end) || (cased[end] === 's' && isWordEdge(cased, end + 1))))) return true;
+  }
+  return false;
+}
+
+// Separator, digit or camel-case boundary.
+function isWordEdge(name, at) {
+  if (at <= 0 || at >= name.length) return true;
+  const pair = name[at - 1] + name[at];
+  return /[^\p{L}\p{N}]|\p{Ll}\p{Lu}|\p{L}\p{N}|\p{N}\p{L}/u.test(pair) || /^\p{Lu}\p{Lu}\p{Ll}/u.test(name.slice(at - 1, at + 2));
+}
+
 function normalizeTestStem(testBase) {
   return testBase
     .replace(/(?:\.test|\.spec)+$/g, '')
-    .replace(/[-_.](test|spec)$/g, '')
-    .toLowerCase();
+    .replace(/[-_.](test|spec)$/g, '');
 }
 
 /*
@@ -6735,37 +6869,6 @@ function shouldSkipDirectory(name) {
   return name.startsWith('.');
 }
 
-function isLikelyTestFile(filePath) {
-  const lower = filePath.toLowerCase();
-  return (
-    lower.startsWith('__tests__/')
-    || lower.startsWith('test/')
-    || lower.startsWith('tests/')
-    || lower.startsWith('spec/')
-    || lower.startsWith('specs/')
-    || lower.includes('/__tests__/')
-    || lower.includes('/test/')
-    || lower.includes('/tests/')
-    || lower.includes('/spec/')
-    || lower.includes('/specs/')
-    || lower.endsWith('.test.js')
-    || lower.endsWith('.test.ts')
-    || lower.endsWith('.test.vue')
-    || lower.endsWith('.test.tsx')
-    || lower.endsWith('.test.jsx')
-    || lower.endsWith('.test.mjs')
-    || lower.endsWith('.test.cjs')
-    || lower.endsWith('.spec.js')
-    || lower.endsWith('.spec.ts')
-    || lower.endsWith('.spec.vue')
-    || lower.endsWith('.spec.tsx')
-    || lower.endsWith('.spec.jsx')
-    || lower.endsWith('.spec.mjs')
-    || lower.endsWith('.spec.cjs')
-    || /(?:_test\.(?:go|py|rb|rs)|_spec\.rb|(?:^|\/)test_[^/]+\.py|[a-z0-9]Tests?\.(?:java|cs))$/.test(filePath)
-  );
-}
-
 export function createSourceFingerprint(rootDir, discoveredFiles) {
   const hash = crypto.createHash('sha256');
   const normalizedEntries = discoveredFiles
@@ -6793,6 +6896,14 @@ export function createSourceFingerprint(rootDir, discoveredFiles) {
     hash.update('\0');
     hash.update(entry.sha256);
     hash.update('\n');
+  }
+
+  // Python import links also follow path settings, which are no indexed file: without them an edit there reads as fresh.
+  if (normalizedEntries.some((entry) => entry.filePath.endsWith('.py'))) {
+    for (const name of ['pyproject.toml', 'setup.cfg', 'setup.py', 'pytest.ini', '.pytest.ini', 'pytest.toml', '.pytest.toml', 'tox.ini']) {
+      const stat = statSync(path.join(rootDir, name), { throwIfNoEntry: false });
+      if (stat) hash.update(`${name}\0${stat.mtimeMs}\0${stat.size}\n`);
+    }
   }
 
   return {
@@ -7147,7 +7258,7 @@ export async function resolveImpactContext({
   }).map((entry) => entry.filePath);
   // Importer test files are related tests by definition: they import the
   // changed file and live under a test directory.
-  const importerTestFiles = importers.filter((filePath) => isLikelyTestFile(filePath));
+  const importerTestFiles = importers.filter((filePath) => isLikelyTestFilePath(filePath));
   const relatedTests = uniqueImpact([...importerTestFiles, ...relatedTestsFromArtifacts]);
 
   const recommendedTestFiles = uniqueImpact([

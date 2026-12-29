@@ -11,10 +11,20 @@ function responseText(response) {
   }
   return '';
 }
+// Claude Code hands hooks `{id}` and prints `Cancelled job <id>`; anything more in the object proves nothing.
+function deletedJob(response, id) {
+  if (response && typeof response === 'object' && Object.keys(response).join() === 'id') return response.id === id;
+  const text = responseText(response);
+  return text === `Cancelled job ${id}` || text === `Cancelled ${id}`;
+}
 const capabilities = {
   CronDelete: { domain: 'scheduled-job', role: 'mutation', normalize(input, response) {
     const target = typeof input?.id === 'string' && ID.test(input.id) ? input.id.toLowerCase() : null;
-    return { target, accepted: Boolean(target && responseText(response) === `Cancelled ${input.id}`) };
+    return { target, accepted: Boolean(target && deletedJob(response, input.id)) };
+  } },
+  // A job created after the last list makes that list stale: absence has to be observed again.
+  CronCreate: { domain: 'scheduled-job', role: 'state', normalize() {
+    return { target: null, state: 'absent', presentTargets: null, complete: false, accepted: false };
   } },
   CronList: { domain: 'scheduled-job', role: 'state', normalize(_input, response) {
     const body = response?.details && Object.hasOwn(response.details, 'jobs') ? response.details : response;
@@ -33,7 +43,7 @@ const capabilities = {
 };
 export function cronOperationReceipt(toolName, input, response, transportSuccess, { sessionId, harness } = {}) {
   const capability = capabilities[toolName];
-  if (!capability) return null;
+  if (!capability || (toolName === 'CronCreate' && transportSuccess !== true)) return null;
   const normalized = capability.normalize(input, response);
   const { accepted, ...state } = normalized;
   const scope = typeof sessionId === 'string' && sessionId.trim() ? `session:${sessionId.trim()}` : null;
@@ -42,8 +52,6 @@ export function cronOperationReceipt(toolName, input, response, transportSuccess
     operation: { domain: capability.domain, role: capability.role, scope, ...state } };
 }
 
-// R2/R3: attributable native operations only; wrong targets, dry runs and masked exits never discharge goals.
-const GIT_MUTATION = /^git\s+(?:push|commit|clean|reset|merge|rebase|stash|tag|checkout|restore|pull|cherry-pick|branch)\b/;
 const GIT_VERB = /^git\s+(push|commit|clean|reset|merge|rebase|stash|tag|checkout|restore|pull|cherry-pick|branch)\b/;
 const GIT_STATE = /^git\s+(?:fsck\b|diff\s+(?:--check|--exit-code|--quiet)\b|status\s+(?:--porcelain|-s|--short)\b)/;
 const SERVICE_MUTATION = /^(?:docker(?:\s+compose)?|docker-compose)\s+(?:restart|up|down|stop|start|build)\b|^(?:sudo\s+)?systemctl\s+(?:restart|start|stop|reload)\b|^pm2\s+(?:restart|reload|start)\b|^kubectl\s+(?:rollout|apply)\b|^launchctl\s+kickstart\b|^(?:\.\/)?(?:scripts\/)?deploy[\w.-]*(?:\s|$)|^(?:npm|yarn|pnpm)\s+(?:run\s+)?deploy\b/;
@@ -65,6 +73,22 @@ const GIT_LS_REMOTE = /^git\s+ls-remote\s+(\S+)\s+(refs\/heads\/\S+)\s*$/;
 // Native GitHub visibility needs both fields; the gate binds the observed URL to the live remote.
 const GH_REPO_VIEW = /^gh\s+repo\s+view(?:\s+(\S+))?\s+--json\s+([A-Za-z0-9_,]+)\s*$/;
 const GH_VISIBILITY = /^(?:PUBLIC|PRIVATE|INTERNAL)$/;
+// `git tag`, `git branch -a`, `git stash list` only read: they are not a mutation proof.
+const LIST_ONLY = /^(?:-l|--list|--contains|--no-contains|--points-at|--merged|--no-merged|--show-current)(?:=|$)/;
+// -v verifies a tag and -n<n> lists its message; on a branch -v only widens a listing and still creates a named one.
+const TAG_LIST_ONLY = /^(?:-v|--verify|-n\d*)$/;
+const VIEW_FLAG = /^(?:-[arvi]+|--all|--remotes|--verbose|--ignore-case|--no-color|--no-column|--omit-empty|(?:--color|--column|--sort|--format|--abbrev|--no-abbrev)(?:=.*)?)$/;
+function isGitListing(seg) {
+  const [, verb, ...args] = seg.replace(/'[^']*'|"[^"]*"/g, 'q').replace(/\d*>>?\s*&?\S+/g, '').trim().split(/\s+/);
+  if (args.some((x) => x === '-h' || x === '--help')) return true;
+  if (verb === 'stash') return args[0] === 'list' || args[0] === 'show';
+  if (verb !== 'tag' && verb !== 'branch') return false;
+  // a -m/-F message makes it a write whatever else is on the line
+  if (args.some((x) => x === '-m' || x === '-F')) return false;
+  // `--sort x` and `--format x`: the next word is the option's value, not a name to create
+  const own = args.filter((x, i) => !/^(?:--sort|--format)$/.test(args[i - 1] ?? ''));
+  return own.some((x) => LIST_ONLY.test(x) || (verb === 'tag' && TAG_LIST_ONLY.test(x))) || own.every((x) => VIEW_FLAG.test(x));
+}
 const DRY_RUN = /(?:^|\s)(?:--dry-run|--check|--no-act|-n)(?:\s|=|$)/;
 const CURL = /^curl\s/;
 // Drop one leading cd; remaining separators still mask native exit attribution.
@@ -174,7 +198,7 @@ export function bashOperationReceipt(rawCommand, response, transportSuccess, goa
         const untrackedOnly = /^git\s+status\s+--porcelain\s*$/.test(seg)
           && text.split('\n').every((line) => !line || line.startsWith('?? '));
         proven = kind === 'status' ? hasOutputField && (text === '' || (historyOnly && untrackedOnly)) : true;
-      } else if (GIT_VERB.test(seg) && role !== 'state') {
+      } else if (GIT_VERB.test(seg) && role !== 'state' && !isGitListing(seg)) {
         role = 'mutation';
         target = seg.match(GIT_VERB)[1];
       }

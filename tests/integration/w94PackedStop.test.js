@@ -24,7 +24,7 @@ describe('V5-09 packed candidate STOP path', { timeout: 60000 }, () => {
     const s = p.say('stop');
     expect(s.out.additionalContext).toMatch(/^\[owner STOP\] state saved \(checkpoint #1\); no new work starts until the owner explicitly resumes/);
     const d = p.tool('Bash', { command: 'ls' });
-    expect(d.command).toContain('"$CLAUDE_PROJECT_DIR/.claude/hooks/owner-stop-gate.mjs":5');
+    expect(d.command).toContain('"${CLAUDE_PROJECT_DIR}/.claude/hooks/owner-stop-gate.mjs:5"');
     expect(d.deny).toMatch(/^Owner STOP is in effect for this task/);
     expect(p.tool('Agent', { description: 'x', prompt: 'edit src/a.js' }, { tool_use_id: 'a1' }).deny).toMatch(/Owner STOP/);
     const cp = JSON.parse(fs.readFileSync(path.join(p.missionDir(), 'checkpoints/1.json'), 'utf8'));

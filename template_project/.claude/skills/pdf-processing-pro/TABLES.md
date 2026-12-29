@@ -30,10 +30,16 @@ with pdfplumber.open("report.pdf") as pdf:
             print(row)
 ```
 
-### Using included script
+### Writing CSV
 
-```bash
-python scripts/extract_tables.py report.pdf --output tables.csv
+```python
+import csv
+
+with pdfplumber.open("report.pdf") as pdf, open("tables.csv", "w", newline="", encoding="utf-8") as f:
+    out = csv.writer(f)
+    for page in pdf.pages:
+        for table in page.extract_tables():
+            out.writerows(table)
 ```
 
 Output:

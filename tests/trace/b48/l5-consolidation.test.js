@@ -135,7 +135,7 @@ describe('one file-name filter instead of two', { timeout: 200_000 }, () => {
   });
 
   it('V5-13:297 a changed filter reaches both commands; a broken one stops them, not the hooks, the index or the task state', () => {
-    const wider = copy('wider'); edit(wider, ADVISOR, (s) => s.replace('  if (/^\\.env/i.test(b)) return true;', "  if (/^\\.env/i.test(b) || b === 'guide.md') return true;"));
+    const wider = copy('wider'); edit(wider, ADVISOR, (s) => s.replace('  if (/^\\.env/i.test(b) ||', "  if (b === 'guide.md' || /^\\.env/i.test(b) ||"));
     const w = both(wider, 'wider');
     for (const c of ['review', 'advise']) expect(w[c].sent, c).toEqual(PLAIN.filter((f) => f !== 'docs/guide.md'));
     const broken = copy('broken'); edit(broken, ADVISOR, (s) => s.replace('export function sensitivePath(rel) {', 'export function sensitivePath(rel) { throw new Error("filter broken");'));

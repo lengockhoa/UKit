@@ -56,7 +56,7 @@ describe('V5-02 #243 scoped sol-review in a disposable installed consumer', { ti
   it('runs the hooks registered in the consumer settings.json from the consumer copies, not the repo template', () => {
     for (const [event, matcher] of [['UserPromptExpansion', '^(ukit:)?sol-review$'], ['UserPromptSubmit', null], ['PreToolUse', 'MultiEdit|NotebookEdit|Agent|Task']]) {
       const cmd = hookCommand(sb, event, matcher);
-      expect(cmd).toContain('$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs');
+      expect(cmd).toContain('${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs');
       expect(cmd).not.toContain(path.resolve(import.meta.dirname, '../..'));
     }
     const runner = path.join(sb.project, '.claude/ukit/runtime/hook-chain-runner.mjs');

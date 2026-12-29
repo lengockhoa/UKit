@@ -2,9 +2,9 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import { parse } from 'yaml';
-import { pathExists } from '../../core/fileOps.js';
+import { linkedFileInProject, pathExists } from '../../core/fileOps.js';
 import { readInstallMetadata } from '../../core/metadata.js';
-import { readJournal } from '../../core/installJournal.js';
+import { describeInterruption, readJournal } from '../../core/installJournal.js';
 import { binaryNameFor, sha256File } from '../../native/prebuilds.js';
 import { buildPathConfig } from '../../core/paths.js';
 import { buildRuntimePaths } from '../../core/runtimePaths.js';
@@ -35,6 +35,10 @@ import { buildUserPaths } from '../../core/userPaths.js';
 import { pruneRegistry } from '../../core/memory/registryPrune.js';
 import { loadPlaybooks } from '../../core/userPlaybooks.js';
 import { userMemoryStats } from '../../core/memory/userMemory.js';
+import { readRecordStore } from '../../core/memory/recordStore.js';
+import { unreadLegacyFiles } from '../../core/memory/migrate.js';
+import { resolveMemoryStage } from '../../core/memory/memoryFlags.js';
+import { resolveProjectIdentity } from '../../core/memory/projectIdentity.js';
 import {
   inspectVerificationMap,
   doctorRecipeCheck,
@@ -322,6 +326,15 @@ async function inspectCodexSurface({ projectRoot, packageRoot }) {
   };
 }
 
+// A repaired legacy file is migrated by a later memory command, but only while v2,
+// auto-migration and the writer are all on. Doctor requires user.json, hence the install.
+export function damagedLegacyRemedy({ config, projectId, userFileDamaged } = {}) {
+  const migrates = config?.memoryV2?.enabled !== false && config?.memoryV2?.autoMigrate !== false
+    && resolveMemoryStage(config, 'writer', { projectId }) !== 'off';
+  return `repair or move the file${migrates ? '; a repaired file is picked up by the next `ukit memory list`' : ''}`
+    + (userFileDamaged ? '; if you move user.json, run `ukit install` to recreate it' : '');
+}
+
 // Lines for `ukit doctor`: cli.json missing / invalid / older than the installed runtime,
 // plus the last reason a hook refused to write episodes (episode-cli.json).
 export async function inspectEpisodeCli({ projectRoot, runtimeVersion = null }) {
@@ -579,6 +592,11 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
     docsWorklogExists: await pathExists(path.join(projectRoot, 'docs', 'WORKLOG.md')),
     docsWorklogUnderBudget: worklogLineCount <= WORKLOG_MAX_LINES,
     allProvidersConfigured: providers.allSupported,
+    // What the hosts read: an install that put them there and a project that lost them is broken.
+    ...(trackedPaths.includes('CLAUDE.md') ? { claudeRulesExist: await pathExists(path.join(projectRoot, 'CLAUDE.md')) } : {}),
+    ...(trackedPaths.some((entry) => entry.startsWith('.claude/agents/'))
+      ? { claudeAgentsDirExists: await fs.stat(path.join(projectRoot, '.claude', 'agents')).then((s) => s.isDirectory(), () => false) }
+      : {}),
     ...(codexAdapterTracked
       ? {
           codexReadmeExists: await pathExists(path.join(projectRoot, '.codex', 'README.md')),
@@ -611,6 +629,8 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
     remedy,
   });
 
+  // Install will not write through such a link, so "run ukit install" would change nothing.
+  const settingsLinkBlocked = await linkedFileInProject(projectRoot, path.join(projectRoot, '.claude', 'settings.json')) === null;
   const projectChecks = [
     // Without the record UKit cannot tell its own files from the owner's, so its absence never reads as a pass.
     {
@@ -668,16 +688,18 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
       remedy: INSTALL_REPAIR,
     },
     {
-      label: 'Claude settings SessionStart order (project-important.sh first)',
+      label: 'Claude settings SessionStart order (project-important first)',
       passed: piWiring.claude.settingsWired,
       failed: !piWiring.claude.settingsWired,
-      remediationClass: 'install-repairable',
-      remedy: INSTALL_REPAIR,
+      remediationClass: settingsLinkBlocked ? 'owner-action' : 'install-repairable',
+      remedy: settingsLinkBlocked
+        ? '.claude/settings.json is a link that leaves the project or leads nowhere, so ukit install does not write it. Replace it with a regular file, or point it at a file inside the project, then run ukit install.'
+        : INSTALL_REPAIR,
     },
   ];
   // An interrupted install and a damaged native binary are only listed when they exist; the next install repairs both.
   const journal = await readJournal(pathConfig.installMetaPath);
-  if (journal?.status === 'in-progress') {
+  if (describeInterruption(journal)) {
     projectChecks.push({
       label: `Last install or update finished (it stopped in phase "${journal.phase ?? 'unknown'}"${journal.operation?.id ? `, ${journal.operation.id}` : ''})`,
       passed: false,
@@ -700,7 +722,7 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
   }
   if (piWiring.omp.installed) {
     projectChecks.push({
-      label: 'omp bridge session_start order (project-important.sh first)',
+      label: 'omp bridge session_start order (project-important first)',
       passed: piWiring.omp.wired,
       failed: !piWiring.omp.wired,
       remediationClass: 'install-repairable',
@@ -726,6 +748,33 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
       severity: 'warning',
       remediationClass: 'advisory',
       remedy: 'Remove it manually: rm opencode.json',
+    });
+  }
+
+  const memoryRecordsPath = buildRuntimePaths(projectRoot).memoryV2RecordsPath;
+  if (['corrupt', 'unsupported-schema'].includes((await readRecordStore(memoryRecordsPath)).state)) {
+    projectChecks.push({
+      label: `cannot read ${memoryRecordsPath} - damaged or from a newer UKit`,
+      passed: false,
+      severity: 'warning',
+      remediationClass: 'advisory',
+      remedy: 'run `ukit memory doctor`',
+    });
+  }
+
+  const legacyInUse = runtimeConfigInspection.config?.memoryV2?.enabled === false || !(await pathExists(memoryRecordsPath));
+  const damagedLegacy = await unreadLegacyFiles(projectRoot, { legacyInUse });
+  if (damagedLegacy.length > 0) {
+    projectChecks.push({
+      label: `cannot read ${damagedLegacy.join(', ')} - damaged, its memory is not in use`,
+      passed: false,
+      severity: 'warning',
+      remediationClass: 'advisory',
+      remedy: damagedLegacyRemedy({
+        config: runtimeConfigInspection.config,
+        projectId: (await resolveProjectIdentity(projectRoot, { homeDir, mint: false }).catch(() => null))?.projectId,
+        userFileDamaged: damagedLegacy.includes(runtimePaths.userMemoryPath),
+      }),
     });
   }
 
@@ -758,6 +807,8 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
   console.log(`[UKit]   ${ok(checks.docsAiHandoffExists)}  docs/AI_HANDOFF/`);
   console.log(`[UKit]   ${ok(checks.docsWorklogExists)}  docs/WORKLOG.md`);
   console.log(`[UKit]   ${ok(checks.docsWorklogUnderBudget)}  docs/WORKLOG.md under budget (${worklogLineCount}/${WORKLOG_MAX_LINES} lines)`);
+  if ('claudeRulesExist' in checks) console.log(`[UKit]   ${ok(checks.claudeRulesExist)}  CLAUDE.md`);
+  if ('claudeAgentsDirExists' in checks) console.log(`[UKit]   ${ok(checks.claudeAgentsDirExists)}  .claude/agents/`);
   if (codexAdapterTracked) {
     console.log(`[UKit]   ${ok(checks.codexReadmeExists)}  .codex/README.md`);
     console.log(`[UKit]   ${ok(checks.codexSettingsExists)}  .codex/settings.json`);

@@ -35,13 +35,14 @@ export async function surface(root) {
 }
 
 /** Names that are gone, names that are in another place now, and values that differ, per kind. What is new is not listed: it takes nothing away.
- * A file moved when the same file name is in another folder. An option moved when a script the old one leads to (by name, over any number of steps) reads it. */
+ * A file moved when the folder it is in is installed as a whole now, or the same file name is in another folder. A hook moved when the same event
+ * and matcher now call the script of the same name written for node (.mjs for .sh). An option moved when a script the old one leads to (by name, over any number of steps) reads it. */
 export function compare(before, after, leads = {}) {
   const reach = (from) => { const seen = new Set([from]); for (const f of seen) for (const g of leads[f] ?? []) seen.add(g); return seen; }; const out = {};
   for (const [kind, was] of Object.entries(before)) {
     const now = after[kind] ?? {}; const moved = []; const gone = [];
     for (const n of Object.keys(was).filter((x) => !(x in now))) {
-      const [script, option] = n.split(' '); const to = kind === 'engine option' ? [...reach(script)].map((f) => `${f} ${option}`).find((x) => x in now) : / file$/.test(kind) ? Object.keys(now).find((x) => path.basename(x) === path.basename(n) && !(x in was)) : null;
+      const [script, option] = n.split(' '); const node = n.replace(/\.sh$/, '.mjs'); const to = kind === 'hook' ? (node !== n && node in now ? node : null) : kind === 'engine option' ? [...reach(script)].map((f) => `${f} ${option}`).find((x) => x in now) : / file$/.test(kind) ? Object.keys(now).find((x) => n.startsWith(`${x}/`)) ?? Object.keys(now).find((x) => path.basename(x) === path.basename(n) && !(x in was)) : null;
       if (to) moved.push({ name: n, to }); else gone.push(n);
     }
     const changed = Object.keys(was).filter((n) => n in now && now[n] !== was[n]).map((n) => ({ name: n, was: was[n], now: now[n] }));

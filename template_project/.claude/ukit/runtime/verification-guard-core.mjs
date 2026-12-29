@@ -92,6 +92,7 @@ function isBroadTestCommand(command) {
     /^yarn test(?:\s|$)/i,
     /^pnpm test(?:\s|$)/i,
     /^bun test(?:\s|$)/i,
+    /^bun run test(?:\s|$)/i,
     /^npm test(?:\s|$)/i,
     /^npm run test(?:\s|$)/i,
     /^vitest(?:\s|$)/i,
@@ -108,10 +109,12 @@ function isVerificationCommand(command) {
     /^yarn lint(?:\s|$)/i,
     /^pnpm lint(?:\s|$)/i,
     /^bun lint(?:\s|$)/i,
+    /^bun run lint(?:\s|$)/i,
     /^npm run lint(?:\s|$)/i,
     /^yarn typecheck(?:\s|$)/i,
     /^pnpm typecheck(?:\s|$)/i,
     /^bun typecheck(?:\s|$)/i,
+    /^bun run typecheck(?:\s|$)/i,
     /^npm run typecheck(?:\s|$)/i,
     /^tsc(?:\s|$)/i,
   ].some((pattern) => pattern.test(command));
@@ -356,6 +359,10 @@ export async function evaluateVerificationGuard({ payload, projectRoot, runtimeD
     });
   }
   
+  // Both observers below want the same answer: ask git once per call.
+  let changedPaths = null;
+  const changedPathsOnce = (projectRoot) => (changedPaths ??= readGitChangedPaths(projectRoot));
+
   async function readSessionLedger(projectRoot, payload, ledgerModule) {
     try {
       if (ledgerModule && typeof ledgerModule.readExecutionLedger === 'function') {
@@ -380,7 +387,7 @@ export async function evaluateVerificationGuard({ payload, projectRoot, runtimeD
     }
     const ledgerModule = await loadLedgerModule();
     const ledger = await readSessionLedger(projectRoot, payload, ledgerModule);
-    const gitLines = await readGitChangedPaths(projectRoot);
+    const gitLines = await changedPathsOnce(projectRoot);
     const newSourceFiles = gitLines === null ? [] : gitLines
       .filter((line) => (line.startsWith('??') || line.startsWith('A')) && NEW_SOURCE_FILE_RE.test(line))
       .map((line) => line.replace(/^\S{1,2}\s+/, ''))
@@ -488,7 +495,7 @@ export async function evaluateVerificationGuard({ payload, projectRoot, runtimeD
     const mapModule = await loadVerificationMapModule();
     if (!mapModule) return;
   
-    const gitLines = await readGitChangedPaths(projectRoot);
+    const gitLines = await changedPathsOnce(projectRoot);
     if (gitLines === null) return; // no git answer → no classification, no recipe
     const changedPaths = gitLines.map((line) => line.replace(/^\S{1,2}\s+/, ''));
     const artifactClass = mapModule.classifyArtifactClass(changedPaths);

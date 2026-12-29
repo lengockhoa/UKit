@@ -97,7 +97,7 @@ async function pathExists(filePath) {
 
 async function readJson(filePath) {
   try {
-    return JSON.parse(await fsp.readFile(filePath, "utf8"));
+    return JSON.parse((await fsp.readFile(filePath, "utf8")).replace(/^\uFEFF/, ""));
   } catch {
     return null;
   }
@@ -107,7 +107,9 @@ async function writeJsonAtomic(filePath, value) {
   await fsp.mkdir(path.dirname(filePath), { recursive: true });
   const tempPath = `${filePath}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
   try {
-    await fsp.writeFile(tempPath, JSON.stringify(value, null, 2) + "\n");
+    // Keep CRLF, never write a BOM: nothing shows that a host reads settings.json with one.
+    const eol = (await fsp.readFile(filePath, "utf8").catch(() => "")).includes("\r\n") ? "\r\n" : "\n";
+    await fsp.writeFile(tempPath, (JSON.stringify(value, null, 2) + "\n").replace(/\n/g, eol));
     await fsp.rename(tempPath, filePath);
   } catch (error) {
     try {

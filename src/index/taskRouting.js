@@ -1,4 +1,4 @@
-import { foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasFailureSymptomCue, hasImpactAnalysisCue, hasReleaseOrderCue, repairAsFix } from '../../template_project/.claude/ukit/index/lane-signals.mjs';
+import { foldLaneText, hasImpactAnalysisCue, hasReleaseOrderCue, repairAsFix } from '../../template_project/.claude/ukit/index/lane-signals.mjs';
 // Pure duplicates collapsed in v4: the shipped route-task.mjs is the single source for these helpers.
 import {
   ambiguousVerbOrder,
@@ -8,8 +8,6 @@ import {
   buildContinuousExecutionPolicy,
   buildExecutionModeCandidates,
   classifyAdvisorRequest,
-  countDelegationContextBreadth,
-  delegationRiskFloorSignals,
   deriveContextDocs,
   deriveContextMode,
   deriveDelegationRecommendation,
@@ -20,20 +18,12 @@ import {
   getSignalTexts,
   hasConcreteTaskSignal,
   hasDocsSpecificTaskSignal,
-  hasExplicitStatusUpdateSignal,
-  hasHandoffClearSignal,
   hasHandoffSignal,
   hasOpenEndedStatusSignal,
   hasStatusUpdateSignal,
   hasTaskQueueNextSignal,
-  isCodeIndexedTarget,
-  isDocsTarget,
-  isStandaloneNonIndexedTarget,
-  isStatusFileTarget,
-  isTasksFileTarget,
   isTestLikeFile,
   maskTonedNonVerbs,
-  mentionsTargetDoc,
   pathExists,
   readAutoRouteFlag,
   shouldEmitPrincipleIndex,
@@ -55,10 +45,9 @@ import { deriveVerificationPlan } from './verificationPlan.js';
 import { isSharedImpactFile } from './impactCatalog.js';
 import {
   CONTRACT_RISK_PROFILES,
-  EXECUTION_MODE_ORDER,
   buildExecutionContract,
 } from '../core/executionContracts.js';
-import { resolveModelRoles, readMergedRuntimeConfig, resolveConfigStage, resolveSubagentOrchestratorStage } from '../core/runtimeConfig.js';
+import { resolveModelRoles, readMergedRuntimeConfig, resolveConfigStage } from '../core/runtimeConfig.js';
 import { runShadowDecisions } from '../decision/shadow.js';
 import { decideAcceptance, resolveAcceptPolicy } from '../decision/accept.js';
 import { logAcceptOutcome } from '../../template_project/.claude/ukit/index/decision-accept-route.mjs';
@@ -247,24 +236,6 @@ export const MODEL_ROLES_DELEGATING_MODES = new Set([
 
 const MAX_ACTIVE_ROUTE_SKILLS = 2;
 
-// Declared complexity→docs mapping (DOC-201 FR-001). Canonical declaration lives in
-// manifests/documentation.yaml `context_layers`; this constant is the routing-side copy
-// (the router must not read the registry at runtime — zero new deps). Keep in sync.
-// `queued-task` is omitted v1: docs/TASKS.md does not exist in every repo (SPEC §14).
-// `shared-simple` mirrors the non-trivial layer to match deriveContextMode's FULL lane.
-const CONTEXT_LAYER_DOCS = {
-  taskTypes: {
-    trivial: [],
-    simple: ['docs/MEMORY.md'],
-    'non-trivial': ['docs/MEMORY.md', 'docs/PROJECT.md', 'docs/CODE_MAP.md'],
-    'shared-simple': ['docs/MEMORY.md', 'docs/PROJECT.md', 'docs/CODE_MAP.md'],
-  },
-  intents: {
-    'open-ended': ['docs/STATUS.md'],
-    'open-ended-status': ['docs/STATUS.md'],
-    handoff: ['docs/AI_HANDOFF/INDEX.md'],
-  },
-};
 const CONTEXT_DOCS_MAX = 4;
 
 
@@ -997,7 +968,7 @@ function isInformationalPrompt({
   const folded = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/g, 'd');
   const politeAsk = /\b(?:giup|giuong|ho|dum)\b[^\n?,;]{0,60}\b(?:khong|không)\s*[?!.]?\s*$/.test(folded)
     || /\bcho\b[^\n?,;]{0,60}\b(?:khong|không)\s*[?!.]?\s*$/.test(folded);
-  const consultShape = /(?:^|[.!;\n]\s*)(?:should|shall)\s+(?:i|we)\s+(?!(?:i|we)\s)/.test(folded)
+  const consultShape = /(?:^|[.!;\n][^\S\n]*)(?:should|shall)\s+(?:i|we)\s+(?!(?:i|we)\s)/.test(folded)
     || /\b(?:co|có)\s+(?:nen|can|phai)\s+/.test(folded)
     || /\b(?:chua|duoc khong|dung khong|khong nhi|nhi|roi)\s*[.!?]*\s*$/.test(folded)
     || (!politeAsk && /\b(?:khong|không)\s*[?.!]?\s*$/.test(folded))
@@ -1025,7 +996,7 @@ function isInformationalPrompt({
   // A leading creative/refinement imperative ("Design a landing page ...", "Improve the workspace ...") is an order even when
   // a modal elsewhere in the prompt ("it should feel premium") looks like a question. Three copies - keep identical.
   if (!strongQuestion && !consultShape && /^(?:please\s+)?(?:design|redesign|improve|restyle|polish|revamp|rework|enhance)\b/.test(raw)) return false;
-  if (!strongQuestion && !consultShape && /(?:^|[.!;\n]\s*)(?:please\s+)?(?:optimi[sz]e|speed\s+up|toi\s+uu|tang\s+toc)\b/.test(folded)) return false; // "… is slow. Optimize it.": the statement's "is" is no question
+  if (!strongQuestion && !consultShape && /(?:^|[.!;\n][^\S\n]*)(?:please\s+)?(?:optimi[sz]e|speed\s+up|toi\s+uu|tang\s+toc)\b/.test(folded)) return false; // "… is slow. Optimize it.": the statement's "is" is no question
   if (implementWords && !consultShape) return false;
   const investigationWords = /\b(why|debug|triage|root cause|investigate|tại sao)\b/.test(raw);
   if (investigationWords && !consultShape) return false;
@@ -1070,7 +1041,7 @@ function hasAdvisoryOnlyAssertion({ promptText = '', commandText = '' } = {}) {
     || /\badvisory\s+only\b/.test(trimmed)
     || /\bonly\s+(?:advis|ask|question|answer|explain|consult|report)/.test(trimmed)
     || /\bjust\s+(?:advis|ask|question|answer|explain|consult|report)/.test(trimmed)
-    || /(?:^|[.,;\n]\s*)(?:should|shall)\s+(?:i|we|you)\b/.test(trimmed)
+    || /(?:^|[.,;\n][^\S\n]*)(?:should|shall)\s+(?:i|we|you)\b/.test(trimmed)
     || /\bgiu\s+nguyen\b/.test(trimmed)
     || /\bmuon\s+giu\b/.test(trimmed)
     || /\bkhong\s+(?:can\s+|muon\s+|phai\s+)?(?:sua|thay\s+doi|tao\s+thay\s+doi|edit|fix|chinh\s+sua|trien\s+khai|cap\s+nhat)\b/
@@ -1144,7 +1115,7 @@ function hasAdvisoryOnlyAssertion({ promptText = '', commandText = '' } = {}) {
     .replace(new RegExp(`\\b(?:do\\s+not|don't|dont|not|never|no)\\s+(?!only\\b)${TAIL}`, 'g'), ' ')
     .replace(new RegExp(`\\b(?<!\\bvan\\s)(?:can|nen|phai|duoc)\\s+(?:duoc\\s+)?(?:sua|cau\\s+hinh|thay\\s+doi|cap\\s+nhat|edit|fix|config)\\b${TAIL}`, 'g'), ' ')
     .replace(/\bco\s+(?:can|nen)\s+sua\b[^.,;\n?]*/g, ' ')
-    .replace(/(?:^|[.,;\n]\s*)(?:should|shall)\s+(?:i|we|you)\b[^.,;\n?]*/g, ' ')
+    .replace(/(?:^|[.,;\n][^\S\n]*)(?:should|shall)\s+(?:i|we|you)\b[^.,;\n?]*/g, ' ')
     .replace(/\bchi\s+(?:tu\s+van|hoi|giai\s+thich|xem|la\s+cau\s+hoi|can|la)\b[^.,;\n]*/g, ' ')
     .replace(/\b(?:just|only|simply)\s+(?:advis\w*|asking?|a\s+question|answering?|explaining?|consulting|reporting)\b[^.,;\n]*/g, ' ')
     .replace(/\badvisory\s+only\b[^.,;\n]*/g, ' ')
@@ -1154,6 +1125,14 @@ function hasAdvisoryOnlyAssertion({ promptText = '', commandText = '' } = {}) {
 }
 
 function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
+  // Drops a closing question ("… được không?") with the 80 characters before it. Looks for the ending first: tried
+  // from every position of a pasted log, the whole pattern alone costs a second.
+  function withoutAskedTail(text) {
+    const tail = /\b(?:chua|duoc khong|dung khong|khong nhi|nhi|roi|a)\s*(?:\?\s*)?$/.exec(text);
+    if (!tail) return text;
+    const from = Math.max(0, tail.index - 80);
+    return text.slice(0, from) + text.slice(from).replace(/[^\n.,;?]{0,80}\b(?:chua|duoc khong|dung khong|khong nhi|nhi|roi|a)\s*(?:\?\s*)?$/, ' ');
+  }
   const folded = `${maskTonedNonVerbs(repairAsFix(promptText))}\n${commandText ?? ''}`
     .toLowerCase()
     .normalize('NFD')
@@ -1207,7 +1186,7 @@ function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
     // "chưa được cấp quyền cập nhật" / "no permission to update" reports a missing permission (read-only
     // banners); "gì thêm [nữa]" / "thêm nữa không" mean "anything else", never the verb "add".
     .replace(/\b(?:(?:chua|khong)\s+(?:duoc\s+)?(?:cap\s+|co\s+)?quyen|(?:no|not\s+have|without|lacks?)\s+permission\s+to)\s+(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\s+the|cap\s+nhat|viet|chay|cai|chinh|trien\s+khai|cau\s+hinh)(?![a-z0-9_])/g, ' ')
-    .replace(/(?<=\b(?:con|co)\b[^.?!,;:\n]{0,40})\b(?:gi|nao)\s+them(?:\s+nua)?(?:\s+(?:khong|ko))?\s*(?=[?.!,;:\n]|$)|\bthem\s+nua\s+(?:khong|ko)\s*(?=[?.!\n]|$)/g, ' ')
+    .replace(/\b(?:gi|nao)(?<=\b(?:con|co)\b[^.?!,;:\n]{0,40}(?:gi|nao))\s+them(?:\s+nua)?(?:\s+(?:khong|ko))?\s*(?=[?.!,;:\n]|$)|\bthem\s+nua\s+(?:khong|ko)\s*(?=[?.!\n]|$)/g, ' ')
 // R2: a deferred/future clause ("chua sua", "how we would later implement", "R2 onward: ...",
     // "fix strategy ...") describes work for a LATER round, not an order for this turn.
     .replace(new RegExp(`\\bchua\\s+(?:sua|fix|implement|trien\\s+khai|viet|thay\\s+doi)\\b${WAIT_TAIL}`, 'g'), ' ')
@@ -1225,7 +1204,7 @@ function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
     .replace(new RegExp(`\\b(?:do\\s+not|don't|dont|not|never|no)\\s+(?!only\\b)${TAIL}`, 'g'), ' ')
     .replace(new RegExp(`\\b(?<!\\bvan\\s)(?:can|nen|phai|duoc)\\s+(?:duoc\\s+)?(?:sua|cau\\s+hinh|thay\\s+doi|cap\\s+nhat|edit|fix|config)\\b${TAIL}`, 'g'), ' ')
     .replace(/\bco\s+(?:can|nen)\s+sua\b[^.,;\n?]*/g, ' ')
-    .replace(/(?:^|[.,;\n]\s*)(?:should|shall)\s+(?:i|we|you)\b[^.,;\n?]*/g, ' ')
+    .replace(/(?:^|[.,;\n][^\S\n]*)(?:should|shall)\s+(?:i|we|you)\b[^.,;\n?]*/g, ' ')
     .replace(/\bchi\s+(?:tu\s+van|hoi|giai\s+thich|xem|la\s+cau\s+hoi|can|la)\b[^.,;\n]*/g, ' ')
     .replace(/\b(?:just|only|simply)\s+(?:advis\w*|asking?|a\s+question|answering?|explaining?|consulting|reporting)\b[^.,;\n]*/g, ' ')
     .replace(/\badvisory\s+only\b[^.,;\n]*/g, ' ')
@@ -1238,7 +1217,7 @@ function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
     // mutation verb is a real order. These strips run LAST so a real
     // imperative mid-sentence ("sửa file X cho tôi") still survives.
     .replace(/\b(?<!\b(?:which|what|how)\s[^.,;?]{0,30})(?:should|shall)\s+(?:i|we)\s+[^\n?]*[?]?/g, ' ')
-    .replace(/[^\n.,;?]{0,80}\b(?:chua|duoc khong|dung khong|khong nhi|nhi|roi|a)\s*[?]?\s*$/g, ' ')
+    .replace(/^[\s\S]*$/, withoutAskedTail)
     .replace(/^(?!.*\b(?:giup|giuong|cho|ho|dum)\b)[^\n.,;?]{0,80}\b(?:khong|không)\s*[?]?\s*$/g, ' ')
     .replace(/\b(?:co|có)\s+(?:nen|can|phai)\s+[^\n?]*[?]?/g, ' ');
   return /(?<![A-Za-z0-9_])(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\s+the|cap\s+nhat|viet|chay|cai|chinh|trien\s+khai|cau\s+hinh)(?![A-Za-z0-9_])/.test(residue);
@@ -1416,11 +1395,6 @@ function deriveExecutionMode({
   }
 
   return applySafeUpwardBias(candidates, 'local-build');
-}
-
-function executionModeRank(mode = '') {
-  const index = EXECUTION_MODE_ORDER.indexOf(mode);
-  return index >= 0 ? index : EXECUTION_MODE_ORDER.length;
 }
 
 function buildApproachSelectorResult({
@@ -1693,31 +1667,6 @@ function deriveNextAction({
 }
 
 // --- C89 TASK-005 (SPEC §6 FR-04, §11): typed delegation advice (shadow) ------
-// Wraps the single route owner (deriveDelegationRecommendation above) — never
-// a second router, never a spawn path. Gated on
-// `subagentOrchestrator.roleAdvice.stage` ('off'/malformed → null, zero cost);
-// any other stage emits the typed advisory struct. The optional unic-decision
-// consult (applyRoleAdviceConsult) only ever answers an owner-bounded enum
-// question; deterministic fields stay authoritative and every failure records
-// a typed outcome on advice.model — never silent.
-export const DELEGATION_ADVICE_POLICY_VERSION = 'role-advice.v1';
-export const DELEGATION_ADVICE_DECISION_KEY = 'route.delegation-role.v1';
-// SPEC §6 initial role vocabulary — maps onto existing frontmatter agents,
-// no new agent file (retriever/reviewer reserved for role-bearing lanes;
-// C89-006 consumes role+contextMode only as advisory unless host-verified).
-export const DELEGATION_ADVICE_ROLES = Object.freeze(['retriever', 'reasoner', 'reviewer']);
-export const DELEGATION_ADVICE_CONTEXT_MODES = Object.freeze(['isolated', 'curated']);
-
-// Delegation hint → {role, contextMode, reasonCode}. The owner hints all carry
-// reasoning work; the noisy debug lane needs isolation from the noisy loop,
-// the plan/feature lanes need the curated indexed bundle.
-const DELEGATION_HINT_ROLES = Object.freeze({
-  'ukit-small-task-maintainer': { role: 'reasoner', contextMode: 'isolated', reasonCode: 'small-task-maintenance' },
-  'subagent-driven-development': { role: 'reasoner', contextMode: 'curated', reasonCode: 'planned-batch-execution' },
-  'bug-debugger': { role: 'reasoner', contextMode: 'isolated', reasonCode: 'noisy-debug-loop' },
-  'feature-implementer': { role: 'reasoner', contextMode: 'curated', reasonCode: 'broad-implementation-lane' },
-});
-
 function deriveContextIntent({ promptText, commandText, targetFile, selectedIds }) {
   if (promptText.trim()) {
     return promptText.trim();
@@ -2016,15 +1965,5 @@ export async function checkWorklogBudget(rootDir) {
     };
   }
 }
-
-const DELEGATABLE_IMPLEMENTATION_SKILL_IDS = new Set([
-  'delivery',
-  'frontend',
-  'uiux',
-  'frontend-vue',
-  'backend-api',
-  'postgres',
-  'sql-optimization-patterns',
-]);
 
 export { applyRoleAdviceConsult, classifyAdvisorRequest, deriveTypedDelegationAdvice, formatModelRolesBlock, shouldEmitPrincipleIndex };

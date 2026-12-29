@@ -4,6 +4,7 @@
 // Source: google/fonts at a pinned commit (immutable raw URLs). Every file is
 // SHA-256 verified before it is written into ../canvas-fonts/.
 import { createHash } from 'node:crypto';
+import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, rename, writeFile, access, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -140,7 +141,9 @@ async function main(argv) {
   return 0;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Both sides resolved: the skills folder is reached through a link (.codex/skills), and a path
+// that only differs by that link must still run main().
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   main(process.argv.slice(2)).then(
     (code) => process.exit(code),
     (err) => { console.error(`fetch-fonts failed: ${err.message}`); process.exit(1); },

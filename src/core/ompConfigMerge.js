@@ -1,4 +1,5 @@
 import YAML from 'yaml';
+import { namedKeys } from './ompOwnerText.js';
 
 // TASK-010 / SPEC §5.2 + §7 (FR-006): semantic, comment-safe migration merge for
 // `.omp/config.yml`. Operates on the rendered template TEXT with surgical splices
@@ -72,15 +73,6 @@ function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-// Indent every line of a YAML fragment by `indent` spaces.
-function indentFragment(fragment, indent) {
-  const pad = ' '.repeat(indent);
-  return fragment
-    .split('\n')
-    .filter((line) => line !== '')
-    .map((line) => pad + line);
-}
-
 export function mergeOmpConfig(existingText, renderedText) {
   const report = emptyReport();
 
@@ -94,6 +86,12 @@ export function mergeOmpConfig(existingText, renderedText) {
   }
   if (!isPlainObject(existing)) {
     report.parseError = 'existing .omp/config.yml did not parse to a mapping';
+    recordUnresolvedTokens(renderedText, report);
+    return { text: renderedText, report };
+  }
+  // The merge rewrites sections from parsed data, where `1` and `"1"` are one key: one value would be lost.
+  if (!namedKeys(existingText)) {
+    report.parseError = 'two keys read as the same name (such as `1` and `"1"`), or a list or map is used as a key';
     recordUnresolvedTokens(renderedText, report);
     return { text: renderedText, report };
   }
@@ -314,6 +312,17 @@ export function mergeOmpConfig(existingText, renderedText) {
         lines.splice(insertAt, 0, ...rawFragment.map((line) => ' '.repeat(itemIndent) + line));
       }
     }
+  }
+
+  // The owner's own entries inside a section UKit also ships.
+  for (const section of ['tools', 'bash', 'memory']) {
+    if (!isPlainObject(existing[section]) || !isPlainObject(rendered?.[section])) continue;
+    const extra = Object.entries(existing[section]).filter(([key]) => !(key in rendered[section]));
+    const span = extra.length > 0 ? extractScalarMapSpan(lines, section) : null;
+    if (!span) continue;
+    let end = span.end;
+    while (end > span.start + 1 && lines[end - 1].trim() === '') end -= 1;
+    lines.splice(end, 0, ...YAML.stringify(Object.fromEntries(extra)).trimEnd().split('\n').map((line) => line && `  ${line}`));
   }
 
   // §7.6 splice — append extra top-level keys under the preserved marker.

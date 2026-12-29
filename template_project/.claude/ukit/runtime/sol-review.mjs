@@ -10,7 +10,7 @@ import { spawn as nodeSpawn, execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { scanText } from './sensitive-value-scanner.mjs';
 import { URL_CRED_RE, redactBearer } from './mission/redact.mjs';
-import { sessionScope, userGoalSection, projectRules, runAdvise, renderAdvice, cancelAdvisor, semanticTokens, jaccard, STAGES, readAdvisorState, advisorSummary, appendStderr, failureText, sensitivePath, diffHasSecret, patchHeadersAllowed, PLAIN_PATCH } from './sol-advisor.mjs';
+import { sessionScope, userGoalSection, projectRules, runAdvise, renderAdvice, cancelAdvisor, semanticTokens, jaccard, STAGES, readAdvisorState, advisorSummary, appendStderr, failureText, diffHasSecret, patchHeadersAllowed, PLAIN_PATCH, sensitivePath } from './sol-advisor.mjs';
 
 const SCHEMA = 'ukit-sol-review/1';
 const HINT = 'Trong lúc đó task vẫn chạy tiếp theo default của UKit.';
@@ -181,7 +181,7 @@ function readCodexAlias(alias, effort, env) {
   const cat = toml.match(/^\s*model_catalog_json\s*=\s*["']([^"']+)["']/m);
   if (cat) {
     try {
-      const raw = JSON.parse(fs.readFileSync(path.resolve(home, cat[1].replace(/^~(?=\/|$)/, os.homedir())), 'utf8'));
+      const raw = JSON.parse(fs.readFileSync(path.resolve(home, cat[1].replace(/^~(?=\/|$)/, os.homedir())), 'utf8').replace(/^\uFEFF/, ''));
       const list = Array.isArray(raw) ? raw : (raw.models || []);
       const entry = list.find((m) => m && (m.slug === alias || m.id === alias || m.name === alias));
       if (entry) {
@@ -224,7 +224,7 @@ export function runAsync(cmd, args, { env = process.env, input = null, timeoutMs
 }
 
 // Step budgets keep the whole preflight (28s worst case) inside the gate's 30s chain-step deadline
-// (settings.json `sol-review-gate.mjs":30`; outer UserPromptExpansion timeout 60). A live probe takes ~7s.
+// (settings.json `sol-review-gate.mjs:30"`; outer UserPromptExpansion timeout 60). A live probe takes ~7s.
 export const PREFLIGHT_TIMEOUTS = Object.freeze({ version: 3000, help: 3000, login: 5000, probe: 17000 });
 
 export async function preflight({ projectRoot, payload = {}, env = process.env, spawn = runAsync, probe = true, timeouts = PREFLIGHT_TIMEOUTS } = {}) {
@@ -544,7 +544,7 @@ export function attachTask(projectRoot, { sessionId, fromTaskId, toTaskId }) {
     if (!from || from.cancelled || s.activeTaskId !== fromTaskId) return NOWRITE;
     const since = Date.parse(from.activatedAt || '') || 0;
     if (ownerStopSince(projectRoot, sessionId, since)) return NOWRITE;
-    if ((from.jobs || []).some((j) => j.status === 'running' && (!j.pid || pidAlive(j.pid)))) return NOWRITE;
+    if ((from.jobs || []).some((j) => jobLive(projectRoot, j))) return NOWRITE;
     const existing = s.tasks[toTaskId];
     const other = existing && !existing.cancelled ? existing : null;
     const base = other && reviewRichness(other) > reviewRichness(from) ? other : from;
@@ -573,7 +573,7 @@ export async function adoptOpenTask(projectRoot, { sessionId, prompt }) {
     .map(([sid]) => { const s = readSolState(projectRoot, sid); return { sid, id: s?.activeTaskId, t: s?.tasks?.[s.activeTaskId] }; })
     .filter((x) => x.t).sort((a, b) => String(b.t.adoptedAt || b.t.activatedAt).localeCompare(String(a.t.adoptedAt || a.t.activatedAt)))[0];
   if (!left || !isSolTaskOpen(left.t) || ownerStopSince(projectRoot, left.sid, Date.parse(left.t.activatedAt || '') || 0)) return null;
-  if ((left.t.jobs || []).some((j) => j.status === 'running' && (!j.pid || pidAlive(j.pid)))) return null;
+  if ((left.t.jobs || []).some((j) => jobLive(projectRoot, j))) return null;
   const { carriedFrom: _c, claimSeq: _q, ...rest } = left.t;
   const task = { ...rest, goals: taskGoals(left.t), adoptedFrom: { sessionId: left.sid, taskId: left.id }, adoptedAt: new Date().toISOString() };
   return mutate(projectRoot, sessionId, (s) => {
@@ -658,6 +658,14 @@ export function activeFor(projectRoot, sessionId, taskInstanceId) {
   return t && !t.cancelled ? t : null;
 }
 
+// A review job cannot outlive its timeout: a "running" record older than that was left by a killed host process, and
+// its pid may by now belong to another program. Such a job blocks nothing and is never signalled.
+function jobLive(projectRoot, j, now = Date.now()) {
+  if (j.status !== 'running') return false;
+  if (now - Date.parse(j.startedAt) >= (j.timeoutMs || readSolReviewConfig(projectRoot).timeoutMs) + 60000) return false; // its own limit: the config may have changed since
+  return !j.pid || pidAlive(j.pid);
+}
+
 function pidAlive(pid) {
   if (!(pid > 0)) return false; // 0 and negatives address process groups, and a caller may signal what it finds alive
   try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; }
@@ -707,7 +715,7 @@ export function solObligations(projectRoot, sessionId, taskInstanceId, { fingerp
   if (!(t.final && t.final.verdict === 'ĐẠT' && fingerprint && t.final.fingerprint === fingerprint)) {
     if (t.final?.reviewerUnavailable) degraded.push({ phase: 'final', reason: t.final.reviewerUnavailable.reason }); else missing.push('sol-review-final-approval');
   }
-  const live = (t.jobs || []).find((j) => j.status === 'running' && j.pid && pidAlive(j.pid));
+  const live = (t.jobs || []).find((j) => j.pid && jobLive(projectRoot, j));
   const decisionPending = []; const counterPending = [];
   for (const ph of ['plan', 'final']) {
     const l = t.review?.[ph]; if (!l) continue;
@@ -754,7 +762,7 @@ function gitOk(cwd, args) {
 }
 function git(cwd, args) { return gitOk(cwd, args).out; }
 // HEAD when it resolves; the repo's own empty tree for an unborn branch; null when HEAD is broken.
-function diffBase(cwd) {
+export function diffBase(cwd) {
   const ok = (args) => { try { execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000 }); return true; } catch { return false; } };
   const out = (args) => { try { return String(execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000 })).trim(); } catch { return ''; } };
   if (ok(['rev-parse', '--verify', '-q', 'HEAD^{commit}'])) return 'HEAD';
@@ -1171,7 +1179,7 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
     const t = s.tasks[taskId];
     if (!t || t.cancelled) { early = { status: 'cancelled' }; return NOWRITE; }
     if (s.activeTaskId !== taskId) { early = { status: 'failed', reason: 'no-active-task' }; return NOWRITE; }
-    const busy = (t.jobs || []).find((j) => j.phase === phase && j.status === 'running' && (j.pid ? pidAlive(j.pid) : now() - Date.parse(j.startedAt) < cfg.timeoutMs + 60000));
+    const busy = (t.jobs || []).find((j) => j.phase === phase && jobLive(projectRoot, j, now()));
     if (busy) { early = { status: 'busy', job: busy.id }; return NOWRITE; }
     const ph = ensureLedger(t, phase);
     // The next call after a plan review is usually `final`: a decision on a finding of the other phase is recorded there.
@@ -1237,7 +1245,7 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
       t.final = { ...(t.final || {}), attempt: (t.final?.attempt || 0) + 1, fingerprint: null, verdict: null, grounds: [], findings: [], at: null };
       attempt = t.final.attempt;
     }
-    t.jobs.push({ id: jobId, phase, attempt, pid: null, startedAt: new Date(now()).toISOString(), status: 'running', reason: null, ...(scopeRef ? { scopeRef } : {}) });
+    t.jobs.push({ id: jobId, phase, attempt, pid: null, startedAt: new Date(now()).toISOString(), status: 'running', reason: null, timeoutMs: readSolReviewConfig(projectRoot).timeoutMs, ...(scopeRef ? { scopeRef } : {}) });
   });
   if (early) return early;
   const setJob = (patch) => mutate(projectRoot, sessionId, (s) => {
@@ -1285,6 +1293,8 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
     const tmo = setTimeout(() => { if (!exited) { timedOut = true; kill(); } }, cfg.timeoutMs);
     await done;
     clearInterval(poll); clearTimeout(tmo);
+    // `cancel` signals the reviewer itself, so its exit can arrive before the poll sees the cancelled task.
+    if (readSolState(projectRoot, sessionId)?.tasks?.[taskId]?.cancelled) cancelled = true;
 
     if (cancelled) { setJob({ status: 'cancelled', reason: 'cancelled' }); return { status: 'cancelled' }; }
     if (timedOut) return failRound({ status: 'failed', reason: 'timeout' });
@@ -1371,7 +1381,7 @@ export function cancelSession(projectRoot, sessionId, reason = 'cancelled') {
       t.cancelled = true; t.cancelReason = reason;
       for (const j of t.jobs || []) {
         if (j.status === 'running') {
-          if (j.pid && pidAlive(j.pid)) { try { process.kill(j.pid, 'SIGTERM'); } catch { /* gone */ } }
+          if (j.pid && jobLive(projectRoot, j)) { try { process.kill(j.pid, 'SIGTERM'); } catch { /* gone */ } }
           j.status = 'cancelled'; j.reason = reason; n++;
         }
       }
@@ -1399,13 +1409,15 @@ function parseArgs(argv) {
 // harness is named its id is used; when it is not and the exported ids disagree, no id is trusted.
 // Limit: an id inherited from a parent engine's env (omp started inside a Claude Code shell, no UKIT_HARNESS and no
 // own id exported) cannot be told apart from the env alone — name the harness (UKIT_HARNESS) in nested launches.
+// A Codex thread is visible: unnamed, it is never attributed to the inherited Claude/omp id (mission hostSessionOf).
+const codexThread = (env) => Boolean(env.CODEX_THREAD_ID || env.CODEX_SANDBOX);
 export function hostIdentity(env) {
   const claude = env.CLAUDE_CODE_SESSION_ID || env.CLAUDE_SESSION_ID || null;
   const byHarness = { claude, omp: env.OMP_SESSION_ID || env.PI_SESSION_ID || null, codex: env.CODEX_SESSION_ID || null };
   let h = String(env.UKIT_HARNESS || '').toLowerCase();
   if (h === 'claude-code') h = 'claude';
   if (h in byHarness) return byHarness[h] ? { id: byHarness[h], engine: h } : null;
-  const found = Object.entries(byHarness).filter(([, v]) => v);
+  const found = Object.entries(byHarness).filter(([k, v]) => v && (k === 'codex' || !codexThread(env)));
   return found.length === 1 ? { id: found[0][1], engine: found[0][0] } : null;
 }
 function hostSessionId(env) { return hostIdentity(env)?.id || null; }
@@ -1497,7 +1509,7 @@ export function adapterCapabilities(env = process.env) {
   // Two or more host session ids with no UKIT_HARNESS is ambiguous: never fall back to an inherited CLAUDECODE.
   const ids = [env.CLAUDE_CODE_SESSION_ID || env.CLAUDE_SESSION_ID, env.OMP_SESSION_ID || env.PI_SESSION_ID, env.CODEX_SESSION_ID].filter(Boolean).length;
   const ambiguous = !engine && !env.UKIT_HARNESS && ids > 1;
-  if (!engine && !ambiguous) { const h = String(env.UKIT_HARNESS || '').toLowerCase(); engine = h === 'claude-code' ? 'claude' : ['omp', 'codex'].includes(h) ? h : env.CLAUDECODE === '1' ? 'claude' : null; }
+  if (!engine && !ambiguous) { const h = String(env.UKIT_HARNESS || '').toLowerCase(); engine = h === 'claude-code' ? 'claude' : ['omp', 'codex'].includes(h) ? h : codexThread(env) ? 'codex' : env.CLAUDECODE === '1' ? 'claude' : null; }
   const claude = engine === 'claude';
   // An unidentified host is never assumed to be Claude Code: plan/final review is reported as undetermined, not supported.
   const no = engine ? 'needs the Claude Code hook gate (UserPromptExpansion/router task binding) which this host does not provide'
@@ -1533,6 +1545,12 @@ export function reviewerStatus(s) {
   } catch { return { state: 'idle', nextAction: 'Reviewer status unavailable: continue with your own verification.' }; }
 }
 
+// A Claude Code started inside a Codex shell carries both hosts' markers, so no id is trusted: say what to do.
+function nestedHostHint(env) {
+  const claude = env.CLAUDE_CODE_SESSION_ID || env.CLAUDE_SESSION_ID;
+  return !env.UKIT_HARNESS && claude && (codexThread(env) || env.CODEX_SESSION_ID) ? ' Codex and Claude Code markers are both present: set UKIT_HARNESS=claude-code for a Claude started inside a Codex shell.' : '';
+}
+
 async function main(argv) {
   const o = parseArgs(argv);
   const cmd = o._[0];
@@ -1540,11 +1558,12 @@ async function main(argv) {
   const out = (obj, code) => { process.stdout.write(`${JSON.stringify(obj)}\n`); process.exitCode = code; };
   if (cmd === 'advise') return advise(o, root, out);
   const mm = sessionMismatch(o);
-  if (mm) return out(mm, 2);
+  const hint = ['plan', 'final'].includes(cmd) ? nestedHostHint(process.env) : '';
+  if (mm) return out({ ...mm, reason: `${mm.reason}${hint && `.${hint}`}` }, 2);
   const sid = o.session || hostSessionId(process.env);
   // plan/final/cancel act on a session's review state: only the host's own verified id may select it.
-  if (['plan', 'final', 'cancel'].includes(cmd) && sid && !hostSessionId(process.env)) return out({ status: 'usage', reason: 'session-unverified: the host exposes no session id (CLAUDE_CODE_SESSION_ID); /ukit:sol-review plan/final run only inside its Claude Code session' }, 2);
-  if (!['plan', 'final', 'status', 'cancel', 'preflight'].includes(cmd) || !sid) return out({ status: 'usage', usage: `sol-review.mjs <plan|final|status|cancel|preflight> --session <id> [--root d] [--plan-file f] [--fingerprint fp] [--counter-file f] [--evidence-file f] [--question q]  |  ${ADVISE_USAGE}` }, 2);
+  if (['plan', 'final', 'cancel'].includes(cmd) && sid && !hostSessionId(process.env)) return out({ status: 'usage', reason: 'session-unverified: the host exposes no session id (CLAUDE_CODE_SESSION_ID); /ukit:sol-review plan/final run only inside its Claude Code session' + (hint && `.${hint}`) }, 2);
+  if (!['plan', 'final', 'status', 'cancel', 'preflight'].includes(cmd) || !sid) return out({ status: 'usage', usage: `sol-review.mjs <plan|final|status|cancel|preflight> --session <id> [--root d] [--plan-file f] [--fingerprint fp] [--counter-file f] [--evidence-file f] [--question q]  |  ${ADVISE_USAGE}`, ...(hint && { reason: hint.trim() }) }, 2);
   if (cmd === 'status') {
     const s = readSolState(root, sid);
     // The advisor ledger lives in its own engine-scoped file: fold it in so status shows advisor findings and their time.

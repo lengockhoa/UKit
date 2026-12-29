@@ -221,10 +221,10 @@ describe('release artifact smoke: packed project installs', { timeout: process.p
     const sessionStartCommands = (settings.hooks?.SessionStart ?? [])
       .flatMap((entry) => entry.hooks || [])
       .map((hook) => hook.command || '');
-    expect(sessionStartCommands.some((command) => command.includes('project-important.sh'))).toBe(true);
+    expect(sessionStartCommands.some((command) => command.includes('project-important.mjs'))).toBe(true);
     // Spec: project-important.sh must run FIRST in SessionStart so the owner
     // instruction reaches the context before any other hook output.
-    expect(sessionStartCommands[0]).toContain('project-important.sh');
+    expect(sessionStartCommands[0]).toContain('project-important.mjs');
   });
 
   it('keeps owner edits to PROJECT_IMPORTANT.md byte-identical across a packed reinstall', async () => {
@@ -262,8 +262,8 @@ describe('release artifact smoke: packed project installs', { timeout: process.p
       path.join(projectDir, '.omp', 'hooks', 'pre', 'ukit-bridge.js'),
       'utf8',
     );
-    expect(bridge).toContain('project-important.sh');
-    expect(bridge).toMatch(/session_start[^\n]*project-important\.sh/);
+    expect(bridge).toContain('project-important.mjs');
+    expect(bridge).toMatch(/session_start[^\n]*project-important\.mjs/);
   });
 
   it('installs the omp adapter from the packed artifact', async () => {

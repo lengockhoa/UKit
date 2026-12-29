@@ -51,7 +51,7 @@ async function currentRunCycle(mod, projectRoot) {
   try {
     if (typeof mod.normalizeClaimCycle !== 'function') return null;
     const runText = await fsp.readFile(path.join(projectRoot, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
-    return mod.normalizeClaimCycle((String(runText).match(/^Cycle:\s*(.+)$/m) || [])[1] || '');
+    return mod.normalizeClaimCycle((String(runText).match(/^Cycle:[^\S\r\n]*(.*)$/m) || [])[1] || '');
   } catch {
     return null;
   }

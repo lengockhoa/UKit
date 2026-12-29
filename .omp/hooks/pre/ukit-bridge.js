@@ -6,6 +6,7 @@
 // result fields that omp consumes.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -87,11 +88,11 @@ export const HOOK_EVENT_MAP = {
   },
   before_agent_start: ['sensitive-data-guard.mjs', 'record-execution.mjs', 'sol-review-gate.mjs', 'skill-router.sh', 'vision-router.sh', 'context-window-guard.sh', 'mission-capture.mjs', 'shell-watch.mjs'],
   'session.compacting': ['reinject-context.sh'],
-  // TASK-003 (FR-003): the in-proc emit step runs LAST — project-important.sh
+  // TASK-003 (FR-003): the in-proc emit step runs LAST — project-important.mjs
   // owns the mandate-first lead (TASK-042 contract); the emit is advisory,
   // <250ms, and writes the session's `execution.started` record after the
   // context-producing scripts.
-  session_start: ['project-important.sh', 'auto-prune-bash.sh', 'reset-compact-pressure.sh', 'handoff-resume.sh', 'reinject-context.sh', 'observability-emit.mjs', 'session-episode-start.mjs', 'sol-review-gate.mjs', 'tmp-clean.mjs'],
+  session_start: ['project-important.mjs', 'auto-prune-bash.sh', 'reset-compact-pressure.sh', 'handoff-resume.sh', 'reinject-context.sh', 'observability-emit.mjs', 'session-episode-start.mjs', 'sol-review-gate.mjs', 'tmp-clean.mjs'],
   // TASK-002 (cycle 45): omp emits `session_stop` (no `session_end`); the chain
   // runs only on RELEASED stops inside runSessionStop — never on blocked or
   // dedupe-skipped stops, since `ukit memory episode` dedupes on meta.ledgerKey
@@ -123,6 +124,8 @@ const TOOL_NAME_MAP = {
   // omp delegation surface (observed in real omp sessions): `task` = subagent fan-out with
   // input {context, tasks:[{agent,name,task}]}; `vibe_spawn` starts a worker; `hub` with
   // op:'start' launches an external process (see mapToolName's input-aware branch).
+  croncreate: 'CronCreate',
+  cron_create: 'CronCreate',
   crondelete: 'CronDelete',
   cron_delete: 'CronDelete',
   cronlist: 'CronList',
@@ -197,7 +200,7 @@ export const ADVISORY_SCRIPTS = new Set([
   'compress-output.sh',
   'compress-output.mjs',
   'reinject-context.sh',
-  'project-important.sh',
+  'project-important.mjs',
   'auto-prune-bash.sh',
   'reset-compact-pressure.sh',
   'handoff-resume.sh',
@@ -933,12 +936,17 @@ export async function runScriptChain(
     return { block: false, context, invoked };
   }
 
+  let replacesOutput = false;
   for (const item of chainResult.results) {
     const scriptName = item?.scriptName;
     if (!scriptName || !scripts.includes(scriptName)) continue;
     invoked.push(scriptName);
     const verdict = translateExecResult(scriptName, item);
     if (verdict.stdout?.trim()) context.push(verdict.stdout.trim());
+    // Only a compressed summary stands in for the command's output; a hook notice is added beside it.
+    if (scriptName === 'compress-output.mjs') {
+      replacesOutput = verdict.stdout.split('\n').some((line) => line.trim() && !line.startsWith('{"systemMessage":'));
+    }
     if (verdict.warning) pi.logger?.warn?.(`[UKit] ${verdict.warning}`);
     if (verdict.block) {
       return { block: true, reason: verdict.reason, context, invoked };
@@ -951,7 +959,7 @@ export async function runScriptChain(
     }
   }
 
-  return { block: false, context, invoked };
+  return { block: false, context, invoked, replacesOutput };
 }
 
 function scriptsForToolCall(claudeToolName) {
@@ -960,7 +968,7 @@ function scriptsForToolCall(claudeToolName) {
 }
 
 function scriptsForToolResult(claudeToolName) {
-  if (claudeToolName === 'CronDelete' || claudeToolName === 'CronList') return ['record-execution.mjs'];
+  if (claudeToolName === 'CronCreate' || claudeToolName === 'CronDelete' || claudeToolName === 'CronList') return ['record-execution.mjs'];
   const matcherGroup = matcherGroupFor(claudeToolName);
   return matcherGroup ? (HOOK_EVENT_MAP.tool_result[matcherGroup] ?? []) : [];
 }
@@ -1146,7 +1154,20 @@ export async function runToolCall(pi, event, { projectRoot, context: extensionCo
     projectRoot,
     failClosedOnTransportError,
   });
-  const merged = { ...result, context: [...priorContext, ...(result.context || [])] };
+  let verdict = result;
+  // omp's bash takes a `cwd` of its own. The file guard resolves relative targets from the payload cwd, so it gets
+  // a second look from the folder the command really runs in; the first verdict is never loosened by it.
+  const runIn = toolName === 'Bash' && typeof event.input?.cwd === 'string' && event.input.cwd.trim();
+  if (runIn && !result.block && !result.ask) {
+    const home = runIn === '~' || runIn.startsWith('~/') ? path.join(os.homedir(), runIn.slice(1)) : runIn;
+    const base = metadata.cwd || projectRoot;
+    const cwd = path.resolve(base, home);
+    if (cwd !== path.resolve(base)) {
+      const again = await runScriptChain(pi, ['protect-files.mjs'], { ...payload, cwd }, { projectRoot, failClosedOnTransportError });
+      if (again.block || again.ask) verdict = again;
+    }
+  }
+  const merged = { ...verdict, context: [...priorContext, ...(result.context || [])] };
   if (!merged.block) sendContext(pi, merged.context, 'steer');
   return { ...merged, toolName };
 }
@@ -1186,7 +1207,7 @@ export async function runToolResult(pi, event, { projectRoot, context: extension
 
   const hookOutput = result.context.join('\n').trim();
   if (!hookOutput) return undefined;
-  if (toolName === 'Bash') {
+  if (toolName === 'Bash' && result.replacesOutput) {
     return {
       content: [{ type: 'text', text: hookOutput }],
       details: event.details,
@@ -1256,7 +1277,8 @@ const SESSION_MAIN_MODEL_FILE = path.join('.ukit', 'storage', 'cache', 'session-
 function projectModelRole(projectRoot, role) {
   try {
     const text = fs.readFileSync(path.join(projectRoot, '.omp', 'config.yml'), 'utf8');
-    const block = text.match(/^modelRoles:[ \t]*\r?\n((?:[ \t]+.*(?:\r?\n|$))+)/m);
+    // Blank lines and comments at column 0 do not end a YAML mapping.
+    const block = text.match(/^modelRoles:[ \t]*(?:#.*)?\r?\n((?:(?:[ \t]+.*|#.*)?(?:\r?\n|$))+)/m);
     const line = block?.[1].match(new RegExp(`^[ \\t]+${role}:[ \\t]*([^\\s#]+)`, 'm'));
     return line ? line[1].replace(/^["']|["']$/g, '') : null;
   } catch {
@@ -1999,7 +2021,14 @@ export async function runSessionStop(
     pi.logger?.warn?.(`[UKit] stop-coordinator module unavailable (dedupe + handoff lanes skipped): ${error?.message || error}`);
   }
   const state = suppliedState ?? await readRouteState(projectRoot, payload);
-  if (ownerStopActive(state, payload)) {
+  // A STOP given in another session of this task stands in the mission journal only; the tool gate already honours it,
+  // so demanding work here would force a continuation that may not run a single tool (Claude Code releases it too).
+  let journalStop = false;
+  try {
+    journalStop = Boolean(payload.session_id
+      && (await import('../../../.claude/ukit/runtime/mission/plan.mjs')).missionOwnerStopFor(projectRoot, [String(payload.session_id)]));
+  } catch { /* an unreadable mission store never creates a STOP */ }
+  if (journalStop || ownerStopActive(state, payload)) {
     // The STOP marker is read from the route state (execution-ledger), not from the
     // coordinator — an unloadable coordinator module must not turn an explicit owner
     // STOP into an endless gate. `releaseForOwnerStop` (cursor → PAUSED) is a

@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { primaryCheckout, readBoundWorktree } from './safe-patch-core.mjs';
@@ -611,11 +612,7 @@ export async function writeResumeIntent(projectRoot, payload = {}, { now = Date.
 
 // ─── Gate-continuation provenance ───────────────────────────────────────────
 // A blocking Stop gate has its reason re-injected by the harness as the next prompt. That is the gate's own voice,
-// not a user order: routed as a new task it would mint a fresh taskInstanceId and the gate could loop on itself.
-// The shape check below only recognizes our envelope; trust comes from positive host provenance
-// (ukit_prompt_origin=system, marker consumed on an exact session+task+reason-hash match within TTL) or the native
-// adapter (ukit_harness=omp + origin=system). Without it the prompt is the user's own, marker or not.
-export const GATE_CONTINUATION_TTL_MS = 30 * 60 * 1000;
+// not a user order; the router treats this envelope shape as an inert echo (route-task.mjs).
 const GATE_CONTINUATION_PREFIX = /^UKit completion gate:/;
 // The exact diagnostics tail evaluateCompletion appends to every gate reason. The
 // observed=/unmet=/cover= fields are optional in the shape so gate text emitted by an
@@ -627,81 +624,6 @@ export function isCompletionGateContinuationText(text) {
   const value = String(text ?? '').trim();
   if (!value || value.length > GATE_CONTINUATION_MAX_CHARS) return false;
   return GATE_CONTINUATION_PREFIX.test(value) && GATE_CONTINUATION_DIAGNOSTICS.test(value);
-}
-
-export function completionContinuationTaskId(text) {
-  if (!isCompletionGateContinuationText(text)) return null;
-  // Anchor on the trailing diagnostics block: an earlier `[task=x contract=y]` inside the reason text is not the gate's own tag.
-  return String(text).trim().match(/\[task=([^\]\s]+) contract=\S+ accepted-count=\d+[^\]]*\]\s*$/)?.[1] || null;
-}
-
-// Binds a marker to the EXACT reason text the gate emitted (hash only — the
-// marker record never carries prompt text). Prevents a different gate-shaped
-// message about the same task from being mistaken for our own continuation.
-export function completionContinuationReasonHash(text) {
-  return crypto.createHash('sha256').update(String(text ?? '').trim(), 'utf8').digest('hex');
-}
-
-function completionContinuationPath(projectRoot) {
-  return path.join(projectRoot, '.ukit', 'storage', 'cache', 'completion-continuation.json');
-}
-
-// Bounded ring (newest first): session, task id, contract kind and reason hash
-// only — never prompt text. Fail-closed: no task id or no reason text, no
-// marker. Advisory: a failed write degrades to today's behavior (the envelope
-// is then just an unbound user turn), never breaks the gate. Read-modify-write
-// runs under the ledger lock so concurrent recorders/takers serialize —
-// unlocked, two takes could both "win" and parallel records could clobber the
-// ring down to a single entry. A lock failure is conservative on both sides:
-// record nothing, resume nothing.
-export async function recordPendingCompletionContinuation(projectRoot, { sessionId, taskInstanceId, contract, reason }, { now = Date.now() } = {}) {
-  if (!taskInstanceId || !String(reason ?? '').trim()) return null;
-  const file = completionContinuationPath(projectRoot);
-  try {
-    const outcome = await withLedgerLock(file, {}, async () => {
-      const store = await readJson(file, {}) || {};
-      const entries = Array.isArray(store.entries) ? store.entries : [];
-      const next = [
-        { sessionId: sessionId == null ? null : String(sessionId), taskInstanceId: String(taskInstanceId), contract: contract == null ? null : String(contract), reasonHash: completionContinuationReasonHash(reason), ts: now },
-        ...entries.filter((entry) => entry?.taskInstanceId !== taskInstanceId),
-      ].slice(0, 4);
-      await writeJsonAtomic(file, { entries: next });
-      return next[0];
-    });
-    return outcome?.ok === true ? outcome.value ?? null : null;
-  } catch {
-    return null;
-  }
-}
-
-// Exact-bound take: the envelope's own task id AND the consuming session AND
-// the reason hash must all match a fresh marker, otherwise nothing is returned
-// and nothing is consumed (an unbound or re-worded quote of the gate text stays
-// a genuine user turn). A call without the reason hash never consumes. The
-// matched entry is removed under the same lock that read it, so of N concurrent
-// takers exactly one wins.
-export async function takePendingCompletionContinuation(projectRoot, { sessionId, taskInstanceId, reasonHash }, { now = Date.now(), consume = true } = {}) {
-  if (!taskInstanceId || !reasonHash) return null;
-  const file = completionContinuationPath(projectRoot);
-  try {
-    const outcome = await withLedgerLock(file, {}, async () => {
-      const store = await readJson(file, {}) || {};
-      const entries = Array.isArray(store.entries) ? store.entries : [];
-      const index = entries.findIndex((entry) => entry?.taskInstanceId === String(taskInstanceId)
-        && (entry.sessionId ?? null) === (sessionId == null ? null : String(sessionId))
-        && typeof entry.reasonHash === 'string' && entry.reasonHash === String(reasonHash)
-        && Number.isFinite(entry.ts) && now - entry.ts <= GATE_CONTINUATION_TTL_MS);
-      if (index < 0) return null;
-      if (consume) {
-        const next = entries.filter((_, i) => i !== index);
-        await writeJsonAtomic(file, { entries: next });
-      }
-      return entries[index];
-    });
-    return outcome?.ok === true ? outcome.value ?? null : null;
-  } catch {
-    return null;
-  }
 }
 
 function explicitError(payload = {}) {
@@ -825,8 +747,9 @@ function withoutInertHeredocBodies(command) {
     const line = lines[i];
     out.push(line);
     const heredocs = [];
+    const insideQuote = quoteCursor(line);
     for (const m of line.matchAll(/<<(-?)[ \t]*(?:(['"])([^'"\n]+)\2|([A-Za-z_][A-Za-z0-9_]*))/g)) {
-      if (line[m.index - 1] === '<' || line[m.index + 2] === '<' || insideQuote(line, m.index)) continue;
+      if (line[m.index - 1] === '<' || line[m.index + 2] === '<' || insideQuote(m.index)) continue;
       heredocs.push({ strip: m[1] === '-', delimiter: m[3] ?? m[4], quoted: Boolean(m[2]), index: m.index });
     }
     if (!heredocs.length) continue;
@@ -843,9 +766,9 @@ function withoutInertHeredocBodies(command) {
         body.push(lines[i]);
       }
       if (shellConsumer) {
-        out.push(...body);
+        for (const l of body) out.push(l); // a spread of many lines can overflow the stack
       } else if (!heredoc.quoted) {
-        out.push(...(body.join('\n').match(/\$\([^]*?\)|`[^`]*`/g) || []));
+        for (const sub of substitutionsIn(body.join('\n'))) out.push(sub);
       }
       if (closed) out.push(heredoc.delimiter);
     }
@@ -872,17 +795,21 @@ function maskQuotedLiterals(text) {
   return out;
 }
 
-function insideQuote(text, index) {
+// "Is `index` inside a quote?" for indexes asked in rising order: the line is read once, not once per question.
+function quoteCursor(text) {
   let quote = null;
   let escaped = false;
-  for (let i = 0; i < index; i += 1) {
-    const char = text[i];
-    if (escaped) { escaped = false; continue; }
-    if (char === '\\' && quote !== "'") { escaped = true; continue; }
-    if (quote) { if (char === quote) quote = null; continue; }
-    if (char === "'" || char === '"') quote = char;
-  }
-  return quote !== null;
+  let i = 0;
+  return (index) => {
+    for (; i < index; i += 1) {
+      const char = text[i];
+      if (escaped) { escaped = false; continue; }
+      if (char === '\\' && quote !== "'") { escaped = true; continue; }
+      if (quote) { if (char === quote) quote = null; continue; }
+      if (char === "'" || char === '"') quote = char;
+    }
+    return quote !== null;
+  };
 }
 
 const SHELL_C_WRAPPER = /(?:^|[\s;&|({])(?:ba|z|da|k)?sh\s+(?:-o\s+\w+\s+|-[a-z]+\s+)*-[a-z]*c\s+(?:'([^']*)'|"((?:[^"\\]|\\.)*)")/gi;
@@ -890,7 +817,22 @@ const SHELL_C_WRAPPER = /(?:^|[\s;&|({])(?:ba|z|da|k)?sh\s+(?:-o\s+\w+\s+|-[a-z]
 // Keep executable substitutions visible even inside double quotes; single-quoted
 // examples are inert. Recognition only records UNPROVEN — it never executes shell text.
 function executableSubstitutions(command) {
-  return String(command || '').replace(/'[^']*'/g, '').match(/\$\([^]*?\)|`[^`]*`/g) || [];
+  return substitutionsIn(String(command || '').replace(/'[^']*'/g, ''));
+}
+
+// Each `$(…)` up to its first `)` and each backtick pair. A pattern would read to the end again for every unclosed `$(`.
+function substitutionsIn(text) {
+  const found = [];
+  const lastParen = text.lastIndexOf(')');
+  const opener = /\$\(|`/g;
+  for (let m; (m = opener.exec(text));) {
+    const from = m.index + m[0].length;
+    const close = m[0] === '`' ? text.indexOf('`', from) : from > lastParen ? -1 : text.indexOf(')', from);
+    if (close < 0) continue;
+    found.push(text.slice(m.index, close + 1));
+    opener.lastIndex = close + 1;
+  }
+  return found;
 }
 
 // Verification evidence comes from the word(s) that EXECUTE (the runner invocation), never from
@@ -923,14 +865,94 @@ function runnerWordKind(word) {
   return null;
 }
 
-function pmScriptKind(script) {
+// `test-unit` is a test script, `test-data-seed` is not: a hyphen suffix counts only when it names a kind of test.
+const HYPHEN_TEST_SCRIPT = /^test[-_](?:unit|units|integration|int|e2e|ci|all|smoke|coverage|cov|components?|api|ui|functional|acceptance|node|browser)$/;
+function pmScriptKind(script, added = true) {
+  if (added && HYPHEN_TEST_SCRIPT.test(script)) return 'test';
   if (!PM_SCRIPT.test(script)) return null;
   const isTest = /^(?:test|release:verify)$/.test(script) || (/^test:/.test(script) && !NON_TEST_SCRIPT_SUFFIX.test(script.slice(5)));
   return isTest ? 'test' : 'check';
 }
 
+// The verify verbs of the other toolchains projectDeclaresTestCommand() knows: without them a Go, Rust, JVM, .NET, Ruby or PHP
+// project is held to a test run that no command of its own could ever prove. [test verbs, check verbs, options that take a value]
+const TOOL_VERBS = {
+  cargo: [['test', 'nextest'], ['check', 'clippy', 'build'], ['--color', '--config', '-Z', '-C', '--manifest-path']],
+  go: [['test'], ['vet', 'build'], ['-C']],
+  deno: [['test'], ['check', 'lint'], ['--config', '-c']],
+  dotnet: [['test'], ['build'], []],
+  swift: [['test'], ['build'], ['--package-path']],
+  mix: [['test'], ['compile'], []],
+  rails: [['test'], [], []],
+  make: [['test', 'check'], ['lint'], ['-C', '-f', '-I', '-o', '-W']],
+  mvn: [['test', 'verify', 'install', 'package'], ['compile'], ['-f', '--file', '-pl', '--projects', '-P', '-s', '--settings']],
+  gradle: [['test', 'check', 'build'], ['assemble', 'classes'], ['-p', '--project-dir', '-b', '-c']],
+};
+TOOL_VERBS.mvnw = TOOL_VERBS.mvn;
+TOOL_VERBS.gradlew = TOOL_VERBS.gradle;
+// Asking a runner about itself (version, help, what it WOULD run) ends in 0 without checking anything.
+// The "--" is factored out: these names are only recognised here; asking a framework for its tests stays in the engine.
+const NO_RUN_FLAGS = /^--(?:help|version|collect-only|co|listTests|list-tests|showConfig|print-config|init|dry-run|no-run)$/;
+function toolVerbKind(head, rest) {
+  const [tests, checks, valued] = TOOL_VERBS[head];
+  const words = dropOptions(rest[0]?.startsWith('+') ? rest.slice(1) : rest, new Set(valued));
+  // `go test -list|-c|-n|-h` prints names or plans and still ends with `ok <pkg>`.
+  if (head === 'go' && rest.some((a) => /^-{1,2}(?:test\.)?(?:list|c|n|h)(?:=|$)/.test(a))) return null;
+  // `-run` with `-bench` is how benchmarks are run alone: the package still prints `ok` with no test run.
+  if (head === 'go' && ['run', 'bench'].every((flag) => rest.some((a) => new RegExp(`^-{1,2}(?:test\\.)?${flag}(?:=|$)`).test(a)))) return null;
+  if (head === 'make' && rest.some((a) => /^(?:-n|-q|--just-print|--question)$/.test(a))) return null;
+  // mvn and gradle take several goals in one call: `mvn clean test`.
+  const verbs = (/^(?:mvnw?|gradlew?|make)$/.test(head) ? words : words.slice(0, 1)).map((w) => w.replace(/^(?::[\w-]+)*:/, ''));
+  if (verbs.some((v) => tests.includes(v))) return words.some((w) => /^-D(?:skipTests|maven\.test\.skip)/.test(w)) ? 'check' : 'test';
+  return verbs.some((v) => checks.includes(v)) ? 'check' : null;
+}
+function asksOnly(runner, args) {
+  if (args.some((a) => NO_RUN_FLAGS.test(a))) return true;
+  if (/^(?:tsc|jest|vitest|eslint)$/.test(runner) && args.includes('-v')) return true;
+  if (/^(?:tsc|jest|vitest|eslint|mocha|ava|pytest|py\.test|ruff|mypy|biome|unittest)$/.test(runner) && args.includes('-h')) return true;
+  if (/^(?:pytest|py\.test|mocha|ruff|mypy)$/.test(runner) && args.includes('-V')) return true;
+  if (/^py(?:test|\.test)$/.test(runner) && args.some((a) => a === '--fixtures' || a === '--markers')) return true;
+  if ((runner === 'jest' && args.includes('--clearCache')) || (runner === 'mocha' && args.includes('--list-files'))) return true;
+  return runner === 'vitest' && (args[0] === 'list' || args[0] === 'init');
+}
+
+// Runners whose verb decides. `nx affected` stays out: with nothing affected it runs no task and still exits 0.
+const SUB_TOOLS = new Set(['playwright', 'cypress', 'ng', 'turbo', 'nx']);
+const taskKind = (task) => (/^e2e(?:$|:)/.test(task) ? 'test' : pmScriptKind(task));
+function subToolKind(tool, args) {
+  if (args.some((a) => NO_RUN_FLAGS.test(a) || /^--(?:list|ui|dry|graph)(?:=|$)/.test(a))) return null;
+  if (tool === 'playwright') return args[0] === 'test' ? 'test' : null;
+  if (tool === 'cypress') return args[0] === 'run' ? 'test' : null;
+  let tasks = args.slice(0, 1);
+  if (tool === 'turbo') {
+    const words = dropOptions(args, new Set(['--filter', '-F', '--concurrency', '--cwd']));
+    tasks = (words[0] === 'run' ? words.slice(1) : words);
+    const end = tasks.findIndex((a) => a.startsWith('-'));
+    if (end >= 0) tasks = tasks.slice(0, end);
+  } else if (tool === 'nx' && args[0] === 'run') {
+    tasks = [String(args[1] || '').split(':')[1] || ''];
+  } else if (tool === 'nx' && args[0] === 'run-many') {
+    tasks = [];
+    for (let i = 1; i < args.length; i += 1) {
+      const inline = args[i].match(/^(?:-t|--targets?)=(.+)$/);
+      if (inline) tasks.push(...inline[1].split(','));
+      else if (/^(?:-t|--targets?)$/.test(args[i])) while (args[i + 1] && !args[i + 1].startsWith('-')) tasks.push(...args[i += 1].split(','));
+    }
+  }
+  const kinds = tasks.map(taskKind);
+  return kinds.includes('test') ? 'test' : kinds.includes('check') ? 'check' : null;
+}
+// Programs that only set the environment of the command after them (their options that take a value).
+const EXEC_WRAPPERS = {
+  'cross-env': new Set(),
+  nice: new Set(['-n', '--adjustment']),
+  stdbuf: new Set(['-i', '-o', '-e']),
+  'xvfb-run': new Set(['-n', '--server-num', '-s', '--server-args', '-e', '--error-file', '-f', '--auth-file', '-p', '--xauth-protocol', '-w', '--wait']),
+};
+
 // Returns 'test' | 'check' | null for one simple command (already quote-masked).
-function simpleCommandVerifierKind(tokens) {
+// `added = false` leaves out the runners and wrappers that count only with a test count in their output.
+function simpleCommandVerifierKind(tokens, added = true) {
   let t = tokens.slice();
   for (;;) {
     while (t.length && (UNIT_KEYWORDS.has(t[0]) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(t[0]) || /^[({]+$/.test(t[0]))) t.shift();
@@ -945,24 +967,39 @@ function simpleCommandVerifierKind(tokens) {
       }
       continue;
     }
-    if (head === 'timeout') { t = dropOptions(t.slice(1), new Set(['-s', '--signal', '-k', '--kill-after'])); t.shift(); continue; }
+    if (head === 'timeout' || (added && head === 'gtimeout')) { t = dropOptions(t.slice(1), new Set(['-s', '--signal', '-k', '--kill-after'])); t.shift(); continue; }
+    if (added && Object.hasOwn(EXEC_WRAPPERS, head)) { t = dropOptions(t.slice(1), EXEC_WRAPPERS[head]); continue; }
     if (head === 'sudo') { t = dropOptions(t.slice(1), new Set(['-u', '--user', '-g', '--group'])); continue; }
     break;
   }
-  const head = t[0].replace(/^.*\//, '');
-  const direct = runnerWordKind(head);
-  if (direct) return direct;
+  const head = t[0].replace(/^.*\//, '').replace(added ? /\.(?:cmd|exe|bat)$/i : /(?!)/, '');
   const rest = t.slice(1);
+  const direct = runnerWordKind(head);
+  if (direct) return asksOnly(head, rest) ? null : direct;
+  if (rest.some((a) => NO_RUN_FLAGS.test(a))) return null;
+  if (added && Object.hasOwn(TOOL_VERBS, head)) return toolVerbKind(head, rest);
+  if (added && SUB_TOOLS.has(head)) return subToolKind(head, rest);
+  if (added && /^(?:rspec|phpunit|pest|ctest)$/.test(head)) return 'test';
+  if (added && head === 'bundle' && rest[0] === 'exec') return simpleCommandVerifierKind(rest.slice(1), added);
+  if (added && head === 'php' && rest[0] === 'artisan') return rest[1] === 'test' ? 'test' : null;
   if (PM_WORDS.has(head)) {
     let r = dropOptions(rest, PM_VALUE_FLAGS);
     if (r[0] === 'workspace' && r.length > 2) r = dropOptions(r.slice(2), PM_VALUE_FLAGS);
     if (r[0] === 'run' || r[0] === 'run-script' || r[0] === 'exec' || r[0] === 'dlx' || r[0] === 'x') r = dropOptions(r.slice(1), PM_SUBCOMMAND_VALUE_FLAGS);
     if (!r[0]) return null;
-    return runnerWordKind(r[0]) || pmScriptKind(r[0]);
+    if (head === 'npm' && (added && (r[0] === 't' || r[0] === 'tst'))) return 'test';
+    if (added && SUB_TOOLS.has(r[0])) return subToolKind(r[0], r.slice(1));
+    if (added && Object.hasOwn(EXEC_WRAPPERS, r[0])) return simpleCommandVerifierKind(r, added);
+    const word = runnerWordKind(r[0]);
+    if (word) return asksOnly(r[0].replace(/^.*\//, ''), r.slice(1)) ? null : word;
+    return pmScriptKind(r[0], added);
   }
   if (head === 'npx' || head === 'bunx' || head === 'pnpx') {
     const r = dropOptions(rest, NPX_VALUE_FLAGS);
-    return r[0] ? runnerWordKind(r[0]) : null;
+    if (added && SUB_TOOLS.has(r[0])) return subToolKind(r[0], r.slice(1));
+    if (added && r[0] && Object.hasOwn(EXEC_WRAPPERS, r[0])) return simpleCommandVerifierKind(r, added);
+    const word = r[0] ? runnerWordKind(r[0]) : null;
+    return word && !asksOnly(r[0].replace(/^.*\//, ''), r.slice(1)) ? word : null;
   }
   if (/^python[\d.]*$/.test(head)) {
     // Only a `-m MOD` among the interpreter's own leading options runs a module: after a script
@@ -975,17 +1012,19 @@ function simpleCommandVerifierKind(tokens) {
       if (arg === '-c' || arg === '-' || arg === '--' || !/^-/.test(arg)) break;
     }
     if (!mod) return null;
-    if (mod === 'pytest' || mod === 'py.test') return 'test';
+    if (asksOnly(mod, rest.slice(rest.indexOf(mod) + 1))) return null;
+    if (mod === 'pytest' || mod === 'py.test' || (added && mod === 'unittest')) return 'test';
     return PY_RUNNER_MODULES.has(mod) ? 'check' : null;
   }
   if (['uv', 'poetry', 'pipenv', 'pdm', 'hatch', 'rye', 'pipx'].includes(head)) {
     const at = rest.indexOf('run');
-    return at >= 0 ? simpleCommandVerifierKind(dropOptions(rest.slice(at + 1), new Set(['--with', '--python', '-p']))) : null;
+    return at >= 0 ? simpleCommandVerifierKind(dropOptions(rest.slice(at + 1), new Set(['--with', '--python', '-p'])), added) : null;
   }
   if (head === 'node') {
     for (let i = 0; i < rest.length; i += 1) {
       const arg = rest[i];
       if (arg === '--test') return 'test';
+      if (added && arg === '--run') return pmScriptKind(rest[i + 1] || '');
       if (arg === '--check') return 'check';
       if (/^(?:-e|-p|--eval|--print)$/.test(arg)) return null; // inline code: later words are its argv
       if (/^(?:-r|--require|--import|--loader|--experimental-loader|-C|--conditions)$/.test(arg)) { i += 1; continue; }
@@ -994,38 +1033,85 @@ function simpleCommandVerifierKind(tokens) {
         const mode = rest.slice(i + 1).find((a) => !/^-/.test(a));
         return !mode || mode === 'run' ? 'test' : null;
       }
-      return runnerWordKind(arg);
+      return asksOnly(arg.replace(/^.*\//, '').replace(/\.(?:c|m)?js$/, ''), rest.slice(i + 1)) ? null : runnerWordKind(arg);
     }
   }
   return null;
 }
 
+// `mvn -DskipTests package`, `gradle build -x test`: told to leave the tests out, so a count in its output is not its own.
+function skipsTests(tokens) {
+  const words = tokens.map((t) => t.replace(/^.*\//, ''));
+  if (words.some((w) => /^mvnw?(?:\.cmd)?$/i.test(w))) return tokens.some((w) => /^-D(?:skipTests|maven\.test\.skip)(?:=true)?$/.test(w));
+  return words.some((w) => /^gradlew?(?:\.bat)?$/i.test(w))
+    && tokens.some((w, i) => /^(?:-x|--exclude-task)$/.test(w) && /(?:^|:)(?:test|check)$/.test(tokens[i + 1] || ''));
+}
+
 function classifyVerifierCommand(command, depth = 0) {
-  const result = { any: false, test: false };
+  // `runs`: some verifier in the command was not told to skip its tests.
+  const result = { any: false, test: false, base: false, runs: false };
   const raw = withoutInertHeredocBodies(command).trim();
   if (!raw) return result;
-  const merge = (inner) => { if (inner.any) result.any = true; if (inner.test) result.test = true; };
+  const merge = (inner) => { if (inner.any) result.any = true; if (inner.test) result.test = true; if (inner.base) result.base = true; if (inner.runs) result.runs = true; };
   if (depth < 2) {
     for (const sub of executableSubstitutions(raw)) {
       merge(classifyVerifierCommand(sub.slice(sub.startsWith('$(') ? 2 : 1, -1), depth + 1));
     }
+    const insideQuote = quoteCursor(raw);
     for (const match of raw.matchAll(SHELL_C_WRAPPER)) {
       // A wrapper that is itself inside a quoted literal (`git commit -m "sh -c 'yarn test'"`) ran nothing.
-      if (insideQuote(raw, match.index)) continue;
+      if (insideQuote(match.index)) continue;
       merge(classifyVerifierCommand(match[1] ?? match[2] ?? '', depth + 1));
     }
   }
   const units = verificationShellUnits(raw) || raw.split(/\|\||&&|[;&|\n]/).map((text) => ({ text: text.trim() }));
   for (const unit of units) {
     if (!unit.text) continue;
-    const kind = simpleCommandVerifierKind(maskQuotedLiterals(unit.text).trim().replace(/[)}\s]+$/, '').split(/\s+/));
-    if (kind) { result.any = true; if (kind === 'test') result.test = true; }
+    const tokens = maskQuotedLiterals(unit.text).trim().replace(/[)}\s]+$/, '').split(/\s+/);
+    const kind = simpleCommandVerifierKind(tokens);
+    if (kind) { result.any = true; if (kind === 'test') result.test = true; if (!skipsTests(tokens)) result.runs = true; }
+    if (simpleCommandVerifierKind(tokens, false)) result.base = true;
   }
   return result;
 }
 
+// `npm test --if-present` in a package without that script exits 0 having run nothing. Only one bare package-manager call in
+// the directory that holds its own package.json is judged; any other shape keeps the usual reading.
+function skippedAbsentScript(command, cwd) {
+  let line = String(command || '').replace(/\s+2>&1\s*$/, '').trim();
+  // `cd pkg && CI=1 npm test --if-present` is the same single call, made in that directory.
+  for (let cd; (cd = line.match(/^cd\s+([\w@%+=:,./-]+)\s*&&\s*/));) { cwd = path.resolve(cwd, cd[1]); line = line.slice(cd[0].length); }
+  line = line.replace(/^(?:(?:env|cross-env)\s+)?(?:[A-Za-z_]\w*=[\w@%+=:,./-]*\s+)+/, '');
+  const words = line.split(/\s+/);
+  const at = words.indexOf('--if-present');
+  if (at < 0 || words.slice(0, at).includes('--') || /[;&|<>$`()\n]/.test(words.join(' '))) return false;
+  if (words.some((w) => /^(?:--prefix|--workspaces?|-w|--filter|-F|-C|--dir|--cwd|--recursive|-r)(?:=|$)/.test(w))) return false;
+  const [pm, first, second] = words.filter((w) => w !== '--if-present');
+  if (!PM_WORDS.has(pm)) return false;
+  const viaRun = first === 'run' || first === 'run-script';
+  if (pm === 'bun' && !viaRun) return false;
+  const script = viaRun ? second : (pm === 'npm' && (first === 't' || first === 'tst') ? 'test' : first);
+  if (!script || script.startsWith('-')) return false;
+  try {
+    const scripts = JSON.parse(fsSync.readFileSync(path.join(cwd, 'package.json'), 'utf8'))?.scripts;
+    return !Object.hasOwn(scripts || {}, script);
+  } catch { return false; }
+}
+
 function isVerificationCommand(command, depth = 0) {
   return classifyVerifierCommand(command, depth).any;
+}
+
+// A runner known only by name proves nothing by exit 0 (`-DskipTests`, `--list`, an empty suite): its pass counts when
+// the output names at least one executed test. A failure always counts.
+function countsAsVerification(command, failed, output) {
+  const found = classifyVerifierCommand(command);
+  return found.base || (found.any && (failed || (found.runs && executedTests(output) > 0)));
+}
+
+// Some runners print their summary on stderr (unittest).
+function bashAllText(response) {
+  return [bashStdoutText(response), typeof response?.stderr === 'string' ? response.stderr : ''].filter(Boolean).join('\n');
 }
 
 // "The work is done when node check.js passes": a program the owner names as THE check of this request counts as a test, whatever
@@ -1063,12 +1149,14 @@ function verificationShellUnits(command) {
     if (char === '\\' && quote !== "'") { escaped = true; buffer += char; continue; }
     if (quote) { if (char === quote) quote = null; buffer += char; continue; }
     if (char === "'" || char === '"') { quote = char; buffer += char; continue; }
-    if (char === '#' && (!buffer || /\s$/.test(buffer))) {
+    // The last character of `buffer`, read from the command: looking at a growing string copies it each time.
+    const prev = buffer ? command[i - 1] : '';
+    if (char === '#' && (!buffer || /\s/.test(prev))) {
       while (i < command.length && command[i] !== '\n') i += 1;
       if (i < command.length) close(';');
       continue;
     }
-    if (char === '&' && (/[<>]$/.test(buffer) || command[i + 1] === '>')) { buffer += char; continue; }
+    if (char === '&' && (prev === '<' || prev === '>' || command[i + 1] === '>')) { buffer += char; continue; }
     if (char === '|' || char === '&') {
       const next = command[i + 1];
       const separator = next === char ? char + next : char === '|' && next === '&' ? '|&' : char;
@@ -1659,6 +1747,7 @@ async function backgroundCompletionFor({ projectRoot, payload, toolInput, toolRe
     kind: 'verification', command: launch.command, success, exitCode, backgroundCompletion: id,
     ...(masked ? { exitStatusUnproven: true } : {}),
     ...(launch.scope ? { scope: launch.scope } : {}),
+    ...(launch.folder ? { folder: launch.folder } : {}),
     ...(launch.workspaceFp ? { workspaceFp: launch.workspaceFp } : {}),
     verdict: { ...lv, kind, evidence: launch.command, verifier: lv.verifier || 'self', ts: new Date().toISOString() },
   };
@@ -1764,7 +1853,7 @@ function compactReceipt(receipt) {
     kind: receipt.kind,
     success: receipt.success,
   };
-  for (const key of ['toolName', 'toolUseId', 'file', 'command', 'exitCode', 'exitProof', 'ownerCheck', 'scope', 'error', 'verdict', 'evidence', 'evidenceSurface', 'class', 'status', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'agentId', 'agentType', 'contentSha', 'timedOut']) {
+  for (const key of ['toolName', 'toolUseId', 'file', 'command', 'exitCode', 'exitProof', 'ownerCheck', 'scope', 'error', 'verdict', 'evidence', 'evidenceSurface', 'class', 'status', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'agentId', 'agentType', 'contentSha', 'timedOut', 'folder']) {
     if (receipt[key] !== undefined && receipt[key] !== null && receipt[key] !== '') {
       compact[key] = key === 'operation' ? compactOperation(receipt[key]) : receipt[key];
     }
@@ -1852,6 +1941,120 @@ function bashWorkspaceScope(command, projectRoot, shellCwd, sessionKey) {
   const bound = readBoundWorktree(projectRoot, cwdDir, sessionKey);
   if (bound && topReal !== bound) return { root: projectRoot, foreign: true };
   return { root: topReal, foreign: false };
+}
+
+// A git call that may act on another repository or work tree. Its receipt still counts for the completion gate, but it
+// cannot close a mission requirement: anything this cannot read as this project's own tree is "elsewhere".
+function gitRunsElsewhere(command, toolInput, shellCwd, projectRoot) {
+  const text = String(command || '');
+  if (/--git-dir|--work-tree|\bGIT_(?:DIR|WORK_TREE)=/.test(text)) return true;
+  const top = (dir) => { try { const out = gitOutput(['rev-parse', '--show-toplevel'], dir); return out ? fsSync.realpathSync(out) : null; } catch { return null; } };
+  const home = top(projectRoot);
+  let at = typeof shellCwd === 'string' && path.isAbsolute(shellCwd) ? shellCwd : projectRoot;
+  if (!home || top(at) !== home) return true;
+  for (const key of ['workdir', 'cwd']) if (typeof toolInput?.[key] === 'string' && top(path.resolve(at, toolInput[key])) !== home) return true;
+  for (const move of text.matchAll(/(?:(?:^|[;&|\n(])\s*(cd|pushd)|\bgit(?:\s+(?:-c\s+\S+|--no-pager))*\s+-C)(?=\s|$)\s*/g)) {
+    const arg = /^(?:"([^"$`\\]*)"|'([^']*)'|([^\s;&|<>$`~()"'\\]+))/.exec(text.slice(move.index + move[0].length));
+    const dir = arg ? path.resolve(at, arg[1] ?? arg[2] ?? arg[3]) : null;
+    if (!dir || top(dir) !== home) return true;
+    if (move[1]) at = dir;
+  }
+  return false;
+}
+
+// Whether every test run in this command was aimed at another repository (`npm --prefix ../x test`, `make -C x test`,
+// `cd x`): its pass says nothing about this tree. Only a directory this can read says so: a linked worktree, a submodule,
+// a nested folder and a plain directory count as this project, and so does a variable in front of a long-known runner.
+const DIR_OPTION = /(?:^|\s)(?:--prefix|--cwd|--dir|--manifest-path|--project-dir|--directory|-C)(?:=|\s+)("[^"]*"|'[^']*'|[^\s"']+)/g;
+const REDIRECT = /(?:\d+|&)?(?:>>?\|?|<{1,3})(?:&\d+|&-|\s*(?:"[^"]*"|'[^']*'|[^\s;&|<>()]+))/g;
+const RUNNER_WORD = /(?:^|\/)(?:npm|yarn|pnpm|bun|npx|node|deno|jest|vitest|mocha|ava|pytest|python[\d.]*|tox|go|cargo|make|mvnw?|gradlew?|phpunit|rspec|rake|bundle|swift|dotnet|ctest|mix|flutter|dart)$/;
+function testRunsElsewhere(command, toolInput, shellCwd, root) {
+  const real = (dir) => { try { const full = fsSync.realpathSync(dir); return fsSync.statSync(full).isDirectory() ? full : path.dirname(full); } catch { return null; } };
+  // null: git says there is no repository. undefined: git did not finish (timeout, spawn failure), so nothing is known.
+  const ask = (dir, flag) => {
+    try {
+      const out = execFileSync('git', ['rev-parse', flag], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 }).trim();
+      return out ? real(path.resolve(dir, out)) : null;
+    } catch (error) { return typeof error?.status === 'number' ? null : undefined; }
+  };
+  const own = real(root);
+  if (!own) return false;
+  const ownTop = ask(own, '--show-toplevel');
+  const ownCommon = ownTop ? ask(own, '--git-common-dir') : null;
+  const under = (dir, base) => dir === base || dir.startsWith(base + path.sep);
+  // true: another repository. false: this project. null: cannot be read.
+  const outside = (word, from) => {
+    const text = String(word).replace(/^["']|["']$/g, '').replace(/^\$\{?(?:CLAUDE_PROJECT_DIR\}?)/, own).replace(/^\$\{?PWD\}?/, from).replace(/^~(?=\/|$)/, os.homedir());
+    if (/[$`]/.test(text)) return null;
+    const dir = real(path.resolve(from, text));
+    if (!dir) return false;
+    if (!ownTop) return !under(dir, own);
+    const top = ask(dir, '--show-toplevel');
+    if (top === undefined) return !under(dir, own); // only the path can still prove it is this project
+    if (!top || under(top, ownTop)) return false;
+    const common = ask(dir, '--git-common-dir');
+    return !common || common !== ownCommon;
+  };
+  let at = typeof shellCwd === 'string' && path.isAbsolute(shellCwd) ? shellCwd : own;
+  for (const key of ['workdir', 'cwd']) if (typeof toolInput?.[key] === 'string') at = path.resolve(at, toolInput[key]);
+  let away = outside(at, at);
+  const subshells = []; const pushed = [];
+  let runs = 0;
+  let elsewhere = 0;
+  for (const part of String(command || '').replace(REDIRECT, ' ').split(/&&|\|\||[;\n|]/)) {
+    const bare = part.replace(/"[^"]*"|'[^']*'|\$\([^()]*\)/g, '');
+    for (let n = bare.split('(').length - 1; n > 0; n -= 1) subshells.push({ at, away });
+    const step = part.trim().replace(/^[({\s]+/, '').replace(/[)}\s]+$/, '');
+    const move = step.match(/^(cd|pushd)\s+("[^"]*"|'[^']*'|\S+)/);
+    if (move) {
+      if (move[1] === 'pushd') pushed.push({ at, away });
+      away = outside(move[2], at);
+      at = path.resolve(at, move[2].replace(/^["']|["']$/g, ''));
+    } else if (/^popd\b/.test(step)) {
+      ({ at, away } = pushed.pop() ?? { at, away });
+    } else {
+      const found = classifyVerifierCommand(step);
+      if (found.any) {
+        runs += 1;
+        const head = step.split(/\s--(?:\s|$)/)[0];
+        const words = head.split(/\s+/);
+        const named = [...head.matchAll(DIR_OPTION)].map((m) => m[1]);
+        if (/(?:^|\/)gradlew?\s/.test(head)) named.push(...[...head.matchAll(/\s-p\s+(\S+)/g)].map((m) => m[1]));
+        if (/(?:^|\/)mvnw?\s/.test(head)) named.push(...[...head.matchAll(/\s(?:-f|--file)\s+(\S+)/g)].map((m) => m[1]));
+        const first = words.findIndex((w) => RUNNER_WORD.test(w));
+        named.push(...words.filter((w, i) => i > Math.max(0, first) && /^["']?(?:\.\.\/|\/)/.test(w) && !words[i - 1].startsWith('-')));
+        const hits = [away, ...named.map((w) => outside(w, at))];
+        if (hits.includes(true) || (!found.base && hits.includes(null))) elsewhere += 1;
+      }
+    }
+    for (let n = bare.split(')').length - 1; n > 0 && subshells.length; n -= 1) ({ at, away } = subshells.pop());
+  }
+  return runs > 0 && runs === elsewhere;
+}
+
+// The folder a Bash command was typed in, relative to the project (in a linked worktree: to the same project folder
+// inside it). '' is the project root, and also a host that names no folder. `ukit mission verify` compares it, because the same words in another folder are another check.
+function runFolder(toolInput, shellCwd, projectRoot, workspaceRoot) {
+  let dir = typeof shellCwd === 'string' && path.isAbsolute(shellCwd) ? shellCwd : projectRoot;
+  // Only `set` and `export` lines may stand before the `cd`: they move nothing.
+  const match = String(toolInput.command || '').match(/^\s*(?:(?:set|export)[ \t]+(?:[^;&|\n<>$`()"']|"[^"\n$`]*"|'[^'\n]*')+(?:;|&&|\n)\s*)*cd\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|<>$`~]+))\s*(?:&&|;|\n)/);
+  const own = [toolInput.cwd, toolInput.workdir].find((value) => typeof value === 'string' && value.trim()); // omp, Codex
+  // An absolute `cd` runs in the same place from anywhere, and the text names it.
+  if (match && /^(?:~|[\\/]|[A-Za-z]:)/.test(match[1] || match[2] || match[3])) return '';
+  if (own) dir = path.resolve(dir, own.replace(/^~(?=$|[\\/])/, () => os.homedir()));
+  else if (match) {
+    // A host may report the folder the leading `cd` moved to; the command text already carries that move.
+    const moved = path.normalize(match[1] || match[2] || match[3]).replace(/[\\/]+$/, '');
+    if (!moved.startsWith('..') && dir.endsWith(`${path.sep}${moved}`)) dir = dir.slice(0, -(moved.length + 1));
+  }
+  const real = (value) => { try { return fsSync.realpathSync(value); } catch { return path.resolve(value); } };
+  // The project need not be the git top level, and `verify` measures from the project.
+  const home = real(workspaceRoot) === real(projectRoot) ? real(projectRoot)
+    : path.join(real(workspaceRoot), gitOutput(['rev-parse', '--show-prefix'], projectRoot) || '');
+  const typed = real(dir);
+  // A leading `cd` can lead into another checkout than the one it was typed in; the typed one counts.
+  const inHome = !path.relative(home, typed).startsWith('..');
+  return path.relative(match && !inHome ? real(projectRoot) : home, typed).split(path.sep).join('/');
 }
 
 // Verifiable Bash-mutation evidence: a Bash command is never a write by itself. It counts
@@ -2845,7 +3048,7 @@ function newEventId() {
   return `${Date.now().toString(36)}-${crypto.randomBytes(8).toString('hex')}`;
 }
 
-const JOURNAL_RECEIPT_FIELDS = ['ts', 'ownerCheck', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'exitProof', 'file', 'command', 'scope', 'workspaceFp', 'workspaceUntracked', 'workspaceRoot', 'workspaceHeadTs', 'bashReadOnly', 'bashEdits', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'agentId', 'agentType', 'contentSha', 'timedOut', 'handback', 'review', 'verdict'];
+const JOURNAL_RECEIPT_FIELDS = ['ts', 'ownerCheck', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'exitProof', 'file', 'command', 'scope', 'workspaceFp', 'workspaceUntracked', 'workspaceRoot', 'workspaceHeadTs', 'bashReadOnly', 'bashEdits', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'agentId', 'agentType', 'contentSha', 'timedOut', 'handback', 'review', 'verdict', 'folder'];
 
 // TASK-009 (BL-011): evidence attestations are whitelisted verbatim — class /
 // surface / result / claim, the ARCH §Evidence Schema fields a receipt may
@@ -2962,7 +3165,9 @@ async function appendJournalRecord(target, record, { signal, deadlineMs } = {}) 
           ? []
           : existing.split('\n').filter((line) => line.trim());
         if (lines.length >= MAX_JOURNAL_RECORDS) return { ok: false, reason: 'journal-full' };
-        await fs.appendFile(journalPath, `${JSON.stringify(record)}\n`, 'utf8');
+        // A producer killed mid-append leaves an unterminated tail; this record must not be glued to it.
+        const lead = existing && !existing.endsWith('\n') ? '\n' : '';
+        await fs.appendFile(journalPath, `${lead}${JSON.stringify(record)}\n`, 'utf8');
         return { ok: true };
       },
     );
@@ -3610,6 +3815,7 @@ function applyReceiptCore(ledger, receipt, { vibecode = false, projectRoot } = {
   if (receipt.kind === 'operation') {
     next.operationBank = foldOperationEvidence(ledger.operationBank, receipt, ledger);
   }
+  if (receipt.elsewhere) next.gitElsewhere = true;
   if (receipt.releasePreflight) next.releasePreflight = { ...receipt.releasePreflight, sequence: next.receiptSequence };
   if (receipt.kind === 'write' && receipt.success) next.releasePreflight = null;
   if (receipt.kind === 'state') {
@@ -4010,7 +4216,12 @@ function liveBaseLedger(event, current, payload, routeState, harness, fallbackLe
     // re-demanded every evidence the request had produced and froze the run. Without a
     // live requestKey the only safe move is to keep appending to the current ledger.
     const nextRequestKey = routeState?.requestKey || null;
-    if (current && !nextRequestKey) return { ...current, harness: current.harness || harness };
+    // A native operation proof stamped for the routed task can never count in another task's
+    // ledger, so it opens that task's ledger (cron tools re-key no request, unlike Bash and Edit).
+    const newTaskProof = event.receipt?.operation && routeState?.taskInstanceId
+      && event.receipt.taskInstanceId === routeState.taskInstanceId
+      && current?.taskInstanceId !== routeState.taskInstanceId;
+    if (current && !nextRequestKey && !newTaskProof) return { ...current, harness: current.harness || harness };
     if (!current || current.requestKey !== nextRequestKey
       || (current.taskInstanceId || null) !== (routeState?.taskInstanceId || null)) {
       return carriedEvidenceLedger(freshLedger(payload, routeState, harness), current);
@@ -4401,7 +4612,7 @@ export async function recordExecutionReceipt({
   const success = !failed && (exitCode === null || exitCode === 0);
   const toolInput = payload.tool_input || {};
   const evidence = receiptEvidenceAttestation(payload, toolInput);
-  const ownerCheck = toolName === 'Bash' && !isVerificationCommand(toolInput.command) && runsOwnerCheck(toolInput.command, routeState);
+  const ownerCheck = toolName === 'Bash' && !classifyVerifierCommand(toolInput.command).base && runsOwnerCheck(toolInput.command, routeState);
   const bashScope = toolName === 'Bash'
     ? bashWorkspaceScope(toolInput.command, projectRoot, payload.cwd, payload?.session_id || payload?.sessionId)
     : { root: projectRoot, foreign: false };
@@ -4441,6 +4652,8 @@ export async function recordExecutionReceipt({
     || (toolName === 'Bash' && !bashScope.foreign
       ? releaseOperationReceipt(toolInput.command, toolResponse, success, { sessionId: explicitSessionId(payload), harness, candidate: cleanTreeCandidate(projectRoot) })
       : null);
+  if (nativeReceipts.some((r) => r.operation.domain === 'git-integrity')
+    && gitRunsElsewhere(toolInput.command, toolInput, payload.cwd, projectRoot)) receipt.elsewhere = true;
   // An absent native exit is not successful execution, even when no error flag was supplied —
   // except where the host's own contract carries the proof (see hostProvesCleanBashExit).
   const exitUnproven = toolName === 'Bash' && (!preservesNativeOperationExit(toolInput.command)
@@ -4470,7 +4683,9 @@ export async function recordExecutionReceipt({
         return { rejected: true, eventId: null, reason: 'outside-product-workspace' };
       }
     }
-  } else if (toolName === 'Bash' && !bashScope.foreign && (isVerificationCommand(toolInput.command) || evidence || ownerCheck)) {
+  } else if (toolName === 'Bash' && !bashScope.foreign && !skippedAbsentScript(toolInput.command, payload.cwd || projectRoot)
+    && ((countsAsVerification(toolInput.command, !receipt.success || backgroundLaunchAck, bashAllText(toolResponse))
+      && !(receipt.success && testRunsElsewhere(toolInput.command, toolInput, payload.cwd, workspaceRoot))) || evidence || ownerCheck)) {
     // TASK-009 (BL-011): a Bash command carrying an evidence attestation
     // records as a verification receipt even when the command is not a known
     // test runner — a repro command, a trace, a one-off check. The typed
@@ -4481,7 +4696,7 @@ export async function recordExecutionReceipt({
     receipt.sessionKey = sessionIdentity(payload);
     receipt.command = String(toolInput.command || '').trim();
     // A pipe-masked runner status (exit 0 from `| tail`) is not evidence of a pass.
-    const recognizedRunner = ownerCheck || isVerificationCommand(toolInput.command); if (ownerCheck) receipt.ownerCheck = true;
+    const recognizedRunner = ownerCheck || countsAsVerification(toolInput.command, !receipt.success || backgroundLaunchAck, bashAllText(toolResponse)); if (ownerCheck) receipt.ownerCheck = true;
     const attestedProgram = Boolean(evidence) && !recognizedRunner;
     const maskDetail = {};
     const maskedStage = !ownerCheck && (recognizedRunner || attestedProgram)
@@ -4594,6 +4809,11 @@ export async function recordExecutionReceipt({
   }
   if (evidence) {
     receipt.evidence = evidence;
+  }
+  // A background completion keeps the folder of its launch.
+  if (toolName === 'Bash') {
+    const folder = runFolder(toolInput, payload.cwd, projectRoot, workspaceRoot);
+    if (folder) receipt.folder = folder;
   }
 
   // TASK-C85-016 (BL-016): additive per-pair tracking fields — the caller
@@ -5243,9 +5463,6 @@ function effectiveRequestLedger(state = {}, ledger = {}, cwd = null) {
 // since (publishedReleaseDrifted). A failed/missing publish with no registry proof
 // stays missing. A registry that already serves the version counts as published, so a finished release is
 // never re-published just to satisfy the gate.
-const PUBLISH_ORDER_NEGATOR = /\b(?:do not|don't|dont|never|without|not yet|no|not|avoid|skip|exclud\w*|forbid\w*|prohibit\w*|khong|dung|chua)\b|--dry-run/;
-const PUBLISH_ORDER_IMPERATIVE = /^(?:please\s+|just\s+|now\s+|also\s+)*(?:run|do|execute|perform|go|ship|publish|release|push|tag|commit|verify|make|cut|chay)\b/;
-const PUBLISH_ORDER_HEADER = /prohibit|forbidden|out of scope|non-goal|scope control/;
 // Release intent comes ONLY from the user's own affirmative order. A prohibition list ("No release, npm publish or CI.",
 // "Do not: ... npm publish") keeps its negation across comma/and/or list items and under a prohibition header; only a
 // explicit command can end a negated non-release clause, but bare list verbs cannot. Explicit publication
@@ -5583,9 +5800,20 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   // every Edit/Write, so a requestKey mismatch alone must not discard the evidence — and the
   // continuation budget — the request already accumulated. A different prompt keeps a clean slate.
   const effectiveLedger = effectiveRequestLedger(state, ledger, cwd);
-  const operationStatus = operationCompletionPolicy(scopedContract(state, effectiveLedger),
-    null, withGitAuthority(effectiveLedger, cwd));
+  const authorityLedger = withGitAuthority(effectiveLedger, cwd);
+  const operationStatus = operationCompletionPolicy(scopedContract(state, effectiveLedger), null, authorityLedger);
   const operationalTask = operationStatus !== null;
+  // What the mission gate may close without a test. Stricter than this gate's own proof: the git work happened in this
+  // project's tree, a commit left nothing behind there, and nothing but git verbs is taken from a turn that also wrote.
+  const goals = operationStatus?.complete ? contractOperationGoals(scopedContract(state, effectiveLedger)) : [];
+  const gitGoals = goals.filter((goal) => goal.domain === 'git-integrity');
+  const gitVerbs = gitGoals.flatMap((goal) => goal.requiredTargets ?? []);
+  const auth = authorityLedger.gitAuthority;
+  const ownTree = !gitGoals.length || (!effectiveLedger.gitElsewhere && Boolean(auth) && (!gitVerbs.includes('commit') || auth.clean === true));
+  const provenGit = ownTree ? gitVerbs : [];
+  // Scheduled jobs, or git verbs the order can be compared with; a release or service order is not closed this way.
+  const operationClosable = operationStatus?.complete === true && ownTree && effectiveLedger.writeAttempted !== true && goals.length > 0
+    && (goals.every((goal) => goal.domain === 'scheduled-job') || (gitGoals.length === goals.length && gitVerbs.length > 0));
   const missingEvidence = evidence.filter((item) => !evidenceSatisfied(item, effectiveLedger, state, { cwd }));
   if (operationalTask && !operationStatus.complete && !missingEvidence.includes('operation-verification')) missingEvidence.push('operation-verification');
   // A READ_ONLY request's deliverable is the reply: it may be answered from Markdown, logs or
@@ -5673,7 +5901,7 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
     // Silent success: the route is present and every required evidence is satisfied. Marked
     // `complete` so the CLI dispatch recognizes it BEFORE the loud final else — otherwise a
     // bare loud else would turn a clean stop into user-visible noise.
-    return { continue: false, notify: false, complete: true, missingEvidence: [], ...(operationalTask ? { gateRelease: 'native-operation-verified', operationProof: operationStatus.operationProof } : writeEvidenceTier(effectiveLedger)) };
+    return { continue: false, notify: false, complete: true, missingEvidence: [], ...(operationalTask ? { gateRelease: 'native-operation-verified', operationProof: operationStatus.operationProof } : writeEvidenceTier(effectiveLedger)), ...(provenGit.length ? { provenGit } : {}), ...(operationClosable ? { operationClosable } : {}) };
   }
 
   const released = routeSummary.executionContract?.taskKind
@@ -6527,17 +6755,6 @@ async function runEvaluateStop() {
     if (result.finalNotice) await markNotified(projectRoot, payload, ledger, marker);
     else await incrementContinuation(projectRoot, payload, ledger, state?.requestKey || null, evidencePromptKey(state), marker);
     if (result.missingEvidence?.includes('release-publication')) await noteStopProgress(projectRoot, payload);
-    // Provenance: the harness will re-inject this reason as a prompt. Bind it to this
-    // session+task+exact-reason (hash) so the router can recognise our own continuation
-    // (advisory — a failed write only leaves it unbound).
-    try {
-      await recordPendingCompletionContinuation(projectRoot, {
-        sessionId: explicitSessionId(payload),
-        taskInstanceId: state?.taskInstanceId || null,
-        contract: state?.routeSummary?.executionContract?.taskKind || null,
-        reason: result.reason,
-      });
-    } catch { /* advisory */ }
     emit({ decision: 'block', reason: result.reason });
     return;
   }
@@ -6562,6 +6779,10 @@ async function runEvaluateStop() {
     // steps missing, where the trace advisory IS the one-line release message.
     if (result.playbookAdvisory) {
       emit({ systemMessage: advisory ? `${result.playbookAdvisory} ${advisory}` : result.playbookAdvisory });
+    } else if (result.gateRelease === 'native-operation-verified') {
+      emit({ gateRelease: result.gateRelease, ...(result.provenGit ? { provenGit: result.provenGit } : {}), ...(result.operationClosable ? { operationClosable: true } : {}) }); // read by the stop coordinator only; no user message
+    } else if (result.provenGit) {
+      emit({ provenGit: result.provenGit });
     } else if (advisory) emit({});
     return; // silent success: route present, all evidence satisfied
   }

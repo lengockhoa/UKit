@@ -4,6 +4,7 @@ import {
   listMemoryItems,
   listPendingPatternCandidates,
   proposePatternCandidate,
+  purgeLegacyMirror,
   resolvePatternCandidate,
   runProjectHygiene,
 } from '../../core/memory/store.js';
@@ -22,9 +23,11 @@ import { runMigration } from '../../core/memory/migrate.js';
 import { resolveProjectIdentity } from '../../core/memory/projectIdentity.js';
 import { createBackup, restoreBackup, diagnoseStore } from '../../core/memory/storeBackup.js';
 import { mutateMemory } from '../../core/memory/mutateMemory.js';
+import { readRecordStore } from '../../core/memory/recordStore.js';
 import { redactWritePayload } from '../../core/memory/writeGuard.js';
 import { checkProposalText } from '../../core/memory/writeGate.js';
 import { deletePromptCacheEntries } from '../../core/token/index.js';
+import { bm25IndexPath } from '../../core/memory/bm25Cache.js';
 import { expand, getContextInjection, search } from '../../core/memory/retrieval.js';
 import { inspectRuntimeConfig, loadRuntimeConfig } from '../../core/runtimeConfig.js';
 import { buildRuntimePaths } from '../../core/runtimePaths.js';
@@ -35,6 +38,58 @@ import { backfillEpisodes, episodeText, readRouteState, resolveLedger, writeEpis
 import { archiveLegacyEpisodes, purgeArchivedEpisode, restoreArchivedEpisodes } from '../../core/memory/episodeArchive.js';
 import { loadMarkdownDocs, normalizeMemorySources } from '../../core/memory/recallEngine.js';
 import { scrubTopicNotes } from '../../core/memory/topicPages.js';
+
+// A forgotten/purged rule must not survive in the `## ukit-learned` block: agents read docs/MEMORY.md directly.
+async function scrubLearnedBlock(projectRoot, ids, records = []) {
+  const memoryMdPath = path.join(projectRoot, 'docs', 'MEMORY.md');
+  const ref = (id) => `<!--\\s*mem:${escapeRe(id)}\\s*-->[^\\r\\n]*`;
+  try {
+    const text = await fs.readFile(memoryMdPath, 'utf8');
+    const next = text.replace(learnedBlockRe('g'), (block) => ids.reduce((out, id) => {
+      // The stored text first: a rule may itself hold lines that start like a bullet.
+      const stored = records.find((record) => record?.id === id)?.text;
+      const exact = stored
+        ? out.replace(new RegExp(`\\r?\\n- \\[(?:project_rule|procedure)\\] ${String(stored).split(/\r?\n/).map(escapeRe).join('\\r?\\n')}\\s*${ref(id)}`, 'g'), '')
+        : out;
+      // Then whatever bullet carries the id, for a line the owner reworded by hand.
+      return exact.replace(new RegExp(`\\r?\\n- \\[(?:project_rule|procedure)\\] (?:(?!\\r?\\n- \\[|<!--\\s*mem:)[\\s\\S])*?${ref(id)}`, 'g'), '');
+    }, block));
+    if (next !== text) await writeTextAtomic(memoryMdPath, next);
+  } catch (error) {
+    if (error?.code !== 'ENOENT') console.warn(`[UKit] WARNING: could not remove forgotten rules from docs/MEMORY.md (${error?.message || error}) — remove them by hand.`);
+  }
+}
+
+// Recovery copies under a memory folder: backups, the pre-migration backup, quarantine and damaged files.
+// Everything else there is live data and is never named for deletion.
+function isKeptCopy(relative) {
+  const parts = relative.split(path.sep);
+  return parts[0] === 'backups' || parts[0].startsWith('v1-backup-') || parts.includes('quarantine')
+    || parts.at(-1).includes('.corrupt-');
+}
+
+// Purge does not rewrite those copies (a backup is verified by its checksums), so say which of them
+// still hold the removed text. The whole stored string is matched, never a record id and never a
+// part of a longer text, so a copy that only holds some other record is not named.
+async function warnKeptCopies(memoryRoots, records) {
+  const needles = records.flatMap((record) => (typeof record.text === 'string' && record.text
+    ? [JSON.stringify(record.text)] : []));
+  if (needles.length === 0) return;
+  const holding = [];
+  for (const memoryRoot of new Set(memoryRoots)) {
+    const entries = await fs.readdir(memoryRoot, { recursive: true, withFileTypes: true }).catch(() => []);
+    for (const entry of entries) {
+      const file = path.join(entry.parentPath ?? entry.path, entry.name);
+      if (!entry.isFile() || !isKeptCopy(path.relative(memoryRoot, file))) continue;
+      const content = await fs.readFile(file, 'utf8').catch(() => '');
+      if (needles.some((needle) => content.includes(needle))) holding.push(file);
+    }
+  }
+  if (holding.length > 0) {
+    console.log(`[UKit] The text is still in ${holding.length} recovery ${holding.length === 1 ? 'copy' : 'copies'} under the memory folder (backups, quarantined or damaged files). Deleting a copy removes it for good, together with everything else that copy holds:`);
+    for (const file of holding) console.log(`  ${file}`);
+  }
+}
 
 // A scrub that cannot rewrite a page must not pass silently: the forgotten text would survive there.
 async function scrubAndWarn(projectRoot, ids) {
@@ -113,7 +168,29 @@ const GATE_FIXES = {
   'no-evidence': 'name an existing file, a commit sha or an episode id as evidence',
   'near-duplicate': 'update the existing record instead, or replace it with supersedes',
 };
+function listRecords(records) {
+  for (const r of records) {
+    const storedAs = r.storedId && r.storedId !== r.id ? ` (stored as ${r.storedId})` : '';
+    console.log(`  ${r.id}${storedAs} [${r.type}/${r.status}${r.unreadable ? ', written by a newer UKit' : ''}] ${String(r.text ?? '').slice(0, 80)}`);
+  }
+}
+
+// Every record stored under the typed id goes; when that was more than one, say which.
+function reportShared(matches) {
+  if (!(matches?.length > 1)) return;
+  console.log(`[UKit] ${matches.length} records had this id:`);
+  listRecords(matches);
+}
+
 function printGuardRejection(res) {
+  if (res.reason === 'ambiguous-id') {
+    console.log(`[UKit] rejected: ambiguous-id — "${res.id}" matches ${res.matches.length} records, so ${res.partial ? 'they were not' : 'nothing was'} changed:`);
+    listRecords(res.matches);
+    // One stored as r-5 and one stored literally under r-5's mem_ id: every spelling reaches both.
+    console.log('  No id you can type names only one of them: change one of the two ids in records.json.');
+    process.exitCode = 1;
+    return;
+  }
   // Write-gate rejections (3.5.4): one line with the typed reason and what makes
   // it pass, and a non-zero exit so an agent cannot mistake it for success.
   if (res.code && GATE_FIXES[res.code]) {
@@ -212,6 +289,9 @@ async function runMemoryV2(projectRoot, homeDir, args) {
       throw new Error(`Memory item not found: ${id}`);
     }
     const n = await captureAnchors(projectRoot, [doc]);
+    if (n === null) {
+      throw new Error(`The anchor store was busy, so ${id} was not re-anchored. Run the command again.`);
+    }
     console.log(n > 0
       ? `[UKit] confirmed ${id}: anchored to current source state.`
       : `[UKit] ${id} names no existing file; nothing to anchor.`);
@@ -492,6 +572,7 @@ async function runUserMemory(homeDir, args, projectRoot = process.cwd()) {
     });
     if (handled.status !== 'ok') return;
     console.log(`[UKit] Forgot user record ${id}.`);
+    reportShared(handled.matches);
     return;
   }
 
@@ -513,6 +594,8 @@ async function runUserMemory(homeDir, args, projectRoot = process.cwd()) {
     });
     if (handled.status !== 'ok') return;
     console.log(`[UKit] Purged ${id} (tombstone recorded).`);
+    reportShared(handled.matches);
+    await warnKeptCopies([buildUserPaths({ homeDir }).memoryRoot, buildRuntimePaths(projectRoot).memoryRoot], handled.matches);
     return;
   }
   // op === 'stats'
@@ -539,25 +622,42 @@ async function warnSharedName(projectRoot, homeDir) {
 }
 
 // Approved promotable records: active project_rule/procedure belonging to the
-// project, not bulk-migrated v1 leftovers (created_by 'migration'), and not
+// project (or already listed in the block), not bulk-migrated v1 leftovers (created_by 'migration'), and not
 // still-pending candidates (meta.legacyStatus 'pending').
-async function collectPromotableRecords(projectRoot, projectId, { homeDir } = {}) {
-  const records = await loadRecords(projectRoot, { homeDir });
+// `listed` keeps a rule the block already shows: the project's name follows its folder or
+// package.json, and a rename must not take approved rules out of docs/MEMORY.md.
+function promotableRecords(records, projectId, listed) {
   return records.filter((r) =>
     (r.type === 'project_rule' || r.type === 'procedure')
     && r.status === 'active'
     && r.created_by !== 'migration'
     && r.meta?.legacyStatus !== 'pending'
-    && (r.project_id == null || r.project_id === projectId));
+    && (r.project_id == null || r.project_id === projectId || listed.has(r.id)));
 }
 
-function renderLearnedBlock(records) {
-  const lines = [LEARNED_START, '## ukit-learned'];
-  for (const r of records) {
-    lines.push(`- [${r.type}] ${r.text}  <!-- mem:${r.id} -->`);
+const LEARNED_ENTRY_RE = /^- \[(?:project_rule|procedure)\] (?:(?!\r?\n- \[|<!--\s*mem:)[\s\S])*?<!--\s*mem:([\w-]+)\s*-->/gm;
+
+/** id -> line(s) of the rules the current block lists, in file order. */
+function learnedEntries(content) {
+  const block = content.match(learnedBlockRe(''))?.[0] ?? '';
+  return new Map([...block.matchAll(LEARNED_ENTRY_RE)].map((m) => [m[1], m[0]]));
+}
+
+// An id this store has never held was written from another copy of the project (a teammate's
+// clone, a second git worktree): its line stays. A rule forgotten or purged here goes.
+function renderLearnedBlock(listed, promotable, known) {
+  const fresh = new Map(promotable.map((r) => [r.id, `- [${r.type}] ${r.text}  <!-- mem:${r.id} -->`]));
+  const entries = [];
+  for (const [id, line] of listed) {
+    if (fresh.has(id)) entries.push(fresh.get(id));
+    else if (!known.has(id)) entries.push(line);
+    fresh.delete(id);
   }
-  lines.push(LEARNED_END);
-  return lines.join('\n');
+  entries.push(...fresh.values());
+  return {
+    block: [LEARNED_START, '## ukit-learned', ...entries, LEARNED_END].join('\n'),
+    count: entries.length,
+  };
 }
 
 // Ids already referenced in mem:<id> comments OUTSIDE the managed block are
@@ -580,10 +680,29 @@ function escapeRe(s) {
 }
 
 async function writeTextAtomic(filePath, text) {
-  await fs.mkdir(path.dirname(filePath), { recursive: true });
-  const tmp = `${filePath}.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`;
-  await fs.writeFile(tmp, text);
-  await fs.rename(tmp, filePath);
+  // A linked file (a shared MEMORY.md) is written where it lives: renaming over the link would
+  // leave the old text in the target and turn the link into a separate copy.
+  const target = await fs.realpath(filePath).catch(async () => {
+    const link = await fs.readlink(filePath).catch(() => null);
+    if (!link) return filePath;
+    // A relative link counts from where its folder really is: `docs` may be a link too.
+    const dir = await fs.realpath(path.dirname(filePath)).catch(() => path.dirname(filePath));
+    return path.resolve(dir, link);
+  });
+  await fs.mkdir(path.dirname(target), { recursive: true });
+  // The rename replaces the file, so carry its permissions over to the new one.
+  const mode = await fs.stat(target).then((st) => st.mode & 0o7777, () => null);
+  const tmp = `${target}.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`;
+  // Created with the mode, so the text is never readable by more users than the target allows;
+  // chmod then restores the bits the umask took away.
+  try {
+    await fs.writeFile(tmp, text, mode === null ? {} : { mode });
+    if (mode !== null) await fs.chmod(tmp, mode);
+    await fs.rename(tmp, target);
+  } catch (error) {
+    await fs.rm(tmp, { force: true }).catch(() => {}); // a half-written file (full disk) must not stay in docs/
+    throw error;
+  }
 }
 
 async function runMemoryPromote(projectRoot, homeDir, args) {
@@ -608,15 +727,20 @@ async function runMemoryPromote(projectRoot, homeDir, args) {
   }
 
   const outsideIds = externallyReferencedIds(existing);
-  const promotable = (await collectPromotableRecords(projectRoot, projectId, { homeDir }))
+  const records = await loadRecords(projectRoot, { homeDir });
+  const listed = learnedEntries(existing);
+  for (const id of outsideIds) listed.delete(id);
+  const promotable = promotableRecords(records, projectId, listed)
     .filter((r) => !outsideIds.has(r.id));
+  const { tombstones } = await readRecordStore(buildRuntimePaths(projectRoot).memoryV2RecordsPath);
+  const known = new Set([...records, ...(tombstones ?? [])].map((entry) => entry.id));
 
-  const block = renderLearnedBlock(promotable);
+  const { block, count } = renderLearnedBlock(listed, promotable, known);
 
   if (dryRun) {
     console.log('[UKit] memory promote (dry-run) — rendered block:');
     console.log(block);
-    console.log(`[UKit] promoted: ${promotable.length} records → docs/MEMORY.md (dry-run)`);
+    console.log(`[UKit] promoted: ${count} records → docs/MEMORY.md (dry-run)`);
     return;
   }
 
@@ -630,7 +754,7 @@ async function runMemoryPromote(projectRoot, homeDir, args) {
   }
 
   await writeTextAtomic(memoryMdPath, next);
-  console.log(`[UKit] promoted: ${promotable.length} records → docs/MEMORY.md`);
+  console.log(`[UKit] promoted: ${count} records → docs/MEMORY.md`);
 }
 
 // ---- `ukit memory episode` — session episode from exec-ledger (SPEC §7b) ----
@@ -723,6 +847,7 @@ async function runMemoryStoreOps(subcommand, { projectRoot, homeDir, isUser, res
       projectRoot: isUser ? null : projectRoot,
       homeDir,
       dryRun,
+      includeUser: isUser, // false still restores a folder that holds only a user backup
     });
     for (const entry of result.plan) {
       const detail = entry.reason ?? (entry.records != null ? `records=${entry.records}` : `added=${entry.added ?? 0}`);
@@ -759,7 +884,7 @@ async function runMemoryStoreOps(subcommand, { projectRoot, homeDir, isUser, res
   }
 }
 
-export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = [] }) {
+export async function runMemory({ projectRoot, cwd = projectRoot, homeDir = os.homedir(), argv = [] }) {
   const userFlagIndex = argv.indexOf('--user');
   const isUser = userFlagIndex >= 0;
   const runtimePaths = buildRuntimePaths(projectRoot);
@@ -788,7 +913,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
   // Exit 1 on violations; --json for machines.
   if (subcommand === 'check') {
     const { runMemoryCheck } = await import('../../core/memory/memoryCheckRun.js');
-    const res = await runMemoryCheck(projectRoot, rest);
+    const res = await runMemoryCheck(projectRoot, rest, { cwd });
     console.log(res.output);
     if (!res.ok) process.exitCode = 1;
     return;
@@ -798,7 +923,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
   // the edit graph; build/list/show/check need no runtime gate.
   if (subcommand === 'topic') {
     const { runTopicCommand } = await import('../../core/memory/topicCommand.js');
-    const res = await runTopicCommand(projectRoot, rest);
+    const res = await runTopicCommand(projectRoot, rest, { cwd });
     console.log(res.output);
     if (!res.ok) process.exitCode = 1;
     return;
@@ -1147,14 +1272,22 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     }
 
     const result = await forgetMemoryItem(projectRoot, memoryId, { homeDir });
+    if (result.rejected) {
+      printGuardRejection({ ...result.rejected, partial: result.removed });
+      if (!result.removed) return;
+      console.log('[UKit] The other records named by that id were forgotten.');
+    }
     if (!result.removed) {
       throw new Error(`Memory item not found: ${memoryId}`);
     }
     // V5-17: forget archives the record(s); their cited notes in topic pages go with them. Legacy spellings
     // (`project:<id>`, `session:<id>`, `user`) resolve to v2 record ids, which are what pages cite.
     await scrubAndWarn(projectRoot, [memoryId, ...(result.ids || [])]);
+    const covered = await loadRecords(projectRoot, { homeDir }).catch(() => []);
+    await scrubLearnedBlock(projectRoot, [memoryId, ...(result.ids || [])], covered);
 
     console.log(`[UKit] Forgot ${memoryId}.`);
+    reportShared(result.matches);
     return;
   }
 
@@ -1171,25 +1304,38 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     );
     // An archived episode is not in the live store; its copy must go too. A
     // refused purge (disabled lane, corrupt store) leaves the archive alone.
+    const archived = [];
     const purgedFromArchive = (res.status === 'ok' || res.status === 'not-found')
-      && await purgeArchivedEpisode(projectRoot, memoryId);
+      && await purgeArchivedEpisode(projectRoot, memoryId, archived);
+    const memoryRoot = buildRuntimePaths(projectRoot).memoryRoot;
     if (res.status === 'not-found' && purgedFromArchive) {
       console.log(`[UKit] Purged ${memoryId} from the episode archive.`);
+      await warnKeptCopies([memoryRoot], archived);
       return;
     }
     const handled = handleMutationResult(res, {
       notFoundMessage: `Memory record not found: ${memoryId}`,
     });
     if (handled.status !== 'ok') return;
-    await deletePromptCacheEntries(projectRoot, { selectedIds: [memoryId] });
+    // The typed id may be the stored spelling of an older id; notes, cache and MEMORY.md cite the record's own.
+    const purgedIds = [...new Set([memoryId, ...res.matches.map((r) => r.id)])];
+    await deletePromptCacheEntries(projectRoot, { selectedIds: purgedIds });
     // V5-17: a purged record's text must not survive as a cited note in docs/memory/topics.
-    await scrubAndWarn(projectRoot, [memoryId]);
+    await scrubAndWarn(projectRoot, purgedIds);
+    // A record this version cannot read is only known from the purge result.
+    await scrubLearnedBlock(projectRoot, purgedIds, res.matches);
+    for (const record of res.matches) {
+      if (typeof record.text === 'string' && record.text) await purgeLegacyMirror(projectRoot, record);
+    }
+    await fs.rm(bm25IndexPath(projectRoot), { force: true });
     console.log(`[UKit] Purged ${memoryId} (tombstone recorded).`);
+    reportShared(res.matches);
+    await warnKeptCopies([memoryRoot], [...res.matches, ...archived]);
     return;
   }
 
   if (subcommand === 'export') {
-    const data = await exportMemory(projectRoot, { homeDir });
+    const data = await exportMemory(projectRoot, { homeDir, requireReadable: true });
     // FR-023/025: defense-in-depth redaction at the CLI boundary too —
     // store.js exportMemory already redacts, this catches any future lane.
     const { config } = await inspectRuntimeConfig(projectRoot, { homeDir });
@@ -1228,7 +1374,7 @@ export function printMemoryHelp() {
   console.log('  archive-episodes [--dry-run|--restore]  Move content-free legacy episodes to episodes-archive.json (backup first; --restore re-adds them)');
   console.log('  hygiene [--project <id>]  Run decision-conflict resolution + session archiving now');
   console.log('  backup [--out <dir>] [--user]  Snapshot v2 store(s) + sha256 manifest into a backup dir');
-  console.log('  restore <dir> [--dry-run] [--user]  Restore store(s) from a backup dir (plan only with --dry-run)');
+  console.log('  restore <dir> [--dry-run] [--user]  Restore store(s) from a backup dir (plan only with --dry-run); if it holds project and user, --user picks the user store');
   console.log('  doctor [--user]        Diagnose v2 store state + counts + quarantine (read-only)');
   console.log('  v2 <list|show|confirm|promote|stale|migrate>  Operate on the project v2 record store (migrate supports --dry-run plan output)');
   console.log('  --user [v2] <list|add|get|update|forget|purge|stats>  Operate on the user-level store at ~/.ukit/storage/memory/v2/records.json (purge requires --confirm)');

@@ -1832,6 +1832,15 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     return [packageManager, scriptName, ...safeArgs].join(' ');
   }
 
+  async function loadTestScriptReach(projectRoot, scripts) {
+    try {
+      const modulePath = path.join(projectRoot, '.claude', 'ukit', 'index', 'verification-plan.mjs');
+      return (await import(pathToFileURL(modulePath).href)).testScriptReach(scripts);
+    } catch {
+      return { runs: () => true, delegated: false };
+    }
+  }
+
   async function buildVerificationRecommendation({
     projectRoot,
     selectedIds,
@@ -1905,9 +1914,14 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       mode = 'targeted-tests-first';
       reasons.push('relatedTests');
       if (scripts.test) {
-        for (const testFile of relatedTests.slice(0, 2)) {
-          commands.push(buildScriptCommand(packageManager, 'test', [testFile]));
+        // Same rule as verification-plan: no other-language test for a JavaScript runner, no path for a
+        // script that runs in other folders.
+        const { runs, delegated } = await loadTestScriptReach(projectRoot, scripts);
+        for (const testFile of relatedTests.filter(runs).slice(0, 2)) {
+          commands.push(buildScriptCommand(packageManager, 'test', delegated ? [] : [testFile]));
         }
+        const others = relatedTests.filter((testFile) => !runs(testFile));
+        if (others.length > 0) notes.push(`Run related tests with their own runner: ${others.slice(0, 2).join(', ')}`);
       } else {
         notes.push(`Run the most relevant related tests first: ${relatedTests.slice(0, 2).join(', ')}`);
       }
@@ -2363,7 +2377,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     const folded = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/g, 'd');
     const politeAsk = /\b(?:giup|giuong|ho|dum)\b[^\n?,;]{0,60}\b(?:khong|không)\s*[?!.]?\s*$/.test(folded)
       || /\bcho\b[^\n?,;]{0,60}\b(?:khong|không)\s*[?!.]?\s*$/.test(folded);
-    const consultShape = /(?:^|[.!;\n]\s*)(?:should|shall)\s+(?:i|we)\s+(?!(?:i|we)\s)/.test(folded)
+    const consultShape = /(?:^|[.!;\n][^\S\n]*)(?:should|shall)\s+(?:i|we)\s+(?!(?:i|we)\s)/.test(folded)
       || /\b(?:co|có)\s+(?:nen|can|phai)\s+/.test(folded)
       || /\b(?:chua|duoc khong|dung khong|khong nhi|nhi|roi)\s*[.!?]*\s*$/.test(folded)
       || (!politeAsk && /\b(?:khong|không)\s*[?.!]?\s*$/.test(folded))
@@ -2390,7 +2404,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     // A leading creative/refinement imperative ("Design a landing page ...", "Improve the workspace ...") is an order even when
     // a modal elsewhere in the prompt ("it should feel premium") looks like a question. Three copies - keep identical.
     if (!strongQuestion && !consultShape && /^(?:please\s+)?(?:design|redesign|improve|restyle|polish|revamp|rework|enhance)\b/.test(raw)) return false;
-    if (!strongQuestion && !consultShape && /(?:^|[.!;\n]\s*)(?:please\s+)?(?:optimi[sz]e|speed\s+up|toi\s+uu|tang\s+toc)\b/.test(folded)) return false; // "… is slow. Optimize it.": the statement's "is" is no question
+    if (!strongQuestion && !consultShape && /(?:^|[.!;\n][^\S\n]*)(?:please\s+)?(?:optimi[sz]e|speed\s+up|toi\s+uu|tang\s+toc)\b/.test(folded)) return false; // "… is slow. Optimize it.": the statement's "is" is no question
     if (implementWords && !consultShape) return false;
     const investigationWords = /\b(why|debug|triage|root cause|investigate|tại sao)\b/.test(raw);
     if (investigationWords && !consultShape) return false;
@@ -2452,7 +2466,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       || /\badvisory\s+only\b/.test(trimmed)
       || /\bonly\s+(?:advis|ask|question|answer|explain|consult|report)/.test(trimmed)
       || /\bjust\s+(?:advis|ask|question|answer|explain|consult|report)/.test(trimmed)
-      || /(?:^|[.,;\n]\s*)(?:should|shall)\s+(?:i|we|you)\b/.test(trimmed)
+      || /(?:^|[.,;\n][^\S\n]*)(?:should|shall)\s+(?:i|we|you)\b/.test(trimmed)
       || /\bgiu\s+nguyen\b/.test(trimmed)
       || /\bmuon\s+giu\b/.test(trimmed)
       || /\bkhong\s+(?:can\s+|muon\s+|phai\s+)?(?:sua|thay\s+doi|tao\s+thay\s+doi|edit|fix|chinh\s+sua|trien\s+khai|cap\s+nhat)\b/
@@ -2495,7 +2509,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       .replace(new RegExp(`\\b(?:demand(?:ed|s)?|require(?:d|s)?|forcing|forced|forcibly|must|has\\s+to|have\\s+to)\\b${TAIL}`, 'g'), ' ')
       .replace(new RegExp(`\\b(?<!\\bvan\\s)(?:can|nen|phai|duoc)\\s+(?:duoc\\s+)?(?:sua|cau\\s+hinh|thay\\s+doi|cap\\s+nhat|edit|fix|config)\\b${TAIL}`, 'g'), ' ')
       .replace(/\bco\s+(?:can|nen)\s+sua\b[^.,;\n?]*/g, ' ')
-      .replace(/(?:^|[.,;\n]\s*)(?:should|shall)\s+(?:i|we|you)\b[^.,;\n?]*/g, ' ')
+      .replace(/(?:^|[.,;\n][^\S\n]*)(?:should|shall)\s+(?:i|we|you)\b[^.,;\n?]*/g, ' ')
       .replace(/\bchi\s+(?:tu\s+van|hoi|giai\s+thich|xem|la\s+cau\s+hoi|can|la)\b[^.,;\n]*/g, ' ')
       .replace(/\b(?:just|only|simply)\s+(?:advis\w*|asking?|a\s+question|answering?|explaining?|consulting|reporting)\b[^.,;\n]*/g, ' ')
       .replace(/\badvisory\s+only\b[^.,;\n]*/g, ' ')
@@ -2557,6 +2571,14 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     return /\b(?:chay|tao|cai)\b/.test(softenAmbiguousVerbs(folded));
   }
   function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
+    // Drops a closing question ("… được không?") with the 80 characters before it. Looks for the ending first: tried
+    // from every position of a pasted log, the whole pattern alone costs a second.
+    function withoutAskedTail(text) {
+      const tail = /\b(?:chua|duoc khong|dung khong|khong nhi|nhi|roi|a)\s*(?:\?\s*)?$/.exec(text);
+      if (!tail) return text;
+      const from = Math.max(0, tail.index - 80);
+      return text.slice(0, from) + text.slice(from).replace(/[^\n.,;?]{0,80}\b(?:chua|duoc khong|dung khong|khong nhi|nhi|roi|a)\s*(?:\?\s*)?$/, ' ');
+    }
     const folded = `${publicationScope(maskTonedNonVerbs(repairAsFix(promptText))).text}\n${commandText ?? ''}`
       .toLowerCase()
       .normalize('NFD')
@@ -2597,7 +2619,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     // "chưa được cấp quyền cập nhật" / "no permission to update" reports a missing permission (read-only
     // banners); "gì thêm [nữa]" / "thêm nữa không" mean "anything else", never the verb "add".
     .replace(/\b(?:(?:chua|khong)\s+(?:duoc\s+)?(?:cap\s+|co\s+)?quyen|(?:no|not\s+have|without|lacks?)\s+permission\s+to)\s+(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\s+the|cap\s+nhat|viet|chay|cai|chinh|trien\s+khai|cau\s+hinh)(?![a-z0-9_])/g, ' ')
-    .replace(/(?<=\b(?:con|co)\b[^.?!,;:\n]{0,40})\b(?:gi|nao)\s+them(?:\s+nua)?(?:\s+(?:khong|ko))?\s*(?=[?.!,;:\n]|$)|\bthem\s+nua\s+(?:khong|ko)\s*(?=[?.!\n]|$)/g, ' ')
+    .replace(/\b(?:gi|nao)(?<=\b(?:con|co)\b[^.?!,;:\n]{0,40}(?:gi|nao))\s+them(?:\s+nua)?(?:\s+(?:khong|ko))?\s*(?=[?.!,;:\n]|$)|\bthem\s+nua\s+(?:khong|ko)\s*(?=[?.!\n]|$)/g, ' ')
       .replace(new RegExp(`\\bchua\\s+(?:sua|fix|implement|trien\\s+khai|viet|thay\\s+doi)\\b${WAIT_TAIL}`, 'g'), ' ')
       .replace(/\bhow\s+(?:we|i|you|they)\s+(?:would|will|could|should|might)\b[^.,;\n?]*/g, ' ')
       .replace(/\b(?:would|will|could|might)\s+later\b[^.,;\n?]*/g, ' ')
@@ -2610,7 +2632,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       .replace(new RegExp(`\\b(?:demand(?:ed|s)?|require(?:d|s)?|forcing|forced|forcibly|must|has\\s+to|have\\s+to)\\b${TAIL}`, 'g'), ' ')
       .replace(new RegExp(`\\b(?<!\\bvan\\s)(?:can|nen|phai|duoc)\\s+(?:duoc\\s+)?(?:sua|cau\\s+hinh|thay\\s+doi|cap\\s+nhat|edit|fix|config)\\b${TAIL}`, 'g'), ' ')
       .replace(/\bco\s+(?:can|nen)\s+sua\b[^.,;\n?]*/g, ' ')
-      .replace(/(?:^|[.,;\n]\s*)(?:should|shall)\s+(?:i|we|you)\b[^.,;\n?]*/g, ' ')
+      .replace(/(?:^|[.,;\n][^\S\n]*)(?:should|shall)\s+(?:i|we|you)\b[^.,;\n?]*/g, ' ')
       .replace(/\bchi\s+(?:tu\s+van|hoi|giai\s+thich|xem|la\s+cau\s+hoi|can|la)\b[^.,;\n]*/g, ' ')
       .replace(/\b(?:just|only|simply)\s+(?:advis\w*|asking?|a\s+question|answering?|explaining?|consulting|reporting)\b[^.,;\n]*/g, ' ')
       .replace(/\badvisory\s+only\b[^.,;\n]*/g, ' ')
@@ -2618,7 +2640,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       // English: "<modal> I/we <verb>" (should I fix). Vietnamese: S-V-order
       // status questions — "<verb> … (chưa|được không|rồi|nhỉ)?" means "has
       .replace(/\b(?<!\b(?:which|what|how)\s[^.,;?]{0,30})(?:should|shall)\s+(?:i|we)\s+[^\n?]*[?]?/g, ' ')
-      .replace(/[^\n.,;?]{0,80}\b(?:chua|duoc khong|dung khong|khong nhi|nhi|roi|a)\s*[?]?\s*$/g, ' ')
+      .replace(/^[\s\S]*$/, withoutAskedTail)
       .replace(/^(?!.*\b(?:giup|giuong|cho|ho|dum)\b)[^\n.,;?]{0,80}\b(?:khong|không)\s*[?]?\s*$/g, ' ')
       .replace(/\b(?:co|có)\s+(?:nen|can|phai)\s+[^\n?]*[?]?/g, ' ');
     return /(?<![A-Za-z0-9_])(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\s+the|cap\s+nhat|viet|chay|cai|chinh|trien\s+khai|cau\s+hinh)(?![A-Za-z0-9_])/.test(residue)
@@ -4002,17 +4024,30 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     : process.env.UKIT_HARNESS === 'codex' ? 'codex' : 'claude';
   const sessionRoutePath = sessionId && path.join(projectRoot, '.ukit/storage/cache/route-state', `${sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`);
   async function readRouteVersion() {
+    let bytes;
     try {
-      const bytes = await fsp.readFile(sessionRoutePath, 'utf8');
+      bytes = await fsp.readFile(sessionRoutePath, 'utf8');
       const route = JSON.parse(bytes);
       if (!route || route.sessionId !== sessionId || !route.taskInstanceId) throw new Error('invalid session route');
       return bytes;
     } catch (error) {
       if (error.code === 'ENOENT') return null;
+      // Damaged bytes (half-written, not JSON) are no route: their version lets this turn rewrite them.
+      // A read failure or another session's content stays refused.
+      if (error instanceof SyntaxError) return bytes;
       throw new Error('existing session route unavailable');
     }
   }
   let expectedRouteVersion;
+  // A damaged session route no longer says whether the owner stopped this session; the shared slot still may.
+  // Read it before the rewrite, which would otherwise erase the last sign of a STOP with no journal record.
+  async function stopBehindDamagedRoute(bytes) {
+    try { JSON.parse(bytes); return null; } catch {}
+    const shared = await readJson(statePath, {});
+    return shared?.sessionId === sessionId && shared.ownerControl?.kind === 'stop' && shared.ownerControl.sessionId === sessionId
+      ? { sessionId, taskInstanceId: shared.taskInstanceId, ownerControl: shared.ownerControl }
+      : null;
+  }
   // Set only while a fresh owner prompt over an armed contract has not yet published (see the gate before
   // promptText); cleared once the provisional publication commits. Null = a kill behaves as before.
   let deadlineMarkerGate = null;
@@ -4028,7 +4063,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       // since the gate, or our own publication having committed, makes this a skip.
       const bytes = await readRouteVersion();
       if (bytes !== gate.routeVersion || deadlineMarkerGate !== gate) return;
-      let committedStop = null;
+      let committedStop = (await stopBehindDamagedRoute(bytes))?.ownerControl ?? null;
       try {
         const committed = bytes === null ? null : JSON.parse(bytes);
         if (committed?.ownerControl?.kind === 'stop' && committed.sessionId === sessionId) committedStop = committed.ownerControl;
@@ -4312,7 +4347,9 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     const priorShared = sessionId ? await readOrNull(statePath) : null;
     // The pending marker is the only session record while the publication is in flight: it carries the owner STOP
     // (from this publication, else the committed sidecar it replaces) so an interrupted publication cannot lift it.
+    const damagedStop = sessionId ? (await stopBehindDamagedRoute(priorSidecar))?.ownerControl ?? null : null;
     const committedStop = (() => {
+      if (damagedStop) return damagedStop;
       try {
         const committed = priorSidecar === null ? null : JSON.parse(priorSidecar);
         return committed?.ownerControl?.kind === 'stop' && committed.sessionId === sessionId ? committed.ownerControl : null;
@@ -4375,6 +4412,10 @@ function planRequiredEvidence(plan, routeSummary = {}) {
   let previous = sessionId
     ? [storedPrevious, sidecarPrevious].find((state) => String(state?.sessionId || '').trim() === sessionId && publishedPrevious(state)) || {}
     : storedPrevious;
+  // A damaged state file (wrong types) is no previous route: it must not fail every "continue" turn.
+  const isRecord = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  if (!isRecord(previous) || (previous.routeSummary && !isRecord(previous.routeSummary))) previous = {};
+  if (sessionId) previous = (await stopBehindDamagedRoute(expectedRouteVersion)) ?? previous;
   const explicitContinuationPrompt = /^(?:continue|resume|keep going|go on|proceed|tiep tuc|lam tiep)(?:\s+(?:with\s+)?(?:the\s+|this\s+)?(?:previous\s+|last\s+|current\s+|same\s+)?(?:implementation\s+)?(?:task|work))?(?:\s+(?:thoi|di|đi|nhe|nao|nua|a|ha|please|pls|now|then))*\s*[.!]?$/i.test(
     extractPrompt(payload).normalize('NFD').replace(/[̀-ͯ]/g, '').trim());
   // A bare "yes / ok / có / được / ừ" is normally a social turn that parks the previous contract. When it
@@ -5103,8 +5144,9 @@ function planRequiredEvidence(plan, routeSummary = {}) {
           const cursor = await fs.promises.readFile(cursorPath, 'utf8');
           const cursorIds = [...cursor.matchAll(/^RunId:\s*(\S+)\s*$/gim)];
           if (cursorIds.length !== 1 || cursorIds[0][1] !== handoffRunId) throw new Error('cursor identity changed before pause lift');
-          if (/^Paused:\s*yes\s*$/im.test(cursor)) {
-            const next = cursor.replace(/^(Paused:\s*)yes(\s*)$/im, '$1no$2');
+          const { PAUSED_YES_LINE } = await import('./handoff-intent.mjs');
+          const next = cursor.replace(new RegExp(PAUSED_YES_LINE.source, 'gim'), '$1no'); // text after it stays
+          if (next !== cursor) {
             if (await fs.promises.readFile(cursorPath, 'utf8') !== cursor) throw new Error('cursor changed before pause lift');
             const tmp = `${cursorPath}.${process.pid}.${crypto.randomUUID()}.tmp`;
             try {

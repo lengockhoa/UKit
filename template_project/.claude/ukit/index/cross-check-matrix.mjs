@@ -121,13 +121,6 @@ const STRONG_EVIDENCE_TOKENS = new Set([
   'verification-evidence',
   'write-evidence',
 ]);
-const THIN_EVIDENCE_TOKENS = new Set([
-  'thin',
-  'build-only',
-  'claimed',
-  'claimed-only',
-  'log',
-]);
 const MISSING_HOOKS_TOKENS = new Set([
   'missing-hooks',
   'unavailable',

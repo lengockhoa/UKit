@@ -21,8 +21,9 @@ import { nativeImpact, resolveNativeBackend, runNativeOpSync } from './lib/nativ
 import { isJvmFile } from './lib/batch-kit.mjs';
 import { SPAWN_SPECS, acquireOwnerLock, isTestPath, releaseLock } from './lib/impact.mjs';
 import { CONFIG_COPY_RE, GENERATED_RE, projectFiles } from './uve-candidate.mjs';
-import { commonInputs, declaredNeeds, declaredRelations, evidenceContracts, externalInputs, externalStateOf, factsIn, inPaths, isRunnerInput, needsOf, once, readsFiles, RELATION_KINDS } from './uve-evidence-inputs.mjs';
+import { commonInputs, declaredNeeds, declaredRelations, evidenceContracts, externalInputs, externalStateOf, factsIn, inPaths, isRunnerInput, nearerPackages, needsOf, once, readsFiles, RELATION_KINDS } from './uve-evidence-inputs.mjs';
 import { FACT_RULES, hasNonLiteralLoad, langOf } from './lib/file-facts.mjs';
+import { importedPyNames } from './lib/polyglot-imports.mjs';
 import { packageNameOf, readJson, readText, realOf, sha256, toPosix, writeAtomic } from './lib/kit.mjs';
 import { KEY_KINDS, canonical, computation, digestOf, keyOf, keyed, kindOf, nodeId, sayKey } from './uve-keys.mjs';
 export { canonical, sha256 };
@@ -94,7 +95,7 @@ export function loadIndex(root) {
   }
   const generatedAtMs = Date.parse(meta.generatedAt);
   if (!Number.isFinite(generatedAtMs)) return { ok: false, reason: 'index generatedAt unreadable' };
-  return { ok: true, meta, generatedAtMs, imports: imports.items, files: files.items, testsMap: testsMap?.items ?? [] };
+  return { ok: true, meta, generatedAtMs, imports: djangoRequestImports(root, files.items, imports.items), files: files.items, testsMap: testsMap?.items ?? [] };
 }
 
 const LIT = String.raw`(['"])[\w.@/ -]+\1`;
@@ -255,15 +256,184 @@ export function buildGraph(root, index) {
 // Files the test runner loads by itself: its configuration, the plugins and setup files that names, and what those import.
 // No test imports them, so no edge leads from a test to them, yet every test runs under them.
 const RUNNER_CONFIG = /(^|\/)((vitest|vite|jest|playwright|babel|ava)\.(config|workspace|setup)\b[^/]*|\.(mocharc|babelrc|swcrc)[^/]*|conftest\.py)$/;
+// Where a settings module is named (runner configuration, environment files, CI), and where a project says it uses Django.
+const DJANGO_CONFIG = /(^|\/)(pytest\.ini|tox\.ini|setup\.cfg|pyproject\.toml|manage\.py|\.env[^/]*|\.envrc|Dockerfile|Makefile|(docker-)?compose[^/]*\.ya?ml|\.gitlab-ci\.yml|\.github\/workflows\/[^/]+\.ya?ml)$/;
+const DJANGO_DEPENDS = /(^|\/)(requirements[^/]*\.txt|requirements\/[^/]+\.txt|pyproject\.toml|setup\.(cfg|py)|Pipfile|tox\.ini|pytest\.ini)$/;
+const DJANGO_SETTINGS_RE = /(?:DJANGO_SETTINGS_MODULE["']?[\s\]),=:]+|--ds[= ])\s*["']?([A-Za-z_]\w*(?:\.\w+)*)/g;
+// The indexed files a dotted module named in `file` can be, looked up from that file's folder and every folder above it.
+function moduleFiles(graph, file, name) {
+  const module = name.replace(/\./g, '/');
+  const hits = [];
+  for (let dir = path.posix.dirname(file); ; dir = path.posix.dirname(dir)) {
+    for (const c of [`${module}.py`, `${module}/__init__.py`, `src/${module}.py`]) {
+      const hit = path.posix.join(dir, c);
+      if (graph.known.has(hit)) hits.push(hit);
+    }
+    if (dir === '.') return hits;
+  }
+}
+/** The settings files the project names. `unknown`: it uses Django and none is named, so any project file may be in every test. */
+function djangoSettings(root, graph, top) {
+  const text = (f) => { try { return fs.readFileSync(path.join(root, f), 'utf8'); } catch { return ''; } };
+  // Dot files and CI files are in no index: list the root, each folder with a manage.py, and the workflows.
+  const files = new Set([...graph.known, ...top]);
+  for (const dir of ['.github/workflows', ...[...graph.known].filter((f) => f.endsWith('/manage.py')).map((f) => path.posix.dirname(f))]) {
+    try { for (const name of fs.readdirSync(path.join(root, dir))) files.add(`${dir}/${name}`); } catch { /* no such folder */ }
+  }
+  const modules = new Set(); let used = false;
+  for (const file of files) {
+    const config = DJANGO_CONFIG.test(file); const depends = DJANGO_DEPENDS.test(file);
+    if (!config && !depends) continue;
+    const body = text(file);
+    used ||= (depends && /pytest[-_]django/i.test(body)) || (/(^|\/)manage\.py$/.test(file) && /\bdjango\b/.test(body));
+    if (!config) continue;
+    for (const m of body.matchAll(DJANGO_SETTINGS_RE)) for (const hit of moduleFiles(graph, file, m[1])) modules.add(hit);
+  }
+  // None is named: every file that sets INSTALLED_APPS may be the one.
+  if (used && !modules.size) for (const f of graph.known) if (f.endsWith('.py') && /^[ \t]*(INSTALLED_APPS\b|settings\.configure\()/m.test(text(f))) modules.add(f);
+  return { modules, unknown: used && !modules.size };
+}
+// What a request or a URL lookup loads and Django's startup does not: a test client, reverse(), resolve(), a live server.
+const URL_USE = /\b\w*[Cc]lient\b|(?<![.\w])(?:reverse|reverse_lazy|resolve|resolve_url|redirect)\s*\(|live_server|LiveServer|APITestCase|get_absolute_url|(?<![\w])render\s*\(|render_to_string|get_template\b|TemplateResponse|call_command|get_resolver|\bdjango_app\b|\bselenium\b|\bpage\.goto\b|ROOT_URLCONF|mark\.urls\b|getfixturevalue\s*\((?!\s*['"])|\bself\.app\b|\bget_model\b|get_[wa]sgi_application|WSGIHandler|ASGIHandler|BaseHandler|\brun_checks\b/;
+const PY_TEST_FILE = /(^|\/)(test_[^/]*|[^/]*_test|tests)\.py$/;
+// The statements at the left edge, each with its body; decorators stay with what they decorate.
+function pyBlocks(body) {
+  const blocks = [];
+  for (const part of body.split(/^(?=@|def |async def |class |[A-Za-z_])/m)) {
+    if (blocks.length && /^@/.test(blocks.at(-1)) && !/^(?:async )?(?:def|class) /m.test(blocks.at(-1))) blocks[blocks.length - 1] += part;
+    else blocks.push(part);
+  }
+  return blocks;
+}
+// Every `*APPS` in the settings is a list of strings, or a sum of such lists: the forms the import scan reads in full.
+const APPS_LIST = /^[A-Z_]*APPS[ \t]*\+?=[ \t]*[[(](?:\s|,|(['"])[\w.]+\1|#[^\n\])]*(?=\n))*[\])](?=[ \t]*(?:#[^\n]*)?$)/gm;
+const APPS_SUM = /^[A-Z_]*APPS[ \t]*=[ \t]*[A-Z_]*APPS(?:[ \t]*\+[ \t]*[A-Z_]*APPS)*(?=[ \t]*(?:#[^\n]*)?$)/gm;
+function appsAreWritten(bodies) {
+  const all = bodies.join('\n').replace(/\r\n?/g, '\n');
+  return /^INSTALLED_APPS[ \t]*=/m.test(all) && !/APPS\b/.test(all.replace(APPS_LIST, '').replace(APPS_SUM, '').replace(/#.*$/gm, ''));
+}
+/**
+ * The import list with ROOT_URLCONF and MIDDLEWARE moved off the settings: an edge from there says every test loads the views.
+ * They hang from the test files that reach a client or a URL lookup instead. Anything not understood leaves the list as it is.
+ */
+function djangoRequestImports(root, files, imports) {
+  const known = new Set(files.map((f) => f.filePath));
+  let top = [];
+  try { top = fs.readdirSync(root); } catch { /* only the indexed files */ }
+  const { modules } = djangoSettings(root, { known }, top);
+  if (!modules.size) return imports;
+  const text = (f) => readText(path.join(root, f)) ?? '';
+  const target = (e) => (typeof e.to === 'string' && e.to.startsWith('.') ? path.posix.join(path.posix.dirname(e.from), e.to) : null);
+  const out = new Map(); const importers = new Map();
+  for (const e of imports) {
+    const to = target(e); if (!to) continue;
+    if (!out.has(e.from)) out.set(e.from, []); out.get(e.from).push([e, to]);
+    if (!importers.has(to)) importers.set(to, []); importers.get(to).push(e.from);
+  }
+  // The settings modules and what they take over (`from .base import *`).
+  const settings = new Set(modules);
+  for (const f of settings) for (const [e, to] of out.get(f) ?? []) if (!e.optional) settings.add(to);
+  const urlconfs = new Set(); const middleware = new Set();
+  for (const f of settings) {
+    const body = text(f).replace(/#.*$/gm, '');
+    for (const m of body.matchAll(/\bROOT_URLCONF\s*=\s*(['"])([\w.]+)\1/g)) urlconfs.add(m[2]);
+    for (const m of body.matchAll(/\bMIDDLEWARE(?:_CLASSES)?\b[^=\n(]*(?:\+?=|\.(?:append|extend|insert)\()\s*[[(]?([^\])]*)/g)) for (const n of m[1].matchAll(/['"]([\w.]+)['"]/g)) middleware.add(n[1]);
+  }
+  const isModule = (file, name) => { const stem = name.replace(/\./g, '/'); return [`${stem}.py`, `${stem}/__init__.py`].some((c) => file === c || file.endsWith(`/${c}`)); };
+  const targets = new Set(); let urls = false;
+  const loads = (e, to) => {
+    if (!e.optional || typeof e.raw !== 'string') return false;
+    if (urlconfs.has(e.raw) && isModule(to, e.raw)) { urls = true; return true; }
+    return !to.endsWith('/__init__.py') && [...middleware].some((n) => n.startsWith(`${e.raw}.`)) && isModule(to, e.raw);
+  };
+  const dropped = new Set();
+  for (const f of settings) for (const [e, to] of out.get(f) ?? []) if (loads(e, to)) { dropped.add(e); targets.add(to); }
+  // The URLconf also loads models the app list does not show: move it only when every app is written out.
+  if (!urls || !appsAreWritten([...settings].map(text))) return imports;
+  const users = []; const py = [...known].filter((f) => f.endsWith('.py'));
+  const shared = new Map(); // conftest.py and the other files that hold fixtures or hooks, cut into top level blocks
+  for (const f of py) {
+    if (settings.has(f)) continue;
+    const body = readText(path.join(root, f));
+    if (body === null) return imports;
+    // A module-level reverse() runs while Django starts: then the URLs are loaded for every test.
+    if (/^\w+\s*=[^\n]*(?<![.\w])reverse\(/m.test(body)) return imports;
+    // A signal receiver that asks for a URL can run under any test.
+    if (/^[ \t]*@(?:[\w.]+\.)?receiver\b/m.test(body) && URL_USE.test(body)) return imports;
+    const conftest = path.posix.basename(f) === 'conftest.py';
+    if (conftest || (!PY_TEST_FILE.test(f) && /^@(?:[\w.]+\.)?fixture\b|\bfixture\(|^(?:async )?def pytest_/m.test(body))) shared.set(f, pyBlocks(body));
+    if (!conftest && URL_USE.test(body)) users.push(f);
+  }
+  const fixtures = new Set(); const helpers = new Map(); // names a shared file imports from a file that can request
+  const reach = () => {
+    const seen = new Set(users);
+    for (const f of seen) for (const from of importers.get(f) ?? []) if (!settings.has(from)) seen.add(from);
+    return seen;
+  };
+  const seen = reach();
+  for (const [f] of shared) {
+    const used = (out.get(f) ?? []).filter(([, to]) => seen.has(to));
+    if (!used.length) continue;
+    const names = importedPyNames(text(f), used.map(([, to]) => to));
+    if (!names) return imports;
+    helpers.set(f, names);
+  }
+  // Fixtures that request, directly or through a helper or another such fixture, until no new one is found.
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [f, blocks] of shared) {
+      const names = [...fixtures, ...(helpers.get(f) ?? [])];
+      const asks = names.length ? new RegExp(`(?<![\\w])(?:${names.join('|')})(?![\\w])`) : null;
+      for (const block of blocks) {
+        if (/^(?:from|import)\s/.test(block) || !(URL_USE.test(block) || asks?.test(block))) continue;
+        const found = /^@(?:[\w.]+\.)?fixture\b([\s\S]*?)^(?:async )?def (\w+)/m.exec(block);
+        // Anything else that requests (a hook, a helper, an autouse fixture, a computed name) can run for every test.
+        if (!found || /autouse|name\s*=\s*(?!['"])/.test(found[1])) return imports;
+        const name = /name\s*=\s*['"](\w+)['"]/.exec(found[1])?.[1] ?? found[2];
+        if (!fixtures.has(name)) { fixtures.add(name); grew = true; }
+      }
+    }
+  }
+  // `usefixtures` in the pytest configuration gives a fixture to every test, without its name in any of them.
+  const everywhere = (f) => /(^|\/)(\.?pytest\.(ini|toml)|tox\.ini|setup\.cfg|pyproject\.toml)$/.test(f) && /^[ \t]*usefixtures\b/m.test(text(f));
+  if (fixtures.size && [...new Set([...known, ...top])].some(everywhere)) return imports;
+  if (fixtures.size) {
+    const asks = new RegExp(`(?<![\\w])(?:${[...fixtures].join('|')})(?![\\w])`);
+    for (const f of py) if (isTestPath(f) && path.posix.basename(f) !== 'conftest.py' && asks.test(text(f))) seen.add(f);
+    for (const f of seen) for (const from of importers.get(f) ?? []) if (!settings.has(from)) seen.add(from);
+  }
+  const added = [];
+  for (const from of seen) {
+    if (!isTestPath(from) || path.posix.basename(from) === 'conftest.py') continue;
+    for (const to of targets) {
+      const rel = path.posix.relative(path.posix.dirname(from), to);
+      added.push({ from, to: rel.startsWith('.') ? rel : `./${rel}`, kind: 'py-import', raw: 'django-request', optional: true });
+    }
+  }
+  return [...imports.filter((e) => !dropped.has(e)), ...added];
+}
 function runnerSupport(root, graph, resolve) {
   let top = [];
   try { top = fs.readdirSync(root); } catch { /* unreadable root: only the indexed files */ }
   const seen = new Set([...graph.known, ...graph.nodes, ...top].filter((f) => (RUNNER_CONFIG.test(f) || isRunnerInput(f)) && !CONFIG_COPY_RE.test(f)));
+  // pytest-django loads the settings module its configuration names, and Django then loads the apps, for every test.
+  const django = djangoSettings(root, graph, top);
+  for (const file of django.modules) seen.add(file);
+  seen.unknownSettings = django.unknown;
+  // pytest loads the plugins `addopts = -p module` names for every test.
+  for (const file of new Set([...graph.known, ...top])) {
+    if (!/(^|\/)(\.?pytest\.(ini|toml)|tox\.ini|setup\.cfg|pyproject\.toml)$/.test(file)) continue;
+    const body = readText(path.join(root, file)) ?? '';
+    if (body.includes('addopts')) for (const m of body.matchAll(/(?<![\w-])-p[ \t"',=]*([A-Za-z_]\w*(?:\.\w+)*)/g)) for (const hit of moduleFiles(graph, file, m[1])) seen.add(hit);
+  }
   const named = (from, text) => {
     for (const m of text.matchAll(/(['"`])((?:<rootDir>\/)?[\w@.][\w@./-]*)\1/g)) {
       const spec = m[2].replace('<rootDir>/', '');
-      if (!/[./]/.test(spec.replace(/^\.+\//, '/'))) continue; // a plain word is not a path
-      const hit = resolve(from, spec) ?? resolve('package.json', spec);
+      const plain = !/[./]/.test(spec.replace(/^\.+\//, '/'));
+      if (plain && !m[2].startsWith('<rootDir>/')) continue; // a plain word is not a path
+      // A jest `preset` names a folder; jest reads the preset file inside it, and nothing else of a `<rootDir>/name`.
+      const preset = () => resolve(from, `./${path.posix.join(spec, 'jest-preset')}`);
+      const hit = plain ? preset() : resolve(from, spec) ?? resolve('package.json', spec) ?? preset();
       if (hit && !/\.(test|spec)\./.test(hit) && !/^package\.json$/.test(hit)) seen.add(hit);
     }
   };
@@ -711,7 +881,11 @@ function unlistedOf(root, graph, hasher, tests) {
     const files = new Set(ignored.filter((f) => langOf(f) === lang));
     const specs = new Set();
     for (const n of closure) {
-      for (const spec of graph.packages.get(n) ?? []) specs.add(spec);
+      for (const spec of graph.packages.get(n) ?? []) {
+        specs.add(spec);
+        const nearer = nearerPackages(root, hasher, n, spec); if (!nearer) return null;
+        for (const [dir, id] of nearer) files.add(`${dir} = ${id}`);
+      }
       for (const f of [n, ...(graph.reader(n)?.reads ?? [])]) if (!graph.known.has(f)) files.add(f);
     }
     const names = [...specs].sort();
@@ -728,25 +902,69 @@ function sameEnvironment(root, shared, names, hasher, unlisted) {
   return (f) => { const g = Object.hasOwn(kept.tests, f) ? kept.tests[f] : -1; return now[g] === true && kept.groups[g].contract === contractOf(shared, f) && typeof kept.groups[g].unlisted === 'string' && kept.groups[g].unlisted === unlisted(f); };
 }
 /** Notes `envs` (test -> environment; none: its old note goes). False: it could not be stored, and no state may be called verified. */
-function keepEnvironments(root, shared, envs, unlisted) {
+function keepEnvironments(root, shared, envs, unlisted, keys = new Map()) {
   const dir = latestDir(root); if (!envs.size) return true; if (!stateDirSafe(root, dir)) return false;
   let lock = null;
   try {
     fs.mkdirSync(dir, { recursive: true }); lock = acquireOwnerLock(path.join(dir, 'environments.lock')); if (!lock) return false;
-    const had = readEnvironments(root, shared); const groups = []; const ids = new Map(); const tests = {};
+    const had = readEnvironments(root, shared); const groups = []; const ids = new Map(); const tests = {}; const made = {}; // test -> [evidence key, runner, version]
     const put = (f, g) => { const k = canonical(g); if (!ids.has(k)) ids.set(k, groups.push(g) - 1); tests[f] = ids.get(k); };
-    for (const [f, g] of Object.entries(had?.tests ?? {})) if (!envs.has(f)) put(f, had.groups[g]);
-    for (const [f, env] of envs) if (env) put(f, { contract: contractOf(shared, f), unlisted: unlisted(f), env });
-    const body = JSON.stringify({ policy: shared.common?.policy ?? null, groups, tests });
+    for (const [f, g] of Object.entries(had?.tests ?? {})) if (!envs.has(f)) { put(f, had.groups[g]); if (had.made?.[f]) made[f] = had.made[f]; }
+    for (const [f, env] of envs) if (env) { put(f, { contract: contractOf(shared, f), unlisted: unlisted(f), env }); if (keys.get(f)) made[f] = keys.get(f); }
+    const body = JSON.stringify({ policy: shared.common?.policy ?? null, groups, tests, made });
     writeAtomic(environmentsPath(root), `${integrityOf({ environments: sha256(body) })}\n${body}`); return true;
   } catch { return false; } finally { if (lock) releaseLock(lock.lp, lock.body); }
 }
+// The present environment of these tests, ready to be noted. null: it cannot be worked out. A test without a fingerprint has none.
+function environmentsOf(root, files, runner, index) {
+  if (!index.ok) return null;
+  const graph = buildGraph(root, index); const hasher = createHasher(root); const shared = sharedInputs(root, hasher, runner); try { ensureIntegrityKey(); } catch { return null; }
+  followImports(graph, files); const prints = new Map(files.map((f) => [f, evidenceFingerprint(f, graph, hasher, shared)]));
+  const envs = new Map(files.map((f) => [f, prints.get(f).env])); const keys = new Map(files.map((f) => { const { key, reason } = prints.get(f); return [f, key && !reason ? [key, runner.name ?? null, runner.version ?? null] : null]; }));
+  const unlisted = unlistedOf(root, graph, hasher, files); const digests = new Map(files.map((f) => [f, unlisted(f)]));
+  return { shared, envs, keys, unlisted: (f) => digests.get(f) };
+}
+// Of the noted tests a plan does not cover (a filter after `--`, another framework): those whose inputs are no longer what their note
+// was made on, or where that cannot be told. Each is looked at with the runner that made its note.
+function movedSince(root, made, files, index) {
+  const runners = new Map(); const moved = [];
+  for (const f of files) { const [key, name, version] = made?.[f] ?? []; if (!key) { moved.push(f); continue; } const id = canonical([name, version]); if (!runners.has(id)) runners.set(id, { runner: { name: name ?? undefined, version: version ?? undefined }, tests: [] }); runners.get(id).tests.push([f, key]); }
+  if (!runners.size) return moved;
+  const graph = buildGraph(root, index); const hasher = createHasher(root);
+  for (const { runner, tests } of runners.values()) {
+    const shared = sharedInputs(root, hasher, runner); followImports(graph, tests.map(([f]) => f));
+    for (const [f, key] of tests) { const now = evidenceFingerprint(f, graph, hasher, shared); if (now.reason || now.key !== key) moved.push(f); }
+  }
+  return moved;
+}
 /** Note the present environment as that of the last pass of these tests: a pass used again belongs to it too. False: not all could be noted. */
 export function recordEnvironment(root, files, { runner = {}, index = loadIndex(root) } = {}) {
-  if (!files.length) return true; if (!index.ok) return false;
-  const graph = buildGraph(root, index); const hasher = createHasher(root); const shared = sharedInputs(root, hasher, runner); try { ensureIntegrityKey(); } catch { return false; }
-  followImports(graph, files); const envs = new Map(files.map((f) => [f, evidenceFingerprint(f, graph, hasher, shared).env]));
-  return keepEnvironments(root, shared, envs, unlistedOf(root, graph, hasher, files)) && [...envs.values()].every(Boolean); // a test without a fingerprint costs only itself
+  if (!files.length) return true;
+  const now = environmentsOf(root, files, runner, index);
+  return Boolean(now) && keepEnvironments(root, now.shared, now.envs, now.unlisted, now.keys) && [...now.envs.values()].every(Boolean); // a test without a fingerprint costs only itself
+}
+/**
+ * Commit the checkpoint of a verified run together with its environment notes; nothing else writes them for a run. First the notes of
+ * the tests that `ran` (or whose pass was used again) go, and those of tests the plan does not cover whose inputs moved: they would
+ * describe the older checkpoint. Then the checkpoint, then the new notes of the `passed` ones. A stop in between leaves notes missing: those tests run.
+ */
+export async function commitVerified(root, plan, ran, passed, { runner = {}, index = loadIndex(root), nativeImpactImpl, options } = {}) {
+  if (!canCheckpoint(plan)) return { committed: false, reason: 'no-native-plan' };
+  const no = (reason) => ({ committed: false, reason });
+  const now = environmentsOf(root, passed, runner, index); if (!now) return no('the environment of the passes could not be worked out');
+  const dir = latestDir(root); if (!stateDirSafe(root, dir)) return no('the store of the environment notes is not safe');
+  let lock = null;
+  try {
+    fs.mkdirSync(dir, { recursive: true }); lock = acquireOwnerLock(path.join(dir, 'verified.lock')); if (!lock) return no('another run is marking the state verified');
+    // Another run's checkpoint since this one was planned: the notes left out of this run may be of that one.
+    if (readText(environmentsPath(root)) !== plan.notes) return no('another run moved the verified state');
+    const kept = readEnvironments(root, now.shared);
+    const old = [...ran, ...movedSince(root, kept?.made, Object.keys(kept?.tests ?? {}).filter((f) => !Object.hasOwn(plan.files, f)), index)];
+    if (!keepEnvironments(root, now.shared, new Map(old.map((f) => [f, null])), () => null)) return no('the old environment notes could not be removed');
+    const done = await commitImpactCheckpoint(plan, { nativeImpactImpl, options });
+    if (done.committed) keepEnvironments(root, now.shared, now.envs, now.unlisted, now.keys);
+    return done;
+  } catch (e) { return no(String(e?.message ?? e)); } finally { if (lock) releaseLock(lock.lp, lock.body); }
 }
 
 /** Why a test has no reusable evidence: the inputs that changed since its last recorded pass, or what is wrong with the evidence. */
@@ -1166,6 +1384,8 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
     native: { producerVersion: auth.producerVersion, backend: auth.backend, protocol: auth.protocol, uncertain: auth.uncertain, why: auth.why, reasons: auth.reasons, changes: changeKinds(impact), metrics: impact?.metrics ?? null, state: impact?.state ?? null }, semantic: { status: 'skipped', reason: 'not-run' }, orderedBy: RANK_MODEL, order: [] };
   // The native request is kept for the post-run checkpoint commit, but never serialised into plan JSON.
   if (impact?.request) Object.defineProperty(plan, 'impactRequest', { value: impact.request, enumerable: false });
+  // The environment notes this plan was made with: commitVerified refuses when another run has changed them since.
+  Object.defineProperty(plan, 'notes', { value: readText(environmentsPath(root)), enumerable: false });
   // True when the stored checkpoint is not this tree: there is none, or a file moved since.
   Object.defineProperty(plan, 'checkpointBehind', { value: Boolean(impact?.cold) || Object.values(impact?.changes ?? {}).some((v) => v?.length > 0), enumerable: false });
   const cost = { analysisMs: 0, cachingMs: 0, modelMs: 0, rankingMs: 0 }; Object.defineProperty(plan, 'cost', { value: cost, enumerable: false }); // where planning time went; not part of the answer
@@ -1283,6 +1503,8 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   // its address: no edge says what a change reaches.
   const noEdges = universe.some((f) => f.endsWith('.go')) ? 'go-package-relations-not-indexed' : universe.some(isJvmFile) ? 'jvm-class-relations-not-indexed' : runner.name === 'playwright' ? 'browser-tests-name-no-source' : null;
   if (noEdges) return all(`${noEdges}: ${examined[0]}`);
+  // Django loads its apps for every test, from a settings module nothing here names.
+  if (graph.support.unknownSettings && universe.some((f) => f.endsWith('.py')) && examined.some((f) => !isTestPath(f))) return all(`django-settings-module-unknown: ${examined[0]}`);
 
   // Changed-file classification.
   const seedsReal = [];
@@ -1501,13 +1723,14 @@ export function planStillCurrent(root, plan) {
   return sha256(canonical({ head: plan.head, base: plan.base, changed: plan.changed.map((f) => [f, hasher.file(f)]) })).slice(0, 16) === plan.candidate;
 }
 
+const canCheckpoint = (plan) => Boolean(plan?.impactRequest) && plan.native.backend === 'native';
 /**
  * The answer to the kernel's impact plan: persist its checkpoint (the "last verified state"). Call only after a fully passing,
  * unmodified run. It goes out under the candidate the batches ran for, and an answer for another candidate does not count.
  */
 export async function commitImpactCheckpoint(plan, { nativeImpactImpl = nativeImpact, options = {} } = {}) {
   const request = plan?.impactRequest;
-  if (!request || plan.native.backend !== 'native') return { committed: false, reason: 'no-native-plan' };
+  if (!canCheckpoint(plan)) return { committed: false, reason: 'no-native-plan' };
   const store = (q) => nativeImpactImpl({ ...q, persist: true, gc: true }, { candidateId: plan.candidate, ...options });
   try { let r = request.inKeptForm ? await store(request.inKeptForm) : null; if (!r?.persisted && !['cancelled', 'timeout'].includes(r?.status) && typeof r?.shardsRead !== 'number') r = await store(request); return { committed: Boolean(r?.persisted), reason: r?.commit ?? r?.reason ?? null }; } catch (e) { return { committed: false, reason: String(e?.message ?? e) }; }
 }
@@ -1660,21 +1883,18 @@ export function recordEvidence(root, plan, summary, passedFiles, { runner = {}, 
   const pid = keepProjectId(root);
   try { ensureIntegrityKey(); } catch { /* an unwritable home records nothing below */ }
   let written = 0; followImports(graph, passedFiles);
-  const invalidated = []; const passes = []; const keyless = [];
+  const invalidated = []; const passes = []; // the environment notes are not written here: they change only with the checkpoint (commitVerified)
   for (const f of passedFiles) {
     const fr = summary.fileResults?.[f];
     if (!(summary.judge?.evidence ? summary.judge.evidence.has(f) : fileOk(fr))) continue; // only a complete, passing, non-empty result is ever evidence
-    const { key, parts, reason, env } = evidenceFingerprint(f, graph, hasher, shared);
-    if (!key) { keyless.push(f); continue; }
+    const { key, parts, reason } = evidenceFingerprint(f, graph, hasher, shared);
+    if (!key) continue;
     // Mid-run invalidation: inputs re-hashed now must equal the plan-time key, else the tree moved under the run.
     const planned = plan?.files?.[f]?.key;
     if (planned !== undefined && planned !== key) { invalidated.push(f); continue; }
     if (plan?.keysFrozen && planned === undefined && plan.files?.[f]) { invalidated.push(f); continue; }
-    passes.push({ f, fr, key, parts, reason, env });
+    passes.push({ f, fr, key, parts, reason });
   }
-  // No new checkpoint with the environment of an older one.
-  // A pass with no fingerprint also drops the note of an earlier one, which described other files.
-  if (!keepEnvironments(root, shared, new Map([...keyless.map((f) => [f, null]), ...passes.filter((p) => p.env).map((p) => [p.f, p.env])]), unlistedOf(root, graph, hasher, passedFiles))) invalidated.push(...passes.splice(0).map((p) => p.f));
   for (const { f, fr, key, parts, reason } of passes) {
     if (reason) continue; // a pass that proves nothing about the next run is not evidence
     try {

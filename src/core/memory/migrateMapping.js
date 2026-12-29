@@ -6,6 +6,8 @@
 //   opts: { projectId, now, episodeTtlMs?, tombstones?, resolveProjectId? }
 // Deterministic: record ids are `v1-<sha1(sourceKind:type:normalizedText)>` —
 // stable across runs and legacy file renames. No I/O; `now` is injected.
+// Text that another project already holds gets an id and fingerprint that
+// also name the project, so dedupe does not drop the second project's entry.
 // Rules (FR-003): tombstone precedence → plan 'tombstoned'; alias conflict
 // (a contested 'ambiguous' name, or a name whose registered identity
 // provably differs from the migrating project's own verified id) → plan
@@ -59,17 +61,33 @@ export function mapLegacySources(sources, {
   episodeTtlMs = 90 * 24 * 60 * 60 * 1000,
   tombstones = [],
   resolveProjectId = null,
+  existing = [],
 } = {}) {
   const createdNow = Number.isFinite(now) ? now : Date.now();
   const doc = { tombstones: Array.isArray(tombstones) ? tombstones : [] };
   const records = [];
   const plan = [];
   let skipped = 0;
+  // fingerprint → the project that holds it, seeded from the store so a rerun
+  // (no marker yet) gives each project the id it got the first time.
+  const owners = new Map(existing.map((r) => [r.source_fingerprint, r.project_id]));
 
   const emit = (spec, source, sourceKind) => {
-    const id = recordId(sourceKind, spec.type, spec.text);
-    const fp = fingerprint(spec.type, spec.text);
-    if (isTombstoned(doc, { id, fingerprint: fp })) {
+    const sharedId = recordId(sourceKind, spec.type, spec.text);
+    const sharedFp = fingerprint(spec.type, spec.text);
+    let id = sharedId;
+    let fp = sharedFp;
+    const owner = owners.get(sharedFp);
+    if (owner === undefined) {
+      owners.set(sharedFp, spec.projectId ?? null);
+    } else if (owner && spec.projectId && owner !== spec.projectId) {
+      const qualified = `${spec.text}\u0000${spec.projectId}`;
+      id = recordId(sourceKind, spec.type, qualified);
+      fp = fingerprint(spec.type, qualified);
+    }
+    // A purge of the shared text also covers the other projects' copies.
+    if (isTombstoned(doc, { id: sharedId, fingerprint: sharedFp })
+      || isTombstoned(doc, { id, fingerprint: fp })) {
       plan.push({ id, source, action: 'tombstoned', reason: 'tombstone-precedence' });
       skipped += 1;
       return;
@@ -177,6 +195,8 @@ export function mapLegacySources(sources, {
       emit({
         type: 'derived_fact', scope: 'repo', text,
         confidence: 0.9, provenance: 'legacy:decisions', projectId: pid,
+        // Where `what` ends, when its own text holds the separator.
+        meta: what.includes(' — ') ? { whatLength: what.length } : {},
         createdAt: decision.when ?? createdAt,
       }, file, 'decisions');
     }

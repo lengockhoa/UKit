@@ -60,8 +60,6 @@ export const MAX_LOCATOR = 512;
 
 // Record ids: `mem_<12 hex>` (random, createRecord default) or
 // `v1-<40 hex sha1>` (deterministic migration ids — SPEC §5 FR-001).
-const MEM_ID_RE = /^mem_[0-9a-f]{12}$/;
-const V1_ID_RE = /^v1-[0-9a-f]{40}$/;
 const RECORD_ID_RE = /^(mem_[0-9a-f]{12}|v1-[0-9a-f]{40})$/;
 
 function newId() {
@@ -87,6 +85,13 @@ export function observationEvidenceErrors(record) {
   }
   if (ev.count !== distinct) errors.push('observation evidence count must equal the distinct episode count');
   return errors;
+}
+
+// An id written in another format keeps resolving to the same record id on every read.
+export function recordIdFor(rawId) {
+  if (rawId == null || rawId === '') return newId();
+  const id = String(rawId);
+  return RECORD_ID_RE.test(id) ? id : `mem_${crypto.createHash('sha1').update(id).digest('hex').slice(0, 12)}`;
 }
 
 /**
@@ -295,7 +300,7 @@ export function normalizeRecord(raw) {
     ? raw.valid_until : null;
 
   const record = {
-    id: typeof raw.id === 'string' && RECORD_ID_RE.test(raw.id) ? raw.id : newId(),
+    id: recordIdFor(raw.id),
     type,
     scope,
     text,

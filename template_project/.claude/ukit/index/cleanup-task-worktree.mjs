@@ -139,7 +139,7 @@ const sha256File = (p) => crypto.createHash('sha256').update(fs.readFileSync(p))
 const RECEIPT_KEYS = [
   'schemaVersion', 'taskId', 'baseCommit', 'sourceRoot', 'destinationRoot',
   'sourceBranch', 'sourceHead', 'destinationHeadBefore', 'sourceSnapshotTree',
-  'resultTree', 'patchSha256', 'scopeSha256', 'changedPaths', 'createdAt', 'status', 'adoption', 'leftOut',
+  'resultTree', 'patchSha256', 'scopeSha256', 'changedPaths', 'createdAt', 'status', 'adoption', 'leftOut', 'targetPaths',
 ];
 const APPROVAL_KEYS = [
   'schemaVersion', 'taskId', 'receiptSha256', 'verdict', 'executorModel',
@@ -299,6 +299,20 @@ function holdsFile(abs) {
   }
 }
 
+// Targets, and ignored files under a folder target, that hold a file the snapshot does not: written after the landing.
+function lateFiles(root, tree, targets) {
+  const folders = targets.filter((p) => fs.lstatSync(path.join(root, p), { throwIfNoEntry: false })?.isDirectory());
+  const ignored = folders.length ? git(root, ['--literal-pathspecs', 'ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory', '--', ...folders]) : null;
+  const listed = git(root, ['ls-tree', '-r', '-t', '-z', '--name-only', tree]);
+  if (listed.status !== 0 || (ignored && ignored.status !== 0)) runtimeError(null, 'git-failure', 'cannot list the target files');
+  const held = new Set(listed.stdout.split('\0'));
+  // A case-only rename on a case-insensitive disk: the old name still opens the file the snapshot holds under the new one.
+  const id = (p) => { const s = fs.lstatSync(path.join(root, p), { throwIfNoEntry: false }); return s && `${s.dev}:${s.ino}`; };
+  const renamed = (p) => [...held].some((h) => h !== p && h.normalize('NFC').toLowerCase() === p.normalize('NFC').toLowerCase() && id(h) === id(p));
+  const named = [...targets, ...(ignored?.stdout.split('\0').filter(Boolean).map((p) => p.replace(/\/$/, '')) ?? [])];
+  return named.filter((p) => !held.has(p) && holdsFile(path.join(root, p)) && !renamed(p));
+}
+
 // --- main --------------------------------------------------------------------
 
 function main() {
@@ -383,10 +397,11 @@ function main() {
 
   // Files landing did not carry over exist only here: removing the worktree would destroy them.
   if (!Array.isArray(receipt.leftOut) || receipt.leftOut.some((p) => typeof p !== 'string' || p.length === 0)) {
-    process.stderr.write('cleanup-task-worktree: left-out-unknown: the receipt has no readable leftOut list\n');
+    process.stderr.write('cleanup-task-worktree: left-out-unknown: the receipt has no readable leftOut list; write a new one with land-worktree.mjs --adopt-applied --scope <json> --receipt <new-json> and have it approved\n');
     retain(taskId, 'left-out-unknown');
   }
-  const stillHere = receipt.leftOut.filter((p) => holdsFile(path.join(sourceRoot, p)));
+  const late = lateFiles(sourceRoot, receipt.sourceSnapshotTree, Array.isArray(receipt.targetPaths) ? receipt.targetPaths : []);
+  const stillHere = [...new Set([...receipt.leftOut.filter((p) => holdsFile(path.join(sourceRoot, p))), ...late])];
   if (stillHere.length) {
     process.stderr.write(`cleanup-task-worktree: left-out-present: not landed and only in the worktree: ${stillHere.map((p) => JSON.stringify(p)).join(', ')}\n`);
     retain(taskId, 'left-out-present');

@@ -48,7 +48,7 @@ describe('valid prior state, installed contents and coverage', { timeout: TIMEOU
     const cmds = Object.values(c.settings.hooks).flat().flatMap((m) => m.hooks.map((h) => h.command)).filter((x) => x.includes('mission-capture'));
     expect(cmds.length).toBeGreaterThan(3);
     for (const cmd of cmds) {
-      expect(cmd).toContain('"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs"');
+      expect(cmd).toContain('"${CLAUDE_PROJECT_DIR}/.claude/ukit/runtime/hook-chain-runner.mjs"');
       expect(cmd).not.toContain(ROOT);
     }
   });

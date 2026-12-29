@@ -267,10 +267,10 @@
    }
   },
   "cargo": {
-   "date": "2026-12-27",
-   "platform": "darwin-arm64",
+   "date": "2026-12-29",
+   "platform": "darwin-x64",
    "adapter": "cargo",
-   "adapterHash": "8c3f9b2a699e5b7f7b40375e20979dc718f5c63175192919d234874dc0db0163",
+   "adapterHash": "25986578748be7a821d4c2b5aa337022b1cd4d0b3e89aa31280070a5346db027",
    "frameworkVersion": "1.100.1",
    "facts": {
     "discovered": true,
@@ -378,10 +378,10 @@
    }
   },
   "junit": {
-   "date": "2026-12-23",
-   "platform": "darwin-arm64",
+   "date": "2026-12-29",
+   "platform": "darwin-x64",
    "adapter": "junit",
-   "adapterHash": "a7e8b7baa5bb0e154049181056ed006923db6a68784b49c5632b9cec38bf7609",
+   "adapterHash": "d94a201ea51a8d93853fd3da8ce2e70210b08ca67364a4cbb7322c3222c16790",
    "frameworkVersion": "3.9.9",
    "facts": {
     "discovered": true,
@@ -544,12 +544,12 @@
    "sourcesUntouched": true
   },
   "semver": {
-   "date": "2026-12-27",
-   "platform": "darwin-arm64",
+   "date": "2026-12-29",
+   "platform": "darwin-x64",
    "repository": "https://github.com/dtolnay/semver",
    "commit": "9e60e4c214ce1d6df47e0db031eb5bf9453789d4",
    "frameworkVersion": "1.100.1",
-   "adapterHash": "8c3f9b2a699e5b7f7b40375e20979dc718f5c63175192919d234874dc0db0163",
+   "adapterHash": "25986578748be7a821d4c2b5aa337022b1cd4d0b3e89aa31280070a5346db027",
    "adapter": "cargo",
    "command": "cargo test --tests",
    "own": {
@@ -606,12 +606,12 @@
    "sourcesUntouched": true
   },
   "jsemver": {
-   "date": "2026-12-23",
-   "platform": "darwin-arm64",
+   "date": "2026-12-29",
+   "platform": "darwin-x64",
    "repository": "https://github.com/zafarkhaja/jsemver.git",
    "commit": "75b5abe97ca55c4569ea84e09330db22a0df2db7",
    "frameworkVersion": "3.9.9",
-   "adapterHash": "a7e8b7baa5bb0e154049181056ed006923db6a68784b49c5632b9cec38bf7609",
+   "adapterHash": "d94a201ea51a8d93853fd3da8ce2e70210b08ca67364a4cbb7322c3222c16790",
    "adapter": "junit",
    "command": "mvn -B test",
    "own": {

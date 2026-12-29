@@ -68,11 +68,6 @@ if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
 // Cross-session bound only: route state owned by the CALLING session is restored at any age
 // (multi-hour runs compact long after their last prompt).
 const STATE_TTL_MS = 24 * 60 * 60 * 1000;
-const STOPWORDS = new Set([
-  'the', 'a', 'an', 'and', 'or', 'to', 'for', 'of', 'with', 'in', 'on', 'is', 'are',
-  'this', 'that', 'it', 'as', 'by', 'be', 'use', 'using', 'implement', 'fix', 'task',
-  'cần', 'và', 'là', 'cho', 'một', 'những', 'dùng',
-]);
 const INLINE_SUMMARY_MAX_SEGMENTS = 5;
 const INLINE_SUMMARY_SIGNAL_PATTERNS = [
   /\b(error|fail(?:ed)?|warning|assertionerror|exception|fatal|deprecated|unmet peer|ignored build scripts)\b/i,
@@ -274,7 +269,7 @@ async function main() {
     ...await buildRouteStateLines(state),
     ...buildApproachSelectorLines(state),
     ...await buildPreviousContextLines(projectRoot, state, config),
-    ...await buildRecentOutputLines(projectRoot, config),
+    ...await buildRecentOutputLines(projectRoot, config, sessionConfig.sessionId),
     ...await buildResolverHintLines(projectRoot, state),
     ...await buildResumableRunLines(projectRoot, state, config),
     ...await buildDuraOneHintLines(projectRoot),
@@ -934,7 +929,7 @@ function deriveContinuationState(state = {}) {
   };
 }
 
-async function buildRecentOutputLines(projectRoot, config) {
+async function buildRecentOutputLines(projectRoot, config, sessionId) {
   if (!config?.tokenPipeline?.outputCompression) {
     return [];
   }
@@ -944,6 +939,8 @@ async function buildRecentOutputLines(projectRoot, config) {
   const entries = Array.isArray(outputHistory?.entries) ? outputHistory.entries : [];
   const fresh = entries
     .filter((entry) => typeof entry?.timestamp === 'number' && (Date.now() - entry.timestamp) <= (30 * 60 * 1000))
+    // Another session's command output is not this session's context (unstamped rows are kept).
+    .filter((entry) => !entry.sessionId || !sessionId || entry.sessionId === sessionId)
     .slice(0, 1);
 
   if (fresh.length === 0) {
@@ -1050,14 +1047,6 @@ async function buildDuraOneHintLines(projectRoot) {
   } catch {
     return [];
   }
-}
-
-function normalize(text) {
-  return String(text ?? '')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s./:_-]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
 }
 
 function getMemoryTimestamp(item) {

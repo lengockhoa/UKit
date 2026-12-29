@@ -36,6 +36,7 @@ from typing import Optional, Union
 
 import defusedxml.minidom
 import defusedxml.sax
+from ooxml.scripts.pack import serialize
 
 
 class XMLEditor:
@@ -307,7 +308,7 @@ class XMLEditor:
         Serializes the DOM tree and writes it back to the original file path,
         preserving the original encoding (ascii or utf-8).
         """
-        content = self.dom.toxml(encoding=self.encoding)
+        content = serialize(self.dom, self.encoding)
         self.xml_path.write_bytes(content)
 
     def _parse_fragment(self, xml_content):

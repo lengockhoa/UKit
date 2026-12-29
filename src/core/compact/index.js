@@ -255,7 +255,11 @@ function truncateToTokenBudget(line, maxTokens) {
 
 export async function readCompactHistory(projectRoot, options = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
-  const raw = await readJsonIfExists(runtimePaths.compactHistoryPath);
+  // A cache/log that cannot be parsed is rebuilt, never a reason to fail the command.
+  const raw = await readJsonIfExists(runtimePaths.compactHistoryPath).catch((error) => {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  });
   return normalizeCompactHistoryDocument(raw, options);
 }
 

@@ -28,6 +28,7 @@ Usage:
 
 import html
 import random
+import re
 import shutil
 import tempfile
 from datetime import datetime, timezone
@@ -261,6 +262,23 @@ class DocxXMLEditor(XMLEditor):
         self._inject_attributes_to_nodes(nodes)
         return nodes
 
+    # A deleted run names its text and its field instruction differently.
+    _AS_DELETED = (("w:t", "w:delText"), ("w:instrText", "w:delInstrText"))
+    _AS_KEPT = tuple((new, old) for old, new in _AS_DELETED)
+
+    def _retag(self, node, names):
+        """Rename descendants of node, keeping their content and attributes."""
+        for old, new in names:
+            for element in list(node.getElementsByTagName(old)):
+                renamed = self.dom.createElement(new)
+                # Move ALL child nodes (not just firstChild) to handle entities
+                while element.firstChild:
+                    renamed.appendChild(element.firstChild)
+                for i in range(element.attributes.length):
+                    attr = element.attributes.item(i)
+                    renamed.setAttribute(attr.name, attr.value)
+                element.parentNode.replaceChild(renamed, element)
+
     def revert_insertion(self, elem):
         """Reject an insertion by wrapping its content in a deletion.
 
@@ -317,15 +335,7 @@ class DocxXMLEditor(XMLEditor):
                 elif not run.hasAttribute("w:rsidDel"):
                     run.setAttribute("w:rsidDel", self.rsid)
 
-                for t_elem in list(run.getElementsByTagName("w:t")):
-                    del_text = self.dom.createElement("w:delText")
-                    # Copy ALL child nodes (not just firstChild) to handle entities
-                    while t_elem.firstChild:
-                        del_text.appendChild(t_elem.firstChild)
-                    for i in range(t_elem.attributes.length):
-                        attr = t_elem.attributes.item(i)
-                        del_text.setAttribute(attr.name, attr.value)
-                    t_elem.parentNode.replaceChild(del_text, t_elem)
+                self._retag(run, self._AS_DELETED)
 
             # Move all children from ins to del wrapper
             while ins_elem.firstChild:
@@ -338,6 +348,16 @@ class DocxXMLEditor(XMLEditor):
             self._inject_attributes_to_nodes([del_wrapper])
 
         return [elem]
+
+    @staticmethod
+    def _inside_run(node, stop):
+        """True when a w:r sits between node and its ancestor stop."""
+        parent = node.parentNode
+        while parent is not None and parent is not stop:
+            if parent.nodeName == "w:r":
+                return True
+            parent = parent.parentNode
+        return False
 
     def revert_deletion(self, elem):
         """Reject a deletion by re-inserting the deleted content.
@@ -386,7 +406,13 @@ class DocxXMLEditor(XMLEditor):
         # Process all deletions - create insertions that copy the deleted content
         for del_elem in del_elements:
             # Clone the deleted runs and convert them to insertions
-            runs = list(del_elem.getElementsByTagName("w:r"))
+            # A run inside a text box or ruby of another deleted run is copied
+            # with that outer run; copying it again would repeat its text.
+            runs = [
+                run
+                for run in del_elem.getElementsByTagName("w:r")
+                if not self._inside_run(run, del_elem)
+            ]
             if not runs:
                 continue
 
@@ -397,16 +423,7 @@ class DocxXMLEditor(XMLEditor):
                 # Clone the run
                 new_run = run.cloneNode(True)
 
-                # Convert w:delText → w:t
-                for del_text in list(new_run.getElementsByTagName("w:delText")):
-                    t_elem = self.dom.createElement("w:t")
-                    # Copy ALL child nodes (not just firstChild) to handle entities
-                    while del_text.firstChild:
-                        t_elem.appendChild(del_text.firstChild)
-                    for i in range(del_text.attributes.length):
-                        attr = del_text.attributes.item(i)
-                        t_elem.setAttribute(attr.name, attr.value)
-                    del_text.parentNode.replaceChild(t_elem, del_text)
+                self._retag(new_run, self._AS_KEPT)
 
                 # Update run attributes: w:rsidDel → w:rsidR
                 if new_run.hasAttribute("w:rsidDel"):
@@ -442,7 +459,13 @@ class DocxXMLEditor(XMLEditor):
         Returns:
             str: Transformed XML with tracked change wrapping
         """
-        wrapper = f'<root xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">{xml_content}</root>'
+        # A copied w:pPr can use more prefixes than w (Word writes w14:ligatures);
+        # declare them all so it parses. The declarations are not part of the result.
+        prefixes = set(re.findall(r"[<\s]([A-Za-z_][\w.-]*):[\w.-]+", xml_content, re.ASCII))
+        others = "".join(
+            f' xmlns:{p}="urn:{p}"' for p in prefixes - {"w"} if not p.startswith("xml")
+        )
+        wrapper = f'<root xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"{others}>{xml_content}</root>'
         doc = minidom.parseString(wrapper)
         para = doc.getElementsByTagName("w:p")[0]
 
@@ -500,17 +523,7 @@ class DocxXMLEditor(XMLEditor):
             if elem.getElementsByTagName("w:delText"):
                 raise ValueError("w:r element already contains w:delText")
 
-            # Convert w:t → w:delText
-            for t_elem in list(elem.getElementsByTagName("w:t")):
-                del_text = self.dom.createElement("w:delText")
-                # Copy ALL child nodes (not just firstChild) to handle entities
-                while t_elem.firstChild:
-                    del_text.appendChild(t_elem.firstChild)
-                # Preserve attributes like xml:space
-                for i in range(t_elem.attributes.length):
-                    attr = t_elem.attributes.item(i)
-                    del_text.setAttribute(attr.name, attr.value)
-                t_elem.parentNode.replaceChild(del_text, t_elem)
+            self._retag(elem, self._AS_DELETED)
 
             # Update run attributes: w:rsidR → w:rsidDel
             if elem.hasAttribute("w:rsidR"):
@@ -539,6 +552,7 @@ class DocxXMLEditor(XMLEditor):
             # Check if it's a numbered list item
             pPr_list = elem.getElementsByTagName("w:pPr")
             is_numbered = pPr_list and pPr_list[0].getElementsByTagName("w:numPr")
+            markers = []  # the list number's own tracked deletion
 
             if is_numbered:
                 # Add <w:del/> to w:rPr in w:pPr
@@ -556,18 +570,9 @@ class DocxXMLEditor(XMLEditor):
                 rPr.insertBefore(
                     del_marker, rPr.firstChild
                 ) if rPr.firstChild else rPr.appendChild(del_marker)
+                markers.append(del_marker)
 
-            # Convert w:t → w:delText in all runs
-            for t_elem in list(elem.getElementsByTagName("w:t")):
-                del_text = self.dom.createElement("w:delText")
-                # Copy ALL child nodes (not just firstChild) to handle entities
-                while t_elem.firstChild:
-                    del_text.appendChild(t_elem.firstChild)
-                # Preserve attributes like xml:space
-                for i in range(t_elem.attributes.length):
-                    attr = t_elem.attributes.item(i)
-                    del_text.setAttribute(attr.name, attr.value)
-                t_elem.parentNode.replaceChild(del_text, t_elem)
+            self._retag(elem, self._AS_DELETED)
 
             # Update run attributes: w:rsidR → w:rsidDel
             for run in elem.getElementsByTagName("w:r"):
@@ -578,19 +583,60 @@ class DocxXMLEditor(XMLEditor):
                     run.setAttribute("w:rsidDel", self.rsid)
 
             # Wrap all non-pPr children in <w:del>
-            del_wrapper = self.dom.createElement("w:del")
-            for child in [c for c in elem.childNodes if c.nodeName != "w:pPr"]:
-                elem.removeChild(child)
-                del_wrapper.appendChild(child)
-            elem.appendChild(del_wrapper)
-
-            # Inject attributes to the deletion wrapper
-            self._inject_attributes_to_nodes([del_wrapper])
+            self._inject_attributes_to_nodes(
+                markers + self._wrap_content_in_del(elem)
+            )
 
             return elem
 
         else:
             raise ValueError(f"Element must be w:r or w:p, got {elem.nodeName}")
+
+    def _wrap_content_in_del(self, paragraph):
+        """Move a paragraph's content into <w:del> wrappers and return them.
+
+        The schema does not allow a hyperlink or a simple field inside <w:del>,
+        so those stay where they are and their own runs are wrapped instead.
+        """
+        containers = ("w:hyperlink", "w:fldSimple")
+        properties = ("w:pPr", "w:sdtPr", "w:sdtEndPr", "w:smartTagPr", "w:customXmlPr")
+        wrappers = []
+
+        def holds_container(node):
+            # A run is a leaf: a link in its text box belongs to the box's own
+            # paragraph, and <w:del> may not go inside <w:r>.
+            if node.nodeType != node.ELEMENT_NODE or node.nodeName == "w:r":
+                return False
+            return node.nodeName in containers or any(
+                holds_container(child) for child in node.childNodes
+            )
+
+        def wrap(parent):
+            group = []
+
+            def flush():
+                if any(n.nodeType == n.ELEMENT_NODE for n in group):
+                    wrapper = self.dom.createElement("w:del")
+                    parent.insertBefore(wrapper, group[0])
+                    for node in group:
+                        wrapper.appendChild(node)
+                    wrappers.append(wrapper)
+                group.clear()
+
+            for child in list(parent.childNodes):
+                if child.nodeName in properties:
+                    flush()
+                elif holds_container(child):
+                    flush()
+                    wrap(child)
+                else:
+                    group.append(child)
+            flush()
+
+        wrap(paragraph)
+        if not wrappers:  # an empty paragraph still gets its (empty) marker
+            wrappers.append(paragraph.appendChild(self.dom.createElement("w:del")))
+        return wrappers
 
 
 def _generate_hex_id() -> str:
@@ -814,6 +860,9 @@ class Document:
             parent_ref_run, self._comment_ref_run_xml(comment_id)
         )
 
+        if parent_info["para_id"] is None:
+            parent_info["para_id"] = self._assign_comment_para_id(parent_comment_id)
+
         # Add to comments.xml immediately
         self._add_to_comments_xml(
             comment_id, para_id, text, self.author, self.initials, timestamp
@@ -943,12 +992,27 @@ class Document:
             for p_elem in comment_elem.getElementsByTagName("w:p"):
                 para_id = p_elem.getAttribute("w14:paraId") or para_id
 
-            if not para_id:
+            # python-docx and other writers leave out w14:paraId; one is
+            # assigned when such a comment is replied to.
+            if not comment_elem.getElementsByTagName("w:p"):
                 continue
 
             existing[int(comment_id)] = {"para_id": para_id}
 
         return existing
+
+    def _assign_comment_para_id(self, comment_id):
+        """Give a comment written without w14:paraId one, so it can be replied to."""
+        editor = self["word/comments.xml"]
+        comment = editor.get_node(tag="w:comment", attrs={"w:id": str(comment_id)})
+        para_id = _generate_hex_id()
+        durable_id = _generate_hex_id()
+        editor._ensure_w14_namespace()
+        comment.getElementsByTagName("w:p")[-1].setAttribute("w14:paraId", para_id)
+        self._add_to_comments_extended_xml(para_id, parent_para_id=None)
+        self._add_to_comments_ids_xml(para_id, durable_id)
+        self._add_to_comments_extensible_xml(durable_id)
+        return para_id
 
     # ==================== Private: Setup Methods ====================
 

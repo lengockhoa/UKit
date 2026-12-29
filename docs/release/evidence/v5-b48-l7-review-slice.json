@@ -164,6 +164,62 @@
       "test": "tests/decision/w66ConsentDefaultsAndHosts.test.js"
     },
     {
+      "commit": "1a5403ccfc59c8e9a1c107fddf059cba5a40141e",
+      "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+      "adds": ".replace(/^\\uFEFF/, '')",
+      "contract": "a Codex model catalog saved with a byte order mark is read, so the reviewer alias resolves; the review protocol is untouched",
+      "test": "tests/hooks/solReviewBugfix.test.js"
+    },
+    {
+      "commit": "bd1f6236af8765198502b0a50cac5c97766b97f4",
+      "file": "template_project/.claude/hooks/sol-review-gate.mjs",
+      "adds": "e.isCompactSummary",
+      "contract": "a codex rescue the owner typed is allowed although the host wrote its own user entries after the command; one the owner did not type is still denied",
+      "test": "tests/hooks/bh24MissionCodexRescue.test.js"
+    },
+    {
+      "commit": "90ef104e416e5e0e81678f4fa35b468b35076b37",
+      "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+      "adds": "jobLive",
+      "contract": "a review job older than its own timeout blocks nothing and its process id is not signalled; the verdict still opens and closes nothing",
+      "test": "tests/hooks/bh24MissionSolStaleCall.test.js"
+    },
+    {
+      "commit": "90ef104e416e5e0e81678f4fa35b468b35076b37",
+      "file": "template_project/.claude/ukit/runtime/sol-advisor.mjs",
+      "adds": "mayStillRun",
+      "contract": "an advisor call older than its own timeout is neither waited for nor signalled",
+      "test": "tests/hooks/bh24MissionSolStaleCall.test.js"
+    },
+    {
+      "commit": "b0056b6b8ba33c1b54dcc0c16b7884993c8275ce",
+      "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+      "adds": "sol-review-gate.mjs:30\"",
+      "contract": "a comment only: it names the hook command in the form that sh, Git Bash and PowerShell all run",
+      "test": "tests/hooks/hookCommandForm.test.js"
+    },
+    {
+      "commit": "38de529ccb4213d993aefd736a7c51eb6c766eaf",
+      "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+      "adds": "j.timeoutMs ||",
+      "contract": "a running review job is judged by the timeout it started with, not by a config changed since",
+      "test": "tests/hooks/bh24MissionSolStaleCall.test.js"
+    },
+    {
+      "commit": "38de529ccb4213d993aefd736a7c51eb6c766eaf",
+      "file": "template_project/.claude/ukit/runtime/sol-advisor.mjs",
+      "adds": "c.timeoutMs ||",
+      "contract": "a running advisor call is judged by the timeout it started with, not by a config changed since",
+      "test": "tests/hooks/bh24MissionSolStaleCall.test.js"
+    },
+    {
+      "commit": "6d57612488c8b958239407d63691392c0a1160ba",
+      "file": "template_project/.claude/hooks/sol-review-gate.mjs",
+      "adds": "e.origin?.kind !== 'human'",
+      "contract": "what the owner typed counts even when it opens with a notice tag; host notices still do not",
+      "test": "tests/hooks/bh24MissionCodexRescue.test.js"
+    },
+    {
       "commit": "343f3fbdc3dccf6eb8277a3659dadb22f96e03e8",
       "file": "template_project/.claude/ukit/runtime/sol-advisor.mjs",
       "adds": "diff.relative=false",
@@ -190,6 +246,20 @@
       "adds": "patchHeadersAllowed(patch, sens)",
       "contract": "the review packet uses the same patch checks as the advisor; the review protocol is untouched",
       "test": "tests/hooks/bh24UveSolDiffSecrets.test.js"
+    },
+    {
+      "commit": "9057ef6810b633c08b821d3c586a3d29fbf7daa4",
+      "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+      "adds": "PLAIN_PATCH, sensitivePath }",
+      "contract": "the order of one import line only; nothing the review does changes",
+      "test": "tests/trace/b48/l5-consolidation.test.js"
+    },
+    {
+      "commit": "934bcfa71b88e325ca6f9f971337349f95a5a1ee",
+      "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+      "adds": "const codexThread = (env)",
+      "contract": "a cancelled review reports cancelled, and a Codex thread is not taken for the Claude session",
+      "test": "tests/hooks/bh24RuntimeSolReview.test.js"
     }
   ],
   "scope": {

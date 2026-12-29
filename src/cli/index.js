@@ -1,26 +1,49 @@
-import { runInstall } from './commands/install.js';
+// A command loads only its own module (`--help` must not parse all of them); diff stays static for the caller index.
 import { runDiff } from './commands/diff.js';
-import { runDoctor, printDoctorHelp, DOCTOR_HELP_FLAGS } from './commands/doctor.js';
-import { runUninstall } from './commands/uninstall.js';
-import { runIndexTools } from './commands/indexTools.js';
-import { runStatus } from './commands/status.js';
-import { runMemory } from './commands/memory.js';
-import { runUpdate } from './commands/update.js';
-import { runCode } from './commands/code.js';
-import { runMetrics } from './commands/metrics.js';
-import { runTelemetry } from './commands/telemetry.js';
-import { runFeedback } from './commands/feedback.js';
-import { runPlaybook } from './commands/playbook.js';
-import { runDecision } from './commands/decision.js';
-import { runSelfImproveCommand } from './commands/selfImprove.js';
-import { runVm } from './commands/vm.js';
-import { runMarkerStore } from './commands/markerStore.js';
-import { runAdvisor } from './commands/advisor.js';
-import { runRescue } from './commands/rescue.js';
-import { hostSessionOf, runMission } from './commands/mission.js';
+const load = {
+  install: () => import('./commands/install.js'),
+  doctor: () => import('./commands/doctor.js'),
+  uninstall: () => import('./commands/uninstall.js'),
+  indexTools: () => import('./commands/indexTools.js'),
+  status: () => import('./commands/status.js'),
+  memory: () => import('./commands/memory.js'),
+  update: () => import('./commands/update.js'),
+  code: () => import('./commands/code.js'),
+  metrics: () => import('./commands/metrics.js'),
+  telemetry: () => import('./commands/telemetry.js'),
+  feedback: () => import('./commands/feedback.js'),
+  playbook: () => import('./commands/playbook.js'),
+  decision: () => import('./commands/decision.js'),
+  selfImprove: () => import('./commands/selfImprove.js'),
+  vm: () => import('./commands/vm.js'),
+  markerStore: () => import('./commands/markerStore.js'),
+  advisor: () => import('./commands/advisor.js'),
+  rescue: () => import('./commands/rescue.js'),
+  mission: () => import('./commands/mission.js'),
+};
 const GLOBAL_FLAGS = new Set(['--help', '-h', '--version', '-v']);
 
-export async function runCli({ argv, packageRoot, projectRoot, packageVersion }) {
+// Commands that read or write the state of an installed project: from a subfolder they use the project above it.
+const PROJECT_COMMANDS = new Set(['status', 'memory', 'intel', 'playbook', 'metrics', 'telemetry', 'feedback', 'self-improve',
+  'rescue', 'index', 'code', 'build', 'doctor', 'decision', 'marker-store']);
+// These stay on the current folder and only say where the installed project is. `vm run` executes a stored plan.
+const HERE_COMMANDS = new Set(['install', 'diff', 'uninstall', 'update', 'vm']);
+
+// Only the state root moves. The arguments stay as typed; each command reads its file arguments with `typedPath`.
+async function placeCommand(command, argv, cwd) {
+  if (!PROJECT_COMMANDS.has(command) && !HERE_COMMANDS.has(command)) return cwd;
+  const { installedRoot } = await import('../core/projectRoot.js');
+  const root = installedRoot(cwd);
+  if (root === cwd || argv.some((arg) => arg === '--help' || arg === '-h')) return cwd;
+  if (HERE_COMMANDS.has(command)) {
+    console.error(`[UKit] Note: UKit is installed in ${root}; \`ukit ${command}\` works on the current folder only. Run it there to act on that project.`);
+    return cwd;
+  }
+  console.error(`[UKit] Using the installed project at ${root}.`);
+  return root;
+}
+
+export async function runCli({ argv, packageRoot, projectRoot: cwd, packageVersion }) {
   // Global flags take priority — never default-route them to install.
   // After that, if argv[0] is missing or starts with -- it is an install-specific flag
   // (e.g. --tools=none), so treat it as the default `install` command.
@@ -29,9 +52,10 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
   const isDefaultCommand = !isGlobalFlag && (!first || first.startsWith('--'));
   const command = isDefaultCommand ? 'install' : (first ?? '').toLowerCase();
   const commandArgv = isDefaultCommand ? argv : argv.slice(1);
+  const projectRoot = await placeCommand(command, commandArgv, cwd);
 
   if (command === 'install') {
-    await runInstall({ packageRoot, projectRoot, packageVersion, argv: commandArgv });
+    await (await load.install()).runInstall({ packageRoot, projectRoot, packageVersion, argv: commandArgv });
     return;
   }
 
@@ -41,6 +65,7 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
   }
 
   if (command === 'doctor') {
+    const { runDoctor, printDoctorHelp, DOCTOR_HELP_FLAGS } = await load.doctor();
     if (commandArgv.some((flag) => DOCTOR_HELP_FLAGS.has(flag))) {
       printDoctorHelp();
       return;
@@ -51,98 +76,99 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
   }
 
   if (command === 'uninstall') {
-    await runUninstall({ projectRoot, argv: commandArgv });
+    await (await load.uninstall()).runUninstall({ projectRoot, argv: commandArgv });
     return;
   }
 
   if (command === 'index') {
-    await runIndexTools({ projectRoot, argv: commandArgv });
+    await (await load.indexTools()).runIndexTools({ projectRoot, cwd, argv: commandArgv });
     return;
   }
 
   if (command === 'code') {
-    await runCode({ projectRoot, argv: commandArgv });
+    await (await load.code()).runCode({ projectRoot, cwd, argv: commandArgv });
     return;
   }
 
   if (command === 'status') {
-    await runStatus({ projectRoot, argv: commandArgv });
+    await (await load.status()).runStatus({ projectRoot, argv: commandArgv });
     return;
   }
 
   if (command === 'memory') {
-    await runMemory({ projectRoot, argv: commandArgv });
+    await (await load.memory()).runMemory({ projectRoot, cwd, argv: commandArgv });
     return;
   }
 
   if (command === 'intel') {
     const { runIntel } = await import('./commands/intel.js');
-    await runIntel({ projectRoot, argv: commandArgv });
+    await runIntel({ projectRoot, cwd, argv: commandArgv });
     return;
   }
 
   if (command === 'playbook') {
-    await runPlaybook({ projectRoot, argv: commandArgv });
+    await (await load.playbook()).runPlaybook({ projectRoot, argv: commandArgv });
     return;
   }
 
   if (command === 'metrics') {
-    await runMetrics({ projectRoot, argv: commandArgv });
+    await (await load.metrics()).runMetrics({ projectRoot, argv: commandArgv });
     return;
   }
 
   if (command === 'telemetry') {
-    await runTelemetry({ projectRoot, packageRoot, argv: commandArgv });
+    await (await load.telemetry()).runTelemetry({ projectRoot, packageRoot, argv: commandArgv });
     return;
   }
 
   if (command === 'feedback') {
-    await runFeedback({ projectRoot, argv: commandArgv });
+    await (await load.feedback()).runFeedback({ projectRoot, cwd, argv: commandArgv });
     return;
   }
 
   if (command === 'self-improve') {
-    await runSelfImproveCommand({ projectRoot, argv: commandArgv });
+    await (await load.selfImprove()).runSelfImproveCommand({ projectRoot, argv: commandArgv });
     return;
   }
 
   if (command === 'update') {
-    await runUpdate({ packageVersion, argv: commandArgv, cwd: projectRoot });
+    await (await load.update()).runUpdate({ packageVersion, argv: commandArgv, cwd: projectRoot });
     return;
   }
 
   if (command === 'decision') {
-    await runDecision({ projectRoot, argv: commandArgv });
+    await (await load.decision()).runDecision({ projectRoot, argv: commandArgv });
     return;
   }
 
   if (command === 'marker-store') {
-    await runMarkerStore({ projectRoot, argv: commandArgv });
+    await (await load.markerStore()).runMarkerStore({ projectRoot, argv: commandArgv });
     return;
   }
 
   if (command === 'advisor') {
-    await runAdvisor({ argv: commandArgv, packageVersion });
+    await (await load.advisor()).runAdvisor({ argv: commandArgv, packageVersion });
     return;
   }
 
   if (command === 'mission') {
+    const { hostSessionOf, runMission } = await load.mission();
     await runMission({ projectRoot, argv: commandArgv, hostSession: hostSessionOf() });
     return;
   }
 
   if (command === 'rescue') {
-    await runRescue({ projectRoot, argv: commandArgv });
+    await (await load.rescue()).runRescue({ projectRoot, argv: commandArgv });
     return;
   }
 
   if (command === 'vm') {
-    await runVm({ projectRoot, argv: commandArgv });
+    await (await load.vm()).runVm({ projectRoot, argv: commandArgv });
     return;
   }
 
   if (command === 'build' && (commandArgv[0] ?? '').toLowerCase() === 'index') {
-    await runIndexTools({ projectRoot, argv: ['build', ...commandArgv.slice(1)] });
+    await (await load.indexTools()).runIndexTools({ projectRoot, cwd, argv: ['build', ...commandArgv.slice(1)] });
     return;
   }
 

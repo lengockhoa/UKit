@@ -117,6 +117,8 @@ export function listFiles(root, { outDir = DEFAULT_OUT_DIR, scopes = [] } = {}) 
     if (!insideRoot(root, f)) { excluded.symlink++; continue; }
     let st;
     try { st = fs.lstatSync(path.join(root, f)); } catch { excluded.missing++; continue; }
+    // git lists a submodule or a nested repository as one directory entry; it is not a link.
+    if (st.isDirectory()) { excluded.nestedRepo = (excluded.nestedRepo || 0) + 1; continue; }
     if (st.isSymbolicLink() || !st.isFile()) { excluded.symlink++; continue; }
     // A symlinked/junction parent directory can still point outside: compare real paths.
     if (!realInside(realRoot, path.join(root, f))) { excluded.symlink++; continue; }
@@ -144,13 +146,15 @@ function gitMeta(root, isGit) {
   if (!isGit) return { commit: null, branch: null, dirty: null };
   const commit = (git(root, ['rev-parse', 'HEAD']) || '').trim() || null;
   const branch = (git(root, ['rev-parse', '--abbrev-ref', 'HEAD']) || '').trim() || null;
-  const status = git(root, ['status', '--porcelain', '-z', '--untracked-files=all']) || '';
+  // Porcelain paths start at the work tree top: keep only this folder's and name them like ls-files does.
+  const prefix = (git(root, ['rev-parse', '--show-prefix']) || '').replace(/\r?\n$/, '');
+  const status = git(root, ['status', '--porcelain', '-z', '--untracked-files=all', '--', '.']) || '';
   const modified = [];
   const untracked = [];
   const parts = status.split('\0').filter(Boolean);
   for (let i = 0; i < parts.length; i++) {
     const code = parts[i].slice(0, 2);
-    const file = parts[i].slice(3);
+    const file = parts[i].slice(3 + prefix.length);
     if (code === '??') untracked.push(file); else modified.push(file);
     if (code[0] === 'R' || code[0] === 'C') i++; // rename source path follows
   }
@@ -203,6 +207,30 @@ function cargoTargets(root, files, manifestFiles) {
   return out;
 }
 
+// Strings of `dependencies = [ ... ]`, read in one pass: a regex over comments and quotes backtracks without bound.
+// Inline tables and nested arrays are skipped; what was read before a malformed part is kept.
+function tomlDependencyStrings(text) {
+  const open = /^dependencies\s*=\s*\[/m.exec(text);
+  const found = [];
+  let depth = open ? 1 : 0;
+  for (let i = open ? open.index + open[0].length : 0; depth > 0 && i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '#') {
+      const end = text.indexOf('\n', i);
+      i = end === -1 ? text.length : end;
+    } else if (ch === '"' || ch === "'") {
+      let j = i + 1;
+      while (j < text.length && text[j] !== ch && text[j] !== '\n') j += ch === '"' && text[j] === '\\' ? 2 : 1;
+      if (text[j] !== ch) break;
+      if (depth === 1) found.push(text.slice(i + 1, j));
+      i = j;
+    } else if (ch === '[' || ch === '{') depth++;
+    else if (ch === ']' || ch === '}') depth--;
+    else if (ch === '=' && depth === 1) break; // never closed: this is a later key
+  }
+  return found;
+}
+
 export function extractDependencies(root, files) {
   const deps = [];
   const add = (ecosystem, manifest, scope, name, version) => deps.push({ ecosystem, manifest, scope, name, version: sanitizeSpec(version) });
@@ -218,18 +246,27 @@ export function extractDependencies(root, files) {
       const t = readText(path.join(root, f));
       for (const scope of ['dependencies', 'dev-dependencies', 'build-dependencies']) for (const [n, v] of Object.entries(tomlSection(t, scope))) add('cargo', f, scope, n, v);
     } else if (base === 'requirements.txt') {
-      for (const line of (readText(path.join(root, f)) || '').split('\n')) {
+      for (const line of (readText(path.join(root, f)) || '').split(/\r?\n/)) {
         const m = /^\s*([A-Za-z0-9_.-]+)\s*(?:\[[^\]]*\])?\s*([<>=!~].*)?$/.exec(line.replace(/#.*/, ''));
         if (m && m[1]) add('pypi', f, 'dependencies', m[1], (m[2] || '').trim());
       }
     } else if (base === 'pyproject.toml') {
       const t = readText(path.join(root, f)) || '';
-      const arr = /^dependencies\s*=\s*\[([\s\S]*?)\]/m.exec(t);
-      if (arr) for (const s of arr[1].match(/"([^"]+)"/g) || []) { const m = /^"([A-Za-z0-9_.-]+)\s*(.*)"$/.exec(s); if (m) add('pypi', f, 'dependencies', m[1], m[2]); }
+      for (const entry of tomlDependencyStrings(t)) {
+        const m = /^([A-Za-z0-9_.-]+)\s*(?:\[[^\]]*\])?\s*(.*)$/.exec(entry);
+        if (m) add('pypi', f, 'dependencies', m[1], m[2]);
+      }
       for (const [n, v] of Object.entries(tomlSection(t, 'tool.poetry.dependencies'))) add('pypi', f, 'dependencies', n, v);
     } else if (base === 'go.mod') {
       const t = readText(path.join(root, f)) || '';
-      for (const m of t.matchAll(/^\s*(?:require\s+)?([a-z0-9.-]+\.[a-z]+\/[^\s]+)\s+(v[^\s]+)/gm)) add('go', f, 'require', m[1], m[2]);
+      let block = null; // exclude/replace/retract list module paths too, but require nothing
+      for (const line of t.split(/\r?\n/)) {
+        const open = /^\s*(require|exclude|replace|retract)\s*\(/.exec(line);
+        if (open) { block = open[1]; continue; }
+        if (block && /^\s*\)/.test(line)) { block = null; continue; }
+        const m = /^\s*(require\s+)?([a-z0-9.-]+\.[a-z]+\/[^\s]+)\s+(v[^\s]+)/.exec(line);
+        if (m && (block === 'require' || (!block && m[1]))) add('go', f, 'require', m[2], m[3]);
+      }
     }
   }
   return deps;
@@ -249,7 +286,8 @@ function projectIdentity(root, files) {
   return { name: path.basename(path.resolve(root)), version: null, source: 'directory', workspaces: [] };
 }
 
-export function slugId(rel) { return rel.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'root'; }
+// Letters of every script count; NFC so a name read back from macOS (NFD) gives the same id.
+export function slugId(rel) { return rel.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'root'; }
 
 // Candidate components: workspace packages, else first-level dirs under conventional parents,
 // else top-level source dirs. The ids are proposals; the document's ids are authoritative.
@@ -268,10 +306,14 @@ export function deriveComponents(files, identity) {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(f);
   }
-  return [...groups.entries()]
+  const found = [...groups.entries()]
     .filter(([, list]) => list.some((f) => LANG_BY_EXT[path.posix.extname(f)] && !TEST_RE.test(f)))
     .map(([p, list]) => ({ id: slugId(p), path: p, files: list.length, sourceFiles: list.filter((f) => LANG_BY_EXT[path.posix.extname(f)] && !TEST_RE.test(f)).length, tests: list.filter((f) => TEST_RE.test(f)).length }))
     .sort((a, b) => a.path.localeCompare(b.path));
+  // Ids key the snapshot comparisons, so two directories never share one.
+  const uses = new Map();
+  for (const c of found) uses.set(c.id, (uses.get(c.id) || 0) + 1);
+  return found.map((c) => (uses.get(c.id) > 1 ? { ...c, id: `${c.id}-${createHash('sha256').update(c.path.normalize('NFC')).digest('hex').slice(0, 6)}` } : c));
 }
 
 // Components derived from the file inventory carry source evidence: VERIFIED + hash of member file digests.
@@ -279,17 +321,20 @@ export function deriveComponents(files, identity) {
 // digests keyed by path relative to the component; structureFingerprint hashes only the relative names.
 // `prevByPath` (incremental refresh): a component whose evidenceHash is unchanged is reused as-is.
 function withEvidence(components, files, perFile, prevByPath = null) {
+  const kept = new Set(components.map((c) => prevByPath?.get(c.path)?.id).filter(Boolean));
   return components.map((c) => {
     const members = files.filter((f) => f === c.path || f.startsWith(`${c.path}/`));
     const h = createHash('sha256');
     for (const f of members) h.update(`${f}\0${perFile[f]}\n`);
     const evidenceHash = h.digest('hex');
     const prev = prevByPath?.get(c.path);
-    if (prev && prev.evidenceHash === evidenceHash) return prev;
+    // The document's id stands; a derived one steps aside when another component already holds it.
+    const id = prev?.id || (kept.has(c.id) ? `${c.id}-${sha256(c.path.normalize('NFC')).slice(0, 6)}` : c.id);
+    if (prev && prev.evidenceHash === evidenceHash) return { ...prev, id };
     const rel = (f) => f.slice(c.path.length + 1);
     const ch = createHash('sha256'); const sh = createHash('sha256');
     for (const f of members) { ch.update(`${rel(f)}\0${perFile[f]}\n`); sh.update(`${rel(f)}\n`); }
-    return { ...c, status: 'VERIFIED', evidenceHash, contentFingerprint: ch.digest('hex'), structureFingerprint: sh.digest('hex') };
+    return { ...c, id, status: 'VERIFIED', evidenceHash, contentFingerprint: ch.digest('hex'), structureFingerprint: sh.digest('hex') };
   });
 }
 
@@ -322,7 +367,11 @@ export function collect(root, opts = {}) {
   for (const f of files) if (/(^|\/)(main\.(rs|go|py)|__main__\.py|lib\.rs|Program\.cs|index\.(js|ts)|app\.(js|ts|py)|server\.(js|ts))$/.test(f) && f.split('/').length <= 3) entryPoints.push({ kind: 'conventional', path: f });
   for (const ep of cargoTargets(root, files, manifestFiles)) if (!entryPoints.some((e) => e.path === ep.path)) entryPoints.push(ep);
   const fp = fingerprintFiles(root, files);
-  const prevByPath = Array.isArray(opts.previous?.components) ? new Map(opts.previous.components.filter((c) => c.path && c.evidenceHash).map((c) => [c.path, c])) : null;
+  const previous = Array.isArray(opts.previous?.components) ? opts.previous.components : null;
+  const idUses = new Map();
+  for (const c of previous || []) idUses.set(c.id, (idUses.get(c.id) || 0) + 1);
+  // an id the previous document gave to two components identifies neither
+  const prevByPath = previous && new Map(previous.filter((c) => c.path && c.evidenceHash).map((c) => [c.path, idUses.get(c.id) > 1 ? { ...c, id: null } : c]));
   const git = gitMeta(root, isGit);
   const indexMeta = readJson(path.join(root, '.cache', 'index', 'meta.json'));
   return {
@@ -352,7 +401,9 @@ export function collect(root, opts = {}) {
 }
 
 // ---------- document parsing ----------
-export function parseDoc(text) {
+export function parseDoc(raw) {
+  // A Windows editor or a core.autocrlf checkout adds CRLF or a BOM; neither is part of the document.
+  const text = raw.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
   const m = /^---\n([\s\S]*?)\n---\n?/.exec(text);
   const meta = {};
   let body = text;
@@ -386,7 +437,8 @@ function emitFrontmatter(meta) {
 }
 
 // Reference forms: `path/to/file.ext:42` or `path/to/file.ext:42-85` optionally followed by ` — symbol`.
-const REF_RE = /`([A-Za-z0-9_@./-]+\.[A-Za-z0-9]+):(\d+)(?:-(\d+))?(?:\s+[—-]+\s+([A-Za-z_$][\w$.#:]*)(?:\(\))?)?`/g;
+// The path class covers framework file names (`[slug]/page.tsx`, `(group)/`, `+page.svelte`, `posts.$id.tsx`) and non-ASCII.
+const REF_RE = /`([\p{L}\p{M}\p{N}_@./()\[\]+$~-]+\.[A-Za-z0-9]+):(\d+)(?:-(\d+))?(?:\s+[—-]+\s+([A-Za-z_$][\w$.#:]*)(?:\(\))?)?`/gu;
 export function extractRefs(body) {
   return [...body.matchAll(REF_RE)].map((m) => ({ raw: m[0], file: m[1], start: Number(m[2]), end: Number(m[3] || m[2]), symbol: m[4] || null }));
 }
@@ -583,18 +635,29 @@ export function validate(docPath, opts = {}) {
     if (!docText.includes(c.path.toLowerCase()) && !knownIds.has(c.id)) drift.uncitedComponents.push(c.path);
   }
   // STALE: component evidence hash recorded in the snapshot differs from the current source.
+  // By directory first: a snapshot written by an older release may carry another id for it.
   const curById = new Map(cur.components.map((c) => [c.id, c]));
-  drift.staleComponents = (facts?.components || []).filter((c) => curById.has(c.id) && applyStaleness(c, curById.get(c.id).evidenceHash) === 'STALE').map((c) => c.id);
+  const curByPath = new Map(cur.components.map((c) => [c.path, c]));
+  const curOf = (c) => curByPath.get(c.path) || curById.get(c.id);
+  drift.staleComponents = (facts?.components || []).filter((c) => curOf(c) && applyStaleness(c, curOf(c).evidenceHash) === 'STALE').map((c) => c.id);
   if (drift.staleComponents.length) add('warn', 'stale', `components with changed evidence since snapshot: ${drift.staleComponents.join(', ')}`);
   if (drift.uncitedComponents.length) add('warn', 'coverage', `components not covered: ${drift.uncitedComponents.slice(0, 20).join(', ')}`);
   const errors = findings.filter((f) => f.severity === 'error').length;
   return { code: errors ? 1 : 0, summary: { errors, warnings: findings.filter((f) => f.severity === 'warn').length, references: refs.length, validReferences: okRefs }, drift, findings };
 }
 
+// Files git sees as moved since `commit`: changedSince lists both names of each.
+function movedSince(root, commit) {
+  const out = git(root, ['diff', '--name-status', '-M', '--diff-filter=R', '--relative', '-z', commit]) || '';
+  return Math.floor(out.split('\0').filter(Boolean).length / 3);
+}
+
 // -z: without it git quotes non-ASCII names ("\\304\\221..."), which then match no file. --relative: a root below the
 // work tree gets paths relative to itself, like ls-files. Returns [] for the untracked part on failure, null for diff.
 function changedSince(root, commit) {
-  const diff = git(root, ['diff', '--name-only', '--relative', '-z', commit]);
+  // --no-renames: with rename detection (git's default) a moved file is listed only under its new name, and the
+  // sections that cite the old one look reusable.
+  const diff = git(root, ['diff', '--name-only', '--no-renames', '--relative', '-z', commit]);
   if (diff === null) return null;
   const untracked = git(root, ['ls-files', '--others', '--exclude-standard', '-z']) || '';
   return [...new Set(`${diff}${untracked}`.split('\0').filter(Boolean))];
@@ -634,12 +697,18 @@ export function matchComponents(before = [], after = []) {
 
 function diffDeps(a = [], b = []) {
   const key = (d) => `${d.ecosystem}:${d.name}:${d.scope}`;
-  const A = new Map(a.map((d) => [key(d), d]));
-  const B = new Map(b.map((d) => [key(d), d]));
+  // Several manifests of a monorepo can declare one dependency: compare all its versions, not the last one read.
+  const versions = (list) => {
+    const byKey = new Map();
+    for (const d of list) byKey.set(key(d), (byKey.get(key(d)) || new Set()).add(d.version));
+    return new Map([...byKey].map(([k, v]) => [k, [...v].sort().join(', ')]));
+  };
+  const A = versions(a);
+  const B = versions(b);
   return {
     added: [...B.keys()].filter((k) => !A.has(k)),
     removed: [...A.keys()].filter((k) => !B.has(k)),
-    changed: [...B.keys()].filter((k) => A.has(k) && A.get(k).version !== B.get(k).version).map((k) => ({ dep: k, from: A.get(k).version, to: B.get(k).version })),
+    changed: [...B.keys()].filter((k) => A.has(k) && A.get(k) !== B.get(k)).map((k) => ({ dep: k, from: A.get(k), to: B.get(k) })),
   };
 }
 
@@ -780,7 +849,9 @@ export function planUpdate(docPath, opts = {}) {
   const newComponents = cur.components.filter((c) => !comps.some((k) => k.id === c.id || k.path === c.path)).map((c) => c.path);
   if (newComponents.length) affectedSections.add('PI-05');
   if (changed.length) affectedSections.add('PI-A1').add('PI-A3');
-  const changedRatio = cur.inventory.files ? changed.length / cur.inventory.files : 0;
+  // a moved file is one change, though both of its names are listed
+  const changedCount = changed.length - (changed.length ? movedSince(root, safeCommit(meta.commit)) : 0);
+  const changedRatio = cur.inventory.files ? changedCount / cur.inventory.files : 0;
   if (changedRatio > 0.4) reasonsFull.push(`${Math.round(changedRatio * 100)}% of files changed — scope changed materially`);
   return {
     code: 0,

@@ -1,6 +1,6 @@
 # Stack: Vue / Nuxt
 
-Load when `vue` or `nuxt` is detected. Also read `.claude/skills/frontend-vue/SKILL.md` (component, composable, store and routing conventions); this file covers UI-system engineering only.
+Load when `vue` or `nuxt` is detected. Also read `.claude/skills/frontend-vue/SKILL.md` if it is installed (component, composable, store and routing conventions); this file covers UI-system engineering only.
 
 ## Detect first
 - Which UI layer: Nuxt UI (`@nuxt/ui`, major version), Reka UI (formerly Radix Vue; v2 renamed), shadcn-vue, Headless UI Vue, PrimeVue, Vuetify, Element Plus, Naive UI, or plain SFCs. Respect the installed major — Nuxt UI v2/v3/v4 differ in config shape and class names.
