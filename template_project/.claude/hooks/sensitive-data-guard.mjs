@@ -271,6 +271,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
   const DQ_ESCAPABLE = '"$`\\\n';
   const stripQuotes = (token) => {
     const src = String(token ?? '');
+    if (!/['"\\]/.test(src)) return src;
     let out = '';
     let i = 0;
     while (i < src.length) {
@@ -323,6 +324,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
   // `$f.env` is `${f}.env` to the shell.
   const removeSubstSpans = (token) => {
     const src = String(token ?? '');
+    if (!/[$`]/.test(src)) return src;
     let out = '';
     let i = 0;
     while (i < src.length) {
@@ -845,7 +847,13 @@ async function evaluate({ rawInput, projectRoot, env }) {
     return isCountOnlyGrep(next, 0);
   };
 
+  // One text is reached by several routes (a substitution body, then the same
+  // words as a command string). Scanning it each time doubles the work at every
+  // level, so a scan from the same or a shallower depth is reused.
+  const scanned = new Map();
   const scanBashShapes = (command, depth = 0) => {
+    const cached = scanned.get(command);
+    if (cached && cached.depth <= depth) return cached.result;
     const found = [];
     const { segments, seps, stripped, heredocBodies } = splitTopLevel(command);
     // Substitution bodies are extracted BEFORE segment splitting — a `;`
@@ -1229,12 +1237,14 @@ async function evaluate({ rawInput, projectRoot, env }) {
     // AND a dump-verb slot in the same command) reports once — same verdict,
     // less noise.
     const seenPathValues = new Set();
-    return found.filter((finding) => {
+    const result = found.filter((finding) => {
       if (!finding.isPath) return true;
       if (seenPathValues.has(finding.value)) return false;
       seenPathValues.add(finding.value);
       return true;
     });
+    scanned.set(command, { depth, result });
+    return result;
   };
 
   // --- channel wiring ---
