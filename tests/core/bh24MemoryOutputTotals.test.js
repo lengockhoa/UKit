@@ -28,6 +28,16 @@ describe('run totals survive compression', () => {
   });
 });
 
+describe('run totals on stderr survive compression', () => {
+  it.each([
+    ['npx jest', many((i) => `PASS src/a${i}.test.js`), 'Tests:       900 passed, 900 total'],
+    ['python -m unittest -v', many((i) => `test_case_${i} (tests.T) ... ok`), 'OK'],
+  ])('%s keeps its total line', (command, lines, total) => {
+    const { summary } = compressToolOutput({ command, stderr: `${[...lines, total].join('\n')}\n` });
+    expect(summary.replace(/\s+/g, ' ')).toContain(`- stderr: ${total.replace(/\s+/g, ' ')}`);
+  });
+});
+
 describe('patch output', () => {
   it.each(['gh pr diff 12', 'git stash show -p'])('%s is passed through', async (command) => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'bh24-diff-'));

@@ -1268,7 +1268,7 @@ function selectCandidateLines(lines, profile = null) {
       ...uniqueLines([...failureFirst, ...tail]).slice(0, 6),
       // Read from the raw lines: a total that also looks "important" never reaches `tail`.
       ...lines.map((line) => String(line ?? '').trim())
-        .filter((line) => matchesAnyPattern(line, RUN_TOTAL_PATTERNS)).slice(-6),
+        .filter((line) => matchesAnyPattern(line.replace(/^stderr:\s*/, ''), RUN_TOTAL_PATTERNS)).slice(-6),
     ]),
     candidateLines: uniqueLines([...important, ...tail, ...fallback]),
   };
