@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
-import { bashJobStep, dispatchStep, ompJobNoticeStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
+import { bashJobStep, captureStep, dispatchStep, ompJobNoticeStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
 import { goalStatus } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { loadGraph, mutateGraph, persistGraph } from '../../template_project/.claude/ukit/runtime/mission/graph.mjs';
 import { literalsOf } from '../../template_project/.claude/ukit/runtime/mission/language.mjs';
@@ -110,10 +110,11 @@ describe('omp job ids are counters of one host process', () => {
     expect(open(c, 'other')).toEqual([]);
   });
 
-  it('tracks bg_1 again after a host restart, and a session without a job ends nobody else\'s', async () => {
+  it('tracks bg_1 again after a host restart, and a sibling session without a job ends nobody else\'s', async () => {
     const c = await setup();
     await agentIn(c, c.sessionKey);
     await launch(c, c.sessionKey, 'yarn build', 'call-1');
+    await captureStep({ projectRoot: c.projectRoot, config, payload: { ...omp(c, 'other'), hook_event_name: 'UserPromptSubmit', prompt: 'Add dark mode to the settings page.' } });
     await done(c, 'other');
     expect(open(c, c.sessionKey)).toEqual(['yarn build']);
     await done(c, c.sessionKey);

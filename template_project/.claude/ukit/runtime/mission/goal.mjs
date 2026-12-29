@@ -275,15 +275,15 @@ export async function reconcileJobs({ projectRoot, missionId, sessionKey, probe 
   return out;
 }
 
-// ownSessionOnly: the end is a host notice, which for a counted id can only speak of this session's own job.
-export async function jobEnd({ projectRoot, missionId, sessionKey, taskId, status = 'completed', ownSessionOnly = false } = {}) {
+// hostNotice: for a counted id, a session that has prompts of its own is a sibling, not a resume: its notice speaks only of its own job.
+export async function jobEnd({ projectRoot, missionId, sessionKey, taskId, status = 'completed', hostNotice = false } = {}) {
   try {
     const tid = clean(taskId, 80);
     if (!projectRoot || !missionId || !sessionKey || !tid || !OUTCOME[status]) return { ok: false, reason: 'invalid' };
     let owner = sessionKey;
     let g = goalStatus(projectRoot, missionId, owner);
     let job = g?.jobs.find((x) => x.taskId === tid);
-    if (!job && !(ownSessionOnly && countedJobId(tid))) {
+    if (!job && !(hostNotice && countedJobId(tid) && listPrompts(projectRoot, missionId).some((p) => p.sessionKey === sessionKey))) {
       // V5-08 #275: after a resume under a new session id the host still delivers the end of a job the previous session
       // launched (restore lists it as an open job). Such host task ids are mission-unique (goal.job dedupe), so the end is
       // attributed to the launching session's goal instead of being dropped and leaving the job running forever.
