@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 
 import { isRunAllRequest } from '../runtime/handoff-intent.mjs';
 import { repairAsFix } from './lane-signals.mjs';
-import { isStandingPolicyPrompt } from './publication-intent.mjs';
+import { isStandingPolicyPrompt, squeezeRuns } from './publication-intent.mjs';
 import { deriveEscalationTriggers, deriveRiskFloor } from './route-resolver.mjs';
 
 const PLAYBOOK_NAME_RE = /\.md$/i;
@@ -92,8 +92,10 @@ const VI_DATA_MOVE_RE = /(?<![\p{L}\p{N}_])(?<!(?:khi|lúc|luc|nút|nut)\s)(?:di
 const VI_SLOW = '(?<![\\p{L}\\p{N}_])(?:chậm|cham(?!\\s+(?:công|cong|điểm|diem|sóc|soc|vào|vao)))(?![\\p{L}\\p{N}_])';
 const VI_OPTIMIZE = '(?<![\\p{L}\\p{N}_])(?:tối\\s+ưu|toi\\s+uu)(?![\\p{L}\\p{N}_])';
 const VI_OPTIMIZE_SLOW_RE = new RegExp(`${VI_OPTIMIZE}[^.;!?\\n]{0,60}?${VI_SLOW}|${VI_SLOW}[^.;!?\\n]{0,40}?${VI_OPTIMIZE}`, 'iu');
+// A fix order over a named defect stays a bug fix when it also says a refactor or a data move.
+const FIX_DEFECT_RE = /^(?=[^]*(?<![\p{L}\p{N}_])(?:fix|sửa|sua)(?![\p{L}\p{N}_]))(?=[^]*(?<![\p{L}\p{N}_])(?:bug|crash(?:es|ed)?|broken|lỗi|(?:sua|bi)\s+loi|bị|duplicates|timeout|mất)(?![\p{L}\p{N}_]))/u;
 const DATA_MOVE_RE = /\b(schema|tables?|columns?|database|db|migration|data(?:base)? move|move (?:the |this )?(?:data|rows?|records?|sessions?)|migrat(?:e|ing) (?:[\w./-]*\bdata\/[\w./-]+|(?:(?!to\b|from\b|for\b)[\w-]+ ){0,3}(?:data|rows|records)(?= (?:to|from|into)\b)|[\w./-]+\.(?:json|jsonl|ndjson|csv|tsv|sqlite|db) from (?:[\w.-]+ ){1,4}to\b))\b/i;
-const PERFORMANCE_TRIGGER_RE = /\b(slow|perf(?:ormance)?|takes? ~?\d|\d+ ?(?:ms|s|seconds?|minutes?)\b|latency|optimi[sz]e|speed up|baseline)\b/i;
+const PERFORMANCE_TRIGGER_RE = /\b(slow|perf(?:ormance)?|takes? ~?\d|(?<!\d)\d+ ?(?:ms|s|seconds?|minutes?)\b|latency|optimi[sz]e|speed up|baseline)\b/i;
 // G22: an ORDER to make something faster ("giảm thời gian test … apply", "làm test chạy nhanh hơn", "make the build
 // faster") is performance work even before a number is stated — the playbook's step 1 builds the baseline. Speed/time
 // words only: a bare "optimize"/"tối ưu" (token cost, code shape) keeps needing a measurement.
@@ -179,7 +181,7 @@ const REFERENCE_TARGET_RE = /(?:\b(?:like|same\s+as|similar\s+to|based\s+on|mode
 // Clone ask: duplicate a named surface ("clone the Customer page", "nhân bản
 // trang này", "copy the login screen"). A bare "clone the repo" (git) and a
 // bare "copy" without a surface noun stay unmatched.
-const CLONE_INTENT_RE = /(?:\b(?:clone|duplicate|copy)\s+(?:the\s+|this\s+|that\s+|our\s+|my\s+)?(?:existing\s+)?[\w-]{0,32}\s?(?:page|screen|module|component|feature|view|flow|form)\b)|(?<![\p{L}\p{N}_])(?<!(?:nút|nut|button|icon|chức\s+năng|chuc\s+nang)\s+)(?:nhân\s+bản|nhan\s+ban|sao\s+chép|sao\s+chep)(?=\s+(?:[\p{L}\p{N}_-]+\s+){0,3}?(?:tính\s+năng|tinh\s+nang|chức\s+năng|chuc\s+nang|trang|page|screen|module|component|view|form|dashboard|màn|man\s+hinh|giao\s+diện|giao\s+dien|luồng|luong)(?![\p{L}\p{N}_]))/iu;
+const CLONE_INTENT_RE = /(?:\b(?:clone|duplicate|copy)\s+(?:the\s+|this\s+|that\s+|our\s+|my\s+)?(?:existing\s+)?[\w-]{0,32}\s?(?:page|screen|module|component|feature|view|flow|form)\b)|(?<![A-Za-z0-9_])(?:nhân\s+bản|nhan\s+ban|sao\s+chép|sao\s+chep)(?![A-Za-z0-9_])/i;
 // Exact-copy / parity ask (owner 2026-12-11: "y chang QAS", "giống hệt", "identical", QAS->PRD):
 // the target must equal the source with nothing missed, so the route asks for a full source
 // inventory up front. Counts as a clone ask; a plain "làm giống trang X" stays a reference ask.
@@ -242,7 +244,7 @@ const REUSE_FIRST_RE = /(?:\buse\s+(?:the\s+)?(?:existing|core|shared|same|curre
 // cannot diverge.
 export function deriveRouteOrchestrationSignals({ promptText = '', commandText = '' } = {}) {
   const signalText = [promptText, commandText]
-    .map((value) => String(value || '').trim().toLowerCase())
+    .map((value) => squeezeRuns(value || '').trim().toLowerCase())
     .filter(Boolean)
     .join('\n');
   if (!signalText) {
@@ -357,14 +359,14 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     // confusable pair 7: behavior must not change — no data/contract move. A Lean-only hit claims the row
     // only as a Lean order (no defect/create/question/perf/read-only ask) so it never collides with the
     // bug-fix, small-feature, investigation or performance rows.
-    discriminator: (s) => !s.instructionAudit && !s.dataMove
+    discriminator: (s) => !s.instructionAudit && !s.dataMove && !FIX_DEFECT_RE.test(s.signalText)
       && (/extract|rename|restructure|refactor|split|migrate all callers/i.test(s.signalText) || VI_REFACTOR_RE.test(s.signalText) || s.leanCodeOrder),
   },
   {
     workGroup: 'performance',
     playbookId: 'performance',
     lanes: ['local-build', 'find-cause'],
-    triggers: [/slow|perf|takes? ~?\d|latency|optimi[sz]e|speed up|\d+ ?(?:ms|s|seconds?|minutes?)\b|baseline/i, PERF_IMPROVE_RE, VI_OPTIMIZE_SLOW_RE],
+    triggers: [/slow|perf|takes? ~?\d|latency|optimi[sz]e|speed up|(?<!\d)\d+ ?(?:ms|s|seconds?|minutes?)\b|baseline/i, PERF_IMPROVE_RE, VI_OPTIMIZE_SLOW_RE],
     // confusable pair: measured baseline exists or is step 1 — a live/
     // intermittent symptom is runtime-forensics, not performance. BL-022:
     // unmeasured slowness (trigger hit, !measurable, no other row claim)
@@ -408,7 +410,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     // A SQL ask that touches shape (column/table/schema vocabulary) is the same
     // class even without an explicit move verb — unless a defect verb leads the
     // ask ("fix the users table" stays bug-fix).
-    discriminator: (s) => !s.instructionAudit && (s.dataMove || (s.sqlIntent && s.sqlSchemaChange && s.defectIdx === -1)),
+    discriminator: (s) => !s.instructionAudit && !FIX_DEFECT_RE.test(s.signalText) && (s.dataMove || (s.sqlIntent && s.sqlSchemaChange && s.defectIdx === -1)),
   },
   {
     workGroup: 'verification',
@@ -586,7 +588,7 @@ async function buildRouteSignals({
   // never as an imperative. A real order ("sửa file X cho tôi?") survives
   // because no consult pattern consumes its clause.
   const verbScanText = signalText
-    .replace(/(?:^|[.!;\n]\s*)(?:should|shall|do|does|did|can|could|would|will|is|are|am)\s+(?:i|we|you)\s+[^\n?]*/g, ' ')
+    .replace(/(?:^|[.!;\n][^\S\n]*)(?:should|shall|do|does|did|can|could|would|will|is|are|am)\s+(?:i|we|you)\s+[^\n?]*/g, ' ')
     .replace(/[^\n.,;?]{0,80}\b(?:chưa|chua|được không|duoc khong|đúng không|dung khong|không nhỉ|khong nhi|không|khong|rồi|roi|nhỉ|nhi|ạ|a)\s{0,16}[?.!]?\s{0,16}$/g, ' ')
     .replace(/\b(?:có|co)\s+(?:nên|nen|cần|can|phải|phai)\s+[^\n?]*/g, ' ')
     // A mid-prompt question clause ("học hỏi gì thêm … vậy.", "apply có tốt hơn
@@ -604,7 +606,7 @@ async function buildRouteSignals({
   const defectIdx = signalText.search(DEFECT_TRIGGER_RE);
   const checkIdx = signalText.search(CHECK_VERB_RE);
   const investigationIdx = signalText.search(INVESTIGATION_TRIGGER_RE);
-  const consultLead = /(?:^|[.!;\n]\s*)(?:should|shall|do|does|did|can|could|would|will|is|are|am)\s+(?:i|we|you)\s+/
+  const consultLead = /(?:^|[.!;\n][^\S\n]*)(?:should|shall|do|does|did|can|could|would|will|is|are|am)\s+(?:i|we|you)\s+/
     .test(signalText)
     || /\b(?:co|có)\s+(?:nên|nen|cần|can|phải|phai)\s+/.test(signalText)
     || /\b(?:chưa|chua|được không|duoc khong|đúng không|dung khong|không nhỉ|khong nhi|nhỉ|nhi|rồi|roi)\s{0,16}[?.!]?\s{0,16}$/.test(signalText);
@@ -688,7 +690,7 @@ async function buildRouteSignals({
 // duration, a named measure (latency/baseline/benchmark/profile), or an
 // explicit resource (cpu/memory/heap). Bare "slow"/"faster" vocabulary is a
 // symptom, not a measurement: those asks route investigation instead.
-const MEASURABLE_RE = /\b(latency|baseline|benchmark|profile|cpu|memory|heap|takes?|in \d+ ?(?:ms|s|seconds?|minutes?)|\d+ ?(?:ms|s|seconds?|minutes?)|seconds?|minutes?|ms\b)\b/i;
+const MEASURABLE_RE = /\b(latency|baseline|benchmark|profile|cpu|memory|heap|takes?|in (?<!\d)\d+ ?(?:ms|s|seconds?|minutes?)|(?<!\d)\d+ ?(?:ms|s|seconds?|minutes?)|seconds?|minutes?|ms\b)\b/i;
 
 // --- Playbook file frontmatter (registry-strict variant) ---------------------
 // Same fence grammar as src/core/userPlaybooks.js but `id:` + `lanes:` are
