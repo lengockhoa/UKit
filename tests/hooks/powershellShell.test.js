@@ -10,7 +10,7 @@ const rows = fs.readFileSync(path.join(ROOT, 'tests/fixtures/powershell-corpus.t
   .split('\n').filter((l) => l.trim() && !l.startsWith('#')).map((l) => l.split('\t'));
 
 const scripts = (event, matcher) => [...settings.hooks[event].find((g) => g.matcher === matcher).hooks[0].command
-  .matchAll(/hooks\/([\w.-]+)":(\d+)/g)].map((m) => `${m[1]}:${m[2]}`);
+  .matchAll(/hooks\/([\w.-]+):(\d+)"/g)].map((m) => `${m[1]}:${m[2]}`);
 const without = (list, name) => list.filter((entry) => !entry.startsWith(`${name}:`));
 
 describe('PowerShell registration', () => {

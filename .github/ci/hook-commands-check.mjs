@@ -2,10 +2,10 @@
 // Do the hook command strings UKit ships actually run? `ukit install` into a disposable project,
 // then run every literal command from its .claude/settings.json the way Claude Code would:
 //   Windows without Git Bash : PowerShell (pwsh 7 and Windows PowerShell 5.1), Git off PATH
-//   macOS / Linux            : sh -c
+//   macOS / Linux            : sh -c (dash, bash and zsh too where installed)
 //   Windows with Git Bash    : bash -c
-// Candidate spellings run beside the shipped one as information. Exit 1 only when a SHIPPED string
-// fails somewhere. Nothing outside the disposable folder is written.
+// Exit 1 when a shipped string fails somewhere, or a shell loses the exit code the shipped tail
+// hands on. Nothing outside the disposable folder is written.
 // UKIT_CHECK_ROOT: tree whose bin/ukit installs (default: this checkout).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -62,15 +62,11 @@ if (win) {
   }
   shells.push({ name: 'git-bash', file: 'C:\\Program Files\\Git\\bin\\bash.exe', env, args: (command) => ['-c', command] });
 } else {
-  shells.push({ name: 'sh', file: '/bin/sh', env, args: (command) => ['-c', command] });
+  for (const name of ['sh', 'dash', 'bash', 'zsh']) {
+    const file = [`/bin/${name}`, `/usr/bin/${name}`].find((p) => fs.existsSync(p));
+    if (file) shells.push({ name, file, env, args: (command) => ['-c', command] });
+  }
 }
-
-const braced = (command) => command.replace(/"\$CLAUDE_PROJECT_DIR([^"]*)"(:\d+)?/g, (_, rest, seconds) => `"\${CLAUDE_PROJECT_DIR}${rest}${seconds ?? ''}"`);
-const forms = {
-  shipped: (command) => command,
-  braced,
-  'braced+exit': (command) => `${braced(command)}; exit $LASTEXITCODE`,
-};
 
 let session = 0;
 function payload(hook, tool, toolInput) {
@@ -93,10 +89,10 @@ function execute(shell, command, input) {
 
 const oneLine = (text) => text.replace(/\s+/g, ' ').trim().slice(0, 220);
 const rows = [];
-function record(shell, form, label, ok, result) {
-  rows.push({ shell: shell.name, form, label, ok });
+function record(shell, label, ok, result) {
+  rows.push({ shell: shell.name, label, ok });
   const detail = ok ? '' : ` | ${result.error ?? ''} ${oneLine(result.stderr || result.stdout)}`;
-  console.log(`${ok ? 'PASS' : 'FAIL'} ${shell.name} ${form} ${label} exit=${result.status}${detail}`);
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${shell.name} ${label} exit=${result.status}${detail}`);
 }
 
 if (win) {
@@ -104,32 +100,29 @@ if (win) {
   console.log(`INFO PowerShell runs see ${still.join(', ')} (System32 bash.exe is the WSL stub, not Git Bash)`);
 }
 
-// 1. How each shell treats what the strings rely on.
-const argvProbe = path.join(root, 'argv.mjs');
-fs.writeFileSync(argvProbe, 'console.log(JSON.stringify(process.argv.slice(2)));\n');
-const exitProbe = path.join(root, 'exit2.mjs');
-fs.writeFileSync(exitProbe, 'process.exit(2);\n');
+// 1. The shipped tail hands on the exit code of node, also when LASTEXITCODE came in from the environment.
+const tail = hooks[0].command.slice(hooks[0].command.lastIndexOf(';'));
 for (const shell of shells) {
-  const quote = (p) => `"${p.replaceAll('\\', '/')}"`;
-  const argv = execute(shell, `node ${quote(argvProbe)} "\${CLAUDE_PROJECT_DIR}/a.mjs":8 "\${CLAUDE_PROJECT_DIR}/a.mjs:8"`, '');
-  console.log(`INFO ${shell.name} argv for a suffix outside, then inside, the quotes: ${argv.stdout.trim()} ${oneLine(argv.stderr)}`);
-  for (const [label, command] of [['plain', `node ${quote(exitProbe)}`], ['with exit $LASTEXITCODE', `node ${quote(exitProbe)}; exit $LASTEXITCODE`]]) {
-    console.log(`INFO ${shell.name} node exit 2, ${label}: shell exit=${execute(shell, command, '').status}`);
+  for (const code of [0, 1, 2]) {
+    const probe = path.join(root, `exit${code}.mjs`);
+    fs.writeFileSync(probe, `process.exit(${code});\n`);
+    for (const [label, extra] of [['', {}], [' with LASTEXITCODE=0 set', { LASTEXITCODE: '0' }], [' with LASTEXITCODE=2 set', { LASTEXITCODE: '2' }]]) {
+      const result = execute({ ...shell, env: { ...shell.env, ...extra } }, `node "${probe.replaceAll('\\', '/')}"${tail}`, '');
+      record(shell, `node exit ${code} comes through${label}`, result.status === code, result);
+    }
   }
 }
 
 // 2. Every shipped hook string: the runner must start and exit 0 on a harmless payload.
 for (const shell of shells) {
-  for (const [form, spell] of Object.entries(forms)) {
-    for (const hook of hooks) {
-      const first = hook.matcher.match(/[A-Za-z]{3,}/)?.[0];
-      const tool = first && !/ukit/.test(first) ? first : 'Read';
-      const result = execute(shell, spell(hook.command), payload(hook, tool, { file_path: path.join(proj, 'note.txt'), command: 'echo probe' }));
-      const ok = result.status === 0 && !/Cannot find module|MODULE_NOT_FOUND/.test(result.stderr);
-      record(shell, form, `${hook.event}[${hook.matcher}]`, ok, result);
-      const skipped = (result.stderr.match(/bash\.exe not found|ENOENT/g) ?? []).length;
-      if (ok && skipped) console.log(`INFO ${shell.name} ${form} ${hook.event}[${hook.matcher}]: ${skipped} .sh step(s) not launched`);
-    }
+  for (const hook of hooks) {
+    const first = hook.matcher.match(/[A-Za-z]{3,}/)?.[0];
+    const tool = first && !/ukit/.test(first) ? first : 'Read';
+    const result = execute(shell, hook.command, payload(hook, tool, { file_path: path.join(proj, 'note.txt'), command: 'echo probe' }));
+    const ok = result.status === 0 && !/Cannot find module|MODULE_NOT_FOUND/.test(result.stderr);
+    record(shell, `${hook.event}[${hook.matcher}]`, ok, result);
+    const skipped = (result.stderr.match(/bash\.exe not found|ENOENT/g) ?? []).length;
+    if (ok && skipped) console.log(`INFO ${shell.name} ${hook.event}[${hook.matcher}]: ${skipped} .sh step(s) not launched`);
   }
 }
 
@@ -138,21 +131,17 @@ for (const shell of shells) {
   const tool = shell.name.startsWith('p') ? 'PowerShell' : 'Bash';
   const command = tool === 'PowerShell' ? 'Get-Content .env' : 'cat .env';
   const hook = hooks.find((h) => h.event === 'PreToolUse' && h.matcher === tool);
-  for (const [form, spell] of Object.entries(forms)) {
-    const result = hook ? execute(shell, spell(hook.command), payload(hook, tool, { command })) : { status: null, stdout: '', stderr: 'no registered group' };
-    const denied = result.status === 2 || /"permissionDecision"\s*:\s*"(deny|ask)"/.test(result.stdout);
-    record(shell, form, `deny probe (${tool}: ${command})`, denied, result);
-  }
+  const result = hook ? execute(shell, hook.command, payload(hook, tool, { command })) : { status: null, stdout: '', stderr: 'no registered group' };
+  const denied = result.status === 2 || /"permissionDecision"\s*:\s*"(deny|ask)"/.test(result.stdout);
+  record(shell, `deny probe (${tool}: ${command})`, denied, result);
 }
 
 console.log(`\nshellField/argsField set on a shipped hook: ${hooks.some((h) => h.shellField || h.argsField)}`);
-console.log('SUMMARY shell / form : passed of total');
+console.log('SUMMARY shell : passed of total');
 for (const shell of shells) {
-  for (const form of Object.keys(forms)) {
-    const mine = rows.filter((r) => r.shell === shell.name && r.form === form);
-    console.log(`  ${shell.name} / ${form}: ${mine.filter((r) => r.ok).length} of ${mine.length}`);
-  }
+  const mine = rows.filter((r) => r.shell === shell.name);
+  console.log(`  ${shell.name}: ${mine.filter((r) => r.ok).length} of ${mine.length}`);
 }
-const broken = rows.filter((r) => r.form === 'shipped' && !r.ok).length;
+const broken = rows.filter((r) => !r.ok).length;
 console.log(broken ? `RESULT FAIL: ${broken} shipped hook run(s) failed` : 'RESULT PASS: every shipped hook string ran');
 process.exit(broken ? 1 : 0);

@@ -224,7 +224,7 @@ export function runAsync(cmd, args, { env = process.env, input = null, timeoutMs
 }
 
 // Step budgets keep the whole preflight (28s worst case) inside the gate's 30s chain-step deadline
-// (settings.json `sol-review-gate.mjs":30`; outer UserPromptExpansion timeout 60). A live probe takes ~7s.
+// (settings.json `sol-review-gate.mjs:30"`; outer UserPromptExpansion timeout 60). A live probe takes ~7s.
 export const PREFLIGHT_TIMEOUTS = Object.freeze({ version: 3000, help: 3000, login: 5000, probe: 17000 });
 
 export async function preflight({ projectRoot, payload = {}, env = process.env, spawn = runAsync, probe = true, timeouts = PREFLIGHT_TIMEOUTS } = {}) {
