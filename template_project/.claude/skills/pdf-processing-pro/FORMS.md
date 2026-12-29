@@ -23,47 +23,30 @@ Use `analyze_form.py` to extract complete form information:
 python scripts/analyze_form.py application.pdf --output schema.json
 ```
 
-Output format:
+Output format (`position` is in PDF points; keys a field does not define are left out):
 
 ```json
 {
   "full_name": {
+    "name": "full_name",
     "type": "text",
     "required": true,
+    "readonly": false,
     "max_length": 100,
-    "x": 120.5,
-    "y": 450.2,
-    "width": 300,
-    "height": 20
+    "position": {"x0": 50.0, "y0": 700.0, "x1": 300.0, "y1": 720.0, "width": 250.0, "height": 20.0}
   },
-  "date_of_birth": {
-    "type": "text",
-    "required": true,
-    "format": "MM/DD/YYYY",
-    "x": 120.5,
-    "y": 400.8,
-    "width": 150,
-    "height": 20
-  },
-  "email_newsletter": {
-    "type": "checkbox",
+  "country": {
+    "name": "country",
+    "type": "choice",
     "required": false,
-    "x": 120.5,
-    "y": 350.4,
-    "width": 15,
-    "height": 15
-  },
-  "preferred_contact": {
-    "type": "radio",
-    "required": true,
-    "options": ["email", "phone", "mail"],
-    "x": 120.5,
-    "y": 300.0,
-    "width": 200,
-    "height": 60
+    "readonly": false,
+    "options": ["United States", "Canada", "Mexico"],
+    "position": {"x0": 50.0, "y0": 650.0, "x1": 300.0, "y1": 670.0, "width": 250.0, "height": 20.0}
   }
 }
 ```
+
+Checkboxes and radio groups are both reported as `"type": "button"`.
 
 ### Programmatic analysis
 
@@ -161,16 +144,12 @@ field_values["agree_to_terms"] = "/Yes"
 field_values["newsletter_opt_out"] = "/Off"
 ```
 
-**Note**: Some PDFs use different values. Check with `analyze_form.py`:
+**Note**: Some PDFs use different values than `/Yes`. List the states of each button:
 
-```json
-{
-  "some_checkbox": {
-    "type": "checkbox",
-    "on_value": "/On",   # ← Check this
-    "off_value": "/Off"
-  }
-}
+```python
+for name, field in PdfReader("form.pdf").get_fields().items():
+    if field.get("/FT") == "/Btn":
+        print(name, field.get("/_States_"))  # e.g. ['/On', '/Off']
 ```
 
 ### Radio buttons
@@ -194,7 +173,7 @@ field_values["country"] = "United States"
 
 # List of available options in schema
 "country": {
-  "type": "dropdown",
+  "type": "choice",
   "options": ["United States", "Canada", "Mexico", ...]
 }
 ```

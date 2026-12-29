@@ -42,6 +42,9 @@ class FormField:
     def __init__(self, name: str, field_dict: Dict[str, Any]):
         self.name = name
         self.raw_data = field_dict
+        # get_fields() returns a summary without /MaxLen or /Rect; the field object has them
+        reference = getattr(field_dict, 'indirect_reference', None)
+        self.node = reference.get_object() if reference is not None else field_dict
 
     @property
     def field_type(self) -> str:
@@ -96,13 +99,19 @@ class FormField:
     def max_length(self) -> Optional[int]:
         """Get max length for text fields."""
         if self.field_type == 'text':
-            return self.raw_data.get('/MaxLen')
+            return self.node.get('/MaxLen')
         return None
 
     @property
     def rect(self) -> Optional[List[float]]:
         """Get field position and size [x0, y0, x1, y1]."""
-        return self.raw_data.get('/Rect')
+        if '/Rect' in self.node:
+            return self.node['/Rect']
+        # A radio group keeps its rectangles on the child widgets
+        for kid in self.node.get('/Kids', []):
+            if '/Rect' in kid.get_object():
+                return kid.get_object()['/Rect']
+        return None
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary."""
