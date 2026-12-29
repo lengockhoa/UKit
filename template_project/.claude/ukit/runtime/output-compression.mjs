@@ -166,6 +166,7 @@ const RUN_TOTAL_PATTERNS = [
   /^\s*(?:\[\w+\]\s*)?Tests run: \d+, Failures: \d+, Errors: \d+, Skipped: \d+\s*$/, // maven totals, not per class
   /^\s*(?:FAILURES!|ERRORS!|Tests: \d+, Assertions: \d+)/, // phpunit
   /^\s*\d+ examples?, \d+ failures?\b/, // rspec
+  /^\s*npm (?:notice|warn) (?:total files|package size|unpacked size):/, // npm pack, npm publish
 ];
 const GENERIC_TAIL_PATTERNS = [
   ...RUN_TOTAL_PATTERNS,
@@ -1338,6 +1339,29 @@ function appendFailedTestNames(summary, lines) {
   return [summary, ...shown, ...(more > 0 ? [`- +${more} more failed tests`] : [])].join('\n');
 }
 
+const GIT_STAT_TOTAL = /^\d+ files? changed\b/;
+const MAX_GIT_STAT_TOTALS = 40;
+
+// Every `N files changed` line, tagged with its commit; appended after the limits like test names.
+function appendGitStatTotals(summary, command, lines) {
+  if (!/\bgit\b/.test(command)) return summary;
+  let commit = '';
+  const totals = [];
+  for (const line of lines) {
+    const text = String(line ?? '').replace(/^stderr:\s*/, '');
+    // Commit messages are indented, so only git's own header lines start at column 0.
+    commit = /^(?:commit )?([0-9a-f]{7,40})\b/.exec(text)?.[1].slice(0, 9) ?? commit;
+    const total = text.trim();
+    if (GIT_STAT_TOTAL.test(total)) totals.push({ commit, total });
+  }
+  const missing = totals
+    .map(({ commit: id, total }) => (id ? `- ${id}: ${total}` : `- ${total}`))
+    .filter((row, i) => totals[i].commit ? !summary.includes(row) : !summary.includes(totals[i].total));
+  if (missing.length === 0) return summary;
+  const more = missing.length - MAX_GIT_STAT_TOTALS;
+  return [summary, ...missing.slice(0, MAX_GIT_STAT_TOTALS), ...(more > 0 ? [`- +${more} more commit totals`] : [])].join('\n');
+}
+
 export function compressToolOutput({
   command = '',
   stdout = '',
@@ -1393,6 +1417,7 @@ export function compressToolOutput({
   }
 
   summary = appendFailedTestNames(summary, allLines);
+  summary = appendGitStatTotals(summary, commandText, allLines);
 
   const tokensBefore = estimateTokenCount(rawText);
   const tokensAfter = estimateTokenCount(summary);
