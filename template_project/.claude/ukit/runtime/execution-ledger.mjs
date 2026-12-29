@@ -1124,7 +1124,7 @@ const LIGHT_SERVICE = /^(?:\w+=\S*\s+)*(?:curl|wget|http|https|xh)\s/;
 const LIGHT_SYNTAX_ONLY = /(?:^|\s)(?:--check|--version|-v|--help|-h|-n|-m\s+(?:py_compile|compileall)|-c\s+['"]?\s*(?:import\s+sys|pass)\b)(?:\s|$)/;
 // Inline code that only reads (open().read(), readFileSync with nothing required or spawned) ran nothing of the change.
 function inlineCodeReadOnly(unit) {
-  const m = /^(?:\w+=\S*\s+)*(python[\d.]*|node(?:js)?)\s+(?:-\w+\s+)*-[ce]\s+(['"])([\s\S]*)/.exec(unit);
+  const m = /^(?:\w+=\S*\s+)*(python[\d.]*|node(?:js)?)\s+(?:-\w+\s+)*(?:-[cep]|--eval|--print)\s+(['"])([\s\S]*)/.exec(unit);
   if (!m) return false;
   const body = m[3];
   if (m[1].startsWith('python')) return /\bopen\s*\(|\.read(?:_text|_bytes)?\s*\(/.test(body) && !/\bimport\b|\bexec\s*\(|\beval\s*\(|subprocess|\bos\.system/.test(body);

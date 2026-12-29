@@ -106,6 +106,8 @@ describe('a check that hides the exit status or only reads is not a check', () =
     ['node -c syntax only', 'node -c src/a.js'],
     ['bash -c cat', "bash -c 'cat src/a.js'"],
     ['python reading the file', "python3 -c \"print(open('src/a.js').read())\""],
+    ['node -p reading the file', "node -p \"require('fs').readFileSync('src/a.js','utf8')\""],
+    ['node --eval reading the file', "node --eval \"require('fs').readFileSync('src/a.js','utf8')\""],
     ['node -e reading the file', "node -e \"console.log(require('fs').readFileSync('src/a.js','utf8'))\""],
   ])('%s never satisfies the end', async (_name, command) => {
     await edit(); await bash(command, '');
