@@ -23,6 +23,16 @@ afterAll(teardownLane6Drives);
 
 const IDENTITY_LABEL = 'b38 lane-6 installed-consumer row identity';
 
+// Dropped from the package on purpose in 5.2.99: schemas no validator loads and a skill's scratch test. The published pair
+// this drive updates between crosses that release for one cycle; any other file counts against the bound.
+const SCHEMAS = '.claude/skills/_shared/ooxml/schemas';
+const DROPPED_ON_PURPOSE = new Set([
+  ...['shared-additionalCharacteristics', 'shared-bibliography', 'shared-customXmlDataProperties', 'vml-main', 'vml-officeDrawing', 'vml-presentationDrawing', 'vml-spreadsheetDrawing', 'vml-wordprocessingDrawing'].map((n) => `${SCHEMAS}/ISO-IEC29500-4_2016/${n}.xsd`),
+  `${SCHEMAS}/ecma/fouth-edition/opc-digSig.xsd`,
+  ...['wml-2010', 'wml-sdtdatahash-2020', 'wml-symex-2015'].map((n) => `${SCHEMAS}/microsoft/${n}.xsd`),
+  '.claude/skills/pdf/scripts/check_bounding_boxes_test.py',
+]);
+
 const drive261 = async () => {
   const life = await consumerLifecycleDrive();
   expect(life.kind).toBe('consumer-lifecycle-record');
@@ -70,7 +80,8 @@ const drive266 = async () => {
   expect(life.ledger.missingManaged, `every managed asset named by the ownership ledger still exists after the update (missing: ${JSON.stringify(life.ledger.missingManaged)})`).toEqual([]);
   expect(life.ledger.listedNow, 'the updated ledger still lists an inventory').toBeGreaterThan(0);
   expect(life.ledger.managedAfter, 'the remaining active managed assets equal the known inventory, minus files the new release retired').toBe(life.ledger.managedPaths - life.ledger.retired.length);
-  expect(life.ledger.retired.length, `only a few files are retired: ${life.ledger.retired}`).toBeLessThan(10);
+  const unplanned = life.ledger.retired.filter((rel) => !DROPPED_ON_PURPOSE.has(rel));
+  expect(unplanned.length, `only a few files are retired: ${unplanned}`).toBeLessThan(10);
   // And nothing user-owned was absorbed into or removed from the managed inventory.
   expect(life.userState.preserved, 'the inventory inspection runs over a consumer whose user state was never managed').toBe(true);
 };

@@ -134,7 +134,8 @@ memory:
 # thresholdTokens = compact.ompCompactionThresholdTokens (170000, inside the 150k-200k band
 # and clamped to the host auto-compact window); compaction is always automatic. Starting default, not a hard limit:
 # edit any value here and `ukit update` keeps it. The legacy shipped 350000 is migrated
-# only when UKit's install ledger proves UKit wrote it; `ukit uninstall` reverts just
+# only when UKit's install ledger proves UKit wrote it, and UKit's own value follows
+# compact.contextWindowTokens when the owner changes that; `ukit uninstall` reverts just
 # UKit's own additions and keeps your edits. Auto-compact must still trigger BEFORE
 # context-hardcap-gate emits its (non-blocking) advisory.
 compaction:
