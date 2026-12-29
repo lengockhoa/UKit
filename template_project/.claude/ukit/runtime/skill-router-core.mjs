@@ -560,13 +560,34 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     return tierLaneModule;
   }
   // Per-skill "first steps" live on the catalog entry (route-catalog.mjs firstSteps); one line per active skill.
+  // Fixed text is given once per context epoch of this session (epoch-once.mjs: until compaction, /clear or a new
+  // session); later prompts of the epoch get `again` (or nothing). `fixedPart` is what must not change for that (default:
+  // the whole text). No session id or unreadable state => full text.
+  let epochModule;
+  async function writeOncePerEpoch(id, text, again = '', fixedPart = text) {
+    if (epochModule === undefined) {
+      try { epochModule = await import(new URL('./epoch-once.mjs', import.meta.url).href); } catch { epochModule = null; }
+    }
+    // Only prompt-turn output reaches the model: a tool-call route writes the full text and records nothing.
+    const sessionKey = payload.hook_event_name === 'UserPromptSubmit' ? (payload.session_id ?? payload.sessionId) : null;
+    if (epochModule?.wasGiven(projectRoot, sessionKey, id, fixedPart)) {
+      if (again) process.stdout.write(again);
+      return;
+    }
+    process.stdout.write(text);
+    epochModule?.markGiven(projectRoot, sessionKey, id, fixedPart);
+  }
+  // The same skill list as the last one given in this epoch is not named again: those skills are already in context.
+  async function writeReadSkills(paths) {
+    await writeOncePerEpoch('read-skills', `[ukit-skill-router] Read skills: ${paths.join(', ')}\n`);
+  }
   async function writeSkillFirstSteps(activeList) {
     try {
       const ids = new Set((activeList || []).map((item) => item.id));
       const catalog = await loadRouteCatalog(projectRoot);
       for (const entry of catalog) {
         if (ids.has(entry.id) && typeof entry.firstSteps === 'string' && entry.firstSteps) {
-          process.stdout.write(`[ukit-skill-router] ${entry.firstSteps}\n`);
+          await writeOncePerEpoch(`first-steps:${entry.id}`, `[ukit-skill-router] ${entry.firstSteps}\n`);
         }
       }
     } catch {
@@ -605,7 +626,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
         if (body) {
           // Once per context epoch of this session: the full text stays in context until compaction, /clear or a new
           // session; later prompts name it. Unreadable state, no session id or a changed file => full text again.
-          const sessionKey = payload.session_id ?? payload.sessionId;
+          const sessionKey = payload.hook_event_name === 'UserPromptSubmit' ? (payload.session_id ?? payload.sessionId) : null;
           const givenId = `playbook:${summary.playbookId}`;
           let epoch = null;
           try { epoch = await import(new URL('./epoch-once.mjs', import.meta.url).href); } catch { epoch = null; }
@@ -631,7 +652,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       // delivery is advisory — never break routing
     }
   }
-  function writeTierLaneLines(summary, taskId) {
+  async function writeTierLaneLines(summary, taskId) {
     if (summary?.playbookId === 'bug-fix') {
       process.stdout.write('[ukit-skill-router] Bug-fix evidence (include in any worker prompt): before editing, run the failing repro once and keep its failing result; after the fix re-run that same command and keep the passing result; state the root cause with UKIT_EVIDENCE="class=root-cause;claim=<mechanism>" on a Bash call. A worker\'s own runs count for this task only through its host-linked session.\n');
     }
@@ -639,12 +660,20 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     if (!lane?.instruction) {
       return;
     }
-    process.stdout.write(`[ukit-skill-router] Tier lane: ${lane.instruction}\n`);
+    // The worker brief closing the lane text is the same on every prompt: given once per epoch, then pointed at.
+    const briefAt = lane.instruction.indexOf(' Give the worker scope');
+    if (briefAt < 0) process.stdout.write(`[ukit-skill-router] Tier lane: ${lane.instruction}\n`);
+    else {
+      await writeOncePerEpoch('tier-lane-brief', `[ukit-skill-router] Tier lane: ${lane.instruction}\n`,
+        `[ukit-skill-router] Tier lane: ${lane.instruction.slice(0, briefAt)} Worker brief and verification: as given earlier in this context.\n`,
+        lane.instruction.slice(briefAt));
+    }
     if (lane.delegationRequired === true && taskId) {
-      process.stdout.write(`[ukit-skill-router] Handback: start each worker prompt with "[ukit-task ${taskId}]" so its result binds to this task\n`);
+      // The same task as the last one named in this epoch: its handback line is already in context.
+      await writeOncePerEpoch('handback', `[ukit-skill-router] Handback: start each worker prompt with "[ukit-task ${taskId}]" so its result binds to this task\n`);
       if (summary.playbookId === 'feature-implementation') {
         // UKit v4: delegation is guidance, never a source-edit refusal or a run-ending blocker.
-        process.stdout.write('[ukit-skill-router] Delegation preferred: dispatch the Tier 2 worker for the coding; inline writes are not refused, but only a worker handback counts as delegated.\n');
+        await writeOncePerEpoch('delegation-preferred', '[ukit-skill-router] Delegation preferred: dispatch the Tier 2 worker for the coding; inline writes are not refused, but only a worker handback counts as delegated.\n');
       }
     }
   }
@@ -5355,7 +5384,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     // "How does this app/binary really work?" is a question, yet it is the main Lean Intelligence
     // trigger: name the skill read-only (no task contract, no debt) so investigation is evidence-first.
     const techIntelHint = informationalNoTargetPrompt ? active.filter((entry) => entry.id === 'technical-intelligence') : [];
-    if (techIntelHint.length) process.stdout.write(`[ukit-skill-router] Read skills: ${getActiveSkillPaths(techIntelHint).join(', ')}\n`);
+    if (techIntelHint.length) await writeReadSkills(getActiveSkillPaths(techIntelHint));
 
     await ensureDir(statePath);
     // A no-route prompt (short nudge, informational question) must not wipe the last full
@@ -5645,7 +5674,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       targetFile: routingContext.targetFile ?? null,
     });
 
-    process.stdout.write(`[ukit-skill-router] Read skills: ${getActiveSkillPaths(reusedState.activeSkills || []).join(', ')}\n`);
+    await writeReadSkills(getActiveSkillPaths(reusedState.activeSkills || []));
     process.stdout.write(`[ukit-skill-router] Route: ${formatDisplayRouteSummary(reusedState.routeSummary, reusedState.routingContext)}\n`);
     await writeSkillFirstSteps(reusedState.activeSkills);
     const reusedNextDisplay = formatDisplayNextAction(reusedState.routeSummary);
@@ -5655,7 +5684,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     if (reusedState.routeSummary?.delegateHint) {
       process.stdout.write(`[ukit-skill-router] Delegate: ${reusedState.routeSummary.delegateHint}\n`);
     }
-    writeTierLaneLines(reusedState.routeSummary, reusedState.taskInstanceId || taskInstanceId);
+    await writeTierLaneLines(reusedState.routeSummary, reusedState.taskInstanceId || taskInstanceId);
     if (rescuedRouteSummary?.playbookId !== cachedRouteState.routeSummary.playbookId) await writePlaybookLines(rescuedRouteSummary);
     if (
       reusedState.routeSummary?.helperHint
@@ -5798,7 +5827,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     });
   }
 
-  process.stdout.write(`[ukit-skill-router] Read skills: ${getActiveSkillPaths(selected).join(', ')}\n`);
+  await writeReadSkills(getActiveSkillPaths(selected));
   process.stdout.write(`[ukit-skill-router] Route: ${formatDisplayRouteSummary(routeSummary, routingContext)}\n`);
   await writeSkillFirstSteps(selected);
   await emitSourceResolutionAdvisory({ promptText, commandText, skip: false });
@@ -5809,7 +5838,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
   if (routeSummary.delegateHint) {
     process.stdout.write(`[ukit-skill-router] Delegate: ${routeSummary.delegateHint}\n`);
   }
-  writeTierLaneLines(routeSummary, taskInstanceId);
+  await writeTierLaneLines(routeSummary, taskInstanceId);
   if (!payload.tool_name && promptText && routingContext.taskType !== 'trivial') {
     await writePlaybookLines(routeSummary);
   }
