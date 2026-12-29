@@ -1445,7 +1445,8 @@ function teeLogAvailable(projectRoot, rawPath) {
   return !rawPath || fsSync.existsSync(path.resolve(projectRoot, rawPath));
 }
 
-// The same summary can stand for different raw output (the difference was in a dropped line).
+// The same summary can stand for different raw output (the difference was in a dropped line):
+// a reused log path must be brought up to the current run before anyone is pointed at it.
 function teeLogHolds(projectRoot, rawPath, rawText) {
   if (!rawPath) return true;
   try {
@@ -1456,15 +1457,14 @@ function teeLogHolds(projectRoot, rawPath, rawText) {
 }
 
 // Reusable only when the stored summary is exactly what this run would print: the fresh summary,
-// or the fresh summary with the recovery line (which may trim lines to fit) for the stored path —
-// and the stored log holds this run's output.
-async function findOutputHistoryEntry(projectRoot, command, summary, tokensBefore, rawText) {
+// or the fresh summary with the recovery line (which may trim lines to fit) for the stored path.
+async function findOutputHistoryEntry(projectRoot, command, summary, tokensBefore) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   const current = normalizeOutputHistoryDocument(await readJson(runtimePaths.outputHistoryPath, { entries: [] }));
   return current.entries.find((candidate) => candidate.command === String(command ?? '').trim()
     && (candidate.summary === summary
       || candidate.summary === buildRecoveryHintSummary(summary, candidate.rawPath, { tokensBefore }))
-    && teeLogHolds(projectRoot, candidate.rawPath, rawText)) ?? null;
+    && teeLogAvailable(projectRoot, candidate.rawPath)) ?? null;
 }
 
 function shouldCompress(config) {
@@ -1710,7 +1710,8 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
 
   if (config?.tokenPipeline?.promptCache) {
     const cached = await readPromptCacheEntry(projectRoot, requestKey, { touch: true });
-    if (cached?.content && teeLogAvailable(projectRoot, cached.metadata?.rawPath)) {
+    if (cached?.content && teeLogHolds(projectRoot, cached.metadata?.rawPath,
+      buildRawOutputText({ command, stdout, stderr, exitCode }))) {
       const cachedCommand = String(cached.metadata?.command ?? command ?? '').trim();
       const cachedDisplayCommand = shortenProjectRootSegments(cachedCommand, projectRoot).trim() || cachedCommand;
       const cachedProfile = typeof cached.metadata?.profile === 'string' && cached.metadata.profile.trim()
@@ -1762,9 +1763,14 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
     projectRoot,
   });
 
-  const historyMatch = await findOutputHistoryEntry(projectRoot, result.command, result.summary, result.tokensBefore,
-    buildRawOutputText({ command, stdout, stderr, exitCode }));
-  if (historyMatch?.summary) {
+  const historyMatch = await findOutputHistoryEntry(projectRoot, result.command, result.summary, result.tokensBefore);
+  const logText = buildRawOutputText({ command, stdout, stderr, exitCode });
+  let reusable = Boolean(historyMatch?.summary);
+  if (reusable && !teeLogHolds(projectRoot, historyMatch.rawPath, logText)) {
+    reusable = await fs.writeFile(path.resolve(projectRoot, historyMatch.rawPath), logText, 'utf8')
+      .then(() => true, () => false);
+  }
+  if (reusable) {
     await appendOutputHistory(projectRoot, {
       timestamp: Date.now(),
       command: historyMatch.command,
