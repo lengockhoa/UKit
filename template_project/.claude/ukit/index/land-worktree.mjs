@@ -145,6 +145,7 @@ const argv = process.argv.slice(2);
 let scopePath = null;
 let receiptPath = null;
 let adoptApplied = false;
+let leftOut = [];
 let reconciliationPath = null;
 let reconciliationPreflight = false;
 for (let i = 0; i < argv.length; i += 1) {
@@ -360,6 +361,8 @@ async function main() {
     try { fs.rmSync(tmpIndex, { force: true }); } catch { /* absent */ }
   }
 
+  leftOut = leftOutPaths(sourceRoot, snapshotTree, targetPaths);
+
   // Source concurrency detection: the source HEAD/index must still match the
   // fingerprint taken before the snapshot.
   if (gitText(sourceRoot, ['rev-parse', 'HEAD']).stdout.trim() !== srcHead) {
@@ -399,7 +402,7 @@ async function main() {
 
   // Build the exact binary patch and preflight the WHOLE thing before mutation.
   // The user's git settings (diff.noprefix, diff.context, an external or textconv diff) must not reshape the patch.
-  const patch = gitBytes(sourceRoot, ['diff', '--binary', '--full-index', '--no-renames', '--no-ext-diff', '--no-textconv',
+  const patch = gitBytes(sourceRoot, ['diff', '--binary', '--full-index', '--no-renames', '--no-ext-diff', '--no-textconv', '--no-color',
     '--unified=3', '--src-prefix=a/', '--dst-prefix=b/', base, snapshotTree]);
   if (patch.status !== 0) runtimeError(taskId, 'diff-failed', String(patch.stderr).split('\n')[0]);
   const patchBuf = patch.stdout;
@@ -610,8 +613,21 @@ function branchOf(root) {
 
 // `git add -A` on a fresh index leaves out an ignored file that was force-added and is still only staged.
 function stagedAdditions(root) {
-  const r = gitText(root, ['diff', '--cached', '--name-only', '-z', '--no-renames', '--diff-filter=A', 'HEAD']);
+  const r = gitText(root, ['diff', '--cached', '--ita-visible-in-index', '--name-only', '-z', '--no-renames', '--diff-filter=A', 'HEAD']);
   return r.status === 0 ? r.stdout.split('\0').filter(Boolean) : [];
+}
+
+// Staged additions and targets on disk that the snapshot does not hold: landing leaves them in the source only, so they are named.
+function leftOutPaths(root, tree, targets) {
+  const staged = stagedAdditions(root);
+  const named = [...new Set([...staged, ...targets])].filter((p) => staged.includes(p) || fs.lstatSync(path.join(root, p), { throwIfNoEntry: false }));
+  const held = new Set();
+  for (let i = 0; i < named.length; i += 100) {
+    const r = gitText(root, ['--literal-pathspecs', 'ls-tree', '-z', '--name-only', tree, '--', ...named.slice(i, i + 100)]);
+    if (r.status !== 0) return [];
+    for (const p of r.stdout.split('\0')) held.add(p);
+  }
+  return named.filter((p) => !held.has(p));
 }
 
 // Only a file, a link or a repository of its own at that very path: git refuses one below a link, and adding a directory takes in
@@ -621,14 +637,19 @@ function addable(root, p) {
   try {
     for (const part of parts.slice(0, -1)) { cur = path.join(cur, part); if (fs.lstatSync(cur).isSymbolicLink()) return false; }
     const full = path.join(root, p);
-    return !fs.lstatSync(full).isDirectory() || fs.existsSync(path.join(full, '.git'));
+    if (!fs.lstatSync(full).isDirectory()) return true;
+    // git refuses a repository that has no commit yet.
+    return fs.existsSync(path.join(full, '.git')) && gitText(root, [`--git-dir=${path.join(full, '.git')}`, 'rev-parse', '--verify', '-q', 'HEAD']).status === 0;
   } catch { return false; }
 }
 
 function forceAdd(root, env, paths, taskId, reason) {
   const present = paths.filter((p) => addable(root, p));
   for (let i = 0; i < present.length; i += 100) {
-    const r = gitText(root, ['--literal-pathspecs', 'add', '-f', '--', ...present.slice(i, i + 100)], env);
+    const add = (...flags) => gitText(root, ['--literal-pathspecs', 'add', '-f', ...flags, '--', ...present.slice(i, i + 100)], env);
+    let r = add();
+    // A sparse checkout refuses a path outside its cone unless told; git older than 2.34 has no such flag and no such refusal.
+    if (r.status !== 0) r = add('--sparse');
     if (r.status !== 0) runtimeError(taskId, reason, r.stderr.split('\n')[0]);
   }
 }
@@ -688,11 +709,13 @@ function writeReceipt(absPath, taskId, base, sourceRoot, destinationRoot, srcHea
     changedPaths: changedPaths.slice(),
     createdAt: new Date().toISOString(),
     status: 'landed',
+    ...(leftOut.length ? { leftOut } : {}),
     ...(adoptApplied ? { adoption: 'already-applied' } : {}),
   };
   try {
     fs.mkdirSync(path.dirname(absPath), { recursive: true });
     fs.writeFileSync(absPath, `${JSON.stringify(receipt, null, 2)}\n`, { flag: 'wx' });
+    if (leftOut.length) process.stderr.write(`land-worktree: not-landed: ${leftOut.map((p) => JSON.stringify(p)).join(', ')}\n`);
   } catch (e) {
     // Apply succeeded but the receipt could not be written: report error, keep
     // the source, identify landed-but-unreceipted recovery. No cleanup.

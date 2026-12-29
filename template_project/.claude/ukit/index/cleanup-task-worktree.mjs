@@ -139,7 +139,7 @@ const sha256File = (p) => crypto.createHash('sha256').update(fs.readFileSync(p))
 const RECEIPT_KEYS = [
   'schemaVersion', 'taskId', 'baseCommit', 'sourceRoot', 'destinationRoot',
   'sourceBranch', 'sourceHead', 'destinationHeadBefore', 'sourceSnapshotTree',
-  'resultTree', 'patchSha256', 'scopeSha256', 'changedPaths', 'createdAt', 'status', 'adoption',
+  'resultTree', 'patchSha256', 'scopeSha256', 'changedPaths', 'createdAt', 'status', 'adoption', 'leftOut',
 ];
 const APPROVAL_KEYS = [
   'schemaVersion', 'taskId', 'receiptSha256', 'verdict', 'executorModel',
@@ -262,7 +262,9 @@ function addable(root, p) {
   try {
     for (const part of parts.slice(0, -1)) { cur = path.join(cur, part); if (fs.lstatSync(cur).isSymbolicLink()) return false; }
     const full = path.join(root, p);
-    return !fs.lstatSync(full).isDirectory() || fs.existsSync(path.join(full, '.git'));
+    if (!fs.lstatSync(full).isDirectory()) return true;
+    // git refuses a repository that has no commit yet.
+    return fs.existsSync(path.join(full, '.git')) && git(root, [`--git-dir=${path.join(full, '.git')}`, 'rev-parse', '--verify', '-q', 'HEAD']).status === 0;
   } catch { return false; }
 }
 
@@ -277,10 +279,13 @@ function worktreeTree(root) {
       if (r.status !== 0) runtimeError(null, 'git-failure', r.stderr?.split('\n')[0] ?? 'snapshot failed');
     }
     // A force-added file that is still only staged is part of the landed snapshot too.
-    const staged = git(root, ['diff', '--cached', '--name-only', '-z', '--no-renames', '--diff-filter=A', 'HEAD']);
+    const staged = git(root, ['diff', '--cached', '--ita-visible-in-index', '--name-only', '-z', '--no-renames', '--diff-filter=A', 'HEAD']);
     const present = (staged.status === 0 ? staged.stdout.split('\0') : []).filter((p) => p && addable(root, p));
     for (let i = 0; i < present.length; i += 100) {
-      const r = spawnSync('git', ['-C', root, '--literal-pathspecs', 'add', '-f', '--', ...present.slice(i, i + 100)], { encoding: 'utf8', timeout: GIT_TIMEOUT_MS, killSignal: 'SIGKILL', env, maxBuffer: MAX_BUFFER });
+      const add = (...flags) => spawnSync('git', ['-C', root, '--literal-pathspecs', 'add', '-f', ...flags, '--', ...present.slice(i, i + 100)], { encoding: 'utf8', timeout: GIT_TIMEOUT_MS, killSignal: 'SIGKILL', env, maxBuffer: MAX_BUFFER });
+      let r = add();
+      // Same as the landing helper: a path outside a sparse checkout's cone needs --sparse.
+      if (r.status !== 0) r = add('--sparse');
       if (r.status !== 0) runtimeError(null, 'git-failure', r.stderr?.split('\n')[0] ?? 'snapshot failed');
     }
     const t = spawnSync('git', ['-C', root, 'write-tree'], { encoding: 'utf8', timeout: GIT_TIMEOUT_MS, killSignal: 'SIGKILL', env, maxBuffer: MAX_BUFFER });
