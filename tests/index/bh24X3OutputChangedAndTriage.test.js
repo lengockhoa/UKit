@@ -60,6 +60,7 @@ describe('triage picks a test of the file in the error', () => {
   it.each([
     ['a test that imports it', { 'tests/checkoutFlow.test.js': cart }, 'tests/checkoutFlow.test.js'],
     ['its own test first', { 'tests/checkoutFlow.test.js': cart, 'tests/Cart.test.js': cart }, 'tests/Cart.test.js'],
+    ['a source file that imports it is no test', { 'src/page.js': "import { cart } from './Cart.js';\nexport function page() { return cart(); }\n" }, 'tests/total.test.js'],
     ['no test touches it', {}, 'tests/total.test.js'],
   ])('%s', async (_name, files, want) => {
     write('src/Cart.js', 'export function cart() { return null.x; }\n');

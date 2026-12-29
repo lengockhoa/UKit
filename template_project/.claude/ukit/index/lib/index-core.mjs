@@ -2501,7 +2501,7 @@ async function rustTestCommandFor(rootDir, file) {
 async function testsImporting(rootDir, filePath) {
   try {
     const { explanations } = await resolveImpactContext({ rootDir, changedFiles: [filePath] });
-    return await filterExistingImpactPaths(path.resolve(rootDir), [...new Set(explanations.importers)].filter(isRunnableTestFile).slice(0, 5));
+    return await filterExistingImpactPaths(path.resolve(rootDir), [...new Set(explanations.importers)].filter((file) => isLikelyTestFilePath(file) && isRunnableTestFile(file)).slice(0, 5));
   } catch { return []; }
 }
 
