@@ -73,6 +73,13 @@ const EXT_MEDIA = {
   bmp: 'image/bmp',
 };
 
+// A loop, not `[...]+$`: that pattern retries from every character of a long punctuation run that does not end the text.
+function trimEndOf(text, set) {
+  let end = text.length;
+  while (end > 0 && set.includes(text[end - 1])) end -= 1;
+  return text.slice(0, end);
+}
+
 /**
  * Strips wrapping quotes / matching parens / trailing punctuation that an LLM
  * sometimes leaves on a path named in a prompt (e.g. `/tmp/x.png'.`,
@@ -94,13 +101,11 @@ function stripPathNoise(raw) {
   const value = String(raw ?? '').trim();
   if (!value) return value;
   const pairs = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'" };
-  const trailingSoftPunctRe = /[.,;:]+$/; // won't eat a wrapping pair's close
-  const trailingAnyPunctRe = /[.,;:)\]}"']+$/;
   const candidates = [];
 
   candidates.push(value);
   // (2) drop a soft trailing punct run only — won't consume a wrap-close.
-  const noSoft = value.replace(trailingSoftPunctRe, '');
+  const noSoft = trimEndOf(value, '.,;:'); // won't eat a wrapping pair's close
   if (noSoft !== value) candidates.push(noSoft);
   // (3) drop a matching wrapping pair if both ends match.
   if (value.length >= 2) {
@@ -114,7 +119,7 @@ function stripPathNoise(raw) {
     const c = value[value.length - 1];
     if (pairs[o] === c) {
       const inner = value.slice(1, -1);
-      const innerTrim = inner.replace(trailingAnyPunctRe, '');
+      const innerTrim = trimEndOf(inner, '.,;:)]}"\'');
       if (innerTrim !== inner) candidates.push(innerTrim);
       if (innerTrim !== value.slice(1, -1)) candidates.push(innerTrim);
     }
