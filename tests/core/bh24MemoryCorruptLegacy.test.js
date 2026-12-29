@@ -45,4 +45,17 @@ describe('damaged legacy project memory is never overwritten unseen', () => {
     expect(await holding('KEEP-SESSION')).toHaveLength(1);
     expect(await holding('"old"')).toEqual(['demo.archive.json']);
   });
+
+  it('keeps a few copies, the first among them', async () => {
+    const file = path.join(dir, 'demo.json');
+    for (let i = 0; i < 8; i += 1) {
+      await fs.writeFile(file, `{"id":"demo","note":"DAMAGE-${i}",}`);
+      await proposePatternCandidate(root, 'demo', { text: 'use yarn' });
+      await new Promise((resolve) => setTimeout(resolve, 3));
+    }
+    expect(await holding('DAMAGE-')).toHaveLength(5);
+    expect(await holding('DAMAGE-0')).toHaveLength(1);
+    expect(await holding('DAMAGE-7')).toHaveLength(1);
+    expect((await fs.readdir(dir)).filter((name) => name.endsWith('.tmp'))).toEqual([]);
+  });
 });

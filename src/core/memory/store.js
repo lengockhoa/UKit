@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { buildRuntimePaths } from '../runtimePaths.js';
-import { copyFileRawExclusive, readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
+import { readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { runHygiene } from './hygiene.js';
 import { redactWritePayload } from './writeGuard.js';
@@ -196,9 +196,29 @@ async function readMemoryJson(filePath) {
   }
 }
 
+// Copies of a damaged file kept next to it: the first one ever and the newest of the rest.
+const KEPT_DAMAGED_COPIES = 5;
+
+// False when this damage is already kept. The copy gets its name only once it is complete.
+async function keepDamagedCopy(filePath, aside) {
+  const digest = crypto.createHash('sha1').update(await fs.readFile(filePath)).digest('hex').slice(0, 12);
+  const dir = path.dirname(filePath);
+  const prefix = `${path.basename(filePath)}.corrupt-`;
+  const kept = (await fs.readdir(dir)).filter((name) => name.startsWith(prefix) && !name.endsWith('.tmp')).sort();
+  if (kept.some((name) => name.endsWith(`-${digest}`))) return null;
+  const name = `${prefix}${aside}-${digest}`;
+  const temp = path.join(dir, `${name}.${process.pid}.tmp`);
+  await fs.copyFile(filePath, temp);
+  await fs.rename(temp, path.join(dir, name));
+  for (const old of kept.slice(1, Math.max(1, kept.length + 2 - KEPT_DAMAGED_COPIES))) {
+    await fs.rm(path.join(dir, old), { force: true }).catch(() => {});
+  }
+  return path.join(dir, name);
+}
+
 // For a file about to be rewritten: what cannot be read must not be replaced by an empty document.
-// Damaged JSON is first copied next to the file (named by its bytes, so one copy and one message per
-// damage); any other read failure, or a copy that fails, refuses the write by throwing.
+// Damaged JSON is first copied next to the file (one copy and one message per damage); any other
+// read failure, or a copy that fails, refuses the write by throwing.
 async function readForRewrite(filePath) {
   let damage;
   try {
@@ -209,15 +229,8 @@ async function readForRewrite(filePath) {
     if (!(error instanceof SyntaxError)) throw error;
     damage = error.message;
   }
-  const digest = crypto.createHash('sha1').update(await fs.readFile(filePath)).digest('hex').slice(0, 12);
-  const aside = `${filePath}.corrupt-${digest}`;
-  try {
-    await copyFileRawExclusive(filePath, aside);
-  } catch (error) {
-    if (error?.code !== 'EEXIST') throw error;
-    return null;
-  }
-  console.warn(`[UKit] Memory file ${filePath} could not be read (${damage}). Its content is kept in ${aside}; a new file is written in its place.`);
+  const aside = await keepDamagedCopy(filePath, Date.now());
+  if (aside) console.warn(`[UKit] Memory file ${filePath} could not be read (${damage}). Its content is kept in ${aside}; a new file is written in its place.`);
   return null;
 }
 
