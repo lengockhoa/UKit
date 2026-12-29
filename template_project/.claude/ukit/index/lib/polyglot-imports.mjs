@@ -48,13 +48,24 @@ function frameworkNames(filePath, text) {
   return out;
 }
 
+// `a = 1; import x` and `if y: from z import w`, up to the first quote or comment of the line. Each pattern reads the
+// line once: a long generated line must not be rescanned from its start for every `;`.
+function splitStatements(line) {
+  if (!/[;:][ \t]*(?:import|from)[ \t]/.test(line)) return line;
+  const cut = line.search(/['"#]/);
+  const head = cut < 0 ? line : line.slice(0, cut);
+  return head
+    .replace(/^([ \t]*(?:if|elif|else|try|except|finally|with|for|while|def|class)\b[^;]*?):[ \t]*(?=(?:import|from)[ \t])/, '$1\n')
+    .replace(/;[ \t]*(?=(?:import|from)[ \t])/g, '\n') + (cut < 0 ? '' : line.slice(cut));
+}
+
 function extractPython(filePath, content) {
   // Strings and comments are read in order, so quotes inside one do not open a docstring. A backslash joins two lines.
   // A statement after `;` or after `if ...:` / `try:` on the same line gets its own line.
   const text = String(content).replace(/^\uFEFF/, '')
     .replace(/("""|''')(?:\\[\s\S]|(?!\1)[^\\])*\1|'(?:\\[\s\S]|[^'\\\n])*'?|"(?:\\[\s\S]|[^"\\\n])*"?|#[^\n]*/g, (whole, triple) => (triple ? '' : whole))
     .replace(/\\\r?\n/g, ' ')
-    .replace(/^[^'"#\n]*[;:][ \t]*(?:import|from)[ \t][^\n]*/gm, (line) => line.replace(/(?:;(?<=^[^'"#]*;)|:(?<=^[ \t]*(?:if|elif|else|try|except|finally|with|for|while|def|class)\b[^'"#;]*:))[ \t]*(?=(?:import|from)[ \t])/g, '\n'));
+    .replace(/[^\r\n]+/g, splitStatements);
   const out = [];
   // A file that edits sys.path can reach a module from any folder: resolution has to know.
   const syspath = /\bsys\.path\b|\bfrom[ \t]+sys[ \t]+import\b[^\n#]*\bpath\b/.test(text);

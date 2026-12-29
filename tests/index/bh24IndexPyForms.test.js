@@ -31,6 +31,13 @@ describe('a Python import of svc.py', () => {
     expect(targets('conftest.py', text, ['fix/db.py'])).toContain('./fix/db.py');
   });
 
+  it('reads a long line of statements once', () => {
+    const started = Date.now();
+    extractPolyglotImports('a.py', `${'import os; '.repeat(40000)}\n`);
+    // Rescanning the line for every `;` took minutes; one pass takes well under a second.
+    expect(Date.now() - started).toBeLessThan(10000);
+  });
+
   it('reads a module name outside ASCII', () => {
     expect(targets('tests/test_x.py', 'from dịch import V\n', ['dịch.py'])).toContain('../dịch.py');
   });
