@@ -319,12 +319,6 @@ function appsAreWritten(bodies) {
   const all = bodies.join('\n').replace(/\r\n?/g, '\n');
   return /^INSTALLED_APPS[ \t]*=/m.test(all) && !/APPS\b/.test(all.replace(APPS_LIST, '').replace(APPS_SUM, '').replace(/#.*$/gm, ''));
 }
-// True when the Django app list is written out and no Python file loaded for every test computes what it loads.
-const PY_STARTUP_LOAD = /\b(?:import_module|__import__|autodiscover_modules|runpy|pkgutil|pydoc|subprocess|create_subprocess_\w+|glob)\b/;
-function writtenStartup(root, support, text) {
-  const bodies = [...support].filter((f) => f.endsWith('.py')).map(text);
-  return !bodies.some((b) => PY_STARTUP_LOAD.test(b)) && appsAreWritten(bodies.filter((b) => /^[A-Z_]*APPS\b/m.test(b)));
-}
 /**
  * The import list with ROOT_URLCONF and MIDDLEWARE moved off the settings: an edge from there says every test loads the views.
  * They hang from the test files that reach a client or a URL lookup instead. Anything not understood leaves the list as it is.
@@ -1457,15 +1451,8 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   const covered = (n) => { if (!seeds.get(n).startsWith('references "')) return false; const t = stripSpec(text(n)); return ![...bases.values()].some((b) => t.includes(b)); };
   const direct = new Set(seedsReal); const relations = []; const hiddenRows = [];
   for (const n of new Set([...graph.nodes, ...seeds.keys()])) for (const [to, source] of hidden.next(n)) { let r = relations.indexOf(source); if (r < 0) r = relations.push(source) - 1; hiddenRows.push([n, to, r]); }
-  const question = { seeds: [...seeds.keys()].map((n) => ({ file: n, changed: direct.has(n), covered: !direct.has(n) && covered(n) })), relations, hidden: hiddenRows, links: [...graph.links], support: [...graph.support],
-    edited: (f) => directTests.has(f), guards: (f) => Boolean(highImpact) && guardsOrCrosses(f) };
-  let answer = decide(question);
-  // Startup files that load nothing by name: a missing name of a module that exists (`from .models import M`) puts no test in doubt.
-  if (answer?.runner && writtenStartup(root, graph.support, text)) {
-    const symbol = (f, spec) => { const m = /^(\.+)([\w.]+)\.\w+$/.exec(spec); return Boolean(m) && fs.existsSync(path.join(root, path.posix.join(path.posix.dirname(f), '../'.repeat(m[1].length - 1), `${m[2].replace(/\./g, '/')}.py`))); };
-    const rest = question.seeds.filter((s) => s.changed || !graph.support.has(s.file) || !seeds.get(s.file).startsWith('unresolved import') || ![...graph.unresolved.get(s.file)].every((spec) => symbol(s.file, spec)));
-    if (rest.length < question.seeds.length) answer = decide({ ...question, seeds: rest });
-  }
+  const answer = decide({ seeds: [...seeds.keys()].map((n) => ({ file: n, changed: direct.has(n), covered: !direct.has(n) && covered(n) })), relations, hidden: hiddenRows, links: [...graph.links], support: [...graph.support],
+    edited: (f) => directTests.has(f), guards: (f) => Boolean(highImpact) && guardsOrCrosses(f) });
   // A runner file that may load the change without naming it puts every test in doubt.
   if (answer?.runner) return all(`shared-input-uncertain: the test runner loads ${answer.runner} for every test, and it may load the change`);
   const via = answer?.via ?? new Map(); // reached by something else than an import
