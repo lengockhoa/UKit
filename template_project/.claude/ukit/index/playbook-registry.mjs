@@ -98,7 +98,8 @@ const FIX_DEFECT_RE = /^(?=[^]*(?<![\p{L}\p{N}_])(?:fix|sửa|sua)(?![\p{L}\p{N}
 const STRUCTURE_THEN_FIX_RE = /^(?:(?:please|ok|now)\s+)?(?:rename|extract|refactor|restructure|split|move|migrate)\b[^.;!?\n]{0,120}?\b(?:and|then)\s+fix\b/;
 const fixesDefect = (text) => FIX_DEFECT_RE.test(text) && !STRUCTURE_THEN_FIX_RE.test(text);
 // "vì sao dừng? chạy tiếp đi": the order after the question is the ask.
-const WORK_AFTER_QUESTION_RE = /\?\s*(?:(?:ok|giờ|gio|now|please)\s+)?(?:chạy|chay|làm\s+tiếp|lam\s+tiep|tiếp\s+tục|tiep\s+tuc|continue|finish|resume)(?![\p{L}\p{N}_])/u;
+// A bare "resume?" or "continue explaining" is still a question: the words must ask for the work that is left.
+const WORK_AFTER_QUESTION_RE = /\?\s*(?:(?:ok|giờ|gio|now|please)\s+)?(?:(?:chạy|chay|làm|lam)\s+(?:tiếp|tiep|nốt|hết|het)(?![\p{L}\p{N}_])(?!\s+(?:test|xem)(?![\p{L}]))|(?:tiếp\s+tục|tiep\s+tuc)(?=(?:\s+(?:đi|di|nhé|nhe|luôn|luon|làm|lam|chạy|chay))*\s*(?:$|[.!,;]))|(?:continue|finish|resume|run|do)\s+(?:(?:all|with)\s+)?(?:the\s+)?(?:rest|remaining|work|tasks?)(?![\p{L}\p{N}_]))/u;
 const DATA_MOVE_RE = /\b(schema|tables?|columns?|database|db|migration|data(?:base)? move|move (?:the |this )?(?:data|rows?|records?|sessions?)|migrat(?:e|ing) (?:[\w./-]*\bdata\/[\w./-]+|(?:(?!to\b|from\b|for\b)[\w-]+ ){0,3}(?:data|rows|records)(?= (?:to|from|into)\b)|[\w./-]+\.(?:json|jsonl|ndjson|csv|tsv|sqlite|db) from (?:[\w.-]+ ){1,4}to\b))\b/i;
 const PERFORMANCE_TRIGGER_RE = /\b(slow|perf(?:ormance)?|takes? ~?\d|(?<!\d)\d+ ?(?:ms|s|seconds?|minutes?)\b|latency|optimi[sz]e|speed up|baseline)\b/i;
 // G22: an ORDER to make something faster ("giảm thời gian test … apply", "làm test chạy nhanh hơn", "make the build

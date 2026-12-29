@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { resolveRefs } from '../../template_project/.claude/ukit/index/extract-image.mjs';
+import { publicationScope } from '../../template_project/.claude/ukit/index/publication-intent.mjs';
 
 let dir;
 let image;
@@ -29,5 +30,14 @@ describe('ref path noise', () => {
     const started = Date.now();
     resolveRefs([`${dir}/none${run}x.png`, `"${run}x.png"`]);
     expect(Date.now() - started).toBeLessThan(3000);
+  });
+});
+
+describe('a long filler run behind a stop', () => {
+  it('is scanned once by the publication scope', () => {
+    const prompt = `stop. ${'ok then '.repeat(25000)}`;
+    const started = Date.now();
+    publicationScope(prompt);
+    expect(Date.now() - started).toBeLessThan(2000);
   });
 });

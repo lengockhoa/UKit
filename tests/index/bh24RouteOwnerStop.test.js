@@ -12,9 +12,10 @@ describe('owner STOP wordings', () => {
 });
 
 describe('a stop followed by more sentences', () => {
+  // A stop read by the closed lists is final: the next sentence is never read as lifting it.
   it.each(['stop. Switch to the settings page', 'dừng lại. Quay lại trang chủ', 'dừng lại. Trả lời anh trước'])(
-    'is cancelled by a sentence that asks for work: %s', (prompt) => {
-      expect(classifyOwnerControl(prompt).kind).toBe(null);
+    'keeps the stop when more work follows: %s', (prompt) => {
+      expect(classifyOwnerControl(prompt).kind).toBe('stop');
     });
 
   it.each(['stop. I will do it myself', 'stop. continue? no', 'stop. thanks'])('stays a stop: %s', (prompt) => {

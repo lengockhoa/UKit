@@ -33,7 +33,7 @@ const BANS = [
 ];
 const STOPS = [
   'stop', 'stop now', 'please stop', 'ok stop', 'hold on, stop', 'stop it', 'STOP!', 'stop. do not do anything else', 'cancel', 'abort', 'dừng lại',
-  'dung lai', 'dừng lại đi em', 'đừng làm nữa em', 'đừng làm nữa', 'thôi dừng đi', 'tạm dừng', 'ngừng lại đã', 'wait, stop', 'hủy đi',
+  'dung lai', 'dừng lại đi em', 'stop. Switch to the settings page', 'dừng lại. Quay lại trang chủ', 'dừng lại. Trả lời anh trước', 'đừng làm nữa em', 'đừng làm nữa', 'thôi dừng đi', 'tạm dừng', 'ngừng lại đã', 'wait, stop', 'hủy đi',
 ];
 const NEITHER = [
   'thêm nút đăng bài và publish', 'them nut dang bai va publish', 'thêm nút lưu rồi publish cho trang bài viết', 'làm tính năng lưu nháp rồi publish',
@@ -49,9 +49,9 @@ const NEITHER = [
   'Log CI:\n```\nnpm ERR! publish failed\n```\nsửa giúp anh', 'Các bước:\n1. đăng nhập\n2. tạo trang\n3. lưu rồi publish\n4. lỗi 500',
   'I published it yesterday, the version looks wrong', 'hôm qua anh publish nhầm bản cũ', 'lần trước anh tự publish rồi',
   'anh tự publish bản cũ hôm qua rồi', 'rename publishPost to publishArticle', 'đổi tên hàm publishPost', 'thêm trường ngày phát hành cho sản phẩm',
-  'danh sách bài đã xuất bản bị sai thứ tự', 'stop it. Use pnpm here', 'stop that. Try the other file', 'stop. Switch to the settings page',
-  'stop it. Answer me first', 'cancel that. Go back to the login bug', 'ok stop. Explain what you changed', 'dừng lại. Quay lại trang chủ',
-  'đừng làm nữa. Qua lỗi thanh toán đi', 'thôi dừng. Giải thích cho anh đã', 'dừng lại. Trả lời anh trước', 'stop it? or keep going?',
+  'danh sách bài đã xuất bản bị sai thứ tự', 'stop it. Use pnpm here', 'stop that. Try the other file',
+  'stop it. Answer me first', 'cancel that. Go back to the login bug', 'ok stop. Explain what you changed',
+  'đừng làm nữa. Qua lỗi thanh toán đi', 'thôi dừng. Giải thích cho anh đã', 'stop it? or keep going?',
   'dừng lại được không?', 'stop the watcher and rerun', 'add a stop button', 'dừng server cũ rồi chạy lại',
   'I will publish it myself?',
   'dispatch, concurrency và agent lifecycle, rồi release npm.',
