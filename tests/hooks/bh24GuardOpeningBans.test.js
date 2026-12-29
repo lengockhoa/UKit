@@ -17,6 +17,6 @@ describe('a publish ban opening a clause', () => {
   it('is read quickly on a 200 KB line full of them', () => {
     const started = Date.now();
     expect(publicationScope('dừng publish nhé, '.repeat(11_000)).prohibited).toBe(true);
-    expect(Date.now() - started).toBeLessThan(5000);
+    expect(Date.now() - started).toBeLessThan(2000);
   }, 30_000);
 });
