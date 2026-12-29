@@ -12,6 +12,7 @@ import path from 'node:path';
 import { spawnSync as defaultSpawnSync } from 'node:child_process';
 import { appendEvent, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, readScopeRef, missionDir, writeJsonAtomicFile } from './store.mjs';
 import { listPrompts, readPromptText } from './journal.mjs';
+import { isPeerMessagePrompt } from '../../index/publication-intent.mjs';
 import { bannedEffect, buttonAnswers, commandEffects, EFFECTS, standingEffectBans } from './effect-ban.mjs';
 import { asksToHold, bansAllWork, bansShipping, carriesOrder, classifyKind, continuesEarlierWork } from './classify.mjs';
 import { controllerStatus, guardController } from './controller.mjs';
@@ -364,8 +365,17 @@ export function isBareAcknowledgement(text) {
 }
 // "Tiếp tục đừng chờ anh.", "Continue, don't stop": the ban is on waiting.
 const GO_ON_WITHOUT_WAITING = /^(?:(?:ok|em|cứ|hãy|please)[\s,]+)*(?:tiếp tục|làm tiếp|chạy tiếp|continue|keep going|go on)(?:\s+(?:đi|nhé|làm|em))*[,.]?\s+(?:và\s+|and\s+)?(?:đừng|không(?:\s+(?:cần|được))?|don['’]?t|do not)\s+(?:chờ|đợi|dừng|ngừng|nghỉ|stop|wait)(?:\s+(?:anh|chị|tôi|mình|lại|nữa|nhé|for me|now|again))*[.!\s]*$/iu;
+// A STOP is lifted by the owner's own words. A host or hook message, a peer agent's message and text that is only a
+// quote or a code block carry none, however much they say "continue".
+function carriesNoOwnerWords(text) {
+  if (/^(?:Stop hook feedback:|UKit completion gate:|\[ukit-(?:stop|completion|shell)[-\w]*\])/i.test(text) || isPeerMessagePrompt(text)) return true;
+  const own = text.replace(/<(system-reminder|task-notification)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/```[\s\S]*?(?:```|$)/g, ' ').replace(/^[ \t]*>.*$/gm, ' ').trim();
+  return /^<(?:system-reminder|task-notification)\b/i.test(own) || /^(?:"[^"]*"|“[^”]*”|`[^`]*`|'[^']*'|)[\s.!]*$/.test(own);
+}
 export function keepsOwnerStop(prompt) {
   const text = String(prompt ?? '').normalize('NFC').replace(/[^\S\n]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim(); // long blank runs make the patterns slow
+  if (text && carriesNoOwnerWords(text)) return true;
   if (GO_ON_WITHOUT_WAITING.test(text)) return false;
   if (isBareAcknowledgement(text) || asksToHold(text)) return true;
   const k = classifyKind(text);
