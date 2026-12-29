@@ -267,31 +267,29 @@ const DISCOVERY_SCAN_BOUND = 5;
 
 /** Cheap "does this transcript look like it has any image blocks?" check.
  *
- * Reads at most 64 KiB from the head of the file (peeks via fs.read with a
- * bounded length — no full-content parse, no JSON.parse) and looks for the
- * `"type":"image"` JSON property the extractor uses to recognise pasted
- * image blocks. False negatives are tolerated: the caller treats a miss as
- * "not image-bearing" and moves on to the next candidate. False positives
- * are NOT tolerated silently: the caller MUST confirm with a full parse
- * (extractImageBlocks), because a transcript's text or sibling keys can
- * legitimately contain the literal substring `"type":"image"` without any
- * real image block — see the fall-through in discoverSessionFile().
+ * Searches the raw bytes for the `"type":"image"` property, from the end of the
+ * file in fixed-size chunks: an image can be pasted at any point of a session,
+ * the latest one is found first, and memory stays flat. No JSON.parse. A hit is
+ * NOT proof: a transcript can hold those bytes without any real image block, so
+ * the caller confirms with a full parse (see discoverSessionFile()).
  */
-function transcriptHasImageHead(filePath) {
+const PEEK_CHUNK_BYTES = 1024 * 1024;
+const IMAGE_MARKERS = ['"type":"image"', '"type": "image"'];
+
+function transcriptHasImage(filePath) {
   let fd = null;
   try {
     fd = fs.openSync(filePath, 'r');
-    const stats = fs.fstatSync(fd);
-    const bytesToRead = Math.min(stats.size, 64 * 1024);
-    if (bytesToRead <= 0) return false;
-    const buf = Buffer.alloc(bytesToRead);
-    fs.readSync(fd, buf, 0, bytesToRead, 0);
-    // The extractor emits JSONL with each line as one JSON object; the
-    // pasted-image property is `"type":"image"` (no spaces — same shape
-    // Claude Code writes today). Match both `"type":"image"` and the
-    // canonical-with-spaces shape for resilience.
-    return buf.includes(Buffer.from('"type":"image"'))
-      || buf.includes(Buffer.from('"type": "image"'));
+    // Consecutive chunks overlap so that a marker split between two is still seen.
+    const overlap = Math.max(...IMAGE_MARKERS.map((marker) => marker.length)) - 1;
+    const buf = Buffer.alloc(PEEK_CHUNK_BYTES + overlap);
+    for (let end = fs.fstatSync(fd).size; end > 0; end -= PEEK_CHUNK_BYTES) {
+      const start = Math.max(0, end - PEEK_CHUNK_BYTES);
+      const read = fs.readSync(fd, buf, 0, end - start + overlap, start);
+      const chunk = buf.subarray(0, read);
+      if (IMAGE_MARKERS.some((marker) => chunk.includes(marker))) return true;
+    }
+    return false;
   } catch {
     return false;
   } finally {
@@ -312,8 +310,8 @@ function transcriptHasImageHead(filePath) {
  * the caller can emit an explicit `STATUS: NO_IMAGE` message that names
  * them.
  *
- * The head-peek is a cheap prefilter, not a promise. A transcript can pass
- * the head-peek (its raw bytes contain the literal substring `"type":"image"`)
+ * The byte search is a cheap prefilter, not a promise. A transcript can pass
+ * it (its raw bytes contain the literal substring `"type":"image"`)
  * and still parse to ZERO real image blocks — e.g., a log line that quotes
  * the JSON shape, or a sibling top-level key/value pair where `"type":"image"`
  * appears as structural bytes. In that case we fall through to the next
@@ -358,8 +356,8 @@ function discoverSessionFile(cwd) {
   const scanned = bounded.map((c) => path.basename(c.full));
 
   for (const candidate of bounded) {
-    if (!transcriptHasImageHead(candidate.full)) continue;
-    // The head-peek is a cheap prefilter, not a promise: a transcript can
+    if (!transcriptHasImage(candidate.full)) continue;
+    // The byte search is a cheap prefilter, not a promise: a transcript can
     // contain the literal substring `"type":"image"` in prose (e.g., a log
     // line that quotes the JSON shape, or a sibling top-level key/value pair
     // where `"type":"image"` appears as structural bytes) yet parse to ZERO
@@ -371,7 +369,7 @@ function discoverSessionFile(cwd) {
     const lines = readLines(candidate.full);
     const blocks = extractImageBlocks(lines);
     if (blocks.length > 0) {
-      return { path: candidate.full, scanned };
+      return { path: candidate.full, scanned, blocks };
     }
   }
   return { path: null, scanned };
@@ -632,8 +630,8 @@ function main() {
     return;
   }
 
-  const lines = readLines(sessionPath);
-  const blocks = extractImageBlocks(lines);
+  // Discovery already parsed the file it picked; do not read a long transcript twice.
+  const blocks = discovery.blocks ?? extractImageBlocks(readLines(sessionPath));
   const markerDir = path.join(outDir, sessionId);
   // selectImages() picks the most recent N images from the WHOLE transcript, so a resolved
   // image never falls out of that window on its own — without this filter, --mark-pending
