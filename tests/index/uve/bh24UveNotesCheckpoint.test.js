@@ -20,7 +20,7 @@ function project() {
 const plan = (p, { universe = [E, F], backend = 'native' } = {}) => buildPlan({ root: p.root, universe, changed: ['src/other.js'], index: buildIndex(p.root), lastEnv: null, impact: nativeProvesAll(universe, { backend, request: {} }) });
 const status = (p) => plan(p).files[E].status;
 const stored = async () => ({ persisted: true });
-const commit = (p, planned, ran, store = stored) => commitVerified(p.root, planned, ran, ran, { index: buildIndex(p.root), nativeImpactImpl: store });
+const commit = (p, planned, ran, store = stored, runner = {}) => commitVerified(p.root, planned, ran, ran, { runner, index: buildIndex(p.root), nativeImpactImpl: store });
 // The first state is verified: its checkpoint and its notes.
 const verified = async () => { const p = project(); expect((await commit(p, plan(p), [E, F])).committed).toBe(true); expect(status(p)).toBe('unaffected'); return p; };
 const pass = (p, planned) => recordEvidence(p.root, planned, { runId: 'r1', fileResults: { [E]: { count: 1, failed: 0, passed: 1, skipped: 0, batchComplete: true, batchExit: 0, collectionError: false, durationMs: 1 } } }, [E], { index: buildIndex(p.root) });
@@ -51,8 +51,18 @@ describe('UVE environment notes and the checkpoint', () => {
     expect(status(p)).toBe('required');
   });
 
-  it('drops the note of a test the committed run did not cover', async () => {
+  it.each([
+    ['a filtered run', {}],
+    ['a run of another framework', { name: 'other', version: '1' }],
+  ])('keeps the note of a test %s does not cover while its inputs are unchanged', async (_, runner) => {
     const p = await verified();
+    expect((await commit(p, plan(p, { universe: [F] }), [F], stored, runner)).committed).toBe(true);
+    expect(status(p)).toBe('unaffected');
+  });
+
+  it('drops the note of a test the run does not cover once its source moved', async () => {
+    const p = await verified();
+    p.write('src/a.js', source(1));
     expect((await commit(p, plan(p, { universe: [F] }), [F])).committed).toBe(true);
     expect(status(p)).toBe('required');
   });

@@ -1059,7 +1059,7 @@ function finishBatch(ctx, adapter, batch, { dir, report, logFile, tmp, wrap, cov
     results: parsed.results ?? [], fileErrors: parsed.fileErrors ?? [], fileMs: parsed.fileMs ?? null,
     liveThreads: parsed.session?.liveThreads ?? [], liveChildren: [...(parsed.session?.liveChildren ?? []), ...detached.map((d) => `${d.command} (pid ${d.pid}, detached)`)],
     logTail: crashed ? redactSaved(log).slice(-2000) : undefined,
-    ...(parsed.notes ? { notes: parsed.notes } : {}),
+    ...(parsed.notes ? { notes: parsed.notes } : {}), ...(parsed.refused ? { refused: true } : {}),
     ...(covEnv.dir ? { covDir: covEnv.dir } : {}),
     ...splitOf((proc.events ?? []).map(named), t0),
   };
@@ -1582,6 +1582,10 @@ async function runCandidate(ctx, framework, deps = {}) {
   const touched = guard ? guard.check() : null;
   const summary = aggregate({ inventory, batches, batchResults, guard: touched, heavyMb: ctx.heavyMb, framework, version: planned.version, runId: ctx.runId, startedAt, finishedAt: new Date().toISOString(), deferred, workers: ctx.workers, failFast: ctx.failFast === true });
   await judgeRun(summary, { inventory, batches, batchResults, changed: Boolean(touched?.changed?.length), deferred, failFast: ctx.failFast === true, expected: ctx.onlyFiles ?? [] }, { run: deps.runNative });
+  // A target cargo refuses was left out of a batch: when that leaves no test run at all, this is no pass (the empty-inventory rule).
+  if (summary.verdict === 'PASS' && batchResults.some((b) => b.refused) && !Object.entries(summary.counts).some(([outcome, n]) => outcome !== 'skipped' && n)) {
+    Object.assign(summary, { verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE }); summary.warnings.push('no test ran: cargo left out what the batches held, so this is not a pass');
+  }
   if (ctx.signal?.aborted) summary.cancelled = { signal: ctx.signal.reason, completedBatches: batchResults.filter((b) => b.complete).map((b) => b.index), notRun: summary.batches.notRun };
   summary.oversized = planned.oversized;
   if (planned.collection) summary.collection = { ...planned.collection, recollected };

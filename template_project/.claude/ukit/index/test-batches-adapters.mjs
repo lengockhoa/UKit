@@ -447,18 +447,18 @@ function cargoProduct(crate, sub, kind) {
     return sub === `src/bin/${name}.rs` || sub === `src/bin/${name}/main.rs` || (sub === 'src/main.rs' && name === crate.name);
   });
   const inBin = /^src\/bin\/([^/]+?)(?:\.rs|\/main\.rs)$/.exec(sub)?.[1];
-  const needs = own ? /^\s*required-features\s*=\s*\[([^\]]*)\]/m.exec(own)?.[1].match(/[^"'\s,]+/g)?.join(', ') : null;
+  const needs = own ? /^\s*required-features\s*=\s*\[([^\]]*)\]/m.exec(own.replace(/#.*$/gm, ''))?.[1].match(/[^"'\s,]+/g)?.join(', ') : null;
   return { binary: (own && value(own, 'name')) || inBin || crate.name, gated: Boolean(own) && /^\s*required-features\s*=/m.test(own), needs: needs ?? null };
 }
 
-// The integration test names of this batch that cargo may refuse: every target of that name is behind required-features.
-// One the user's own cargo arguments ask for stays asked for.
+// The integration test names of this batch that cargo may refuse: behind required-features, and the only one of that name here
+// (with two, cargo's refusal does not say that the other one is off too). One the user's own cargo arguments ask for stays asked for.
 function gatedTestNames(ctx, targets) {
   const crates = walkCrates(ctx.root);
   const gated = (t) => { const crate = crates.find((c) => c.name === t.crate); return cargoProduct(crate, toPosix(path.relative(crate.dir, path.resolve(ctx.root, t.file))), 'test').gated; };
   const tests = targets.filter((t) => t.kind === 'test');
   const asked = (name) => ctx.extra.some((a, i) => a === `--test=${name}` || (a === '--test' && ctx.extra[i + 1] === name));
-  return [...new Set(tests.map((t) => t.name))].filter((name) => !asked(name) && tests.every((t) => t.name !== name || gated(t)));
+  return [...new Set(tests.map((t) => t.name))].filter((name) => { const same = tests.filter((t) => t.name === name); return same.length === 1 && !asked(name) && gated(same[0]); });
 }
 
 // Cargo names a target by its path inside the package. Map it back to the path from the project root, so two crates'
@@ -494,12 +494,16 @@ for (;;) {
   r = spawnSync('cargo', argv, { stdio: ['ignore', ...fds] });
   fds.forEach((fd) => fs.closeSync(fd));
   if (r.status !== 101 || fs.statSync(files[1]).size > 65536) break;
-  const name = /^error: target \\x60([^\\x60]+)\\x60 in package \\x60[^\\x60]+\\x60 requires the features:/m.exec(fs.readFileSync(files[1], 'utf8').replace(/\\x1b\\[[0-9;]*m/g, ''))?.[1];
+  const said = fs.readFileSync(files[1], 'utf8').replace(/\\x1b\\[[0-9;]*m/g, '');
+  // A target header means cargo ran something: the line is then a test's own output, and the failure stands.
+  if (/^\\s*(Running|Doc-tests)\\s/m.test(said)) break;
+  const name = /^error: target \\x60([^\\x60]+)\\x60 in package \\x60[^\\x60]+\\x60 requires the features:/m.exec(said)?.[1];
   const at = gated.includes(name) ? argv.findIndex((a, i) => a === '--test' && argv[i + 1] === name) : -1;
   if (at < 0) break;
   argv.splice(at, 2);
-  // Nothing else to run: without a target cargo would run every one.
-  if (!argv.some((a) => a === '--test' || a === '--lib' || a === '--bins')) { files.forEach((f) => fs.writeFileSync(f, '')); r = { status: 0 }; break; }
+  // No target selected any more, by the batch or by the user's own arguments: cargo would run every one.
+  const end = argv.indexOf('--');
+  if (!argv.slice(0, end < 0 ? argv.length : end).some((a) => /^--(?:(?:test|bin|example|bench)(?:=|$)|(?:lib|bins|tests|benches|examples|all-targets|doc)$)/.test(a))) { files.forEach((f) => fs.writeFileSync(f, '')); r = { status: 0 }; break; }
 }
 const each = async (file, on) => { for await (const line of readline.createInterface({ input: fs.createReadStream(file), crlfDelay: Infinity })) on(line); };
 (async () => {
@@ -572,8 +576,10 @@ const cargo = {
     const notes = [...listed].filter(([file, { crate, kind }]) => {
       const sub = toPosix(path.relative(crate.dir, path.resolve(ctx.root, file)));
       return !ran.has(file) && !ran.has(sub) && cargoProduct(crate, sub, kind).gated;
-    }).map(([file, { crate, kind }]) => { const { needs } = cargoProduct(crate, toPosix(path.relative(crate.dir, path.resolve(ctx.root, file))), kind); return `${file}: its tests did not run, the ${kind === 'bin' ? 'binary' : 'integration test'} needs features (required-features${needs ? `: ${needs}` : ''}) that were not enabled`; });
-    return { ok: true, results: parsed.results, fileErrors: parsed.fileErrors, ...(notes.length ? { notes } : {}) };
+    });
+    const refused = notes.some(([, { kind }]) => kind === 'test'); // cargo refuses such a target by name: it can leave nothing run
+    const told = notes.map(([file, { crate, kind }]) => { const { needs } = cargoProduct(crate, toPosix(path.relative(crate.dir, path.resolve(ctx.root, file))), kind); return `${file}: its tests did not run, the ${kind === 'bin' ? 'binary' : 'integration test'} needs features (required-features${needs ? `: ${needs}` : ''}) that were not enabled`; });
+    return { ok: true, results: parsed.results, fileErrors: parsed.fileErrors, ...(told.length ? { notes: told } : {}), ...(refused ? { refused } : {}) };
   },
 };
 

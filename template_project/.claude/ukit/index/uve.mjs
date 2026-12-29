@@ -902,16 +902,16 @@ function sameEnvironment(root, shared, names, hasher, unlisted) {
   return (f) => { const g = Object.hasOwn(kept.tests, f) ? kept.tests[f] : -1; return now[g] === true && kept.groups[g].contract === contractOf(shared, f) && typeof kept.groups[g].unlisted === 'string' && kept.groups[g].unlisted === unlisted(f); };
 }
 /** Notes `envs` (test -> environment; none: its old note goes). False: it could not be stored, and no state may be called verified. */
-function keepEnvironments(root, shared, envs, unlisted) {
+function keepEnvironments(root, shared, envs, unlisted, keys = new Map()) {
   const dir = latestDir(root); if (!envs.size) return true; if (!stateDirSafe(root, dir)) return false;
   let lock = null;
   try {
     fs.mkdirSync(dir, { recursive: true }); lock = acquireOwnerLock(path.join(dir, 'environments.lock')); if (!lock) return false;
-    const had = readEnvironments(root, shared); const groups = []; const ids = new Map(); const tests = {};
+    const had = readEnvironments(root, shared); const groups = []; const ids = new Map(); const tests = {}; const made = {}; // test -> [evidence key, runner, version]
     const put = (f, g) => { const k = canonical(g); if (!ids.has(k)) ids.set(k, groups.push(g) - 1); tests[f] = ids.get(k); };
-    for (const [f, g] of Object.entries(had?.tests ?? {})) if (!envs.has(f)) put(f, had.groups[g]);
-    for (const [f, env] of envs) if (env) put(f, { contract: contractOf(shared, f), unlisted: unlisted(f), env });
-    const body = JSON.stringify({ policy: shared.common?.policy ?? null, groups, tests });
+    for (const [f, g] of Object.entries(had?.tests ?? {})) if (!envs.has(f)) { put(f, had.groups[g]); if (had.made?.[f]) made[f] = had.made[f]; }
+    for (const [f, env] of envs) if (env) { put(f, { contract: contractOf(shared, f), unlisted: unlisted(f), env }); if (keys.get(f)) made[f] = keys.get(f); }
+    const body = JSON.stringify({ policy: shared.common?.policy ?? null, groups, tests, made });
     writeAtomic(environmentsPath(root), `${integrityOf({ environments: sha256(body) })}\n${body}`); return true;
   } catch { return false; } finally { if (lock) releaseLock(lock.lp, lock.body); }
 }
@@ -919,20 +919,34 @@ function keepEnvironments(root, shared, envs, unlisted) {
 function environmentsOf(root, files, runner, index) {
   if (!index.ok) return null;
   const graph = buildGraph(root, index); const hasher = createHasher(root); const shared = sharedInputs(root, hasher, runner); try { ensureIntegrityKey(); } catch { return null; }
-  followImports(graph, files); const envs = new Map(files.map((f) => [f, evidenceFingerprint(f, graph, hasher, shared).env]));
+  followImports(graph, files); const prints = new Map(files.map((f) => [f, evidenceFingerprint(f, graph, hasher, shared)]));
+  const envs = new Map(files.map((f) => [f, prints.get(f).env])); const keys = new Map(files.map((f) => { const { key, reason } = prints.get(f); return [f, key && !reason ? [key, runner.name ?? null, runner.version ?? null] : null]; }));
   const unlisted = unlistedOf(root, graph, hasher, files); const digests = new Map(files.map((f) => [f, unlisted(f)]));
-  return { shared, envs, unlisted: (f) => digests.get(f) };
+  return { shared, envs, keys, unlisted: (f) => digests.get(f) };
+}
+// Of the noted tests a plan does not cover (a filter after `--`, another framework): those whose inputs are no longer what their note
+// was made on, or where that cannot be told. Each is looked at with the runner that made its note.
+function movedSince(root, made, files, index) {
+  const runners = new Map(); const moved = [];
+  for (const f of files) { const [key, name, version] = made?.[f] ?? []; if (!key) { moved.push(f); continue; } const id = canonical([name, version]); if (!runners.has(id)) runners.set(id, { runner: { name: name ?? undefined, version: version ?? undefined }, tests: [] }); runners.get(id).tests.push([f, key]); }
+  if (!runners.size) return moved;
+  const graph = buildGraph(root, index); const hasher = createHasher(root);
+  for (const { runner, tests } of runners.values()) {
+    const shared = sharedInputs(root, hasher, runner); followImports(graph, tests.map(([f]) => f));
+    for (const [f, key] of tests) { const now = evidenceFingerprint(f, graph, hasher, shared); if (now.reason || now.key !== key) moved.push(f); }
+  }
+  return moved;
 }
 /** Note the present environment as that of the last pass of these tests: a pass used again belongs to it too. False: not all could be noted. */
 export function recordEnvironment(root, files, { runner = {}, index = loadIndex(root) } = {}) {
   if (!files.length) return true;
   const now = environmentsOf(root, files, runner, index);
-  return Boolean(now) && keepEnvironments(root, now.shared, now.envs, now.unlisted) && [...now.envs.values()].every(Boolean); // a test without a fingerprint costs only itself
+  return Boolean(now) && keepEnvironments(root, now.shared, now.envs, now.unlisted, now.keys) && [...now.envs.values()].every(Boolean); // a test without a fingerprint costs only itself
 }
 /**
  * Commit the checkpoint of a verified run together with its environment notes; nothing else writes them for a run. First the notes of
- * the tests that `ran` (or whose pass was used again) and of the tests the plan does not cover go: they would describe the older
- * checkpoint. Then the checkpoint, then the new notes of the `passed` ones. A stop in between leaves notes missing: those tests run.
+ * the tests that `ran` (or whose pass was used again) go, and those of tests the plan does not cover whose inputs moved: they would
+ * describe the older checkpoint. Then the checkpoint, then the new notes of the `passed` ones. A stop in between leaves notes missing: those tests run.
  */
 export async function commitVerified(root, plan, ran, passed, { runner = {}, index = loadIndex(root), nativeImpactImpl, options } = {}) {
   if (!canCheckpoint(plan)) return { committed: false, reason: 'no-native-plan' };
@@ -944,10 +958,11 @@ export async function commitVerified(root, plan, ran, passed, { runner = {}, ind
     fs.mkdirSync(dir, { recursive: true }); lock = acquireOwnerLock(path.join(dir, 'verified.lock')); if (!lock) return no('another run is marking the state verified');
     // Another run's checkpoint since this one was planned: the notes left out of this run may be of that one.
     if (readText(environmentsPath(root)) !== plan.notes) return no('another run moved the verified state');
-    const old = [...ran, ...Object.keys(readEnvironments(root, now.shared)?.tests ?? {}).filter((f) => !Object.hasOwn(plan.files, f))];
+    const kept = readEnvironments(root, now.shared);
+    const old = [...ran, ...movedSince(root, kept?.made, Object.keys(kept?.tests ?? {}).filter((f) => !Object.hasOwn(plan.files, f)), index)];
     if (!keepEnvironments(root, now.shared, new Map(old.map((f) => [f, null])), () => null)) return no('the old environment notes could not be removed');
     const done = await commitImpactCheckpoint(plan, { nativeImpactImpl, options });
-    if (done.committed) keepEnvironments(root, now.shared, now.envs, now.unlisted);
+    if (done.committed) keepEnvironments(root, now.shared, now.envs, now.unlisted, now.keys);
     return done;
   } catch (e) { return no(String(e?.message ?? e)); } finally { if (lock) releaseLock(lock.lp, lock.body); }
 }
