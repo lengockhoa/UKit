@@ -548,7 +548,7 @@ async function ingestOnce({
   };
 
   // Rows emitted since the last good flush, oldest first; `foreign` = records that were queued before this collect.
-  let pending = [];
+  let undelivered = [];
   let foreign = queueDepth();
   let stalled = false;
   const undos = [];
@@ -556,7 +556,7 @@ async function ingestOnce({
     const res = await flush();
     noteFlush(res);
     if (res?.status === 'ok' && !(res.remaining > 0)) {
-      pending = [];
+      undelivered = [];
       foreign = 0;
       return true;
     }
@@ -564,7 +564,7 @@ async function ingestOnce({
     let written = Math.max(0, (res?.written ?? 0) - foreign);
     // A record the store calls invalid is dropped for good: trying its row again would never get further.
     let poison = res?.reason === 'invalid_record';
-    for (const { accepted, undo } of pending) {
+    for (const { accepted, undo } of undelivered) {
       if (written >= accepted.length) {
         written -= accepted.length;
         continue;
@@ -574,7 +574,7 @@ async function ingestOnce({
       written = 0;
       if (at < accepted.length) undos.push(() => undo(accepted[at]));
     }
-    pending = [];
+    undelivered = [];
     if (foreign === 0) recorder.discard?.();
     return false;
   };
@@ -586,7 +586,7 @@ async function ingestOnce({
     for (let i = skip; i < records.length; i += 1) {
       if (emitCounted(recorder, cov, records[i])) accepted.push(i);
     }
-    if (accepted.length > 0) pending.push({ accepted, undo });
+    if (accepted.length > 0) undelivered.push({ accepted, undo });
   };
 
   const runSource = async (name, fn) => {
