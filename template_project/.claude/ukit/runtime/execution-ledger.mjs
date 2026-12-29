@@ -924,9 +924,9 @@ function runnerWordKind(word) {
 }
 
 // `test-unit` is a test script, `test-data-seed` is not: a hyphen suffix counts only when it names a kind of test.
-const HYPHEN_TEST_SCRIPT = /^test[-_](?:unit|units|integration|int|e2e|ci|all|smoke|coverage|cov|components?|api|ui|functional|acceptance|node|browser|server|client)$/;
-function pmScriptKind(script) {
-  if (HYPHEN_TEST_SCRIPT.test(script)) return 'test';
+const HYPHEN_TEST_SCRIPT = /^test[-_](?:unit|units|integration|int|e2e|ci|all|smoke|coverage|cov|components?|api|ui|functional|acceptance|node|browser)$/;
+function pmScriptKind(script, added = true) {
+  if (added && HYPHEN_TEST_SCRIPT.test(script)) return 'test';
   if (!PM_SCRIPT.test(script)) return null;
   const isTest = /^(?:test|release:verify)$/.test(script) || (/^test:/.test(script) && !NON_TEST_SCRIPT_SUFFIX.test(script.slice(5)));
   return isTest ? 'test' : 'check';
@@ -953,6 +953,8 @@ const NO_RUN_FLAGS = /^(?:--help|--version|--collect-only|--co|--listTests|--lis
 function toolVerbKind(head, rest) {
   const [tests, checks, valued] = TOOL_VERBS[head];
   const words = dropOptions(rest[0]?.startsWith('+') ? rest.slice(1) : rest, new Set(valued));
+  // `go test -list|-c|-n|-h` prints names or plans and still ends with `ok <pkg>`.
+  if (head === 'go' && rest.some((a) => /^-{1,2}(?:test\.)?(?:list|c|n|h)(?:=|$)/.test(a))) return null;
   if (head === 'make' && rest.some((a) => /^(?:-n|-q|--just-print|--question)$/.test(a))) return null;
   // mvn and gradle take several goals in one call: `mvn clean test`.
   const verbs = (/^(?:mvnw?|gradlew?|make)$/.test(head) ? words : words.slice(0, 1)).map((w) => w.replace(/^(?::[\w-]+)*:/, ''));
@@ -962,7 +964,11 @@ function toolVerbKind(head, rest) {
 function asksOnly(runner, args) {
   if (args.some((a) => NO_RUN_FLAGS.test(a))) return true;
   if (/^(?:tsc|jest|vitest|eslint)$/.test(runner) && args.includes('-v')) return true;
-  return runner === 'vitest' && args[0] === 'list';
+  if (/^(?:tsc|jest|vitest|eslint|mocha|ava|pytest|py\.test|ruff|mypy|biome|unittest)$/.test(runner) && args.includes('-h')) return true;
+  if (/^(?:pytest|py\.test|mocha|ruff|mypy)$/.test(runner) && args.includes('-V')) return true;
+  if (/^py(?:test|\.test)$/.test(runner) && args.some((a) => a === '--fixtures' || a === '--markers')) return true;
+  if ((runner === 'jest' && args.includes('--clearCache')) || (runner === 'mocha' && args.includes('--list-files'))) return true;
+  return runner === 'vitest' && (args[0] === 'list' || args[0] === 'init');
 }
 
 // Runners whose verb decides. `nx affected` stays out: with nothing affected it runs no task and still exits 0.
@@ -1000,7 +1006,8 @@ const EXEC_WRAPPERS = {
 };
 
 // Returns 'test' | 'check' | null for one simple command (already quote-masked).
-function simpleCommandVerifierKind(tokens) {
+// `added = false` leaves out the runners and wrappers that count only with a test count in their output.
+function simpleCommandVerifierKind(tokens, added = true) {
   let t = tokens.slice();
   for (;;) {
     while (t.length && (UNIT_KEYWORDS.has(t[0]) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(t[0]) || /^[({]+$/.test(t[0]))) t.shift();
@@ -1015,37 +1022,37 @@ function simpleCommandVerifierKind(tokens) {
       }
       continue;
     }
-    if (head === 'timeout' || head === 'gtimeout') { t = dropOptions(t.slice(1), new Set(['-s', '--signal', '-k', '--kill-after'])); t.shift(); continue; }
-    if (Object.hasOwn(EXEC_WRAPPERS, head)) { t = dropOptions(t.slice(1), EXEC_WRAPPERS[head]); continue; }
+    if (head === 'timeout' || (added && head === 'gtimeout')) { t = dropOptions(t.slice(1), new Set(['-s', '--signal', '-k', '--kill-after'])); t.shift(); continue; }
+    if (added && Object.hasOwn(EXEC_WRAPPERS, head)) { t = dropOptions(t.slice(1), EXEC_WRAPPERS[head]); continue; }
     if (head === 'sudo') { t = dropOptions(t.slice(1), new Set(['-u', '--user', '-g', '--group'])); continue; }
     break;
   }
-  const head = t[0].replace(/^.*\//, '').replace(/\.(?:cmd|exe|bat)$/i, '');
+  const head = t[0].replace(/^.*\//, '').replace(added ? /\.(?:cmd|exe|bat)$/i : /(?!)/, '');
   const rest = t.slice(1);
   const direct = runnerWordKind(head);
   if (direct) return asksOnly(head, rest) ? null : direct;
   if (rest.some((a) => NO_RUN_FLAGS.test(a))) return null;
-  if (Object.hasOwn(TOOL_VERBS, head)) return toolVerbKind(head, rest);
-  if (SUB_TOOLS.has(head)) return subToolKind(head, rest);
-  if (/^(?:rspec|phpunit|pest|ctest)$/.test(head)) return 'test';
-  if (head === 'bundle' && rest[0] === 'exec') return simpleCommandVerifierKind(rest.slice(1));
-  if (head === 'php' && rest[0] === 'artisan') return rest[1] === 'test' ? 'test' : null;
+  if (added && Object.hasOwn(TOOL_VERBS, head)) return toolVerbKind(head, rest);
+  if (added && SUB_TOOLS.has(head)) return subToolKind(head, rest);
+  if (added && /^(?:rspec|phpunit|pest|ctest)$/.test(head)) return 'test';
+  if (added && head === 'bundle' && rest[0] === 'exec') return simpleCommandVerifierKind(rest.slice(1), added);
+  if (added && head === 'php' && rest[0] === 'artisan') return rest[1] === 'test' ? 'test' : null;
   if (PM_WORDS.has(head)) {
     let r = dropOptions(rest, PM_VALUE_FLAGS);
     if (r[0] === 'workspace' && r.length > 2) r = dropOptions(r.slice(2), PM_VALUE_FLAGS);
     if (r[0] === 'run' || r[0] === 'run-script' || r[0] === 'exec' || r[0] === 'dlx' || r[0] === 'x') r = dropOptions(r.slice(1), PM_SUBCOMMAND_VALUE_FLAGS);
     if (!r[0]) return null;
-    if (head === 'npm' && (r[0] === 't' || r[0] === 'tst')) return 'test';
-    if (SUB_TOOLS.has(r[0])) return subToolKind(r[0], r.slice(1));
-    if (Object.hasOwn(EXEC_WRAPPERS, r[0])) return simpleCommandVerifierKind(r);
+    if (head === 'npm' && (added && (r[0] === 't' || r[0] === 'tst'))) return 'test';
+    if (added && SUB_TOOLS.has(r[0])) return subToolKind(r[0], r.slice(1));
+    if (added && Object.hasOwn(EXEC_WRAPPERS, r[0])) return simpleCommandVerifierKind(r, added);
     const word = runnerWordKind(r[0]);
     if (word) return asksOnly(r[0].replace(/^.*\//, ''), r.slice(1)) ? null : word;
-    return pmScriptKind(r[0]);
+    return pmScriptKind(r[0], added);
   }
   if (head === 'npx' || head === 'bunx' || head === 'pnpx') {
     const r = dropOptions(rest, NPX_VALUE_FLAGS);
-    if (SUB_TOOLS.has(r[0])) return subToolKind(r[0], r.slice(1));
-    if (r[0] && Object.hasOwn(EXEC_WRAPPERS, r[0])) return simpleCommandVerifierKind(r);
+    if (added && SUB_TOOLS.has(r[0])) return subToolKind(r[0], r.slice(1));
+    if (added && r[0] && Object.hasOwn(EXEC_WRAPPERS, r[0])) return simpleCommandVerifierKind(r, added);
     const word = r[0] ? runnerWordKind(r[0]) : null;
     return word && !asksOnly(r[0].replace(/^.*\//, ''), r.slice(1)) ? word : null;
   }
@@ -1060,18 +1067,19 @@ function simpleCommandVerifierKind(tokens) {
       if (arg === '-c' || arg === '-' || arg === '--' || !/^-/.test(arg)) break;
     }
     if (!mod) return null;
-    if (mod === 'pytest' || mod === 'py.test' || mod === 'unittest') return 'test';
+    if (asksOnly(mod, rest.slice(rest.indexOf(mod) + 1))) return null;
+    if (mod === 'pytest' || mod === 'py.test' || (added && mod === 'unittest')) return 'test';
     return PY_RUNNER_MODULES.has(mod) ? 'check' : null;
   }
   if (['uv', 'poetry', 'pipenv', 'pdm', 'hatch', 'rye', 'pipx'].includes(head)) {
     const at = rest.indexOf('run');
-    return at >= 0 ? simpleCommandVerifierKind(dropOptions(rest.slice(at + 1), new Set(['--with', '--python', '-p']))) : null;
+    return at >= 0 ? simpleCommandVerifierKind(dropOptions(rest.slice(at + 1), new Set(['--with', '--python', '-p'])), added) : null;
   }
   if (head === 'node') {
     for (let i = 0; i < rest.length; i += 1) {
       const arg = rest[i];
       if (arg === '--test') return 'test';
-      if (arg === '--run') return pmScriptKind(rest[i + 1] || '');
+      if (added && arg === '--run') return pmScriptKind(rest[i + 1] || '');
       if (arg === '--check') return 'check';
       if (/^(?:-e|-p|--eval|--print)$/.test(arg)) return null; // inline code: later words are its argv
       if (/^(?:-r|--require|--import|--loader|--experimental-loader|-C|--conditions)$/.test(arg)) { i += 1; continue; }
@@ -1080,17 +1088,17 @@ function simpleCommandVerifierKind(tokens) {
         const mode = rest.slice(i + 1).find((a) => !/^-/.test(a));
         return !mode || mode === 'run' ? 'test' : null;
       }
-      return runnerWordKind(arg);
+      return asksOnly(arg.replace(/^.*\//, '').replace(/\.(?:c|m)?js$/, ''), rest.slice(i + 1)) ? null : runnerWordKind(arg);
     }
   }
   return null;
 }
 
 function classifyVerifierCommand(command, depth = 0) {
-  const result = { any: false, test: false };
+  const result = { any: false, test: false, base: false };
   const raw = withoutInertHeredocBodies(command).trim();
   if (!raw) return result;
-  const merge = (inner) => { if (inner.any) result.any = true; if (inner.test) result.test = true; };
+  const merge = (inner) => { if (inner.any) result.any = true; if (inner.test) result.test = true; if (inner.base) result.base = true; };
   if (depth < 2) {
     for (const sub of executableSubstitutions(raw)) {
       merge(classifyVerifierCommand(sub.slice(sub.startsWith('$(') ? 2 : 1, -1), depth + 1));
@@ -1104,8 +1112,10 @@ function classifyVerifierCommand(command, depth = 0) {
   const units = verificationShellUnits(raw) || raw.split(/\|\||&&|[;&|\n]/).map((text) => ({ text: text.trim() }));
   for (const unit of units) {
     if (!unit.text) continue;
-    const kind = simpleCommandVerifierKind(maskQuotedLiterals(unit.text).trim().replace(/[)}\s]+$/, '').split(/\s+/));
+    const tokens = maskQuotedLiterals(unit.text).trim().replace(/[)}\s]+$/, '').split(/\s+/);
+    const kind = simpleCommandVerifierKind(tokens);
     if (kind) { result.any = true; if (kind === 'test') result.test = true; }
+    if (simpleCommandVerifierKind(tokens, false)) result.base = true;
   }
   return result;
 }
@@ -1131,6 +1141,18 @@ function skippedAbsentScript(command, cwd) {
 
 function isVerificationCommand(command, depth = 0) {
   return classifyVerifierCommand(command, depth).any;
+}
+
+// A runner known only by name proves nothing by exit 0 (`-DskipTests`, `--list`, an empty suite): its pass counts when
+// the output names at least one executed test. A failure always counts.
+function countsAsVerification(command, failed, output) {
+  const found = classifyVerifierCommand(command);
+  return found.base || (found.any && (failed || executedTests(output) > 0));
+}
+
+// Some runners print their summary on stderr (unittest).
+function bashAllText(response) {
+  return [bashStdoutText(response), typeof response?.stderr === 'string' ? response.stderr : ''].filter(Boolean).join('\n');
 }
 
 // "The work is done when node check.js passes": a program the owner names as THE check of this request counts as a test, whatever
@@ -4510,7 +4532,7 @@ export async function recordExecutionReceipt({
   const success = !failed && (exitCode === null || exitCode === 0);
   const toolInput = payload.tool_input || {};
   const evidence = receiptEvidenceAttestation(payload, toolInput);
-  const ownerCheck = toolName === 'Bash' && !isVerificationCommand(toolInput.command) && runsOwnerCheck(toolInput.command, routeState);
+  const ownerCheck = toolName === 'Bash' && !classifyVerifierCommand(toolInput.command).base && runsOwnerCheck(toolInput.command, routeState);
   const bashScope = toolName === 'Bash'
     ? bashWorkspaceScope(toolInput.command, projectRoot, payload.cwd, payload?.session_id || payload?.sessionId)
     : { root: projectRoot, foreign: false };
@@ -4580,7 +4602,7 @@ export async function recordExecutionReceipt({
       }
     }
   } else if (toolName === 'Bash' && !bashScope.foreign && !skippedAbsentScript(toolInput.command, payload.cwd || projectRoot)
-    && (isVerificationCommand(toolInput.command) || evidence || ownerCheck)) {
+    && (countsAsVerification(toolInput.command, !receipt.success || backgroundLaunchAck, bashAllText(toolResponse)) || evidence || ownerCheck)) {
     // TASK-009 (BL-011): a Bash command carrying an evidence attestation
     // records as a verification receipt even when the command is not a known
     // test runner — a repro command, a trace, a one-off check. The typed
@@ -4591,7 +4613,7 @@ export async function recordExecutionReceipt({
     receipt.sessionKey = sessionIdentity(payload);
     receipt.command = String(toolInput.command || '').trim();
     // A pipe-masked runner status (exit 0 from `| tail`) is not evidence of a pass.
-    const recognizedRunner = ownerCheck || isVerificationCommand(toolInput.command); if (ownerCheck) receipt.ownerCheck = true;
+    const recognizedRunner = ownerCheck || countsAsVerification(toolInput.command, !receipt.success || backgroundLaunchAck, bashAllText(toolResponse)); if (ownerCheck) receipt.ownerCheck = true;
     const attestedProgram = Boolean(evidence) && !recognizedRunner;
     const maskDetail = {};
     const maskedStage = !ownerCheck && (recognizedRunner || attestedProgram)

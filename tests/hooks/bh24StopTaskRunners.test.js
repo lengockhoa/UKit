@@ -15,11 +15,11 @@ beforeEach(() => {
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
 // The verdict kind recorded for one clean foreground run, or null when the command is not taken for a verifier.
-async function kindOf(command) {
+async function kindOf(command, stdout = '# pass 3\n# fail 0\n') {
   const session = `bh24-${n += 1}`;
   const payload = {
     hook_event_name: 'PostToolUse', session_id: session, tool_name: 'Bash', tool_use_id: `t-${n}`,
-    tool_input: { command }, tool_response: { stdout: 'ok\n', stderr: '', interrupted: false },
+    tool_input: { command }, tool_response: { stdout, stderr: '', interrupted: false },
   };
   await recordExecutionReceipt({ projectRoot: root, payload, toolName: 'Bash', harness: 'claude-code' });
   const ledger = await readExecutionLedger(root, payload);
