@@ -2,7 +2,7 @@
 // after a named reviewer inspected screenshots that exist in that run's evidence.
 import fs from 'node:fs';
 import path from 'node:path';
-import { readEvidence, writeEvidence, findingKey } from './evidence.mjs';
+import { readEvidence, writeEvidence, findingKey, uncheckedViewports } from './evidence.mjs';
 
 export const MAX_CYCLES = { light: 1, standard: 2, deep: 3 };
 
@@ -50,6 +50,8 @@ export function critiquePlan(root, { depth = 'standard', runs = [] } = {}) {
   const objective = (e) => e.findings.filter((f) => f.kind === 'objective' && f.severity === 'error');
   const open = objective(last); const subjective = last.findings.filter((f) => f.kind === 'subjective');
   const base = { cycle, maxCycles: max, openObjective: open, subjective, ...(missing.length ? { missingRuns: missing } : {}) };
+  const unchecked = uncheckedViewports(last);
+  if (!open.length && unchecked.length) return { ...base, continue: false, reason: `the last run did not check ${unchecked.join(', ')}; that is not a clean result: fix its limitations and run \`verify\` again` };
   if (!open.length) return { ...base, continue: false, reason: 'no open objective findings' + (subjective.length ? '; subjective notes never block' : '') };
   if (cycle >= max) return { ...base, continue: false, reason: `cycle cap reached (${max} for ${depth}); remaining objective findings are reported, not looped` };
   if (cycle === 1) return { ...base, continue: true, reason: `${open.length} open objective finding(s); fix and verify again` };

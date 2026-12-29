@@ -61,7 +61,7 @@ export function findRoot(start) {
 
 /** Owner STOP guard (unit-testable): true when the owner stopped one of the known sessions. */
 export async function stopped(root, flags = {}, env = process.env) {
-  const sessions = [flags.session, env.CLAUDE_SESSION_ID, env.CODEX_SESSION_ID, env.UKIT_SESSION_ID].filter((s) => typeof s === 'string' && s);
+  const sessions = [flags.session, env.CLAUDE_CODE_SESSION_ID, env.CLAUDE_SESSION_ID, env.CODEX_SESSION_ID, env.OMP_SESSION_ID, env.PI_SESSION_ID, env.UKIT_SESSION_ID].filter((s) => typeof s === 'string' && s);
   return ownerStopGovernsStart(root, sessions).catch(() => false);
 }
 
@@ -72,7 +72,7 @@ const shellArg = (s) => {
   return /["$`!]/.test(s) ? `'${s.replace(/'/g, `'\\''`)}'` : `"${s}"`;
 };
 const readText = (root, f) => { try { return fs.readFileSync(path.resolve(root, f), 'utf8'); } catch { return null; } };
-const readJsonFile = (root, f) => { try { return JSON.parse(fs.readFileSync(path.resolve(root, f), 'utf8')); } catch (e) { return { __error: String(e.message).slice(0, 120) }; } };
+const readJsonFile = (root, f) => { try { return JSON.parse(fs.readFileSync(path.resolve(root, f), 'utf8').replace(/^\uFEFF/, '')); } catch (e) { return { __error: String(e.message).slice(0, 120) }; } };
 
 function analyze(root, prompt, flags) {
   const planText = flags['plan-file'] ? readText(root, flags['plan-file']) ?? '' : '';
@@ -198,7 +198,7 @@ export async function main(argv, { cwd = process.cwd(), env = process.env, stdou
         const lines = [`Run ${r.runId}: ${e.screenshots.length} screenshot(s), ${e.findings.length} objective finding(s) (${errs} error), ${e.console.length} console error(s)`, `Evidence: .ukit/storage/uiux/evidence/${r.runId}/evidence.json`, `Visual inspection: ${e.visualInspection.status} — screenshots are NOT yet reviewed; open them and run \`review record\``];
         for (const f of e.findings.slice(0, 20)) lines.push(`  [${f.severity}] ${f.rule} ${f.viewport ?? ''} ${f.selector ?? ''} — ${f.detail}`);
         if (e.findings.length > 20) lines.push(`  … ${e.findings.length - 20} more in evidence.json`);
-        if (e.baseline && !e.baseline.error) lines.push(`Baseline ${e.baseline.baseline}: fixed ${e.baseline.fixed.length}, new ${e.baseline.new.length}, persisting ${e.baseline.persisting.length}`);
+        if (e.baseline && !e.baseline.error) lines.push(`Baseline ${e.baseline.baseline}: fixed ${e.baseline.fixed.length}, new ${e.baseline.new.length}, persisting ${e.baseline.persisting.length}${e.baseline.notChecked.length ? `, not checked in this run ${e.baseline.notChecked.length}` : ''}`);
         for (const l of e.limitations) lines.push(`Limitation: ${l}`);
         out({ runId: r.runId, evidence: e }, lines.join('\n')); return r.code;
       }

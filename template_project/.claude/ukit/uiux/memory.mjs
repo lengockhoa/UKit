@@ -164,8 +164,9 @@ const norm = (s) => String(s).toLowerCase().replace(/\s+/g, ' ').trim();
 const ENTRY = /^- \[(\d{4}-\d{2}-\d{2})\] (.*?) — why: (.*?) — status: (approved|proposed)(?: — evidence: (.*))?$/;
 
 export function parseDecisions(text) {
-  return text.split(/\r?\n/).map((l, i) => ({ m: ENTRY.exec(l), i })).filter((x) => x.m)
-    .map(({ m, i }) => ({ line: i, date: m[1], text: m[2], why: m[3], status: m[4], evidence: m[5] ?? null, verified: m[4] === 'approved' && Boolean(m[5]) }));
+  let scope = null;
+  return text.split(/\r?\n/).map((l, i) => { if (/^#{2,3}\s/.test(l)) scope = /^###\s+Scope:\s*(.+)$/i.exec(l)?.[1].trim() ?? null; return { m: ENTRY.exec(l), i, scope }; }).filter((x) => x.m)
+    .map(({ m, i, scope: s }) => ({ line: i, scope: s, date: m[1], text: m[2], why: m[3], status: m[4], evidence: m[5] ?? null, verified: m[4] === 'approved' && Boolean(m[5]) }));
 }
 
 export function recordDecision(root, { text, why, status = 'proposed', evidence = null, scope = null, date = new Date().toISOString().slice(0, 10) } = {}) {
@@ -175,7 +176,7 @@ export function recordDecision(root, { text, why, status = 'proposed', evidence 
   if (!m.exists) return { ok: false, reason: 'no design memory — run `memory init` first' };
   const abs = path.join(root, m.rel); const raw = fs.readFileSync(abs, 'utf8'); const eol = raw.includes('\r\n') ? '\r\n' : '\n';
   const clean = (s) => String(s).replace(/\s*[\r\n]+\s*/g, ' ').replace(/ — /g, ' - ').trim();
-  const existing = parseDecisions(raw).find((d) => norm(d.text) === norm(clean(text)));
+  const existing = parseDecisions(raw).find((d) => norm(d.text) === norm(clean(text)) && (d.scope ?? '') === (scope ? clean(scope) : ''));
   if (existing && existing.status === 'approved') {
     if (status === 'approved' && norm(existing.why) === norm(clean(why))) return { ok: true, unchanged: true, entry: existing };
     return { ok: false, conflict: true, reason: 'an approved decision with the same text exists; it is never silently changed', existing };

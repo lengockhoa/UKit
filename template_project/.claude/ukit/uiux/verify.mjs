@@ -93,7 +93,7 @@ async function setup(cdp, deadline, authz) {
     else if (m === 'Runtime.exceptionThrown') page.console.push({ source: 'exception', text: (p.exceptionDetails?.exception?.description ?? p.exceptionDetails?.text ?? '').split('\n')[0].slice(0, 300) });
     else if (m === 'Log.entryAdded' && p.entry?.level === 'error') page.console.push({ source: p.entry.source ?? 'log', text: String(p.entry.text ?? '').slice(0, 200), url: p.entry.url });
     else if (m === 'Network.requestWillBeSent') {
-      page.inflight++;
+      if (!p.redirectResponse) page.inflight++; // a redirect repeats the event for the same request, which still finishes once
       if (/^(https?|file):/.test(p.request?.url ?? '') && !/\/favicon\.ico(\?|$)/.test(p.request.url) && !page.net.ids.has(p.requestId)) { page.net.requests++; page.net.ids.set(p.requestId, TYPE_MAP[p.type] ?? 'other'); }
     }
     else if (m === 'Network.loadingFinished' || m === 'Network.loadingFailed') {

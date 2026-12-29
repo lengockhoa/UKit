@@ -380,7 +380,7 @@ export async function main(argv, { cwd = process.cwd(), env = process.env, homeD
   const w = typeof stdout === 'function' ? stdout : stdout?.write ? (s) => stdout.write(s) : (s) => process.stdout.write(s);
   const { flags, pos } = parseArgs(argv);
   const root = path.resolve(cwd);
-  const ctx = { root, cwd: root, env, homeDir, fetchImpl, flags, out: w, warn: [], stopFlag: false, sessions: [flags.session, env.CLAUDE_SESSION_ID, env.CODEX_SESSION_ID, env.UKIT_SESSION_ID].filter(Boolean) };
+  const ctx = { root, cwd: root, env, homeDir, fetchImpl, flags, out: w, warn: [], stopFlag: false, sessions: [flags.session, env.CLAUDE_CODE_SESSION_ID, env.CLAUDE_SESSION_ID, env.CODEX_SESSION_ID, env.OMP_SESSION_ID, env.PI_SESSION_ID, env.UKIT_SESSION_ID].filter(Boolean) };
   const first = pos[0] ?? 'auto';
   if (!(flags.help || flags.h || first === 'help')) {
     const bad = Object.keys(flags).filter((k) => !BOOL.has(k) && !VALUED.has(k));

@@ -21,12 +21,16 @@ export function listRuns(root) {
 }
 export const findingKey = (f) => `${f.rule}|${f.selector ?? ''}|${f.viewport ?? ''}`;
 
+/** Viewports a run asked for but never audited (no browser, server down, deadline): it knows nothing about their findings. */
+export const uncheckedViewports = (ev) => (ev.viewports ?? []).map((v) => v.name).filter((n) => ev.perViewport && !ev.perViewport.some((v) => v.viewport === n));
+
 /** Compare a run to a baseline run: findings fixed/new/persisting + per-screenshot change. */
 export function compareRuns(root, baselineId, current) {
   const base = readEvidence(root, baselineId);
   if (!base) return { baseline: baselineId, error: 'baseline run not found' };
   const bk = new Map(base.findings.map((f) => [findingKey(f), f])); const ck = new Map(current.findings.map((f) => [findingKey(f), f]));
-  const shots = [];
+  const shots = []; const audited = current.perViewport && new Set(current.perViewport.map((v) => v.viewport));
+  const gone = [...bk.keys()].filter((k) => !ck.has(k)).map((k) => bk.get(k)); const checked = (f) => !audited || !f.viewport || audited.has(f.viewport);
   for (const s of current.screenshots) {
     const old = base.screenshots.find((b) => path.basename(b.path).replace(/^.*?-/, '') === path.basename(s.path).replace(/^.*?-/, '') && b.viewport === s.viewport) ?? base.screenshots.find((b) => b.viewport === s.viewport);
     if (!old) { shots.push({ viewport: s.viewport, status: 'new' }); continue; }
@@ -38,7 +42,8 @@ export function compareRuns(root, baselineId, current) {
   }
   return {
     baseline: baselineId,
-    fixed: [...bk.keys()].filter((k) => !ck.has(k)).map((k) => bk.get(k)),
+    fixed: gone.filter(checked),
+    notChecked: gone.filter((f) => !checked(f)),
     new: [...ck.keys()].filter((k) => !bk.has(k)).map((k) => ck.get(k)),
     persisting: [...ck.keys()].filter((k) => bk.has(k)).map((k) => ck.get(k)),
     screenshots: shots,
