@@ -23,6 +23,7 @@ describe('codex rescue after the owner typed /codex:rescue', () => {
   });
 
   it('stays denied once the owner asked for something else', async () => {
-    expect((await rescue([typed, { type: 'user', message: { content: 'just fix it yourself' } }])).code).toBe(2);
+    // Outside the hook chain runner a PreToolUse refusal is the deny decision on stdout at exit 0.
+    expect((await rescue([typed, { type: 'user', message: { content: 'just fix it yourself' } }])).stdout).toContain('"permissionDecision":"deny"');
   });
 });
