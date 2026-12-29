@@ -94,7 +94,7 @@ const RUNNER_RE = /\b(?:vitest|jest|mocha)\b/;
 
 // Only a pattern that provably matches the loop's own command line is a certain hang: `[s]erver`, `^node`,
 // a variable, or a result filtered by `grep -v` leave a wait that can end, so those are never killed.
-const PGREP_PATTERN_RE = /\bpgrep\s+(?:-[A-Za-z0-9]+\s+|--full\s+|--\s+)*("[^"]*"|'[^']*'|[^\s;|&()<>"']+)([^;&\n]*)/g;
+const PGREP_PATTERN_RE = /\bpgrep\s+(?:-[uUgGPstdF]\s+(?:"[^"]*"|\$\([^)]*\)|[^\s;|&"']+)\s+|-[A-Za-z0-9]+\s+|--full\s+|--\s+)*("[^"]*"|'[^']*'|[^\s;|&()<>"']+)([^;&\n]*)/g;
 function matchesItself(cmd) {
   return [...cmd.matchAll(PGREP_PATTERN_RE)].some(([call, raw, rest]) => {
     if (!SELF_MATCH_RE.test(call) || /\|\s*grep\s+(?:-\S+\s+)*-\w*v/.test(rest)) return false;
@@ -153,7 +153,7 @@ export function classifyShells(rows, { staleMinutes, uid = null, selfPid = proce
     const old = row.ageMin >= staleMinutes;
     if (isShell && /\b(?:until|while)\b/.test(cmd) && matchesItself(cmd)) {
       out.push({ kind: 'shell', pid: row.pid, ageMin: row.ageMin, text: brief(cmd), deterministic: old });
-    } else if (isShell && old && LOOP_RE.test(cmd) && (cmd.includes(SNAPSHOT_MARKER) || row.ppid === 1)) {
+    } else if (isShell && old && LOOP_RE.test(cmd) && (cmd.includes(SNAPSHOT_MARKER) || row.ppid === 1 || SELF_MATCH_RE.test(cmd))) { // an unproven pgrep -f wait is still reported
       out.push({ kind: 'shell', pid: row.pid, ageMin: row.ageMin, text: brief(cmd), deterministic: false });
     } else if (old && row.ppid === 1 && RUNNER_RE.test(cmd) && !isShell) {
       out.push({ kind: 'runner', pid: row.pid, ageMin: row.ageMin, text: brief(cmd), deterministic: false });
