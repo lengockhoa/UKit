@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { loadGraph, mutateGraph } from '../../template_project/.claude/ukit/runtime/mission/graph.mjs';
-import { appendEvents, ensureMission, missionDir, readJsonl } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
+import { appendEvents, drainSpool, ensureMission, missionDir, readJsonl, withMissionLock } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 
 // A writer killed between its event append and the meta.json write leaves meta one batch behind the log.
 let dir;
@@ -40,5 +40,19 @@ describe('meta.json behind the event log', () => {
     for (const word of ['CSV export', 'pagination', 'settings tab']) expect(reqs).toContain(word);
     const seqs = readJsonl(path.join(missionDir(dir, missionId), 'events')).map((e) => e.seq);
     expect(new Set(seqs).size).toBe(seqs.length);
+  });
+
+  it('a graph save that was only spooled leaves the snapshot alone until the events are in the journal', async () => {
+    const { missionId } = ensureMission({ projectRoot: dir, sessionKey: 's' });
+    const ctx = { projectRoot: dir, missionId };
+    let saved;
+    await withMissionLock(dir, missionId, async () => {
+      saved = await mutateGraph(ctx, (g) => g.applyPrompt({ promptId: 'P-1', text: 'Add pagination to the audit table.' }), { attempts: 1 });
+    }, { deadlineMs: 2000 });
+    expect(saved.persisted.spooled).toBeGreaterThan(0);
+    const reqs = async () => JSON.stringify((await loadGraph(ctx)).state.reqs);
+    expect(await reqs()).not.toContain('pagination');
+    await drainSpool(dir, missionId);
+    expect(await reqs()).toContain('pagination');
   });
 });
