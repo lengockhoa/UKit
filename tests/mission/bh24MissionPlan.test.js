@@ -60,7 +60,7 @@ describe('bh24 pending confirmation replies', () => {
     appendJsonlSync(base, { seq: 1, pad: 'x'.repeat(100) }, { maxBytes: 50 });
     const open = fs.openSync.bind(fs);
     vi.spyOn(fs, 'openSync').mockImplementation((file, flags, ...rest) => {
-      if (flags === 'wx' && String(file).endsWith('.0000.jsonl') && !fs.existsSync(file)) fs.writeFileSync(file, '{"seq":0}\n');
+      if (flags === 'wx' && String(file).endsWith('.0001.jsonl') && !fs.existsSync(file)) fs.writeFileSync(file, '{"seq":0}\n');
       return open(file, flags, ...rest);
     });
     appendJsonlSync(base, { seq: 2 }, { maxBytes: 50 });
