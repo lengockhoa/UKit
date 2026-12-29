@@ -23,6 +23,7 @@ import { runMigration } from '../../core/memory/migrate.js';
 import { resolveProjectIdentity } from '../../core/memory/projectIdentity.js';
 import { createBackup, restoreBackup, diagnoseStore } from '../../core/memory/storeBackup.js';
 import { mutateMemory } from '../../core/memory/mutateMemory.js';
+import { readRecordStore } from '../../core/memory/recordStore.js';
 import { redactWritePayload } from '../../core/memory/writeGuard.js';
 import { checkProposalText } from '../../core/memory/writeGate.js';
 import { deletePromptCacheEntries } from '../../core/token/index.js';
@@ -565,25 +566,42 @@ async function warnSharedName(projectRoot, homeDir) {
 }
 
 // Approved promotable records: active project_rule/procedure belonging to the
-// project, not bulk-migrated v1 leftovers (created_by 'migration'), and not
+// project (or already listed in the block), not bulk-migrated v1 leftovers (created_by 'migration'), and not
 // still-pending candidates (meta.legacyStatus 'pending').
-async function collectPromotableRecords(projectRoot, projectId, { homeDir } = {}) {
-  const records = await loadRecords(projectRoot, { homeDir });
+// `listed` keeps a rule the block already shows: the project's name follows its folder or
+// package.json, and a rename must not take approved rules out of docs/MEMORY.md.
+function promotableRecords(records, projectId, listed) {
   return records.filter((r) =>
     (r.type === 'project_rule' || r.type === 'procedure')
     && r.status === 'active'
     && r.created_by !== 'migration'
     && r.meta?.legacyStatus !== 'pending'
-    && (r.project_id == null || r.project_id === projectId));
+    && (r.project_id == null || r.project_id === projectId || listed.has(r.id)));
 }
 
-function renderLearnedBlock(records) {
-  const lines = [LEARNED_START, '## ukit-learned'];
-  for (const r of records) {
-    lines.push(`- [${r.type}] ${r.text}  <!-- mem:${r.id} -->`);
+const LEARNED_ENTRY_RE = /^- \[(?:project_rule|procedure)\] (?:(?!\r?\n- \[|<!--\s*mem:)[\s\S])*?<!--\s*mem:([\w-]+)\s*-->/gm;
+
+/** id -> line(s) of the rules the current block lists, in file order. */
+function learnedEntries(content) {
+  const block = content.match(learnedBlockRe(''))?.[0] ?? '';
+  return new Map([...block.matchAll(LEARNED_ENTRY_RE)].map((m) => [m[1], m[0]]));
+}
+
+// An id this store has never held was written from another copy of the project (a teammate's
+// clone, a second git worktree): its line stays. A rule forgotten or purged here goes.
+function renderLearnedBlock(listed, promotable, known) {
+  const fresh = new Map(promotable.map((r) => [r.id, `- [${r.type}] ${r.text}  <!-- mem:${r.id} -->`]));
+  const entries = [];
+  for (const [id, line] of listed) {
+    if (fresh.has(id)) entries.push(fresh.get(id));
+    else if (!known.has(id)) entries.push(line);
+    fresh.delete(id);
   }
-  lines.push(LEARNED_END);
-  return lines.join('\n');
+  entries.push(...fresh.values());
+  return {
+    block: [LEARNED_START, '## ukit-learned', ...entries, LEARNED_END].join('\n'),
+    count: entries.length,
+  };
 }
 
 // Ids already referenced in mem:<id> comments OUTSIDE the managed block are
@@ -648,15 +666,20 @@ async function runMemoryPromote(projectRoot, homeDir, args) {
   }
 
   const outsideIds = externallyReferencedIds(existing);
-  const promotable = (await collectPromotableRecords(projectRoot, projectId, { homeDir }))
+  const records = await loadRecords(projectRoot, { homeDir });
+  const listed = learnedEntries(existing);
+  for (const id of outsideIds) listed.delete(id);
+  const promotable = promotableRecords(records, projectId, listed)
     .filter((r) => !outsideIds.has(r.id));
+  const { tombstones } = await readRecordStore(buildRuntimePaths(projectRoot).memoryV2RecordsPath);
+  const known = new Set([...records, ...(tombstones ?? [])].map((entry) => entry.id));
 
-  const block = renderLearnedBlock(promotable);
+  const { block, count } = renderLearnedBlock(listed, promotable, known);
 
   if (dryRun) {
     console.log('[UKit] memory promote (dry-run) — rendered block:');
     console.log(block);
-    console.log(`[UKit] promoted: ${promotable.length} records → docs/MEMORY.md (dry-run)`);
+    console.log(`[UKit] promoted: ${count} records → docs/MEMORY.md (dry-run)`);
     return;
   }
 
@@ -670,7 +693,7 @@ async function runMemoryPromote(projectRoot, homeDir, args) {
   }
 
   await writeTextAtomic(memoryMdPath, next);
-  console.log(`[UKit] promoted: ${promotable.length} records → docs/MEMORY.md`);
+  console.log(`[UKit] promoted: ${count} records → docs/MEMORY.md`);
 }
 
 // ---- `ukit memory episode` — session episode from exec-ledger (SPEC §7b) ----
