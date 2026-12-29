@@ -544,7 +544,7 @@ export function attachTask(projectRoot, { sessionId, fromTaskId, toTaskId }) {
     if (!from || from.cancelled || s.activeTaskId !== fromTaskId) return NOWRITE;
     const since = Date.parse(from.activatedAt || '') || 0;
     if (ownerStopSince(projectRoot, sessionId, since)) return NOWRITE;
-    if ((from.jobs || []).some((j) => j.status === 'running' && (!j.pid || pidAlive(j.pid)))) return NOWRITE;
+    if ((from.jobs || []).some((j) => jobLive(projectRoot, j))) return NOWRITE;
     const existing = s.tasks[toTaskId];
     const other = existing && !existing.cancelled ? existing : null;
     const base = other && reviewRichness(other) > reviewRichness(from) ? other : from;
@@ -573,7 +573,7 @@ export async function adoptOpenTask(projectRoot, { sessionId, prompt }) {
     .map(([sid]) => { const s = readSolState(projectRoot, sid); return { sid, id: s?.activeTaskId, t: s?.tasks?.[s.activeTaskId] }; })
     .filter((x) => x.t).sort((a, b) => String(b.t.adoptedAt || b.t.activatedAt).localeCompare(String(a.t.adoptedAt || a.t.activatedAt)))[0];
   if (!left || !isSolTaskOpen(left.t) || ownerStopSince(projectRoot, left.sid, Date.parse(left.t.activatedAt || '') || 0)) return null;
-  if ((left.t.jobs || []).some((j) => j.status === 'running' && (!j.pid || pidAlive(j.pid)))) return null;
+  if ((left.t.jobs || []).some((j) => jobLive(projectRoot, j))) return null;
   const { carriedFrom: _c, claimSeq: _q, ...rest } = left.t;
   const task = { ...rest, goals: taskGoals(left.t), adoptedFrom: { sessionId: left.sid, taskId: left.id }, adoptedAt: new Date().toISOString() };
   return mutate(projectRoot, sessionId, (s) => {
@@ -658,6 +658,14 @@ export function activeFor(projectRoot, sessionId, taskInstanceId) {
   return t && !t.cancelled ? t : null;
 }
 
+// A review job cannot outlive its timeout: a "running" record older than that was left by a killed host process, and
+// its pid may by now belong to another program. Such a job blocks nothing and is never signalled.
+function jobLive(projectRoot, j, now = Date.now()) {
+  if (j.status !== 'running') return false;
+  if (now - Date.parse(j.startedAt) >= readSolReviewConfig(projectRoot).timeoutMs + 60000) return false;
+  return !j.pid || pidAlive(j.pid);
+}
+
 function pidAlive(pid) {
   if (!(pid > 0)) return false; // 0 and negatives address process groups, and a caller may signal what it finds alive
   try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; }
@@ -707,7 +715,7 @@ export function solObligations(projectRoot, sessionId, taskInstanceId, { fingerp
   if (!(t.final && t.final.verdict === 'ĐẠT' && fingerprint && t.final.fingerprint === fingerprint)) {
     if (t.final?.reviewerUnavailable) degraded.push({ phase: 'final', reason: t.final.reviewerUnavailable.reason }); else missing.push('sol-review-final-approval');
   }
-  const live = (t.jobs || []).find((j) => j.status === 'running' && j.pid && pidAlive(j.pid));
+  const live = (t.jobs || []).find((j) => j.pid && jobLive(projectRoot, j));
   const decisionPending = []; const counterPending = [];
   for (const ph of ['plan', 'final']) {
     const l = t.review?.[ph]; if (!l) continue;
@@ -1174,7 +1182,7 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
     const t = s.tasks[taskId];
     if (!t || t.cancelled) { early = { status: 'cancelled' }; return NOWRITE; }
     if (s.activeTaskId !== taskId) { early = { status: 'failed', reason: 'no-active-task' }; return NOWRITE; }
-    const busy = (t.jobs || []).find((j) => j.phase === phase && j.status === 'running' && (j.pid ? pidAlive(j.pid) : now() - Date.parse(j.startedAt) < cfg.timeoutMs + 60000));
+    const busy = (t.jobs || []).find((j) => j.phase === phase && jobLive(projectRoot, j, now()));
     if (busy) { early = { status: 'busy', job: busy.id }; return NOWRITE; }
     const ph = ensureLedger(t, phase);
     // The next call after a plan review is usually `final`: a decision on a finding of the other phase is recorded there.
@@ -1374,7 +1382,7 @@ export function cancelSession(projectRoot, sessionId, reason = 'cancelled') {
       t.cancelled = true; t.cancelReason = reason;
       for (const j of t.jobs || []) {
         if (j.status === 'running') {
-          if (j.pid && pidAlive(j.pid)) { try { process.kill(j.pid, 'SIGTERM'); } catch { /* gone */ } }
+          if (j.pid && jobLive(projectRoot, j)) { try { process.kill(j.pid, 'SIGTERM'); } catch { /* gone */ } }
           j.status = 'cancelled'; j.reason = reason; n++;
         }
       }

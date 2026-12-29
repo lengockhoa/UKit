@@ -627,6 +627,10 @@ export function readAdvisorLedger(root, sid, taskKey) {
 }
 const pidAlive = (pid) => { if (!(pid > 0)) return false; /* 0 and negatives address process groups */ try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; } };
 
+// A call cannot outlive its timeout: a "running" record older than that was left by a killed host process, and its pid
+// may by now belong to another program. Such a record is neither waited for nor signalled.
+const mayStillRun = (c, cfg) => !(Date.now() - Date.parse(c.at) >= cfg.timeoutMs + 30000);
+
 // Per-finding lifecycle (V5-07): raised / reopened (with its cause) / resolved / dismissed, bounded.
 const pushHistory = (f, ev) => { f.history = [...(Array.isArray(f.history) ? f.history : []), ev].slice(-20); };
 export function markFindings(root, sid, taskKey, ids, status, note = '') {
@@ -785,8 +789,7 @@ async function runAdviseInner({
   const ledgerRaw = readAdvisorLedger(projectRoot, sid, taskKey) || { findings: [], calls: [] };
   const ledger0 = verified ? ledgerRaw : { findings: [], calls: ledgerRaw.calls || [] };
   const ledgerShown = verified ? ledger0 : { findings: [], calls: [] };
-  const liveCall = (calls) => (calls || []).find((c) => c.status === 'running'
-    && (c.pid ? pidAlive(c.pid) : Date.now() - Date.parse(c.at || 0) < cfg.timeoutMs + 30000));
+  const liveCall = (calls) => (calls || []).find((c) => c.status === 'running' && mayStillRun(c, cfg) && (!c.pid || pidAlive(c.pid)));
   const live = liveCall(ledger0.calls);
   if (live) return { ...base, status: 'busy', reason: `advisor call ${live.id} still running for this session — wait for it, do not start a duplicate` };
   const ctx = await buildAdvisorContext({ projectRoot, sessionId: verified ? sessionId : 'default', stage, question, files, evidenceText, planText, ledger: ledgerShown, repoAccess: cfg.repoAccess, verified, engine });
@@ -921,11 +924,12 @@ export function cancelAdvisor(projectRoot, sessionId, reason = 'cancelled') {
 function cancelLedger(projectRoot, sessionId, reason) {
   let n = 0;
   if (!readState(projectRoot, sessionId)?.advisor) return 0;
+  const cfg = readAdvisorConfig(projectRoot);
   const killed = tryMutate(projectRoot, sessionId, (st) => {
     for (const l of Object.values(st.advisor)) {
       for (const c of l.calls || []) {
         if (c.status !== 'running') continue;
-        if (c.pid && pidAlive(c.pid)) { try { process.kill(c.pid, 'SIGTERM'); } catch { /* gone */ } }
+        if (c.pid && mayStillRun(c, cfg) && pidAlive(c.pid)) { try { process.kill(c.pid, 'SIGTERM'); } catch { /* gone */ } }
         c.status = 'cancelled'; c.reason = reason; n++;
       }
     }
@@ -933,7 +937,7 @@ function cancelLedger(projectRoot, sessionId, reason) {
   }, false);
   if (!killed) { // ledger locked: still stop the running children (owner STOP must win), status catches up later
     for (const l of Object.values(readState(projectRoot, sessionId)?.advisor || {})) {
-      for (const c of l.calls || []) if (c.status === 'running' && c.pid && pidAlive(c.pid)) { try { process.kill(c.pid, 'SIGTERM'); n++; } catch { /* gone */ } }
+      for (const c of l.calls || []) if (c.status === 'running' && c.pid && mayStillRun(c, cfg) && pidAlive(c.pid)) { try { process.kill(c.pid, 'SIGTERM'); n++; } catch { /* gone */ } }
     }
   }
   return n;
