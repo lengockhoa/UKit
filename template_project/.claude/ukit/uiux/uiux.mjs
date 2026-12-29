@@ -66,10 +66,10 @@ export async function stopped(root, flags = {}, env = process.env) {
 }
 
 const csv = (v) => (typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : []);
-// Printed commands are copied into a shell: quote what a shell would split or expand ($ and backticks need single quotes).
+// Printed commands are copied into a shell: quote what a shell would split or expand ($, backticks and ! need single quotes).
 const shellArg = (s) => {
-  if (!/[\s"'`$&|;<>()*?[\]{}!#]/.test(s)) return s;
-  return /["$`]/.test(s) ? `'${s.replace(/'/g, `'\\''`)}'` : `"${s}"`;
+  if (!/[\s"'`$&|;<>()*?[\]{}!#]|^[~=]/.test(s)) return s;
+  return /["$`!]/.test(s) ? `'${s.replace(/'/g, `'\\''`)}'` : `"${s}"`;
 };
 const readText = (root, f) => { try { return fs.readFileSync(path.resolve(root, f), 'utf8'); } catch { return null; } };
 const readJsonFile = (root, f) => { try { return JSON.parse(fs.readFileSync(path.resolve(root, f), 'utf8')); } catch (e) { return { __error: String(e.message).slice(0, 120) }; } };
