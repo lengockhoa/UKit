@@ -1107,7 +1107,7 @@ export async function routeTask(input = {}, { signal = null, deadlineMs = null, 
     routingContext: preparedRoute?.routingContext ?? {},
     useIndexedContext,
   })
-    ? await buildRecentOutputSnapshot({ rootDir: absoluteRoot })
+    ? await buildRecentOutputSnapshot({ rootDir: absoluteRoot, sessionId: normalizedInput.sessionId })
     : null;
   if (budget.expired()) {
     return reduce(budget.expiredReason());
@@ -1579,6 +1579,7 @@ async function main() {
   })
     ? await buildRecentOutputSnapshot({
         rootDir,
+        sessionId,
       })
     : null;
   const previousContextSnapshot = shouldIncludePreviousContext({
@@ -7496,7 +7497,8 @@ async function buildPreviousContextSnapshot({ rootDir = process.cwd(), routingCo
   };
 }
 
-async function buildRecentOutputSnapshot({ rootDir = process.cwd() } = {}) {
+async function buildRecentOutputSnapshot({ rootDir = process.cwd(), sessionId = null } = {}) {
+  const session = normalizeSessionId(sessionId);
   const outputHistoryPath = path.join(rootDir, '.ukit', 'storage', 'cache', 'output-history.json');
   const outputHistory = await readJson(outputHistoryPath, { entries: [] });
   const entries = Array.isArray(outputHistory?.entries) ? outputHistory.entries : [];
@@ -7506,6 +7508,9 @@ async function buildRecentOutputSnapshot({ rootDir = process.cwd() } = {}) {
       && (Date.now() - entry.timestamp) <= (30 * 60 * 1000)
       && typeof entry?.summary === 'string'
       && entry.summary.trim()
+      // Another session's command output is not this session's context. Rows without an owner, and
+      // callers without an id (Codex), keep the old view.
+      && (!entry.sessionId || !session || entry.sessionId === session)
     ))
     .sort((left, right) => Number(right?.timestamp || 0) - Number(left?.timestamp || 0));
   const entry = freshEntries[0];
