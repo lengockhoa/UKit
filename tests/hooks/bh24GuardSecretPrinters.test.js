@@ -48,3 +48,19 @@ describe('sensitive-data-guard: jq and yq printing a secret file', () => {
     expect(await verdict(command)).toBe(0);
   });
 });
+
+describe('sensitive-data-guard: redirects in a long command', () => {
+  it('reads a 100 KB run of digits in linear time', async () => {
+    const started = Date.now();
+    expect(await verdict(`echo ${'1'.repeat(100000)} > out.txt`)).toBe(0);
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
+
+  it.each([
+    'jq . 2>/dev/null credentials.json',
+    'jq .a 0<secrets.json',
+    'jq . &>out credentials.json',
+  ])('still sees the file around a redirect in %s', async (command) => {
+    expect(await verdict(command)).toBe(2);
+  });
+});
