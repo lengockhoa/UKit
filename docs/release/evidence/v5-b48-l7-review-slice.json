@@ -190,6 +190,34 @@
       "adds": "mayStillRun",
       "contract": "an advisor call older than its own timeout is neither waited for nor signalled",
       "test": "tests/hooks/bh24MissionSolStaleCall.test.js"
+    },
+    {
+      "commit": "b0056b6b8ba33c1b54dcc0c16b7884993c8275ce",
+      "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+      "adds": "sol-review-gate.mjs:30\"",
+      "contract": "a comment only: it names the hook command in the form that sh, Git Bash and PowerShell all run",
+      "test": "tests/hooks/hookCommandForm.test.js"
+    },
+    {
+      "commit": "38de529ccb4213d993aefd736a7c51eb6c766eaf",
+      "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+      "adds": "j.timeoutMs ||",
+      "contract": "a running review job is judged by the timeout it started with, not by a config changed since",
+      "test": "tests/hooks/bh24MissionSolStaleCall.test.js"
+    },
+    {
+      "commit": "38de529ccb4213d993aefd736a7c51eb6c766eaf",
+      "file": "template_project/.claude/ukit/runtime/sol-advisor.mjs",
+      "adds": "c.timeoutMs ||",
+      "contract": "a running advisor call is judged by the timeout it started with, not by a config changed since",
+      "test": "tests/hooks/bh24MissionSolStaleCall.test.js"
+    },
+    {
+      "commit": "6d57612488c8b958239407d63691392c0a1160ba",
+      "file": "template_project/.claude/hooks/sol-review-gate.mjs",
+      "adds": "e.origin?.kind !== 'human'",
+      "contract": "what the owner typed counts even when it opens with a notice tag; host notices still do not",
+      "test": "tests/hooks/bh24MissionCodexRescue.test.js"
     }
   ],
   "scope": {
