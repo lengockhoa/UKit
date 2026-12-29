@@ -27,6 +27,10 @@ const UKIT_ENTRIES = [
 const MARKER_START = '# UKit generated (do not edit)';
 const MARKER_END = '# /UKit';
 
+// The file is read and written one character per byte: rules saved in an ANSI code page come back exactly as they were.
+const BOM = '\u00EF\u00BB\u00BF';
+const isUtf16 = (content) => /^(\u00FF\u00FE|\u00FE\u00FF)/.test(content);
+
 /*
  * Single source of truth for "where is the UKit block in this file".
  *
@@ -57,7 +61,7 @@ const MARKER_END = '# /UKit';
  * @returns {{ eol: string, lines: string[] }}
  */
 function parseGitignore(rawContent) {
-  const content = rawContent.replace(/^\uFEFF/, '');
+  const content = rawContent.startsWith(BOM) ? rawContent.slice(BOM.length) : rawContent;
   const crlfCount = (content.match(/\r\n/g) ?? []).length;
   const lfCount = (content.match(/\n/g) ?? []).length;
   const bareLfCount = lfCount - crlfCount;
@@ -120,14 +124,19 @@ export async function ensureGitignore(projectRoot) {
 
   let content = '';
   try {
-    content = await fs.readFile(gitignorePath, 'utf8');
+    content = await fs.readFile(gitignorePath, 'latin1');
   } catch (error) {
     // Only ENOENT means "no .gitignore yet". An unreadable file (EACCES, EISDIR…)
     // exists: treating it as empty would overwrite the owner's rules.
     if (error?.code !== 'ENOENT') return false;
   }
+  if (isUtf16(content)) {
+    // What `echo x > .gitignore` writes in Windows PowerShell. Git cannot read it, and adding our lines would destroy it.
+    console.warn('[UKit] Warning: .gitignore is saved as UTF-16, which git cannot read — left untouched. Save it as UTF-8, then run `ukit install`.');
+    return false;
+  }
 
-  const bom = content.startsWith('\uFEFF') ? '\uFEFF' : '';
+  const bom = content.startsWith(BOM) ? BOM : '';
   const { eol, lines } = parseGitignore(content);
   const blockLines = [MARKER_START, ...UKIT_ENTRIES, MARKER_END];
   const block = locateBlock(lines);
@@ -169,7 +178,7 @@ export async function ensureGitignore(projectRoot) {
   if (next === content) {
     return false; // already up to date
   }
-  await writeFileAtomic(gitignorePath, next);
+  await writeFileAtomic(gitignorePath, Buffer.from(next, 'latin1'));
   return true;
 }
 
@@ -188,12 +197,12 @@ export async function removeGitignoreBlock(projectRoot) {
 
   let content = '';
   try {
-    content = await fs.readFile(gitignorePath, 'utf8');
+    content = await fs.readFile(gitignorePath, 'latin1');
   } catch {
     return false; // no .gitignore — nothing to remove
   }
 
-  const bom = content.startsWith('\uFEFF') ? '\uFEFF' : '';
+  const bom = content.startsWith(BOM) ? BOM : '';
   const { eol, lines } = parseGitignore(content);
 
   let result = lines;
@@ -216,7 +225,8 @@ export async function removeGitignoreBlock(projectRoot) {
     return false; // no UKit block present
   }
 
-  const joined = result.join(eol).trimEnd();
-  await writeFileAtomic(gitignorePath, joined ? bom + joined + eol : '');
+  // Not trimEnd(): it would take the last byte of a line ending in "à" (C3 A0) for a space.
+  const joined = result.join(eol).replace(/[ \t\r\n\v\f]+$/, '');
+  await writeFileAtomic(gitignorePath, Buffer.from(joined ? bom + joined + eol : '', 'latin1'));
   return true;
 }

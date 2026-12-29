@@ -65,6 +65,16 @@ describe('TypeScriptSemanticProvider', () => {
     }
   });
 
+  it.each(['.mjs', '.cjs'])('reads a %s file, named or from the file index', async (ext) => {
+    const file = path.join(tmpDir, `a${ext}`);
+    await fs.writeFile(file, 'const symb = 1;\nuse(symb);\n');
+    await fs.mkdir(path.join(tmpDir, '.cache/index'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, '.cache/index/files.json'), JSON.stringify({ items: [{ filePath: `a${ext}` }] }));
+    const provider = new TypeScriptSemanticProvider({ projectRoot: tmpDir, loader: async () => makeFakeTs() });
+    expect((await provider.resolve('symb', { file })).length).toBeGreaterThan(0);
+    expect((await provider.resolve('symb')).length).toBeGreaterThan(0);
+  });
+
   it('degrades when loader rejects: available() false, resolve() null, capabilities all-false, no throw', async () => {
     const provider = new TypeScriptSemanticProvider({
       projectRoot: tmpDir,

@@ -122,6 +122,21 @@ describe('handoff-resume.sh ordinary routed-task recovery', () => {
     expect(second.stdout).toBe('');
   });
 
+  it('keeps the resume intent when the text could not be written', () => {
+    writeOrdinaryState();
+    writeResumeIntent();
+    const readOnly = fs.openSync(hookPath, 'r');
+    try {
+      spawnSync('bash', [hookPath], {
+        cwd: sandbox, env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox }, stdio: ['pipe', readOnly, 'pipe'],
+        input: JSON.stringify({ source: 'compact', session_id: 'session-a' }), timeout: 20_000,
+      });
+    } finally { fs.closeSync(readOnly); }
+
+    expect(runHook({ source: 'compact', session_id: 'session-a' }).stdout).toContain('UKIT ROUTED TASK RESUME');
+    expect(runHook({ source: 'compact', session_id: 'session-a' }).stdout).toBe('');
+  });
+
   it('does not resume an intent from another session, a blocker, or a completed ledger', () => {
     writeOrdinaryState({ sessionId: 'session-a', blocker: 'approval required' });
     writeResumeIntent({ sessionId: 'session-a' });

@@ -26,7 +26,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { resolveDecisionBaseUrl, resolveDecisionApiKey } from '../../core/gatewayProbe.js';
-import { bomOf, parseHostJson } from '../../core/fileOps.js';
+import { hostJsonText, parseHostJson } from '../../core/fileOps.js';
 import { embedConfig, embedConfigState, embedRepoStatus } from '../../index/semanticLane.js';
 
 const GATEWAY_FILE = path.join('.ukit', 'storage', 'gatewayDecision.json');
@@ -78,7 +78,7 @@ async function ensureOnce(homeDir, beforeWrite) {
     const ordered = {};
     for (const k of Object.keys(TEMPLATE_BLOCK)) ordered[k] = out[k];
     for (const k of Object.keys(out)) if (!(k in ordered)) ordered[k] = out[k];
-    const next = `${bomOf(raw)}${JSON.stringify(ordered, null, 2)}\n`;
+    const next = hostJsonText(raw, ordered);
     if (next === raw) return { changed: false, added };
     // Concurrent writer guard: skip this fill rather than overwrite a parallel edit.
     const res = await guardedWrite(filePath, raw, ordered, { beforeWrite });
@@ -142,19 +142,21 @@ async function readGatewayFile(filePath) {
 }
 
 // fsynced tmp file (never left behind on failure). mode: the existing file's mode, else 0600.
-async function writeTmp(filePath, json, mode = 0o600, bom = '') {
+async function writeTmp(filePath, json, mode = 0o600, original = '') {
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   const tmp = `${filePath}.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`;
   try {
     const fh = await fs.open(tmp, 'wx', mode);
-    try { await fh.writeFile(`${bom}${JSON.stringify(json, null, 2)}\n`); await fh.chmod(mode); await fh.sync(); } finally { await fh.close(); }
+    try { await fh.writeFile(hostJsonText(original, json)); await fh.chmod(mode); await fh.sync(); } finally { await fh.close(); }
     return tmp;
   } catch (e) { await fs.rm(tmp, { force: true }).catch(() => {}); throw e; }
 }
 
-async function writeGatewayFile(filePath, json, mode, bom) {
-  const tmp = await writeTmp(filePath, json, mode, bom);
-  try { await fs.rename(tmp, filePath); } catch (e) { await fs.rm(tmp, { force: true }).catch(() => {}); throw e; }
+async function writeGatewayFile(filePath, json, mode, original) {
+  // A linked file (a dotfiles folder) stays a link: the file it leads to is replaced.
+  const target = await fs.realpath(filePath).catch(() => filePath);
+  const tmp = await writeTmp(target, json, mode, original);
+  try { await fs.rename(tmp, target); } catch (e) { await fs.rm(tmp, { force: true }).catch(() => {}); throw e; }
 }
 
 // Create-only write: never replaces a file that appeared after we saw ENOENT. Returns false on EEXIST.
@@ -228,7 +230,7 @@ async function guardedWrite(filePath, raw, out, { beforeWrite = null, lockWaitMs
       return err?.code === 'ENOENT' ? 'changed-concurrently' : 'unreadable';
     }
     if (current !== raw) return 'changed-concurrently';
-    await writeGatewayFile(filePath, out, mode, bomOf(raw));
+    await writeGatewayFile(filePath, out, mode, raw);
     return 'written';
   } finally {
     await release();
@@ -321,9 +323,23 @@ export async function runDecision({ projectRoot, argv, homeDir = os.homedir(), b
 
   let raw = null;
   let json = {};
-  try { raw = await fs.readFile(filePath, 'utf8'); } catch { /* missing/unreadable: treated as empty */ }
-  if (raw !== null) {
-    try { const parsed = parseHostJson(raw); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) json = parsed; } catch { /* corrupt: replaced as before */ }
+  try { raw = await fs.readFile(filePath, 'utf8'); } catch (error) {
+    // missing/unreadable: treated as empty
+    if (error?.code === 'ENOENT' && await fs.lstat(filePath).then((st) => st.isSymbolicLink(), () => false)) {
+      console.error(`gatewayDecision.json is a link that leads nowhere. Nothing was written. Restore the file it points to or remove the link ${filePath}, then rerun the command.`);
+      process.exitCode = 1;
+      return;
+    }
+  }
+  // A file that is not a JSON object still holds the owner's URL and keys: it is never replaced by a fresh one.
+  if (raw?.replace(/^\uFEFF/, '').trim()) {
+    let why = 'it is not a JSON object';
+    try { json = parseHostJson(raw); } catch { json = null; why = 'it is not valid JSON'; }
+    if (!json || typeof json !== 'object' || Array.isArray(json)) {
+      console.error(`gatewayDecision.json cannot be used: ${why}. Nothing was written. Fix ${filePath}, or move it away to start over, then rerun the command.`);
+      process.exitCode = 1;
+      return;
+    }
   }
   migrateLegacy(json);
   const save = async (out) => {

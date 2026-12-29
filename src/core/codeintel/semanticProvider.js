@@ -8,7 +8,7 @@ const NO_CAPS = Object.freeze({ defs: false, refs: false, types: false });
 const ALL_CAPS = Object.freeze({ defs: true, refs: true, types: true });
 const DEFAULT_LIMIT = 50;
 const MAX_FILES = 200;
-const SEMANTIC_EXTS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mts', '.cts']);
+const SEMANTIC_EXTS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mts', '.cts', '.mjs', '.cjs']);
 
 function defaultLoader() {
   return import('typescript');

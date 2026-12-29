@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { typedPath } from '../../core/projectRoot.js';
-import { bomOf, parseHostJson } from '../../core/fileOps.js';
+import { hostJsonText, parseHostJson } from '../../core/fileOps.js';
 import { loadRuntimeConfig } from '../../core/runtimeConfig.js';
 import { admitTarget } from '../../core/techIntel/admission.js';
 import { allowRoot, authorizeTarget } from '../../core/techIntel/authorize.js';
@@ -80,7 +80,7 @@ async function setEnabled(projectRoot, value) {
   }
   doc.techIntel = { ...(doc.techIntel ?? {}), enabled: value };
   await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(file, `${bomOf(raw)}${JSON.stringify(doc, null, 2)}\n`);
+  await fs.writeFile(file, hostJsonText(raw, doc));
 }
 
 export async function runIntel({ projectRoot, cwd = projectRoot, argv = [], homeDir = os.homedir() }) {

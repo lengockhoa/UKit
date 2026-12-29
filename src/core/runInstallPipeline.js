@@ -20,7 +20,7 @@ import { ensureGitignore } from './ensureGitignore.js';
 import { repairBrokenHooks } from './repairBrokenHooks.js';
 import { retireLegacyStopHooks } from './retireLegacyStopHooks.js';
 import { applyGatewayResilienceEnv } from './gatewayResilienceEnv.js';
-import { cleanupEmptyParents, copyFileSafe, hasSymlinkedParent, removeFileOrLinkOnly, resolveProjectRelativePath, writeJson } from './fileOps.js';
+import { cleanupEmptyParents, contentHashes, copyFileSafe, hasSymlinkedParent, removeFileOrLinkOnly, resolveProjectRelativePath, writeJson } from './fileOps.js';
 import { findOpencodeArtifacts, opencodeSteerMessage } from './opencodeSteer.js';
 import { loadRuntimeConfig, readUserWindow } from './runtimeConfig.js';
 import { applyCodexWindow } from './codexWindowConfig.js';
@@ -333,11 +333,11 @@ export async function pruneObsoleteManagedPaths({
       let unmodified = false;
       if (stat.isFile()) {
         try {
-          const currentHash = sha256Hex(await fs.readFile(absolutePath));
+          const currentHashes = contentHashes(await fs.readFile(absolutePath));
           // v3 recorded no hash: fall back to the shipped table of published v3 content hashes (exact path + bytes).
           unmodified = typeof recordedHash === 'string'
-            ? currentHash === recordedHash
-            : matchesPublishedV3Hash(relativePath, currentHash);
+            ? currentHashes.includes(recordedHash)
+            : currentHashes.some((hash) => matchesPublishedV3Hash(relativePath, hash));
         } catch { unmodified = false; }
       }
       if (!unmodified) {

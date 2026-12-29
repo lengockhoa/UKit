@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import YAML from 'yaml';
-import { isSymlinkTo } from './fileOps.js';
+import { contentHashes, isSymlinkTo } from './fileOps.js';
 import { GATEWAY_RESILIENCE_ENV_DEFAULTS } from './gatewayResilienceEnv.js';
 import { mergeManagedTemplate, recordFor, renamesFor } from './managedTemplateMerge.js';
 import { isOmpConfigTarget, mergeOmpConfig } from './ompConfigMerge.js';
@@ -66,12 +66,17 @@ async function resolveManagedTemplateAction(entry, recordedHashes, recordedSecti
   if (differsOnlyByCrlf(entry.targetPath, installed, template)) {
     return { ...entry, exists: true, action: 'unchanged', existingContent: installed, managedHash: installedHash, managedSections };
   }
-  if (recordedHashes?.get(entry.targetPath) === installedHash) {
+  if (contentHashes(installed).includes(recordedHashes?.get(entry.targetPath))) {
     return { ...entry, exists: true, action: 'update', existingContent: installed, managedHash: templateHash, managedSections };
   }
   // Owner-edited (or legacy, no recorded hash): merge by section, never a sidecar.
+  const ownerText = decodeOwnerText(installed);
+  if (ownerText === null) {
+    console.warn(`[UKit] Warning: ${entry.targetPath} is not saved as UTF-8 — left untouched, so UKit's rules are not in it. Save it as UTF-8, then run \`ukit install\`.`);
+    return { ...entry, exists: true, action: 'conflict', existingContent: null };
+  }
   const merged = mergeManagedTemplate({
-    existing: installed.toString('utf8'),
+    existing: ownerText,
     template: templateText,
     recorded: recordedSections?.get(entry.targetPath) ?? null,
     markdown,
@@ -89,6 +94,24 @@ async function resolveManagedTemplateAction(entry, recordedHashes, recordedSecti
     renderedContent: mergedBuf,
     managedHash: sha256(mergedBuf) === templateHash ? templateHash : null,
   };
+}
+
+// The owner's text when it can be read without losing a character, else null. UTF-8, or UTF-16 with a BOM (what
+// Windows PowerShell writes for `echo x > CLAUDE.md`). A NUL means UTF-16/32 without a usable BOM, or no text at all.
+function decodeOwnerText(bytes) {
+  const mark = bytes.subarray(0, 2).toString('hex');
+  let text = null;
+  if (mark === 'fffe' || mark === 'feff') {
+    if (bytes.length % 2) return null;
+    const units = Buffer.from(bytes.subarray(2));
+    if (mark === 'feff') units.swap16();
+    text = units.toString('utf16le');
+    if (/\p{Surrogate}/u.test(text)) return null;
+  } else {
+    text = bytes.toString('utf8');
+    if (!Buffer.from(text, 'utf8').equals(bytes)) return null;
+  }
+  return text.includes('\0') ? null : text;
 }
 
 // A CRLF checkout (git autocrlf) of an unedited file is not drift. Shell scripts are excluded: bash rejects CRLF.
@@ -659,6 +682,7 @@ function resolveFileAction(entry, existingContent, ompOwnership = null, settings
     // U2: .ukit/storage/config.json is user-owned state seeded from the template — merge
     // by ownership instead of overwriting (see runtimeConfigMerge.js).
     const merged = mergeRuntimeConfigText(existingContent, entry.renderedContent);
+    merged.text = keepNewlines(existingContent, merged.text);
     if (!merged.text.startsWith('\uFEFF')) merged.text = keepBom(existingContent, merged.text);
     action = merged.changed ? 'update' : 'unchanged';
     return { ...entry, renderedContent: merged.text, migrationReport: merged.report, exists, action, existingContent };

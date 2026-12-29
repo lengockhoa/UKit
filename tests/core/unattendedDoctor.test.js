@@ -589,5 +589,7 @@ describe('verification-map recipe check (case 4 — absent harness)', () => {
     const recipeRows = lines.filter((line) => /verification[- ]map|test:ui|render-observation/.test(line));
     expect(recipeRows.join('\n')).toContain('test:ui');
     expect(recipeRows.join('\n')).toContain('render-observation');
+    // a project without these scripts is healthy: no fault mark, no warning
+    expect(recipeRows.join('\n')).not.toMatch(/✗|\(warning\)/);
   });
 });
