@@ -103,13 +103,18 @@ function maskSecrets(text, rules, marker) {
   const spans = [];
   let seen = text;
   for (const re of rules) {
+    let inSeen = false; // did the last input, `seen`, hold a hit?
     for (const input of seen === text ? [text] : [text, seen]) {
+      inSeen = false;
       re.lastIndex = 0;
-      for (const hit of input.matchAll(re)) spans.push([hit.index, hit.index + hit[0].length]);
+      for (const hit of input.matchAll(re)) {
+        spans.push([hit.index, hit.index + hit[0].length]);
+        inSeen = true;
+      }
     }
     re.lastIndex = 0;
     // the escape-aware rules are left out of `seen`
-    if (!re.source.includes('\\r\\n|')) seen = seen.replace(re, blank);
+    if (inSeen && !re.source.includes('\\r\\n|')) seen = seen.replace(re, blank);
   }
   spans.sort((a, b) => a[0] - b[0]);
   let out = '';
