@@ -4,7 +4,7 @@
  * UKit's entries out of the template one section at a time.
  */
 import fs from 'node:fs';
-import YAML, { isMap, parseDocument } from 'yaml';
+import YAML, { isAlias, isMap, isScalar, Pair, parseDocument, visit } from 'yaml';
 
 const BEGIN = '# --- your comments, kept by UKit ---';
 const END = '# --- end of your comments ---';
@@ -19,13 +19,17 @@ const stable = (value) => (Array.isArray(value)
     ? `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stable(value[key])}`).join(',')}}`
     : JSON.stringify(value) ?? 'undefined');
 const same = (a, b) => stable(a) === stable(b);
+const own = Object.hasOwn;
+const unBom = (text) => String(text ?? '').replace(/^\uFEFF/, '');
+// The name a key has in the parsed data (`1:`, `true:` and `null:` are not strings in the document).
+const keyOf = (pair) => String((isScalar(pair.key) ? pair.key.value : pair.key) ?? '');
 const has = (list, item) => list.some((other) => same(other, item));
 
 // Comment tokens only: a `#` inside a quoted or block scalar is not a comment.
 function commentsOf(text) {
   const found = [];
   let scalarNext = false;
-  for (const token of new YAML.Lexer().lex(String(text ?? ''))) {
+  for (const token of new YAML.Lexer().lex(unBom(text))) {
     if (!scalarNext && token.startsWith('#')) found.push(token.trimEnd());
     scalarNext = token === YAML.CST.SCALAR;
   }
@@ -33,7 +37,7 @@ function commentsOf(text) {
 }
 
 function splitBlock(text) {
-  const lines = String(text).split(/\r?\n/);
+  const lines = unBom(text).split(/\r?\n/);
   const from = lines.indexOf(BEGIN);
   const to = lines.indexOf(END, from + 1);
   if (from === -1 || to === -1) return { kept: [], rest: lines.join('\n') };
@@ -49,86 +53,154 @@ export function keepOwnerComments(existingText, mergedText, ownership, renderedT
   const known = new Set([...commentsOf(mergedText), ...commentsOf(ownership?.installedText), BEGIN, END]);
   const added = unknown ? [] : commentsOf(rest).filter((comment) => !known.has(comment));
   const all = [...new Set([...kept, ...added])];
-  return all.length === 0 ? mergedText : [BEGIN, ...all, END, mergedText].join('\n');
+  return all.length === 0 ? mergedText : [BEGIN, ...all, END, unBom(mergedText)].join('\n');
 }
 
 function shippedConfig() {
   return YAML.parse(fs.readFileSync(SHIPPED_URL, 'utf8').replace(/\{\{[^}]*\}\}/g, 'x'));
 }
 
+// What the owner's data must be: the original with the owner's later changes, and nothing UKit added.
+function ownerData(inst, now, orig, shipped) {
+  const out = new Map(Object.entries(orig));
+  for (const key of new Set([...Object.keys(inst), ...Object.keys(now)])) {
+    const ukits = isObject(shipped) && own(shipped, key);
+    const owned = own(orig, key);
+    if (!own(now, key)) out.delete(key);
+    else if (!own(inst, key)) out.set(key, now[key]);
+    else if (isObject(inst[key]) && isObject(now[key]) && (ukits || owned)) {
+      const base = owned && isObject(orig[key]) ? orig[key] : {};
+      const child = ownerData(inst[key], now[key], base, ukits ? shipped[key] : {});
+      if (Object.keys(child).length > 0 || (owned && isObject(orig[key]))) out.set(key, child);
+      else if (!owned) out.delete(key);
+    } else if (Array.isArray(inst[key]) && Array.isArray(now[key])) {
+      const before = owned && Array.isArray(orig[key]) ? orig[key] : [];
+      const theirs = ukits && Array.isArray(shipped[key]) ? shipped[key] : [];
+      const isUkits = (item) => theirs.some((s) => same(s, item) || (isObject(s) && isObject(item) && s.match === item.match));
+      const list = [
+        ...before.filter((item) => !(has(inst[key], item) && !has(now[key], item))),
+        ...now[key].filter((item) => !has(before, item) && !(has(inst[key], item) && isUkits(item))),
+      ];
+      if (!(same(list, before) && (owned || list.length === 0))) out.set(key, list);
+    } else if (!same(inst[key], now[key]) || (!ukits && !owned)) out.set(key, now[key]);
+  }
+  return Object.fromEntries(out);
+}
+
+// An alias copied from the other document may point at an anchor that is not in this one.
+function dangles(node, doc) {
+  let found = false;
+  visit(node, { Alias(_, alias) { found ||= !alias.resolve(doc); } });
+  return found;
+}
+
+// Writes `value` into the owner's own document, leaving every entry that did not change as the owner wrote it.
+function patch(doc, map, value, before, source, now = {}) {
+  map.items = map.items.filter((pair) => own(value, keyOf(pair)));
+  for (const [key, next] of Object.entries(value)) {
+    const pair = map.items.find((item) => keyOf(item) === key);
+    const theirs = source?.items.find((item) => keyOf(item) === key);
+    if (pair && same(before[key], next)) continue;
+    // An alias the owner still has follows its anchor.
+    if (pair && isAlias(pair.value) && same(pair.value.resolve(doc)?.toJS(doc), next)) continue;
+    if (pair && isMap(pair.value) && isObject(next)) {
+      patch(doc, pair.value, next, isObject(before[key]) ? before[key] : {}, isMap(theirs?.value) ? theirs.value : undefined, now[key] ?? {});
+      continue;
+    }
+    const asWritten = theirs && same(now[key], next) && !dangles(theirs.value, doc);
+    // Not the key node itself: the comments on it may be UKit's.
+    const newKey = () => doc.createNode(theirs ? theirs.key.value : key);
+    if (!pair && !asWritten && isObject(next)) {
+      const created = doc.createNode({});
+      map.items.push(new Pair(newKey(), created));
+      patch(doc, created, next, {}, isMap(theirs?.value) ? theirs.value : undefined, now[key] ?? {});
+      continue;
+    }
+    const node = asWritten ? theirs.value : doc.createNode(next);
+    if (pair) {
+      // The merge drops anchor names and comments from what it regenerates: the owner's stay.
+      if (node && !isAlias(node)) for (const field of ['anchor', 'comment', 'commentBefore']) if (pair.value?.[field]) node[field] ||= pair.value[field];
+      if (node && pair.value?.anchor) node.anchor = pair.value.anchor;
+      pair.value = node;
+    } else map.items.push(asWritten ? theirs : new Pair(newKey(), node));
+  }
+}
+
+// Keys that are lists or maps, or that read as the same name (`1` and `"1"`), cannot be compared as data.
+function namedKeys(text) {
+  let fine = true;
+  visit(parseDocument(text), {
+    Map(_, map) {
+      const names = map.items.map(keyOf);
+      if (new Set(names).size !== names.length || map.items.some((pair) => pair.key && typeof pair.key === 'object' && !isScalar(pair.key))) fine = false;
+    },
+  });
+  return fine;
+}
+
 /**
  * The owner's original with the owner's later changes (`installed` -> `current`) applied, so nothing UKit added stays.
  * Only entries the shipped template has count as UKit's: anything else in the record is the owner's and is kept.
+ * The result is written only when it parses back to exactly that data.
  * null = nothing of the owner's is left; undefined = not applicable, or it cannot be done safely.
  */
 export function restoreOwnerOmp(currentText, { originalText, installedText }) {
   try {
+    const hadOriginal = typeof originalText === 'string';
     const current = YAML.parse(currentText) ?? {};
     const installed = YAML.parse(installedText) ?? {};
-    const original = typeof originalText === 'string' ? YAML.parse(originalText) ?? {} : {};
+    const original = hadOriginal ? YAML.parse(originalText) ?? {} : {};
     if (![current, installed, original].every(isObject)) return undefined;
     // A record that only touched compaction and task overrides is reverted in place, byte for byte.
     const shippedAll = shippedConfig();
-    if (!Object.keys(installed).some((key) => key in shippedAll && key !== 'compaction' && key !== 'task'
+    if (!Object.keys(installed).some((key) => own(shippedAll, key) && key !== 'compaction' && key !== 'task'
       && !same(installed[key], original[key]))) {
       return undefined;
     }
-    const result = parseDocument(originalText ?? '');
-    const source = parseDocument(currentText);
-    if (!isMap(result.contents)) result.contents = result.createNode({});
-    let changes = 0;
-    const take = (path) => {
-      const node = source.getIn(path, true);
-      if (result.hasIn(path)) result.setIn(path, node);
-      else {
-        const parent = path.length > 1 ? result.getIn(path.slice(0, -1), true) : result.contents;
-        parent.items.push(source.getIn(path.slice(0, -1), true)?.items?.find((pair) => String(pair.key) === path.at(-1))
-          ?? source.contents.items.find((pair) => String(pair.key) === path.at(-1)));
-      }
-      changes += 1;
-    };
-    const walk = (path, inst, now, orig, shipped) => {
-      for (const key of new Set([...Object.keys(inst), ...Object.keys(now)])) {
-        const at = [...path, key];
-        const ukits = isObject(shipped) && key in shipped;
-        const owned = key in orig;
-        if (!(key in now)) {
-          if (result.hasIn(at)) { result.deleteIn(at); changes += 1; }
-        } else if (!(key in inst)) {
-          take(at);
-        } else if (isObject(inst[key]) && isObject(now[key]) && (ukits || owned)) {
-          if (!isMap(result.getIn(at, true))) result.setIn(at, result.createNode({}));
-          walk(at, inst[key], now[key], isObject(orig[key]) ? orig[key] : {}, ukits ? shipped[key] : {});
-          if (!owned && result.getIn(at, true).items.length === 0) result.deleteIn(at);
-        } else if (Array.isArray(inst[key]) && Array.isArray(now[key])) {
-          const before = Array.isArray(orig[key]) ? orig[key] : [];
-          const theirs = ukits && Array.isArray(shipped[key]) ? shipped[key] : [];
-          const isUkits = (item) => theirs.some((s) => same(s, item) || (isObject(s) && isObject(item) && s.match === item.match));
-          const list = [
-            ...before.filter((item) => !(has(inst[key], item) && !has(now[key], item))),
-            ...now[key].filter((item) => !has(before, item) && !(has(inst[key], item) && isUkits(item))),
-          ];
-          if (same(list, before) && (owned || list.length === 0)) continue;
-          result.setIn(at, result.createNode(list));
-          changes += 1;
-        } else if (!same(inst[key], now[key]) || (!ukits && !owned)) {
-          take(at);
-        }
-      }
-    };
-    walk([], installed, current, original, shippedAll);
-
-    let text = changes === 0 && typeof originalText === 'string'
-      ? originalText
-      : result.contents.items.length === 0 ? '' : result.toString({ lineWidth: 0 });
-    // A moved entry brings the merge's heading with it.
-    if (changes > 0) text = text.split('\n').filter((line) => !line.startsWith(MERGE_HEADING)).join('\n').replace(/^\n+/, '');
+    if (![currentText, installedText, originalText ?? ''].every(namedKeys)) return undefined;
+    const expected = ownerData(installed, current, original, shippedAll);
+    const eol = (text) => (currentText.includes('\r\n') ? text.replace(/\r?\n/g, '\r\n') : text);
     // The kept block in the record holds the owner's comments, not UKit's.
-    const known = new Set([...commentsOf(splitBlock(installedText).rest), ...commentsOf(text), BEGIN, END]);
-    const added = commentsOf(currentText).filter((comment) => !known.has(comment) && !comment.startsWith(MERGE_HEADING));
-    if (added.length > 0) text = [text && !text.endsWith('\n') ? `${text}\n` : text, ...added.map((c) => `${c}\n`)].join('');
-    if (text === '') return typeof originalText === 'string' ? originalText : null;
-    return currentText.includes('\r\n') ? text.replace(/\r?\n/g, '\r\n') : text;
+    const ukitComments = new Set(commentsOf(splitBlock(installedText).rest));
+    const ownerComments = commentsOf(currentText).filter((c) => !ukitComments.has(c) && !c.startsWith(MERGE_HEADING) && c !== BEGIN && c !== END);
+    const originalComments = new Set(commentsOf(originalText));
+    const ukitLine = (line) => line.startsWith(MERGE_HEADING) || (ukitComments.has(line.trim()) && !originalComments.has(line.trim()));
+    const finish = (body, comments) => {
+      // A moved entry brings UKit's comments with it.
+      let text = unBom(body).split(/\r?\n/).filter((line) => !ukitLine(line)).join('\n').replace(/^\n+/, '');
+      const present = new Set(commentsOf(text));
+      const added = [...new Set(comments)].filter((comment) => !present.has(comment));
+      if (added.length > 0) text = [text && !text.endsWith('\n') ? `${text}\n` : text, ...added.map((c) => `${c}\n`)].join('');
+      if (text === '') return hadOriginal ? '' : null;
+      return eol(currentText.startsWith('\uFEFF') ? `\uFEFF${text}` : text);
+    };
+    const checked = (build) => {
+      try {
+        const text = build();
+        return same(YAML.parse(text ?? '') ?? {}, expected) ? text : undefined;
+      } catch {
+        return undefined;
+      }
+    };
+    if (hadOriginal && same(expected, original)) {
+      const present = new Set(commentsOf(originalText));
+      if (ownerComments.every((c) => present.has(c))) return originalText;
+      return checked(() => finish(originalText, ownerComments));
+    }
+    const inPlace = checked(() => {
+      const result = parseDocument(originalText ?? '');
+      if (!isMap(result.contents)) result.contents = result.createNode({});
+      patch(result, result.contents, expected, original, parseDocument(currentText).contents, current);
+      if (result.contents.items.length > 0) return finish(result.toString({ lineWidth: 0 }), ownerComments);
+      const still = new Set(commentsOf(currentText));
+      return finish('', [...[...originalComments].filter((c) => still.has(c)), ...ownerComments]);
+    });
+    if (inPlace !== undefined) return inPlace;
+    // The owner's document cannot take the change (an anchor went away, say): write the data plainly.
+    return checked(() => finish(
+      Object.keys(expected).length === 0 ? '' : YAML.stringify(expected, { lineWidth: 0, aliasDuplicateObjects: false }),
+      [...originalComments, ...ownerComments],
+    ));
   } catch {
     return undefined;
   }

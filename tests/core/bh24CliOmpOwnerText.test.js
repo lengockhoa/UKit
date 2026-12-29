@@ -110,4 +110,50 @@ describe('.omp/config.yml owner comments and uninstall after an edit', () => {
     expect(left).toContain('ownerAdded: E-1');
     expect(left.replace(/\r\n/g, '')).not.toContain('\n');
   });
+
+  const ALIASES = 'base: &b\n  x: 1\nuse: *b\nmerged:\n  <<: *b\n';
+
+  it('aliases and merge keys stay as written through an unrelated edit', async () => {
+    const w = await world({ [OMP]: ALIASES });
+    expect(w.ukit('install')).toBe(0);
+    await append(w.root, OMP, 'ownerAdded: E-1\n');
+    expect(w.ukit('uninstall')).toBe(0);
+    expect(await w.read(OMP)).toBe(`${ALIASES}ownerAdded: E-1\n`);
+  });
+
+  it('a value changed under an anchor is kept and nothing of UKit stays', async () => {
+    const w = await world({ [OMP]: ALIASES });
+    expect(w.ukit('install')).toBe(0);
+    await write(w.root, OMP, (await w.read(OMP)).replace('x: 1', 'x: 9'));
+    expect(w.ukit('uninstall')).toBe(0);
+    expect(await w.read(OMP)).toBe(ALIASES.replace('x: 1', 'x: 9'));
+  });
+
+  it('changed number, boolean and null keys are written once', async () => {
+    const original = '1: one\ntrue: yes\nnull: n\nm:\n  2: two\n';
+    const w = await world({ [OMP]: original });
+    expect(w.ukit('install')).toBe(0);
+    const edit = (text) => text.replace(/: one$/m, ': uno').replace(/: two$/m, ': dos').replace(/: n$/m, ': nn');
+    await write(w.root, OMP, edit(await w.read(OMP)));
+    expect(w.ukit('uninstall')).toBe(0);
+    expect(await w.read(OMP)).toBe('1: uno\ntrue: yes\nnull: nn\nm:\n  2: dos\n');
+  });
+
+  it('a BOM file keeps its BOM and comment over two installs and an edit', async () => {
+    const original = '﻿# note O-MARK\ntheme: dark\n';
+    const w = await world({ [OMP]: original });
+    expect(w.ukit('install')).toBe(0);
+    expect(w.ukit('install')).toBe(0);
+    await append(w.root, OMP, 'ownerAdded: E-1\n');
+    expect(w.ukit('uninstall')).toBe(0);
+    expect(await w.read(OMP)).toBe(`${original}ownerAdded: E-1\n`);
+  });
+
+  it('entries the owner deleted do not come back', async () => {
+    const w = await world({ [OMP]: 'theme: dark\n' });
+    expect(w.ukit('install')).toBe(0);
+    await write(w.root, OMP, (await w.read(OMP)).replace(/^theme: dark\n/m, ''));
+    expect(w.ukit('uninstall')).toBe(0);
+    expect(await w.read(OMP)).toBe('');
+  });
 });
