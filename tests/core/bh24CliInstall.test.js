@@ -52,6 +52,22 @@ describe('settings.json keeps its BOM and CRLF line endings', () => {
   });
 });
 
+describe('.omp/config.yml keeps its BOM and CRLF line endings', () => {
+  it('on install merge', async () => {
+    const root = await mktemp();
+    const targetPath = path.join(root, '.omp', 'config.yml');
+    await fs.mkdir(path.dirname(targetPath), { recursive: true });
+    await fs.writeFile(targetPath, `${BOM}theme: dark\r\nmodelRoles:\r\n  default: foo\r\n`);
+    const [entry] = await diffInstallPlan({ entries: [{
+      id: 'multi-omp-config', targetPath, mergeStrategy: 'overwrite_with_backup',
+      renderedContent: 'modelRoles:\n  default: unic-code\ncompaction:\n  enabled: true\n',
+    }] });
+    expect(entry.renderedContent.startsWith(BOM)).toBe(true);
+    expect(entry.renderedContent).not.toMatch(/(?<!\r)\n/);
+    expect(entry.renderedContent).toContain('default: foo');
+  });
+});
+
 describe('uninstall after a first install was interrupted before its ledger', () => {
   async function interruptedProject() {
     const root = await mktemp();

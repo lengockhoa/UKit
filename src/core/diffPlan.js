@@ -317,9 +317,9 @@ function mergeSettingsObjects(existing, rendered, options = {}) {
   return merged;
 }
 
-// Re-serialized settings keep the file's own newline style and BOM.
+// Re-serialized files keep the file's own newline style and BOM.
 function keepNewlines(original, text) {
-  return original.includes('\r\n') ? text.replace(/\n/g, '\r\n') : text;
+  return original.includes('\r\n') ? text.replace(/\r?\n/g, '\r\n') : text;
 }
 
 function keepBom(original, text) {
@@ -492,7 +492,10 @@ function resolveFileAction(entry, existingContent, ompOwnership = null, settings
       // with the template — leave it untouched and let install report it.
       return { ...entry, renderedContent: existingContent, migrationReport: merged.report, exists, action: 'unchanged', existingContent };
     }
-    // The merge writes LF: an EOL-only difference keeps the file as it is on disk.
+    // The merge writes LF: give an existing file back its own BOM and newline style.
+    merged.text = keepNewlines(existingContent, merged.text);
+    if (!merged.text.startsWith('\uFEFF')) merged.text = keepBom(existingContent, merged.text);
+    // An EOL-only difference keeps the file as it is on disk.
     if (differsOnlyByCrlf(entry.targetPath, existingContent, merged.text)) merged.text = existingContent;
     action = merged.text === existingContent ? 'unchanged' : 'update';
     const ownership = projectMerge
