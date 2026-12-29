@@ -128,14 +128,32 @@ function cursorFits(buf, offset, mark) {
   return offset <= buf.length && (typeof mark !== 'string' || markAt(buf, offset) === mark);
 }
 
+// Hash of the two lines that end at `end` (a line start), or null when there are not two.
+function tailAt(buf, end) {
+  const last = end >= 2 ? buf.lastIndexOf(LF, end - 2) : -1;
+  if (last < 0 || buf[end - 1] !== LF) return null;
+  const from = last === 0 ? 0 : buf.lastIndexOf(LF, last - 1) + 1;
+  return crypto.createHash('sha1').update(buf.subarray(from, end)).digest('hex');
+}
+
+// A rewrite that kept the newest lines (hook telemetry, retriever lanes) still holds the last lines read: the offset
+// right after them, or 0.
+function offsetAfterTail(buf, tail) {
+  if (typeof tail !== 'string') return 0;
+  for (let nl = buf.indexOf(LF); nl !== -1; nl = buf.indexOf(LF, nl + 1)) {
+    if (tailAt(buf, nl + 1) === tail) return nl + 1;
+  }
+  return 0;
+}
+
 /**
  * Consume an append-only JSONL file from its stored byte cursor.
  * `rowFn(line)` adapts+emits one parsed row and updates `cov` itself;
  * the consumer owns `read`, malformed-line `rejected`, deadline `skipped`,
  * and cursor advancement. A file that was rotated or rewritten (smaller than
  * the stored offset, or different bytes before it) is first finished from its
- * `.1` generation when that still matches the cursor, then read from 0 — kept
- * lines re-emit as bounded duplicates rather than silently vanishing.
+ * `.1` generation when that still matches the cursor, then read from 0. One cut
+ * down to its newest lines goes on after the last lines already read.
  */
 async function consumeJsonlFile(filePath, cursorEntry, cov, rowFn, expired, parseLine = JSON.parse) {
   let buf;
@@ -152,10 +170,12 @@ async function consumeJsonlFile(filePath, cursorEntry, cov, rowFn, expired, pars
       const tail = await consumeLines(older, offset, cov, rowFn, expired, parseLine);
       if (tail.partial) return tail;
     }
-    offset = 0;
+    offset = older ? 0 : offsetAfterTail(buf, cursorEntry.tail);
   }
   if (offset === buf.length) {
-    // No new bytes. A rotation that left an empty file must still move the cursor, or the `.1` tail re-emits.
+    // No new bytes. A rewrite that kept only lines already read still moves the cursor to its new place.
+    if (offset > 0 && offset !== cursorEntry?.offset) return { entry: cursorAt(buf, offset) };
+    // A rotation that left an empty file must still move the cursor, or the `.1` tail re-emits.
     return offset === 0 && cursorEntry?.offset > 0 ? { entry: { offset: 0, size: 0 } } : {};
   }
   return consumeLines(buf, offset, cov, rowFn, expired, parseLine);
@@ -196,7 +216,12 @@ async function consumeLines(buf, offset, cov, rowFn, expired, parseLine) {
     // them; only a rowFn('skipped') stop leaves the cursor behind.
     consumed = line.next;
   }
-  return { partial, entry: { offset: consumed, size: buf.length, mark: markAt(buf, consumed) } };
+  return { partial, entry: cursorAt(buf, consumed) };
+}
+
+function cursorAt(buf, offset) {
+  const tail = tailAt(buf, offset);
+  return { offset, size: buf.length, mark: markAt(buf, offset), ...(tail ? { tail } : {}) };
 }
 
 // --- source: routes -----------------------------------------------------------
