@@ -162,11 +162,14 @@ function sweepText(ctx, text, cite) {
   }
 }
 
+// Strings, regex literals and closed block comments are matched whole, so an opener written inside one is passed over.
+const LINE_TOKENS = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\/\*.*?\*\/|(?<=(?:^|[=(,:[!&|?{};])\s*)\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\\[])+\/|(\/\*|(?<=^|[\s;{}])\/\/)/g;
+
 // The code at `index` sits behind a comment opener on its own line (a minified line is only looked at nearby).
 function commentedOut(text, index) {
-  const from = Math.max(0, index - 200);
-  const before = text.slice(from, index);
-  return /^\s*\*(?!\/)|\/\*(?![^\n]*\*\/)|(?:^|[\s;{}])\/\//.test(before.slice(before.lastIndexOf('\n') + 1));
+  const before = text.slice(Math.max(0, index - 200), index);
+  const line = before.slice(before.lastIndexOf('\n') + 1);
+  return /^\s*\*(?!\/)/.test(line) || [...line.matchAll(LINE_TOKENS)].some((m) => m[1] !== undefined);
 }
 
 function exportsSummary(text, c) {

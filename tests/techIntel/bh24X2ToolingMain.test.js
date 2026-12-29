@@ -84,4 +84,14 @@ describe('main file of a package', () => {
     const after = await recon(files('keep'));
     expect(diffInventory(before, after).removed).toEqual(['export:gone']);
   });
+
+  it.each([
+    ['a glob string', "const g = 'src/**/*.js'; module.exports = require('./impl');"],
+    ['a string with slashes', "const s = ' // '; module.exports = require('./impl');"],
+    ['a template literal', 'const t = `/*`; module.exports = require("./impl");'],
+    ['a regex', "const r = /\\/*$/; module.exports = require('./impl');"],
+  ])('reads a re-export after %s as code', async (_label, source) => {
+    const result = await recon({ 'package.json': '{}', 'index.js': source, 'impl.js': '' });
+    expect(result.inventory.capped).toContain('export');
+  });
 });
