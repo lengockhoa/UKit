@@ -108,7 +108,59 @@ export const unserved = (jobs) => {
   return bad.every((j) => j.conclusion === 'cancelled' && !(j.steps ?? []).length) ? bad.map((j) => j.name) : [];
 };
 
-export const workflowText = (template, linux, mac) => template.replace('__PARTS__', partNames(linux, mac).join(', ')).replace('__LINUX__', linux).replace('__MAC__', mac);
+export const QUEUE_LIMIT_MS = 4 * 60_000; // a part that still has no machine by then gets a second chance on another run
+const jobDone = (j) => j.status === 'completed' && !(j.conclusion === 'cancelled' && !(j.steps ?? []).length);
+/** Parts that wait for a machine while the run already has others. */
+export const starved = (jobs) => (jobs.some((j) => j.status === 'in_progress' || jobDone(j)) ? jobs.filter((j) => j.status !== 'completed' && j.status !== 'in_progress').map((j) => j.name) : []);
+
+/**
+ * Watches the run until every part ran in it or in the one rescue run, which starts for parts left without a machine.
+ * Returns [{id, done: Set of the parts that run finished}]; a run that is no longer needed is cancelled.
+ */
+export async function follow({ names, id, view, startRescue, cancel, rerun, pause, now = Date.now, log = console.log, limit = QUEUE_LIMIT_MS }) {
+  const started = now(); const runs = [{ id, done: new Set(), over: false }];
+  let tried = false; let last = ''; let misses = 0; let again = 0;
+  for (;;) {
+    await pause();
+    let jobs;
+    try {
+      for (const run of runs) {
+        const state = await view(run.id);
+        run.over = state.status === 'completed';
+        for (const j of state.jobs) if (jobDone(j)) run.done.add(j.name);
+        if (run === runs[0]) jobs = state.jobs;
+      }
+      misses = 0;
+    } catch (e) { misses += 1; if (misses > 15) throw e; continue; }
+    const done = names.filter((n) => runs.some((r) => r.done.has(n))).length;
+    const line = `${done}/${names.length} parts done`;
+    if (line !== last) log(`${Math.round((now() - started) / 1000)} s: ${line}`);
+    last = line;
+    if (done === names.length) {
+      for (const run of runs.filter((r) => !r.over)) await cancel(run.id).catch((e) => log(e.message));
+      return runs;
+    }
+    if (!tried && !runs[0].over && now() - started >= limit) {
+      const lost = starved(jobs);
+      if (lost.length) {
+        tried = true; log(`no machine for ${lost.join(', ')} after ${Math.round(limit / 60_000)} min: starting a second run for that alone`);
+        try { runs.push({ id: await startRescue(lost), done: new Set(), over: false }); } catch (e) { log(`no second run: ${e.message}`); }
+      }
+    }
+    if (!runs.every((r) => r.over)) continue;
+    // GitHub gives up on a job it finds no machine for within 15 minutes; no step of it ran. `gh run rerun --failed` would
+    // also repeat a part whose tests failed and could turn it green unseen, so ask again only when nothing else went wrong.
+    if (again >= 3 || !unserved(jobs).length) return runs;
+    again += 1; log(`no machine for ${unserved(jobs).join(', ')}: asking again (${again}/3)`);
+    try { await rerun(runs[0].id); } catch (e) { log(e.message); return runs; }
+  }
+}
+
+const failedPart = (p) => (p.exit !== 0 && Number.isInteger(p.exit)) || (p.report?.testResults ?? []).some((t) => t.status === 'failed' || t.assertionResults?.some((a) => a.status === 'failed'));
+/** One result per part, however many runs had it: a failure wins over a pass, so a second run never hides what the first found. */
+export const pickPart = (found) => found.find((p) => p.report && failedPart(p)) ?? found.find((p) => p.report) ?? found[0];
+
+export const workflowText = (template, linux, mac, parts = partNames(linux, mac)) => template.replace('__PARTS__', parts.join(', ')).replace('__LINUX__', linux).replace('__MAC__', mac);
 
 /** The two counts node:test prints at the end; null when they are not there. */
 export const nodeTestCounts = (text) => { const n = (k) => text.match(new RegExp(`^(?:#|ℹ) ${k} (\\d+)$`, 'm'))?.[1]; const [pass, fail] = [n('pass'), n('fail')]; return pass && fail ? { pass: Number(pass), fail: Number(fail) } : null; };
@@ -197,13 +249,15 @@ const call = (cmd, args, { timeout, detached = false, cleanup = false } = {}) =>
  * Deletes the branch on GitHub exactly once, whether the run ends, fails or is told to stop. A stop waits at most 25 s and
  * then ends with the usual 128 + signal number. SIGKILL cannot be caught: the next run sweeps what it leaves.
  */
-function branchGuard(branch) {
+function branchGuard(branches) {
   let removing = null; let stopping = false;
-  const remove = (options) => { removing ??= call('git', ['push', '-q', 'origin', '--delete', branch], { ...options, cleanup: true }).then(() => true, (e) => console.error(`the branch ${branch} may still be on GitHub (git push origin --delete ${branch}): ${e.message}`)); return removing; };
+  // one call per branch: git deletes nothing when one of the names it is given is not there
+  const drop = (branch, options) => call('git', ['push', '-q', 'origin', '--delete', branch], { ...options, cleanup: true }).then(() => true, (e) => console.error(`the branch ${branch} may still be on GitHub (git push origin --delete ${branch}): ${e.message}`));
+  const remove = (options) => { removing ??= Promise.all(branches.map((b) => drop(b, options))).then((all) => all.every(Boolean)); return removing; };
   const stop = async (signal) => {
     if (stopping) return; // a second Ctrl-C does not cut the cleanup short
     stopping = true; told = true;
-    console.error(`${signal}: deleting the branch ${branch}`);
+    console.error(`${signal}: deleting the branch ${branches.join(' and ')}`);
     // A push on its way must land first, or it would bring the branch back after the deletion.
     const running = removing ? null : current;
     if (running?.child.spawnfile === 'git') await Promise.race([running.ended, wait(10_000)]);
@@ -243,49 +297,72 @@ async function run({ linux, mac, out }) {
   fs.mkdirSync(out, { recursive: true });
   if (fs.readdirSync(out).length) throw new Error(`${out} is not empty: results of an earlier run must not mix with this one, name a new folder`);
   if (changes()) throw new Error('commit or set aside the local changes and new files first (session notes in docs/memory/topics do not count): the runners test the commit at HEAD');
-  const branch = `${BRANCH}${head.slice(0, 9)}-${Date.now().toString(36)}`;
+  const newBranch = () => `${BRANCH}${head.slice(0, 9)}-${Date.now().toString(36)}`;
   const env = { ...process.env, GIT_INDEX_FILE: path.join(out, 'index') };
-  const text = workflowText(fs.readFileSync(path.join(HERE, 'workflow.yml'), 'utf8'), linux, mac);
-  const blob = sh('git', ['hash-object', '-w', '--stdin'], { input: text });
-  sh('git', ['read-tree', head], { env });
-  sh('git', ['update-index', '--cacheinfo', `100644,${blob},${WORKFLOW_FILE}`], { env });
-  const commit = sh('git', ['commit-tree', sh('git', ['write-tree'], { env }), '-p', head, '-m', 'throwaway: whole suite on GitHub'], { env });
+  const template = fs.readFileSync(path.join(HERE, 'workflow.yml'), 'utf8');
+  const throwaway = (parts) => {
+    const blob = sh('git', ['hash-object', '-w', '--stdin'], { input: workflowText(template, linux, mac, parts) });
+    sh('git', ['read-tree', head], { env });
+    sh('git', ['update-index', '--cacheinfo', `100644,${blob},${WORKFLOW_FILE}`], { env });
+    return sh('git', ['commit-tree', sh('git', ['write-tree'], { env }), '-p', head, '-m', 'throwaway: whole suite on GitHub'], { env });
+  };
+  const push = (commit, branch) => call('git', ['push', '-q', 'origin', `${commit}:refs/heads/${branch}`]);
+  const dispatch = async (branch) => {
+    await call('gh', ['workflow', 'run', path.basename(WORKFLOW_FILE), '--ref', branch]);
+    for (let i = 0; i < 30; i += 1) {
+      await wait(4000);
+      const id = JSON.parse(await call('gh', ['run', 'list', '--branch', branch, '--json', 'databaseId']))[0]?.databaseId;
+      if (id) return id;
+    }
+    throw new Error('dispatched, but GitHub does not show the run');
+  };
+  const commit = throwaway();
   await sweep();
   const started = Date.now();
-  const guard = branchGuard(branch); let pushed = false;
+  const branches = [newBranch()];
+  const guard = branchGuard(branches); let pushed = false;
   try {
-    await call('git', ['push', '-q', 'origin', `${commit}:refs/heads/${branch}`]);
+    await push(commit, branches[0]);
     pushed = true;
-    await call('gh', ['workflow', 'run', path.basename(WORKFLOW_FILE), '--ref', branch]);
-    let id = null;
-    for (let i = 0; i < 30 && !id; i += 1) { await wait(4000); id = JSON.parse(await call('gh', ['run', 'list', '--branch', branch, '--json', 'databaseId']))[0]?.databaseId ?? null; }
-    if (!id) throw new Error('dispatched, but GitHub does not show the run');
+    const id = await dispatch(branches[0]);
     console.log(`GitHub run ${id} for ${head.slice(0, 9)} (${linux} Linux + ${mac} macOS parts + ${EXTRA.join(' + ')})`);
-    let last = ''; let misses = 0; let again = 0;
-    for (;;) {
-      await wait(20_000);
-      let state;
-      try { state = JSON.parse(await call('gh', ['run', 'view', String(id), '--json', 'status,jobs'])); misses = 0; } catch (e) { misses += 1; if (misses > 15) throw e; continue; }
-      const line = `${state.jobs.filter((j) => j.status === 'completed').length}/${state.jobs.length} parts done`;
-      if (line !== last) console.log(`${Math.round((Date.now() - started) / 1000)} s: ${line}`);
-      last = line;
-      if (state.status !== 'completed') continue;
-      // GitHub gives up on a job it finds no machine for within 15 minutes; no step of it ran. `gh run rerun --failed` would
-      // also repeat a part whose tests failed and could turn it green unseen, so ask again only when nothing else went wrong.
-      if (again >= 3 || !unserved(state.jobs).length) break;
-      again += 1; console.log(`no machine for ${unserved(state.jobs).join(', ')}: asking again (${again}/3)`);
-      try { await call('gh', ['run', 'rerun', String(id), '--failed']); } catch (e) { console.log(e.message); break; }
+    const runs = await follow({
+      names: partNames(linux, mac), id, pause: () => wait(20_000),
+      view: async (run) => JSON.parse(await call('gh', ['run', 'view', String(run), '--json', 'status,jobs'])),
+      startRescue: async (parts) => {
+        const second = newBranch(); const tree = throwaway(parts);
+        branches.push(second); // listed before the push: a stop during it must delete the branch too
+        await push(tree, second).catch((e) => { branches.splice(branches.indexOf(second), 1); throw e; });
+        return dispatch(second);
+      },
+      cancel: (run) => call('gh', ['run', 'cancel', String(run)]),
+      rerun: (run) => call('gh', ['run', 'rerun', String(run), '--failed']),
+    });
+    const kept = [];
+    for (const [i, r] of runs.entries()) {
+      const dir = i ? 'rescue' : '';
+      try { await call('gh', ['run', 'download', String(r.id), '-D', path.join(out, dir)]); } catch (e) { console.log(`download: ${e.message.slice(0, 300)}`); }
+      kept.push({ dir, id: r.id, done: [...r.done] });
     }
-    try { await call('gh', ['run', 'download', String(id), '-D', out]); } catch (e) { console.log(`download: ${e.message.slice(0, 300)}`); }
-    return report(out, linux, mac, { head, run: id, wallSeconds: Math.round((Date.now() - started) / 1000) });
+    fs.writeFileSync(path.join(out, 'runs.json'), JSON.stringify(kept));
+    return report(out, linux, mac, { head, run: id, ...(runs[1] ? { rescueRun: runs[1].id } : {}), wallSeconds: Math.round((Date.now() - started) / 1000) });
   } finally {
     await guard.end({ pushed });
   }
 }
 
+/** A part comes from the run that finished it; the first run's folder stands in when none did. */
+export function readParts(out, names) {
+  let runs = []; try { runs = JSON.parse(fs.readFileSync(path.join(out, 'runs.json'), 'utf8')); } catch { /* one run */ }
+  return names.map((n) => {
+    const found = runs.filter((r) => r.done.includes(n)).map((r) => readPart(path.join(out, r.dir), n));
+    return found.length ? pickPart(found) : readPart(out, n);
+  });
+}
+
 function report(out, linux, mac, meta) {
   const names = partNames(linux, mac);
-  const s = { ...meta, parts: names, ...summarize(names, names.map((n) => readPart(out, n))) };
+  const s = { ...meta, parts: names, ...summarize(names, readParts(out, names)) };
   fs.writeFileSync(path.join(out, 'summary.json'), JSON.stringify(s, null, 1));
   console.log(`FULL_SUITE: ${s.verdict}  files ${s.files}/${s.inventory}  passed ${s.passed}  failed ${s.failed.length}  skipped everywhere ${s.skippedEverywhere.length}  ${meta.wallSeconds ?? '?'} s`);
   for (const p of s.problems) console.log(`  problem: ${p}`);
