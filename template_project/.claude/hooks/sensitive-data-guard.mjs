@@ -707,17 +707,27 @@ async function evaluate({ rawInput, projectRoot, env }) {
 
   // A segment as the program sees it: redirects are not arguments. Returns the
   // raw words without them, plus the files fed in by `<`.
+  const REDIRECT_AT_WORD_RE = /(?:\d+|&)?(<<<|<<-?|<>|<&|<|>>|>\||>&|>)/y;
+  const REDIRECT_RE = /&?(<<<|<<-?|<>|<&|<|>>|>\||>&|>)/y;
   const splitRedirects = (segment) => {
     const src = String(segment ?? '');
     let marked = '';
     let quote = '';
+    // no redirect character, nothing to take out
+    if (!/[<>]/.test(src)) return { words: splitShellWords(src).filter((t) => stripQuotes(t) !== ''), inputs: [] };
     for (let i = 0; i < src.length; i += 1) {
       const ch = src[i];
       if (ch === '\\' && quote !== "'") { marked += src.slice(i, i + 2); i += 1; continue; }
       if (quote) { if (ch === quote) quote = ''; marked += ch; continue; }
       if (ch === "'" || ch === '"') { quote = ch; marked += ch; continue; }
-      const op = /^(?:(?<=^|\s)\d+|&)?(<<<|<<-?|<>|<&|<|>>|>\||>&|>)/.exec(src.slice(i));
-      if (!op || (i > 0 && /\d/.test(ch) && !/\s/.test(src[i - 1]))) { marked += ch; continue; }
+      // `2>` is a descriptor only at the start of a word. The digits are tried
+      // there alone, and in place: trying them at every position is quadratic.
+      const digit = ch >= '0' && ch <= '9';
+      if (!digit && ch !== '<' && ch !== '>' && ch !== '&') { marked += ch; continue; }
+      const redirect = i === 0 || /\s/.test(src[i - 1]) ? REDIRECT_AT_WORD_RE : REDIRECT_RE;
+      redirect.lastIndex = i;
+      const op = redirect.exec(src);
+      if (!op) { marked += ch; continue; }
       marked += op[1] === '<' || op[1] === '<>' ? ' \x01in ' : ' \x01out ';
       i += op[0].length - 1;
     }
@@ -769,6 +779,8 @@ async function evaluate({ rawInput, projectRoot, env }) {
     return files;
   };
 
+  // `REV:path`, `:path`, `:0:path`; not `:(magic)`, `:!x`, `:/message`
+  const REV_PATH_RE = /^(?:[^-:][^:]*:|:(?![(!^/])(?:[0-3]:)?)(.+)$/;
   const JQ_SECRET_FIELD_RE = /(token|secret|password|passwd|api[_-]?key|auth|credential|private)/i;
   // Count-only / list-only grep flags (-c, -q, -l, -L, --count, --quiet,
   // --files-with-matches) print a number or file names, never matched text.
@@ -1105,11 +1117,17 @@ async function evaluate({ rawInput, projectRoot, env }) {
         const rest = args.slice(k + 1).map(unquote);
         // -e/-t/-s answer exists/type/size and print no content
         const metadataOnly = sub === 'cat-file' && rest.some((t) => /^-[ets]$/.test(t));
-        // `git diff .env` and `git log -p -- .env` print its lines too
-        const patchOf = sub === 'diff' ? rest.filter((t) => t !== '--')
-          : sub === 'log' && rest.includes('--') && rest.some((t) => /^(-p|-u|--patch)$/.test(t)) ? rest.slice(rest.indexOf('--') + 1) : [];
+        // `git diff .env`, `git diff HEAD:.env` and `git log -p .env` print its
+        // lines too. Before `--`, the word after a value flag is not a path.
+        let patchOf = [];
+        if (sub === 'diff') patchOf = rest.filter((t) => t !== '--');
+        else if (sub === 'log' && rest.some((t) => /^(-p|-u|--patch)$/.test(t))) {
+          patchOf = rest.filter((t, i) => t !== '--'
+            && !/^(-[SGnL]|--(grep|author|committer|since|until|after|before|max-count|skip|date))$/.test(rest[i - 1] ?? ''));
+        }
         if (!rest.some((t) => /^(--(stat|numstat|shortstat|name-only|name-status|summary|quiet|no-patch))(=|$)/.test(t))) {
-          for (const file of patchOf.map(cleanPathToken).filter((p) => !/^[-:]/.test(p))) {
+          const files = patchOf.map((t) => { const word = cleanPathToken(t); return REV_PATH_RE.exec(word)?.[1] ?? word; });
+          for (const file of files.filter((p) => !/^[-:]/.test(p))) {
             const kind = classifySecretFile(file);
             if (kind && !pathAllowed(file)) found.push({ label: `git ${sub} reads ${kind}`, value: file, isPath: true });
           }
@@ -1119,7 +1137,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
           const dashes = rest.indexOf('--');
           // `REV:path`, and the index forms `:path` / `:0:path` (`:(magic)`, `:!x`, `:/msg` are not files)
           for (const word of dashes === -1 ? rest : rest.slice(0, dashes)) {
-            const spec = /^(?:[^-:][^:]*:|:(?![(!^/])(?:[0-3]:)?)(.+)$/.exec(cleanPathToken(word));
+            const spec = REV_PATH_RE.exec(cleanPathToken(word));
             if (spec) paths.push(spec[1]);
           }
           // `git show REV -- path` prints that file's diff unless only a summary was asked for

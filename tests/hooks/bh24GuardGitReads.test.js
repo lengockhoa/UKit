@@ -26,6 +26,10 @@ describe('sensitive-data-guard: git printing a secret file', () => {
     'git diff -- .env',
     'git diff HEAD~1 .env',
     'git log -p -- .env',
+    'git log -p .env',
+    'git log --patch -n 3 config/credentials.json',
+    'git diff HEAD:.env HEAD~1:.env',
+    'git diff HEAD:.env',
   ])('blocks %s', async (command) => {
     expect(await verdict(command)).toBe(2);
   });
@@ -42,6 +46,11 @@ describe('sensitive-data-guard: git printing a secret file', () => {
     'git diff --stat -- .env',
     'git diff HEAD~1 -- src/env.ts',
     'git log --oneline -- .env',
+    'git log -p -S API_KEY',
+    'git log -p --grep .env',
+    'git log -p src/env.ts',
+    'git log --oneline .env',
+    'git diff HEAD:.env.example',
   ])('allows %s', async (command) => {
     expect(await verdict(command)).toBe(0);
   });
