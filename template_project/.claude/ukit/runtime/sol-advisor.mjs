@@ -175,7 +175,8 @@ Reply ONLY with JSON matching the schema.`;
 
 // ---------- context ----------
 function git(cwd, args, max = 32 * 1024 * 1024) {
-  try { return String(execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: max, timeout: 15000 })); } catch { return ''; }
+  // diff.relative=true would name files from cwd while the secret filter excludes them from the repo top
+  try { return String(execFileSync('git', ['-c', 'diff.relative=false', ...args], { cwd, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: max, timeout: 15000 })); } catch { return ''; }
 }
 // V5-13: the one secret-path filter shared by the Sol advisor packet and the Sol review bundle (sol-review imports it).
 // It is a superset of the repo predicate src/index/sensitivePath.js (installed runtime cannot import src/; the
