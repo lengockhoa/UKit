@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { appendJsonlSync, ensureMission, missionDir, readJsonl, withMissionLock } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { appendDispatchRecord, dispatchRecordPath, readDispatchRecords } from '../../template_project/.claude/ukit/runtime/dispatch-record.mjs';
 import { listPrompts, recordPrompt } from '../../template_project/.claude/ukit/runtime/mission/journal.mjs';
+import { captureUsageShadow } from '../../template_project/.claude/ukit/runtime/usage-capture.mjs';
 import { recordNamed } from '../../template_project/.claude/ukit/runtime/tmp-clean.mjs';
 
 // A crash in the middle of an append leaves a last line with no newline. The next record must not be glued to it.
@@ -42,6 +43,23 @@ describe('append after a torn last line', () => {
     recordNamed('sid-torn', ['/x/n3'], env);
     const paths = fs.readFileSync(file, 'utf8').split('\n').flatMap((l) => { try { return [JSON.parse(l).p]; } catch { return []; } });
     expect(paths).toEqual(['/x/n1', '/x/n3']);
+  });
+
+  it('usage rows written again after a killed Stop are not glued to the half row', async () => {
+    fs.mkdirSync(path.join(dir, '.ukit', 'storage'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.ukit', 'storage', 'config.json'), JSON.stringify({ usageCapture: { stage: 'shadow' } }));
+    const transcript = path.join(dir, 't.jsonl');
+    const line = (id) => JSON.stringify({ type: 'assistant', message: { id, role: 'assistant', usage: { input_tokens: 10, output_tokens: 1 } } });
+    fs.writeFileSync(transcript, `${line('m1')}\n${line('m2')}\n`);
+    const run = () => captureUsageShadow({ projectRoot: dir, payload: { session_id: 's', transcript_path: transcript }, harness: 'claude-code' });
+    await run();
+    const logs = path.join(dir, '.ukit', 'storage', 'cache', 'usage-capture');
+    const log = path.join(logs, fs.readdirSync(logs).find((f) => f.endsWith('.jsonl')));
+    cut(log);
+    fs.rmSync(log.replace(/\.jsonl$/, '.cursor.json')); // written after the rows: not reached
+    await run();
+    const ids = fs.readFileSync(log, 'utf8').split('\n').flatMap((l) => { try { return [JSON.parse(l).messageId]; } catch { return []; } });
+    expect(ids).toEqual(['m1', 'm2']);
   });
 
   // The cut is a read, then a truncate: a writer without the lock would remove what the lock holder appends in between.

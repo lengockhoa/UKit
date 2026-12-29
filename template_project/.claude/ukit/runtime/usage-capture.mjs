@@ -196,6 +196,17 @@ async function startsAtLineBoundary(handle, offset) {
   return bytesRead === 1 && b[0] === 0x0a;
 }
 
+// True when a killed append left the log's last line unterminated: rows appended straight after it would be glued to it.
+async function tornTail(file) {
+  let handle;
+  try {
+    handle = await fs.open(file, 'r');
+    return !(await startsAtLineBoundary(handle, (await handle.stat()).size));
+  } catch { return false; } finally {
+    await handle?.close().catch(() => {});
+  }
+}
+
 async function captureInner({ projectRoot, payload = {}, harness, now = Date.now() }) {
   const result = { stage: 'off', rows: 0, bytesRead: 0 };
   const config = await readConfig(projectRoot);
@@ -312,7 +323,7 @@ async function captureInner({ projectRoot, payload = {}, harness, now = Date.now
           records.unshift({ v: USAGE_ROW_VERSION, kind: 'coverage', ts: new Date(now).toISOString(), harness: engine, status: 'partial', reasons: ['log-rotated'], skippedBytes: 0, pendingBytes: 0, droppedRows: 0, unparsedUsageLines: 0 });
           next.partial = true;
         }
-        await fs.appendFile(logFile, records.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
+        await fs.appendFile(logFile, (await tornTail(logFile) ? '\n' : '') + records.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
       }
       const tmp = `${cursorFile}.${process.pid}.tmp`;
       await fs.writeFile(tmp, JSON.stringify(next));
