@@ -411,9 +411,9 @@ async function classifyTarget(filePath, projectDirArg) {
 
 // git global options that may precede the subcommand (`git -c k=v commit`, `git -C dir commit`).
 const GIT_GLOBALS = String.raw`(?:(?:-c|-C)\s+\S+\s+|--(?:no-pager|paginate|bare|no-optional-locks|literal-pathspecs|no-replace-objects)\s+|--(?:git-dir|work-tree|namespace)(?:=|\s+)\S+\s+|-p\s+|-P\s+)*`;
-// Command position (start, or after `;` `&` `|` `(` `{` or a newline, past sudo/xargs/env/...):
+// Command position (start, or after `;` `&` `|` `(` `{`, a newline or a `case` pattern, past sudo/xargs/env/...):
 // keeps `touch`/`patch` as an argument (`grep touch docs`, `cat docs/touch.md`) from matching.
-const CMD_POS = String.raw`(?:^|[;&|\n({\x60!]|\$\()\s*(?:(?:sudo|xargs|env|time|nohup|exec|command|then|do|else|!)\s+|[A-Za-z_]\w*=\S*\s+)*(?:\S*/)?`;
+const CMD_POS = String.raw`(?:^|[;&|\n({\x60!]|\$\(|(?:\bcase\s[^;\n]{1,80}?\sin|;;)\s{0,40}\(?[^;()\n]{0,80}\))\s*(?:(?:sudo|xargs|env|time|nohup|exec|command|then|do|else|!)\s+|[A-Za-z_]\w*=\S*\s+)*(?:\S*/)?`;
 const SHELL_WRITE_PATTERNS = [
   /\btee\b/, /\bsed\s+-i/, /\bperl\s+-[a-z]*i/, /\bapply_patch\b/,
   new RegExp(String.raw`\bgit\s+${GIT_GLOBALS}(apply|commit|push|merge|rebase|reset|checkout|restore|clean|stash|am|cherry-pick)\b`),
@@ -509,8 +509,11 @@ function readExpanded(s, i, close) {
   return { end: i, kept: kept.join(' ') };
 }
 // Index after the ) that closes a $( opened just before i; an unclosed one runs to the end of the text.
+// So does one with a case pattern or a comment: a ) there closes nothing, and reading too much only blocks more.
 function substitutionEnd(s, i) {
+  const from = i;
   for (let depth = 1; i < s.length; i += 1) {
+    if ((i === from || /[\s;&|()]/.test(s[i - 1])) && /^(?:#|case\s)/.test(s.slice(i, i + 5))) break;
     if (s[i] === '\\') i += 1;
     else if (s[i] === "'") { i = s.indexOf("'", i + 1); if (i < 0) break; }
     else if (s[i] === '"') i = readExpanded(s, i + 1, '"').end;
@@ -526,7 +529,7 @@ function maskQuoted(text, onBody) {
     const q = text[i];
     if (q !== "'" && q !== '"') { out += q; continue; }
     const body = q === '"' ? readExpanded(text, i + 1, q) : { end: text.indexOf(q, i + 1), kept: '' };
-    if (body.end < 0 || body.end >= text.length) return out + text.slice(i);
+    if (body.end < 0 || body.end >= text.length) { onBody(text.slice(i)); return out + text.slice(i); }
     onBody(text.slice(i, body.end + 1));
     out += body.kept || "''";
     i = body.end;
@@ -543,7 +546,7 @@ function maskReadOnlyScripts(command) {
     if (INTERPRETERS.test(firstWord(text))) {
       text = maskQuoted(text, (body) => { if (SCRIPT_WRITE_API.test(body)) writes = true; });
       if (SCRIPT_WRITE_API.test(heredoc)) writes = true;
-      heredoc = seg.expands ? readExpanded(heredoc, 0).kept : '';
+      heredoc = seg.expands ? `${readExpanded(heredoc, 0).kept}\n` : '';
     }
     out += text + seg.sep + heredoc;
   }

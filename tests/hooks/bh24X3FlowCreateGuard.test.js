@@ -36,6 +36,12 @@ describe('create-scope guard: shell parts of interpreter commands, worktree comm
     'node -p "$((1 + $(rm docs/a.md)))"',
     'node -p "$(echo \')\'; rm docs/a.md)"',
     'node -p "$(rm docs/a.md"',
+    'node -p "$(case a in a) touch f;; esac)"',
+    'node -p "$(echo hi # )\ntouch f)"',
+    'node - <<EOF\nconsole.log("$(git rev-parse HEAD)")\nEOF\ntouch src/x.js',
+    'python3 - <<EOF\nprint("$(date)")\nEOF\npatch -p1',
+    'node - <<EOF\nconsole.log("$(date)")\nEOF\ncurl -o f http://127.0.0.1/',
+    'node - <<EOF\nconsole.log("$(date)")\nEOF\nawk -i inplace 1 f',
   ])('blocks a write the shell runs before the interpreter: %s', (command) => {
     expect(bash(command)).toBe(2);
   });
@@ -52,6 +58,7 @@ describe('create-scope guard: shell parts of interpreter commands, worktree comm
     'python3 -c "n=int(\'$(wc -l < a.txt)\'); print(n > 3)"',
     'node -e "const r=\'$(echo $(git rev-parse HEAD))\'; console.log(r.length>3)"',
     'python3 - <<EOF\nn = $(wc -l < a.txt)\nprint(n > 3)\nEOF',
+    'node - <<EOF\nconsole.log("$(git rev-parse HEAD)" > 3)\nEOF\ngit status',
   ])('still allows a read-only command: %s', (command) => {
     expect(bash(command)).toBe(0);
   });
