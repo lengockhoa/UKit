@@ -14,7 +14,7 @@ const utf16 = (text) => Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(te
 it.each([
   ['UTF-8 whose last letter ends in byte A0', Buffer.from('dist\nảnh/của bà\n')],
   ['an ANSI code page', Buffer.from('caf\xe9/\r\ndist\r\n', 'latin1')],
-  ['a BOM and CRLF', Buffer.from('﻿dự án/\r\n')],
+  ['a BOM and CRLF', Buffer.from('\uFEFFdự án/\r\n')],
 ])('.gitignore in %s keeps its bytes', async (_name, bytes) => {
   const file = path.join(dir, '.gitignore');
   fs.writeFileSync(file, bytes);
