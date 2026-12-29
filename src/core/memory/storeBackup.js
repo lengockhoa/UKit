@@ -53,8 +53,9 @@ function backupFileName(kind) {
   return `${kind}-records.json`;
 }
 
-const isManifest = (value) => Array.isArray(value?.stores)
-  && value.stores.every((entry) => entry && typeof entry === 'object');
+// Another tool's manifest.json can have a `stores` list too: every entry must be one of ours.
+const isManifest = (value) => Array.isArray(value?.stores) && value.stores.length > 0
+  && value.stores.every((entry) => entry?.kind === 'project' || entry?.kind === 'user');
 
 function stateHint(state) {
   switch (state) {

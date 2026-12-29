@@ -41,6 +41,7 @@ describe('a backup into a folder with a manifest it cannot read', () => {
     ['cut off', '{"sto'],
     ['the wrong shape', '{"stores":[null]}'],
     ['null', 'null'],
+    ['another tool\'s', '{"stores":[{"name":"Hanoi"}]}'],
   ])('writes nothing when the manifest is %s', async (_name, manifest) => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'bh24-bk-'));
     const recordsPath = path.join(root, '.ukit/storage/memory/v2/records.json');
