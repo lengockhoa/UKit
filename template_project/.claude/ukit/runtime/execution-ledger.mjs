@@ -5392,12 +5392,12 @@ function publishedReleaseDrifted(pkg, tagCommit, head, cwd) {
   if (!gitSucceeds(['merge-base', '--is-ancestor', tagCommit, head], cwd)) return true;
   let taggedVersion = null;
   try {
-    taggedVersion = JSON.parse(gitOutput(['show', `${tagCommit}:package.json`], cwd) || 'null')?.version ?? null;
+    taggedVersion = JSON.parse(gitOutput(['show', `${tagCommit}:./package.json`], cwd) || 'null')?.version ?? null;
   } catch { return true; }
   if (taggedVersion !== pkg.version) return true;
   let changed = null;
   try {
-    changed = execFileSync('git', ['diff', '--name-only', '-z', tagCommit, head], { cwd, encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] });
+    changed = execFileSync('git', ['diff', '--relative', '--name-only', '-z', tagCommit, head], { cwd, encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] });
   } catch { return true; }
   if (String(changed).split('\0').filter(Boolean).some((file) => shippedByPackage(pkg, file))) return true;
   return workingTreeShippedChange(pkg, tagCommit, cwd);
@@ -5409,9 +5409,10 @@ function repoTagsReleases(cwd) {
 }
 
 // Uncommitted edits (tracked or untracked) to shipped files are not the published artifact either.
+// A package below the repository root ships only its own folder, named from there (--relative, ./package.json).
 function workingTreeShippedChange(pkg, tagCommit, cwd) {
   try {
-    const tracked = execFileSync('git', ['diff', '--name-only', '-z', tagCommit], { cwd, encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] });
+    const tracked = execFileSync('git', ['diff', '--relative', '--name-only', '-z', tagCommit], { cwd, encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] });
     const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '-z'], { cwd, encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] });
     return `${tracked}${untracked}`.split('\0').filter(Boolean).some((file) => shippedByPackage(pkg, file));
   } catch { return true; }
