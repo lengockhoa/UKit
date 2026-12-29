@@ -120,7 +120,8 @@ describe('V5-03 adapters resolve to the canonical shipped implementation', () =>
     const files = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).files;
     expect(files).toContain('src/');
     expect(files).toContain('template_project/');
-    const excluded = files.filter((f) => f.startsWith('!'));
+    // heldOutEval.js only scores the model for a maintainer script; nothing installed loads it.
+    const excluded = files.filter((f) => f.startsWith('!') && f !== '!src/decision/heldOutEval.js');
     expect(excluded.some((f) => /decision-accept|decision-lease|src\/decision/.test(f))).toBe(false);
     expect(fs.existsSync(path.join(ROOT, 'template_project/.claude/ukit/index/decision-accept.mjs'))).toBe(true);
   });

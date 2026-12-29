@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from '../../mission/_wp3-helpers.js';
-import { REPO, cli, close, events, finish, hook, hostHook, launch, load, reader, refused, registered, say, setConfig, status } from './_l3-drive.js';
+import { REPO, cli, close, events, finish, hook, hostHook, launch, load, reader, refused, registered, respelled, say, setConfig, status } from './_l3-drive.js';
 
 const cap = load('dispatch'); const base = cap.baseline; const one = reader(cap.runs.run1); const two = reader(cap.runs.run2); const sol = reader(load('nested').runs.run1);
 const { A, F, N } = cap.runs.run2.sessions;
@@ -113,7 +113,7 @@ describe('b48 lane 3: first dispatch, baseline and entry', () => {
   it('V5-02:042 a natural-language long task and /ukit:sol-review reach the same dispatch step', () => {
     expect(two.at(R1).prompt).not.toMatch(/^\//); const ids = [[two, R1], [sol, 'S1 sol-review']].map(([r, l]) => { const d = r.kinds('dispatch', l)[0]; return [d.engine, /"operation":"(\w+)"/.exec(r.text(r.kinds('goal.activate', l)[0]))[1], Object.keys(typeof d.data === 'string' ? {} : d.data).length >= 0]; });
     expect(ids[0]).toEqual(ids[1]); expect(ids[0].slice(0, 2)).toEqual(['claude', 'dispatchStart']);
-    expect(two.at('same call delivered again six times at once').command).toBe(registered('PreToolUse', 'Agent'));
+    expect(respelled(two.at('same call delivered again six times at once').command)).toBe(registered('PreToolUse', 'Agent'));
   });
   it('V5-02:043 eligibility needs an admitted task, a scope the owner has not stopped and support of the host', async () => {
     expect(D.beforeDispatch?.goalId ?? null).toBeNull(); expect(D.first.status).toBe(0); expect(D.afterFirst.slice(-2)).toEqual(['goal.activate', 'dispatch']);
@@ -129,7 +129,7 @@ describe('b48 lane 3: first dispatch, baseline and entry', () => {
     const own = events(D.c, 'dispatch').find((e) => e.data.toolUseId === 'in1').data; expect(own).toMatchObject({ parentAgent: 'ag1', goalId: events(D.c, 'goal.activate')[0].data.goalId }); expect(D.reqAfterNested).toBe(1);
   });
   it('V5-02:048 the path from the installed entry to the owner of the dispatch is the registered command', () => {
-    const cmd = registered('PreToolUse', 'Agent'); expect(cmd).toMatch(/hook-chain-runner\.mjs.*mission-capture\.mjs/); expect(two.at('six first dispatches of one new session at once').command).toBe(cmd);
+    const cmd = registered('PreToolUse', 'Agent'); expect(cmd).toMatch(/hook-chain-runner\.mjs.*mission-capture\.mjs/); expect(respelled(two.at('six first dispatches of one new session at once').command)).toBe(cmd);
     expect(two.kinds('goal.activate', 'after race')).toHaveLength(1); expect(two.kinds('dispatch', 'after race')).toHaveLength(6); expect(D.first).toMatchObject({ status: 0, stdout: '' }); expect(events(D.c, 'dispatch')[0].data.toolUseId).toBe('w1');
   });
   it('V5-02:049 the live events have the schema the shipped store writes and its status command reads', () => {

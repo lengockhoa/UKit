@@ -80,10 +80,12 @@ describe('index git hooks', () => {
   });
 
   it('repairs a partial managed block instead of appending a duplicate', async () => {
+    // A line UKit wrote in an earlier version goes with the damaged block; a line it never wrote is the owner's.
+    const ukitLine = 'ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0';
     const hookPath = path.join(tmpDir, '.git', 'hooks', 'post-commit');
     await fs.writeFile(
       hookPath,
-      '#!/bin/sh\necho "before"\n# UKit index auto-refresh (begin)\nROOT="broken"\n',
+      `#!/bin/sh\necho "before"\n# UKit index auto-refresh (begin)\n${ukitLine}\nROOT="owner"\n`,
       'utf8',
     );
 
@@ -93,7 +95,8 @@ describe('index git hooks', () => {
     expect(content).toContain('echo "before"');
     expect((content.match(/UKit index auto-refresh \(begin\)/g) ?? []).length).toBe(1);
     expect((content.match(/UKit index auto-refresh \(end\)/g) ?? []).length).toBe(1);
-    expect(content).not.toContain('ROOT="broken"');
+    expect(content).not.toContain(ukitLine);
+    expect(content).toContain('ROOT="owner"');
   });
 
   it('repairs an end-before-begin managed block marker ordering', async () => {

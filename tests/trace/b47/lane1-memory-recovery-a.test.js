@@ -192,7 +192,8 @@ it(title('170', SENTENCES['170'], 'driven: real installed-entry trace — packag
   assert.ok(fs.existsSync(BIN), 'the package entry point exists');
   assert.match(fs.readFileSync(BIN, 'utf8'), /from '\.\.\/src\/cli\/index\.js'/);
   const cliSrc = fs.readFileSync(path.join(ROOT, 'src', 'cli', 'index.js'), 'utf8');
-  assert.match(cliSrc, /import \{ runMemory \} from '\.\/commands\/memory\.js'/);
+  assert.match(cliSrc, /^  memory: \(\) => import\('\.\/commands\/memory\.js'\),$/m);
+  assert.match(cliSrc, /\(await load\.memory\(\)\)\.runMemory\(\{/);
   assert.match(cliSrc, /command === 'memory'/);
   const memSrc = fs.readFileSync(path.join(ROOT, 'src', 'cli', 'commands', 'memory.js'), 'utf8');
   assert.match(memSrc, /from '\.\.\/\.\.\/core\/memory\/storeV2\.js'/);

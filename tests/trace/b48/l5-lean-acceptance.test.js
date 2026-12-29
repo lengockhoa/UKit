@@ -106,7 +106,7 @@ describe('final lean acceptance on an updated consumer', { timeout: 175_000 }, (
   it('V5-13:440 the project runs the candidate it claims: npm package, ledger, CLI and the two callers agree', async () => {
     expect(ok.consumer).toEqual({ package: lab.cand.version, project: lab.cand.version, cli: lab.cand.version, sameBytes: [true, true] });
     // the reviewer's one import resolves to the advisor inside this project, not to the package or this checkout
-    const spec = read(app, REVIEW).match(/sensitivePath \} from '(\.[^']+)'/)[1];
+    const spec = read(app, REVIEW).match(/\bsensitivePath\b[^}]*\} from '(\.[^']+)'/)[1];
     expect(fs.realpathSync(path.resolve(path.dirname(at(app, REVIEW)), spec))).toBe(fs.realpathSync(at(app, ADVISOR)));
     // a project the update has not reached is not accepted, whatever its reviewer does
     const o = await observe(stale, w.pkg, 'stale');
@@ -116,7 +116,7 @@ describe('final lean acceptance on an updated consumer', { timeout: 175_000 }, (
 
   it('V5-13:431 each half-finished lean change is refused for its own reason', async () => {
     const half = {
-      'old filter copy put back': (r) => edit(r, REVIEW, (s) => s.replace(/, sensitivePath \} from '\.\/sol-advisor\.mjs';/, " } from './sol-advisor.mjs';").replace('// ---------- bundle ----------\n', (m) => m + OLD_FILTER)),
+      'old filter copy put back': (r) => edit(r, REVIEW, (s) => s.replace(/, sensitivePath(?=[^}]*\} from '\.\/sol-advisor\.mjs';)/, '').replace('// ---------- bundle ----------\n', (m) => m + OLD_FILTER)),
       'retired skill still in the project': (r) => { write(r, RETIRED, 'x'); },
       'owner file rewritten': (r) => { write(r, 'notes/owner.txt', 'owner\nbytes'); },
       'ordinary file withheld from the reviewer': (r) => edit(r, ADVISOR, (s) => s.replace(/export function sensitivePath\((\w+)\) \{/, (m, a) => `${m}\n  if (String(${a}).endsWith('guide.md')) return true;`)),
