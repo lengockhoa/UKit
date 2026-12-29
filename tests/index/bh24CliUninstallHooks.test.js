@@ -29,6 +29,14 @@ describe('uninstall takes its block out of the git hooks', () => {
     await expect(fs.access(hook('post-merge'))).rejects.toThrow();
   });
 
+  it.each([['only a shebang', '#!/bin/sh\n'], ['nothing', '']])('keeps an owner hook holding %s', async (_name, own) => {
+    const { projectRoot, hook } = await repo();
+    await fs.writeFile(hook('post-commit'), own);
+    await installIndexRefreshHooks({ projectRoot });
+    await removeIndexRefreshBlocksForUninstall({ projectRoot });
+    expect(await fs.readFile(hook('post-commit'), 'utf8')).toBe('#!/bin/sh\n');
+  });
+
   it('keeps a block the owner added a line to', async () => {
     const { projectRoot, hook } = await repo();
     await installIndexRefreshHooks({ projectRoot });

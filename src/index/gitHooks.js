@@ -7,6 +7,8 @@ import { writeFileAtomic, withFileLock } from '../core/fileOps.js';
 const HOOK_NAMES = ['post-commit', 'post-merge', 'post-checkout'];
 const BEGIN = '# UKit index auto-refresh (begin)';
 const END = '# UKit index auto-refresh (end)';
+// The record that UKit created a hook file: it travels with the file, and only a file still exactly this is deleted.
+const CREATED_HOOK = '#!/bin/sh\n# Created by UKit.\n';
 
 export async function installIndexRefreshHooks({ projectRoot }) {
   const hooksDir = resolveHooksDir(projectRoot);
@@ -21,6 +23,7 @@ export async function installIndexRefreshHooks({ projectRoot }) {
     // C90-20: serialize the read-modify-write — two ukit processes touching the
     // same hook file interleave without a lock, and writeFileAtomic's tmp+rename
     // guarantees a crash mid-write never publishes a torn hook to git.
+    const found = await fs.lstat(hookPath).catch(() => null);
     const result = await withFileLock(hookPath, async () => {
       const existing = await readHook(hookPath);
 
@@ -31,7 +34,7 @@ export async function installIndexRefreshHooks({ projectRoot }) {
         return 'skipped';
       }
 
-      const next = placeManagedBlock(existing || '#!/bin/sh\n');
+      const next = placeManagedBlock(existing || (found ? '#!/bin/sh\n' : CREATED_HOOK));
       if (next === existing) return 'unchanged';
       await writeHook(hookPath, next);
       await fs.chmod(hookPath, 0o755);
@@ -96,11 +99,11 @@ export async function removeIndexRefreshBlocksForUninstall({ projectRoot }) {
     const inner = existing.split(BEGIN).slice(1).map((part) => part.split(END));
     const untouched = inner.every(([body, after]) => after !== undefined
       && body.split(/\r?\n/).every((line) => line === '' || OUR_LINES.has(line)));
-    if (inner.length === 0 || !untouched) continue;
+    if (!untouched) continue;
     const next = removeManagedBlocks(existing);
-    // Only the shebang UKit seeds is left: the hook does nothing and goes.
-    if (next === '#!/bin/sh\n') await fs.rm(hookPath, { force: true });
-    else await writeHook(hookPath, next);
+    // Still exactly the file UKit created: it does nothing and goes.
+    if (next === CREATED_HOOK) await fs.rm(hookPath, { force: true });
+    else if (next !== existing) await writeHook(hookPath, next);
   }
 }
 
