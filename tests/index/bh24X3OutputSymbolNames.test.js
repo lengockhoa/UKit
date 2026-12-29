@@ -23,6 +23,10 @@ const cases = [
   ['CommonJS exports', 'c.js', 'exports.list = async (req, res) => {};\nmodule.exports.remove = function (id) {};\nexports.one = (x) => x;\nexports.limit = (3 + 4) * 2;\n', ['list', 'remove', 'one'], ['limit']],
   ['default class without a name', 'C.ts', 'export default class extends Vue {\n  save() {\n  }\n}\n', ['default'], ['extends']],
   ['Python def after a class, in a block', 'p.py', 'class A:\n    def a(self): pass\n\ntry:\n    import fast\nexcept ImportError:\n    def fallback(): pass\n\nclass B:\n    if X:\n        def own(self): pass\n', ['A.a', 'fallback', 'B.own'], ['A.fallback']],
+  ['Vietnamese names in C#', 'A.cs', 'public class HóaĐơn\n{\n    public int TínhTổng(int a)\n    {\n        return a;\n    }\n    public KháchHàng Lấy()\n    {\n        return null;\n    }\n}\n', ['HóaĐơn', 'HóaĐơn.TínhTổng', 'HóaĐơn.Lấy'], ['H']],
+  ['Vietnamese names in Java', 'A.java', 'public class ĐơnHàng {\n  public HóaĐơn tạoĐơn(int a) {\n    return null;\n  }\n}\n', ['ĐơnHàng', 'ĐơnHàng.tạoĐơn'], []],
+  ['Vietnamese names in PHP', 'a.php', '<?php\nclass HóaĐơn {\n  public function tínhTổng() {\n  }\n}\nfunction xuấtFile() {\n}\n', ['HóaĐơn', 'HóaĐơn.tínhTổng', 'xuấtFile'], ['H', 'xu']],
+  ['Vietnamese names in Rust', 'a.rs', 'pub struct HóaĐơn {\n}\nimpl HóaĐơn {\n    pub fn tính_tổng(&self) {\n    }\n}\npub trait Đếm {\n}\nimpl Đếm for HóaĐơn {\n    fn đếm(&self) {\n    }\n}\npub const THUẾ: i32 = 1;\n', ['HóaĐơn', 'HóaĐơn.tính_tổng', 'Đếm', 'HóaĐơn.đếm', 'THUẾ'], ['H']],
 ];
 
 describe('declarations are indexed under their real names', () => {

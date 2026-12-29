@@ -3299,15 +3299,15 @@ function computeSignature(content, lineStartIndex) {
 const POLYGLOT_EXT = /\.(?:py|go|java|cs|php|rb|rs)$/i;
 const POLY_MEMBER_SKIP = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'new', 'else', 'throw', 'using', 'lock', 'foreach', 'fixed', 'match', 'await', 'yield', 'do', 'try', 'sizeof', 'typeof', 'nameof', 'default', 'when', 'base', 'this']);
 const POLY_MODS = '(?:(?:public|protected|private|internal|static|final|abstract|sealed|partial|readonly|virtual|override|async|extern|unsafe|new|synchronized|native|strictfp|default|open)\\s+)*';
-const POLY_JAVA_TYPE_RE = new RegExp(`^[ \\t]*(?:@\\w+(?:\\([^)]*\\))?\\s+)*${POLY_MODS}(class|@?interface|enum|struct|record(?:\\s+(?:class|struct))?)\\s+([A-Za-z_]\\w*)`);
-const POLY_JAVA_METHOD_RE = new RegExp(`^[ \\t]*(?:@\\w+(?:\\([^)]*\\))?\\s+)*(?:<[^>]+>\\s+)?(?:[\\w.<>\\[\\],?]+\\s+)*?([A-Za-z_]\\w*)[ \\t]*(?:<[^>()]*>[ \\t]*)?\\(`);
-const POLY_CS_TUPLE_RE = /(?<=[\s<,])\([^()]*,[^()]*\)(?=[?\[\],]*(?:>[>?\[\],]*)?\s+(?!where\b)[A-Za-z_]\w*\s*[(<])/g;
-const POLY_PHP_TYPE_RE = /^[ \t]*(?:(?:abstract|final|readonly)\s+)*(class|interface|trait|enum)\s+([A-Za-z_]\w*)/;
-const POLY_PHP_FUNC_RE = /^[ \t]*(?:(?:public|protected|private|static|abstract|final)\s+)*function[ \t]+(?:&[ \t]*)?([A-Za-z_]\w*)/;
+const POLY_JAVA_TYPE_RE = unicodeIdents(new RegExp(`^[ \\t]*(?:@\\w+(?:\\([^)]*\\))?\\s+)*${POLY_MODS}(class|@?interface|enum|struct|record(?:\\s+(?:class|struct))?)\\s+([A-Za-z_]\\w*)`));
+const POLY_JAVA_METHOD_RE = unicodeIdents(new RegExp(`^[ \\t]*(?:@\\w+(?:\\([^)]*\\))?\\s+)*(?:<[^>]+>\\s+)?(?:[${IDENT_LETTERS}0-9.<>\\[\\],?]+\\s+)*?([A-Za-z_]\\w*)[ \\t]*(?:<[^>()]*>[ \\t]*)?\\(`));
+const POLY_CS_TUPLE_RE = unicodeIdents(/(?<=[\s<,])\([^()]*,[^()]*\)(?=[?\[\],]*(?:>[>?\[\],]*)?\s+(?!where\b)[A-Za-z_]\w*\s*[(<])/g);
+const POLY_PHP_TYPE_RE = unicodeIdents(/^[ \t]*(?:(?:abstract|final|readonly)\s+)*(class|interface|trait|enum)\s+([A-Za-z_]\w*)/);
+const POLY_PHP_FUNC_RE = unicodeIdents(/^[ \t]*(?:(?:public|protected|private|static|abstract|final)\s+)*function[ \t]+(?:&[ \t]*)?([A-Za-z_]\w*)/);
 const POLY_RS_PUB = '(?:pub(?:\\([^)]*\\))?\\s+)?';
-const POLY_RS_FN_RE = new RegExp(`^[ \\t]*(${POLY_RS_PUB})(?:(?:default|const|async|unsafe)\\s+)*(?:extern\\s+(?:"[^"]*"\\s+)?)?fn\\s+([A-Za-z_]\\w*)`);
-const POLY_RS_TYPE_RE = new RegExp(`^[ \\t]*${POLY_RS_PUB}(struct|enum|union|type)\\s+([A-Za-z_]\\w*)`);
-const POLY_RS_TRAIT_RE = new RegExp(`^[ \\t]*${POLY_RS_PUB}(?:unsafe\\s+)?trait\\s+([A-Za-z_]\\w*)`);
+const POLY_RS_FN_RE = unicodeIdents(new RegExp(`^[ \\t]*(${POLY_RS_PUB})(?:(?:default|const|async|unsafe)\\s+)*(?:extern\\s+(?:"[^"]*"\\s+)?)?fn\\s+([A-Za-z_]\\w*)`));
+const POLY_RS_TYPE_RE = unicodeIdents(new RegExp(`^[ \\t]*${POLY_RS_PUB}(struct|enum|union|type)\\s+([A-Za-z_]\\w*)`));
+const POLY_RS_TRAIT_RE = unicodeIdents(new RegExp(`^[ \\t]*${POLY_RS_PUB}(?:unsafe\\s+)?trait\\s+([A-Za-z_]\\w*)`));
 // Bounds against pathological input (regex stalls): files above 512 KB (the content-lane per-file cap) are not
 // extracted, and any line over 2000 chars is blanked in place (offsets preserved) before the per-line patterns run.
 const POLY_MAX_FILE_CHARS = 512 * 1024;
@@ -3331,11 +3331,11 @@ function polyRsImplName(line) {
   const header = cut < 0 ? rest : rest.slice(0, cut);
   const forAt = header.search(/(?:^|[ \t])for[ \t]/);
   const target = forAt < 0 ? header : header.slice(forAt).replace(/^[ \t]*for[ \t]+/, '');
-  return /^[ \t]*([A-Za-z_]\w*)/.exec(target)?.[1] ?? null;
+  return unicodeIdents(/^[ \t]*([A-Za-z_]\w*)/).exec(target)?.[1] ?? null;
 }
-const POLY_RS_MOD_RE = new RegExp(`^[ \\t]*${POLY_RS_PUB}mod\\s+([A-Za-z_]\\w*)`);
-const POLY_RS_CONST_RE = new RegExp(`^[ \\t]*${POLY_RS_PUB}(?:const|static)\\s+(?:mut\\s+)?([A-Za-z_]\\w*)\\s*:`);
-const POLY_RS_MACRO_RE = /^[ \t]*macro_rules!\s*([A-Za-z_]\w*)/;
+const POLY_RS_MOD_RE = unicodeIdents(new RegExp(`^[ \\t]*${POLY_RS_PUB}mod\\s+([A-Za-z_]\\w*)`));
+const POLY_RS_CONST_RE = unicodeIdents(new RegExp(`^[ \\t]*${POLY_RS_PUB}(?:const|static)\\s+(?:mut\\s+)?([A-Za-z_]\\w*)\\s*:`));
+const POLY_RS_MACRO_RE = unicodeIdents(/^[ \t]*macro_rules!\s*([A-Za-z_]\w*)/);
 
 // Same-length copy with comments (and, per mode, string bodies) blanked, so offsets/lines stay valid.
 // mode 0 = comments only, 1 = + "strings", 2 = + "strings" and 'chars'.
