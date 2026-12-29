@@ -272,8 +272,27 @@ function affectedMatchesComponent(c, aff) {
   if (ae.toLowerCase() !== ce.toLowerCase() && !(ce === 'runtime' && ae.toLowerCase() === 'generic')) return false;
   return normName(c.ecosystem, p.name) === normName(c.ecosystem, c.name) && distroOk(c, p.ecosystem);
 }
+// Releases that are not named by their number: openSUSE `Leap 15.5`, SUSE `Linux Enterprise Module for Basesystem 15 SP5`,
+// Ubuntu `Pro:18.04:LTS`. This only adds matches to the number comparison below.
+function namedRelease(f, distro) {
+  const d = distro.toLowerCase();
+  if (f[0] === 'Ubuntu') return f[1] === 'Pro' && /^\d/.test(f[2] ?? '') && d.replace(/^ubuntu-/, '') === f[2];
+  if (f[0] === 'openSUSE') {
+    const leap = /^Leap (\d+\.\d+)$/.exec(f[1]);
+    return Boolean(leap) && d.replace(/^(?:opensuse-)?(?:leap-)?/, '') === leap[1];
+  }
+  if (f[0] !== 'SUSE') return false;
+  const named = /^Linux Enterprise (.+?) (\d+)(?: SP(\d+))?(-(?:LTSS|ESPOS)\b.*)?$/.exec(f[1]);
+  const at = /^(?:(?:sles_sap|sles|sled|sle|suse)-)?(\d+)(?:(?:\.|-?sp)(\d+))?$/.exec(d);
+  if (!named || !at || named[2] !== at[1]) return false;
+  // a system that states no service pack takes all of them, but no extended-support stream; a module named
+  // without one serves every service pack of its release
+  if (at[2] === undefined) return !named[4];
+  return named[3] === undefined && named[1].startsWith('Module ') ? true : (named[3] ?? '0') === at[2];
+}
 function distroOk(c, advEco) {
   const f = String(advEco ?? '').split(':'); if (!f[1] || !c.distro) return true;
+  if (namedRelease(f, String(c.distro))) return true;
   // `Red Hat:enterprise_linux:9::baseos` names a product before the release. Only the RHEL ones are an OS release;
   // an extended-support stream (`rhel_eus:9.2`) counts only for a system that states that minor release.
   const redHat = f[0] === 'Red Hat'; const stream = redHat && /^rhel_(?:eus|aus|tus|e4s)$/.test(f[1]);
