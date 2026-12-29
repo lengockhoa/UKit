@@ -296,7 +296,13 @@ export async function copyFileSafe(fromPath, toPath) {
  */
 export async function writeFileExclusive(filePath, content) {
   await ensureDir(path.dirname(filePath));
-  await fs.writeFile(filePath, content, { flag: 'wx' });
+  try {
+    await fs.writeFile(filePath, content, { flag: 'wx' });
+  } catch (error) {
+    // A full disk leaves half a file behind, and the next run would keep it as the owner's.
+    if (['ENOSPC', 'EDQUOT', 'EFBIG', 'EIO'].includes(error?.code)) await fs.rm(filePath, { force: true }).catch(() => {});
+    throw error;
+  }
 }
 
 /**

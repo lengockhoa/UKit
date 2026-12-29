@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseHostJson } from './fileOps.js';
+import { parseHostJson, writeFileAtomic } from './fileOps.js';
 
 // Managed defaults that keep Claude Code responsive when it is pointed at a custom
 // gateway (any non-empty ANTHROPIC_BASE_URL). Posture since 2.4.2 — "fail fast, recover
@@ -315,11 +315,13 @@ export async function applyGatewayResilienceEnv({
 
   // Backup-then-write, same convention as `src/core/repairBrokenHooks.js`.
   if (raw !== null) {
-    await fs.writeFile(backupPathFor(settingsPath), raw, 'utf8');
+    await writeFileAtomic(backupPathFor(settingsPath), raw);
   }
   // Keep CRLF, never write a BOM: nothing shows that a host reads settings.json with one.
   const eol = raw?.includes('\r\n') ? '\r\n' : '\n';
-  await fs.writeFile(settingsPath, `${JSON.stringify(settings, null, 2)}\n`.replace(/\n/g, eol), 'utf8');
+  // Temp + rename: a full disk must not leave half a settings file. A symlinked file is written through.
+  const target = raw === null ? settingsPath : await fs.realpath(settingsPath);
+  await writeFileAtomic(target, `${JSON.stringify(settings, null, 2)}\n`.replace(/\n/g, eol));
 
   return {
     ...detection,
