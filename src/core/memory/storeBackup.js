@@ -76,6 +76,19 @@ export async function createBackup({ projectRoot, homeDir, outDir, includeUser }
   const stamp = `${new Date().toISOString().replace(/[:.]/g, '-')}-${crypto.randomBytes(3).toString('hex')}`;
   const backupDir = outDir ?? path.join(stores[0].paths.memoryRoot, 'backups', stamp);
   await ensureDir(backupDir);
+  // An --out folder that is used again holds the last backup. Check every store before the
+  // first write: a store that can no longer be read must not replace its good copy.
+  const previous = outDir
+    ? await readJsonIfExists(path.join(backupDir, 'manifest.json')).catch(() => null)
+    : null;
+  for (const store of previous ? stores : []) {
+    const held = previous.stores?.find((entry) => entry.kind === store.kind);
+    if (!held?.file) continue;
+    const { state } = await readRecordStore(store.recordsPath);
+    if (['missing', 'corrupt', 'unsupported-schema'].includes(state)) {
+      throw new Error(`the ${store.kind} store is ${state}; ${backupDir} holds an earlier backup, which was kept. Use another --out folder.`);
+    }
+  }
 
   const manifest = { version: MANIFEST_VERSION, createdAt: new Date().toISOString(), stores: [] };
   try {
