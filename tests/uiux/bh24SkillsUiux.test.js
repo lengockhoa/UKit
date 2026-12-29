@@ -3,6 +3,8 @@ import { describe, it, expect, afterAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { analyzeFile, buildInventory, invCachePath } from '../../template_project/.claude/ukit/uiux/inventory.mjs';
 import { auditInPage } from '../../template_project/.claude/ukit/uiux/audit-script.mjs';
 import { initDesignMemory, memoryPath } from '../../template_project/.claude/ukit/uiux/memory.mjs';
@@ -99,5 +101,31 @@ describe('uiux helpers', () => {
     const text = fs.readFileSync(path.join(root, memoryPath(root).rel), 'utf8');
     expect(text).toContain('- button');
     expect(text).not.toContain('- ui\n');
+  });
+
+  const project = (files) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bh24-uiux-'));
+    dirs.push(root);
+    for (const [name, body] of Object.entries(files)) {
+      fs.mkdirSync(path.join(root, path.dirname(name)), { recursive: true });
+      fs.writeFileSync(path.join(root, name), body);
+    }
+    return root;
+  };
+  const cli = fileURLToPath(new URL('../../template_project/.claude/ukit/uiux/uiux.mjs', import.meta.url));
+  const uiux = (root, ...args) => execFileSync(process.execPath, [cli, ...args], { cwd: root, encoding: 'utf8', timeout: 30000 });
+
+  it.each([
+    ['web app/Card.jsx', '"web app/Card.jsx"'],
+    ['app/(shop)/page.jsx', '"app/(shop)/page.jsx"'],
+    ['routes/users.$id.jsx', "'routes/users.$id.jsx'"],
+  ])('prints a debt command a shell can run for %s', (name, quoted) => {
+    const root = project({ [name]: 'export const A = () => <div />;\n' });
+    expect(uiux(root, 'route', 'make the button prettier', '--files', name)).toContain(`debt --files ${quoted}\``);
+  });
+
+  it('names the files it could not check instead of only reporting zero findings', () => {
+    const root = project({ 'src/Card.jsx': 'export const A = () => <div />;\n' });
+    expect(uiux(root, 'debt', '--files', 'src/Card.jsx,src/Missing.jsx,src')).toMatch(/Not checked[^\n]*: src\/Missing\.jsx, src\n/);
   });
 });

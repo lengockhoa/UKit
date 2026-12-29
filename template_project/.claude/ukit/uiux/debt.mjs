@@ -158,8 +158,13 @@ function dirBytes(root, rel, re) {
 export const debtBaselinePath = (root, name) => path.join(root, '.ukit', 'storage', 'uiux', `debt-${String(name).replace(/[^\w.-]/g, '_')}.json`);
 
 export function scanDebt(root, ctx = {}, { files = null, baseline = null } = {}) {
-  let list; let truncated = false;
-  if (files?.length) list = files.map((f) => path.relative(root, path.resolve(root, f)).split(path.sep).join('/')).filter((f) => UI_RE.test(f));
+  let list; let truncated = false; const notChecked = [];
+  if (files?.length) {
+    list = files.map((f) => path.relative(root, path.resolve(root, f)).split(path.sep).join('/')).filter((rel) => {
+      if (UI_RE.test(rel) && readBounded(path.join(root, rel)) != null) return true;
+      notChecked.push(rel); return false;
+    });
+  }
   else { const r = listUi(root, MAX_DEBT_FILES); list = r.files; truncated = r.truncated; }
   const findings = []; let cssBytes = 0; let scanned = 0;
   const defs = []; const radius = []; const shadow = []; const zi = []; const fs_ = []; const heights = []; const px = new Map();
@@ -197,7 +202,7 @@ export function scanDebt(root, ctx = {}, { files = null, baseline = null } = {})
   const summary = {}; for (const x of findings) summary[x.rule] = (summary[x.rule] ?? 0) + 1;
   let bundle = null;
   for (const d of ['dist', 'build', '.output/public', '.next/static']) if (fs.existsSync(path.join(root, d))) { bundle ??= { css: 0, js: 0, dirs: [] }; bundle.css += dirBytes(root, d, /\.css$/); bundle.js += dirBytes(root, d, /\.m?js$/); bundle.dirs.push(d); }
-  const res = { scanned, truncated, ...(unused.skipped ? { unusedClassSkipped: 'usage scan exceeded file limit; unused-class not evaluated' } : {}), summary, total: findings.length, cssBytes, bundle, findings };
+  const res = { scanned, truncated, ...(notChecked.length ? { notChecked } : {}), ...(unused.skipped ? { unusedClassSkipped: 'usage scan exceeded file limit; unused-class not evaluated' } : {}), summary, total: findings.length, cssBytes, bundle, findings };
   if (baseline) {
     const bp = debtBaselinePath(root, baseline); let prev = null; try { prev = JSON.parse(fs.readFileSync(bp, 'utf8')); } catch { /* none */ }
     const cur = { summary, cssBytes, bundle: bundle ? { css: bundle.css, js: bundle.js } : null };
