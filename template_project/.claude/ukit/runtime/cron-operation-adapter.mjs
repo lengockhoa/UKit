@@ -65,6 +65,17 @@ const GIT_LS_REMOTE = /^git\s+ls-remote\s+(\S+)\s+(refs\/heads\/\S+)\s*$/;
 // Native GitHub visibility needs both fields; the gate binds the observed URL to the live remote.
 const GH_REPO_VIEW = /^gh\s+repo\s+view(?:\s+(\S+))?\s+--json\s+([A-Za-z0-9_,]+)\s*$/;
 const GH_VISIBILITY = /^(?:PUBLIC|PRIVATE|INTERNAL)$/;
+// `git tag`, `git branch -a`, `git stash list` only read: they are not a mutation proof.
+const LIST_ONLY = /^(?:-l|--list|-v|--verify|--contains|--no-contains|--points-at|--merged|--no-merged|--show-current)(?:=|$)/;
+const VIEW_FLAG = /^(?:-[ari]+|-v+|--all|--remotes|--verbose|--ignore-case|--no-color|--no-column|--omit-empty|(?:--color|--column|--sort|--format|--abbrev|--no-abbrev)(?:=.*)?)$/;
+function isGitListing(seg) {
+  const [, verb, ...args] = seg.replace(/'[^']*'|"[^"]*"/g, 'q').replace(/\d*>>?\s*&?\S+/g, '').trim().split(/\s+/);
+  if (verb === 'stash') return args[0] === 'list' || args[0] === 'show';
+  if (verb !== 'tag' && verb !== 'branch') return false;
+  // a -m/-F message makes it a write whatever else is on the line
+  if (args.some((x) => x === '-m' || x === '-F')) return false;
+  return args.some((x) => LIST_ONLY.test(x)) || args.every((x) => VIEW_FLAG.test(x));
+}
 const DRY_RUN = /(?:^|\s)(?:--dry-run|--check|--no-act|-n)(?:\s|=|$)/;
 const CURL = /^curl\s/;
 // Drop one leading cd; remaining separators still mask native exit attribution.
@@ -174,7 +185,7 @@ export function bashOperationReceipt(rawCommand, response, transportSuccess, goa
         const untrackedOnly = /^git\s+status\s+--porcelain\s*$/.test(seg)
           && text.split('\n').every((line) => !line || line.startsWith('?? '));
         proven = kind === 'status' ? hasOutputField && (text === '' || (historyOnly && untrackedOnly)) : true;
-      } else if (GIT_VERB.test(seg) && role !== 'state') {
+      } else if (GIT_VERB.test(seg) && role !== 'state' && !isGitListing(seg)) {
         role = 'mutation';
         target = seg.match(GIT_VERB)[1];
       }
