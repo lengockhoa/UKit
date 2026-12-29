@@ -80,10 +80,6 @@ measured, what fills the context is characters of text (pictures are not counted
   on a short list of read-only ones) and add 8,000 tokens or more count as work for a subagent, which leaves 2,000
   tokens. An edit, any other command, a delegation and a new owner message end a run; waiting, tests and builds do not
   count. This share is an upper bound: the work will not go to a subagent every time.
-- **Advice during the work:** the same definition (`.claude/ukit/runtime/read-runs.mjs`) gives the main agent one line
-  per run, at the request that reaches both numbers, on Claude Code and omp. There the size is the results' characters
-  divided by 2.2. It blocks nothing and is silent in subagents and after an owner message that wants no agents.
-  `tokenPipeline.delegationAdvice: false` turns it off. Codex has no hooks and keeps the guidance in `AGENTS.md`.
 - **On demand:** `ukit status --compact [--session <id|file>] [--vi|--en]`, newest session of the project by default.
 - **Language:** `language.delivery` in `.ukit/storage/config.json` (Vietnamese unless set to another language, then English).
 - **"At least N":** the part of the file that was read does not reach back a full hour.

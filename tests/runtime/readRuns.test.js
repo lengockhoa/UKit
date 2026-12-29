@@ -1,6 +1,5 @@
-// What counts as a run of reads and commands (40 cases, unit). The compaction report and the advice share it.
+// What counts as a run of reads and commands (38 cases, unit), as the compaction report counts it.
 import { describe, expect, it } from 'vitest';
-import { buildDefaultRuntimeConfig, validateRuntimeConfig } from '../../src/core/runtimeConfig.js';
 import { callKind, createRun, HELPER_REPLY, RUN_REQUESTS, RUN_TOKENS } from '../../template_project/.claude/ukit/runtime/read-runs.mjs';
 
 describe('what a call does to a run', () => {
@@ -42,39 +41,26 @@ describe('what a call does to a run', () => {
   ])('%s %j: %s', (name, input, kind) => expect(callKind(name, input)).toBe(kind));
 });
 
-describe('when a run is worth a subagent', () => {
-  const add = (run, count, tokens, from = 0) => Array.from({ length: count }, (_, i) => run.add(from + i, tokens));
+describe('what a subagent would have kept out', () => {
+  const run = (count, tokens, request = (i) => i) => {
+    const one = createRun();
+    for (let i = 0; i < count; i += 1) one.add(request(i), tokens);
+    return one;
+  };
 
-  it('once, at the 8th request', () => {
-    expect(add(createRun(), 20, 2_000).flatMap((v, i) => (v ? [i + 1] : []))).toEqual([RUN_REQUESTS]);
+  it('everything but its reply, from 8 requests and 8,000 tokens on', () => {
+    expect(run(RUN_REQUESTS, RUN_TOKENS / 8).end()).toBe(RUN_TOKENS - HELPER_REPLY);
+    expect(run(RUN_REQUESTS - 1, 2_000).end()).toBe(0);
   });
-  it('later when the size comes later, never for tiny results', () => {
-    expect(add(createRun(), 20, RUN_TOKENS / 10).indexOf(true)).toBe(9);
-    expect(add(createRun(), 20, 200)).not.toContain(true);
+  it('nothing for tiny results', () => {
+    expect(run(20, 200).end()).toBe(0);
   });
   it('several calls of one request count once', () => {
-    const run = createRun();
-    expect(Array.from({ length: 20 }, () => run.add('same', 5_000))).not.toContain(true);
+    expect(run(20, 5_000, () => 'same').end()).toBe(0);
   });
-  it('a muted call counts but is never the one', () => {
-    const run = createRun();
-    add(run, 7, 2_000);
-    expect(run.add('failed', 2_000, true)).toBe(false);
-    expect(run.add('next', 0)).toBe(true);
+  it('the end starts over', () => {
+    const one = run(10, 2_000);
+    expect(one.end()).toBe(20_000 - HELPER_REPLY);
+    expect(one.end()).toBe(0);
   });
-  it('the end gives what a subagent would have kept out and starts over', () => {
-    const run = createRun();
-    add(run, 10, 2_000);
-    expect(run.end()).toBe(20_000 - HELPER_REPLY);
-    expect(add(run, 7, 2_000)).not.toContain(true);
-    expect(run.end()).toBe(0);
-    expect(add(run, 8, 2_000)[7]).toBe(true);
-  });
-});
-
-it('ships the delegation advice on; only true or false is accepted', () => {
-  expect(buildDefaultRuntimeConfig().tokenPipeline.delegationAdvice).toBe(true);
-  const check = (delegationAdvice) => validateRuntimeConfig(buildDefaultRuntimeConfig({ tokenPipeline: { delegationAdvice } }));
-  expect(check(false).valid).toBe(true);
-  expect(check('no').valid).toBe(false);
 });

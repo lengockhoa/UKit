@@ -206,17 +206,6 @@ async function releaseDelegatedClaims(payload, projectRoot) {
   } catch { /* advisory */ }
 }
 
-// `text` for the model, beside what this step already says. Claude Code: one JSON document, because a second one next to
-// hookSpecificOutput would make this step the owner of the verdict (hook-chain-runner). omp appends plain text.
-function withContext(emitted, text, payload, env) {
-  if (payload.ukit_harness === 'omp' || env.UKIT_HARNESS === 'omp') return `${emitted.join('')}${text}\n`;
-  const messages = emitted.flatMap((line) => { try { return [JSON.parse(line).systemMessage]; } catch { return []; } }).filter(Boolean);
-  return `${JSON.stringify({
-    ...(messages.length ? { systemMessage: messages.join('\n') } : {}),
-    hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: text },
-  })}\n`;
-}
-
 // Shared advisory body for both modes. `rawInput` that fails to parse is a
 // silent pass — identical to the .sh piping garbage into `node … --record`,
 // which JSON.parse-falls back to `{}` and early-returns on the missing
@@ -288,15 +277,6 @@ async function record({ rawInput, projectRoot, env, signal, deadlineMs }) {
       if (advisory) emitted.push(`${JSON.stringify({ systemMessage: advisory })}\n`);
     } catch { /* advisory only */ }
   }
-  // Long runs of reads and commands in the main conversation: one line that suggests a subagent for the rest.
-  try {
-    const runs = await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'read-runs.mjs')).href);
-    if (payload.hook_event_name === 'UserPromptSubmit') runs.startOver({ payload, projectRoot });
-    else {
-      const advice = runs.delegationAdvice({ payload, projectRoot });
-      if (advice) return { code: 0, stdout: withContext(emitted, advice, payload, env), stderr: '' };
-    }
-  } catch { /* advice only */ }
   return { code: 0, stdout: emitted.join(''), stderr: '' };
 }
 
