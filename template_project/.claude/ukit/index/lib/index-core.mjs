@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { createReadStream, realpathSync } from 'node:fs';
+import { createReadStream, realpathSync, statSync } from 'node:fs';
 import { execFile, spawnSync } from 'node:child_process';
 import { withFileLock } from '../../runtime/token-utils.mjs';
 import { withAsyncLock } from '../../runtime/async-lock.mjs';
@@ -632,7 +632,8 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
   imports = resolvePolyglotImports(imports, new Set(codeFiles.map((f) => f.filePath)), { rootDir: absoluteRoot });
   const needsAliasContext = importsNeedAliasContext(imports);
   const sameSymbols = canReuseAllParsedArtifacts || (previousRows !== null && sameRowsByOwner(previousRows.symbols, symbols, (item) => item?.filePath));
-  const sameImports = canReuseAllParsedArtifacts || (previousRows !== null && sameRowsByOwner(previousRows.imports, imports, (item) => item?.from));
+  // Links also depend on path settings (pythonpath, package-dir) that no code edit shows: always compare them.
+  const sameImports = (previousRows !== null && sameRowsByOwner(previousRows.imports, imports, (item) => item?.from));
   const sameCalls = canReuseAllParsedArtifacts || (previousRows !== null && sameRowsByOwner(previousRows.calls, calls, (item) => item?.filePath));
   const canReuseGraphArtifactsCandidate = canReusePrevious
     && (filesToParse.length === 0 || (sameImports && canReuseArchetypes))
@@ -1279,7 +1280,8 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   };
 
   const sameSymbols = !parsedArtifactsChanged || sameRowsByOwner(symbolsArtifact.items, symbols, (item) => item?.filePath);
-  const sameImports = !parsedArtifactsChanged || sameRowsByOwner(importsArtifact.items, imports, (item) => item?.from);
+  // Links also depend on path settings (pythonpath, package-dir) that no code edit shows: always compare them.
+  const sameImports = sameRowsByOwner(importsArtifact.items, imports, (item) => item?.from);
   const sameCalls = !parsedArtifactsChanged || sameRowsByOwner(callsArtifact.items, calls, (item) => item?.filePath);
   const graphInputsChanged = codeIdentitiesChanged || !sameImports || !canReuseArchetypes || !canReuseTestsMap || styleListChanged;
   const canReuseRelations = !graphInputsChanged
@@ -6856,6 +6858,14 @@ export function createSourceFingerprint(rootDir, discoveredFiles) {
     hash.update('\0');
     hash.update(entry.sha256);
     hash.update('\n');
+  }
+
+  // Python import links also follow path settings, which are no indexed file: without them an edit there reads as fresh.
+  if (normalizedEntries.some((entry) => entry.filePath.endsWith('.py'))) {
+    for (const name of ['pyproject.toml', 'setup.cfg', 'setup.py', 'pytest.ini', 'tox.ini']) {
+      const stat = statSync(path.join(rootDir, name), { throwIfNoEntry: false });
+      if (stat) hash.update(`${name}\0${stat.mtimeMs}\0${stat.size}\n`);
+    }
   }
 
   return {

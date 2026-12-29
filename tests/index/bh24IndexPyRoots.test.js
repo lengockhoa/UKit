@@ -35,6 +35,9 @@ describe('Python imports from a root other than the importer\'s own folders', ()
     for (const config of [
       { 'pyproject.toml': '[tool.setuptools]\npackage-dir = {"mypkg" = "impl"}\n' },
       { 'setup.cfg': '[options]\npackage_dir =\n    mypkg = impl\n' },
+      { 'pyproject.toml': '[tool.setuptools.package-dir]\nmypkg = "impl"\n' },
+      { 'pyproject.toml': '[tool.setuptools]\npackage-dir.mypkg = "impl"\n' },
+      { 'pyproject.toml': '[tool.hatch.build.targets.wheel.sources]\n"impl" = "mypkg"\n' },
     ]) expect(resolve('from mypkg.m import V\n', files, config).links).toContain('impl/m.py');
   });
 

@@ -164,6 +164,15 @@ function configAt(dir, ctx) {
         out.renames.push({ name: m[1].split('.'), dir: posix.normalize(join(dir, m[2])).replace(/^\.$|\/$/g, '') });
       }
     }
+    // TOML also writes the map as a table (`[tool.setuptools.package-dir]`) or a dotted key; hatch's `sources` is folder -> name.
+    const rename = (name, to) => out.renames.push({ name: name.split(/[./]/), dir: posix.normalize(join(dir, to)).replace(/^\.$|\/$/g, '') });
+    for (const m of text.matchAll(/^[ \t]*package-dir\.["']?([A-Za-z_][\w.]*)["']?[ \t]*=[ \t]*["']([\w./-]*)["']/gm)) rename(m[1], m[2]);
+    for (const [, table, body] of text.matchAll(/^\[(tool\.setuptools\.package-dir|tool\.hatch\.build(?:\.targets\.\w+)?\.sources)\][^\n]*((?:\n(?![ \t]*\[).*)*)/gm)) {
+      for (const m of body.matchAll(/^[ \t]*["']?([\w./-]+)["']?[ \t]*=[ \t]*["']([\w./-]*)["']/gm)) {
+        const hatch = table.includes('hatch'); const name = m[hatch ? 2 : 1];
+        if (/^[A-Za-z_]/.test(name)) { out.configured = true; rename(name, m[hatch ? 1 : 2]); }
+      }
+    }
   }
   ctx.configs.set(dir, out);
   return out;
