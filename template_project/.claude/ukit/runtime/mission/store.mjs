@@ -453,11 +453,14 @@ export function appendEventsLocked(projectRoot, mid, inputs) {
 }
 
 // Read-modify-write under its own short lock (never the mission lock), so two spooling processes cannot overwrite each
-// other. A lock that cannot be had still spools.
+// other. A lock that cannot be had still spools. One wait per held lock: after a timeout, later events of this process
+// try once and spool, until the lock is had again (a batch of events must not wait 500 ms each).
+const heldSpools = new Set();
 async function spool(projectRoot, mid, input) {
   const file = path.join(missionDir(projectRoot, mid), 'pending.jsonl');
   try { fs.mkdirSync(path.dirname(file), { recursive: true }); } catch { return false; }
-  const r = await withAsyncLock(file, { deadlineMs: 500 }, () => writeSpool(file, input)).catch(() => null);
+  const r = await withAsyncLock(file, { deadlineMs: heldSpools.has(file) ? 0 : 500 }, () => writeSpool(file, input)).catch(() => null);
+  if (r?.ok) heldSpools.delete(file); else if (r?.reason === 'busy') heldSpools.add(file);
   return r?.ok ? r.value : writeSpool(file, input);
 }
 

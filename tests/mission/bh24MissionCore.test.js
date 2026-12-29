@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import path from 'node:path';
 import { cleanRoots, setup } from './_wp3-helpers.js';
 import { bashJobStep, captureStep, dispatchStep, ompJobNoticeStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
 import { goalStatus } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { loadGraph, mutateGraph, persistGraph } from '../../template_project/.claude/ukit/runtime/mission/graph.mjs';
 import { readPlan, reconcile, setPlan } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
-import { appendEvent, drainSpool, readEvents, withMissionLock } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
+import { appendEvent, appendEvents, drainSpool, missionDir, readEvents, withMissionLock } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
+import { withAsyncLock } from '../../template_project/.claude/ukit/runtime/async-lock.mjs';
 
 afterEach(cleanRoots);
 
@@ -43,6 +45,17 @@ describe('spool', () => {
     await drainSpool(c.projectRoot, c.missionId);
     expect(readEvents(c.projectRoot, c.missionId).filter((e) => e.kind === 'goal.work')).toHaveLength(12);
   });
+
+  // 40 events that each waited 500 ms for the held spool lock would take 20 s; the test limit is the assertion.
+  it('waits for a held spool lock once, not once per event', async () => {
+    const c = await setup();
+    const spoolFile = path.join(missionDir(c.projectRoot, c.missionId), 'pending.jsonl');
+    const events = Array.from({ length: 40 }, (_, i) => ({ kind: 'goal.work', dedupeKey: `h${i}`, data: {} }));
+    const r = await whileLocked(c, async () => (await withAsyncLock(spoolFile, { deadlineMs: 2000 }, () => appendEvents(c.projectRoot, c.missionId, events, { deadlineMs: 0 }))).value);
+    expect(r.spooled).toBe(40);
+    await drainSpool(c.projectRoot, c.missionId);
+    expect(readEvents(c.projectRoot, c.missionId).filter((e) => e.kind === 'goal.work')).toHaveLength(40);
+  }, 10000);
 });
 
 describe('reconcile of an unreceipted publish', () => {
