@@ -49,6 +49,10 @@ const META = [['next', 'react'], ['nuxt', 'vue'], ['sveltekit', 'svelte']];
 const VERSIONED = ['tailwindcss', 'bootstrap', 'vue', 'react', 'next', 'nuxt'];
 const cssId = (name) => LIB_PKGS.find(([, re]) => re.test(name))?.[0] ?? (/^(styled-components|@emotion\/(react|styled)|@vanilla-extract\/css)$/.test(name) ? name : null);
 
+// The only member dependencies the scan reads; a large workspace declares tens of thousands of others.
+const BUILD_TOOLS = ['vite', 'webpack', 'parcel', 'esbuild'];
+const readsDep = (name) => cssId(name) != null || VERSIONED.includes(name) || BUILD_TOOLS.includes(name) || FRAMEWORKS.some(([, pk]) => pk.includes(name));
+
 function pnpmPackages(text) {
   const key = /^packages[ \t]*:[ \t]*(\[[^\]]*\])?[ \t]*(?:#.*)?$/m.exec(text);
   if (!key) return [];
@@ -88,7 +92,7 @@ function workspaceMembers(root, pkg, fileOnly) {
   return fileOnly
     .filter((f) => f.endsWith('/package.json'))
     .filter((f) => { const dir = path.posix.dirname(f); return include.some((re) => re.test(dir)) && !exclude.some((re) => re.test(dir)); })
-    .map((f) => depsOf(rj(path.join(root, f))));
+    .map((f) => Object.fromEntries(Object.entries(depsOf(rj(path.join(root, f)))).filter(([name]) => readsDep(name))));
 }
 
 /**
