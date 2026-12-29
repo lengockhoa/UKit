@@ -105,6 +105,7 @@ export async function createUpdateSnapshot({ projectRoot, previousGlobalVersion 
   const filesDir = path.join(dir, 'files');
   await fs.mkdir(filesDir, { recursive: true });
   const files = [];
+  const ownerLinks = []; // links with no file in the project behind them: nothing to keep, but not new either
   for (const rel of await listManagedFiles(projectRoot)) {
     const abs = insideProject(projectRoot, rel);
     if (!abs || !(await parentInsideProject(projectRoot, abs))) continue;
@@ -122,7 +123,10 @@ export async function createUpdateSnapshot({ projectRoot, previousGlobalVersion 
     let linked = null;
     if (stat.isSymbolicLink()) {
       const real = await linkedFileInProject(projectRoot, abs);
-      if (!real) continue;
+      if (!real) {
+        ownerLinks.push(rel);
+        continue;
+      }
       linked = { link: await fs.readlink(abs), target: toPosix(path.relative(await fs.realpath(projectRoot), real)) };
       stat = await fs.stat(real);
     }
@@ -138,6 +142,7 @@ export async function createUpdateSnapshot({ projectRoot, previousGlobalVersion 
   const prunedBefore = (Array.isArray(journal?.pruned) ? journal.pruned : []).filter((e) => e?.done && typeof e.p === 'string').map((e) => e.p);
   const manifest = { version: 1, createdAt: new Date(now).toISOString(), previousGlobalVersion, files, prunedBefore };
   manifest.interruptedBefore = describeInterruption(journal) !== null;
+  manifest.ownerLinks = ownerLinks;
   await fs.writeFile(path.join(dir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   await pruneSnapshots(path.join(projectRoot, SNAPSHOT_REL_DIR));
   return { dir, manifest };
@@ -206,7 +211,7 @@ export async function restoreUpdateSnapshot({ projectRoot, snapshotDir }) {
     if (!abs || !(await parentInsideProject(projectRoot, abs))) continue;
     try {
       const stat = await fs.lstat(abs).catch(() => null);
-      if (!stat) continue;
+      if (!stat || (stat.isSymbolicLink() && manifest.ownerLinks?.includes(rel))) continue;
       if (h && stat.isFile() && sha256(await fs.readFile(abs)) === h) await fs.rm(abs, { force: true });
       else remaining.push(rel);
     } catch {

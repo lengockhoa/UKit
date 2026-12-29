@@ -74,3 +74,20 @@ describe.skipIf(process.platform === 'win32')('update snapshot and a linked .cla
     expect(await fs.readFile(path.join(root, 'cfg', 'settings.json'), 'utf8')).toBe('{"owner":1}\n');
   });
 });
+
+describe.skipIf(process.platform === 'win32')('update snapshot and a link with nothing behind it', () => {
+  it('leaves the link and does not list it as left over', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-bh24cli-'));
+    created.push(root);
+    const ledgerDir = path.join(root, '.claude', 'ukit', '.ukit');
+    await fs.mkdir(ledgerDir, { recursive: true });
+    const link = path.join(root, '.claude', 'settings.json');
+    await fs.symlink('../nope.json', link);
+    const { dir } = await createUpdateSnapshot({ projectRoot: root });
+    const record = { startedAt: new Date().toISOString(), created: [{ p: '.claude/settings.json', h: 'x' }] };
+    await fs.writeFile(path.join(ledgerDir, 'update.created.json'), JSON.stringify(record));
+    const result = await restoreUpdateSnapshot({ projectRoot: root, snapshotDir: dir });
+    expect(result).toMatchObject({ ok: true, remaining: [] });
+    expect(await fs.readlink(link)).toBe('../nope.json');
+  });
+});
