@@ -28,7 +28,15 @@ export function extractPolyglotImports(filePath, content) {
 function extractPython(filePath, content) {
   const text = String(content).replace(/^\uFEFF/, '').replace(/("""|''')[\s\S]*?\1/g, '');
   const out = [];
-  const push = (raw, optional = false) => out.push({ from: filePath, to: raw, kind: 'py-import', raw, ...(optional ? { optional: true } : {}) });
+  // A file that edits sys.path can reach a module from any folder: resolution has to know.
+  const syspath = /\bsys\.path\b/.test(text);
+  const push = (raw, optional = false) => out.push({ from: filePath, to: raw, kind: 'py-import', raw, ...(optional ? { optional: true } : {}), ...(syspath ? { syspath: true } : {}) });
+  // `patch("pkg.mod.name")` and `import_module("pkg.mod")` load a module too. Which prefix is the module is not
+  // written, so each one is a candidate.
+  for (const m of text.matchAll(/\b(?:patch|import_module|__import__)\s*\(\s*(['"])([A-Za-z_]\w*(?:\.\w+)*)\1/g)) {
+    const names = m[2].split('.');
+    for (let i = 1; i <= names.length; i += 1) push(names.slice(0, i).join('.'), true);
+  }
   for (const m of text.matchAll(/^[ \t]*import[ \t]+([^\n#;]+)/gm)) {
     for (const part of m[1].split(',')) {
       const mod = part.trim().split(/\s+/)[0];
@@ -94,8 +102,55 @@ function makeCtx(files, rootDir, readText) {
     let d = posix.dirname(f);
     while (d && d !== '.' && !dirs.has(d)) { dirs.add(d); d = posix.dirname(d); }
   }
-  return { files, dirs, rootDir, readText, crates: null };
+  return { files, dirs, rootDir, readText, crates: null, tops: null, syspath: new Set(), settings: new Map() };
 }
+
+// Module name -> the folders it could be imported from: every folder holding `name.py`, or a `name/` with Python below.
+function pyTops(ctx) {
+  if (ctx.tops) return ctx.tops;
+  ctx.tops = new Map();
+  for (const f of ctx.files) {
+    if (!isPy(f)) continue;
+    const segs = f.slice(0, -3).split('/');
+    for (let i = 0; i < segs.length; i += 1) {
+      if (segs[i] === '__main__' || segs[i] === '__init__') continue; // the program being run, not a module name
+      if (!ctx.tops.has(segs[i])) ctx.tops.set(segs[i], new Set());
+      ctx.tops.get(segs[i]).add(segs.slice(0, i).join('/'));
+    }
+  }
+  return ctx.tops;
+}
+
+// What the project files above the importer (configuration, conftest.py) say about import paths. `configured`: some path setting exists, so the
+// folder an import comes from cannot be told from the layout. `renames`: setuptools `package-dir` entries with a name.
+function pySettings(dir, ctx) {
+  const known = ctx.settings.get(dir);
+  if (known) return known;
+  const out = { configured: false, renames: [] };
+  for (const a of ancestors(dir)) {
+    if (ctx.syspath.has(join(a, 'conftest.py'))) out.configured = true;
+    for (const file of ['pyproject.toml', 'setup.cfg', 'setup.py', 'pytest.ini', 'tox.ini']) {
+      const text = ctx.readText?.(join(a, file));
+      if (!text) continue;
+      if (/pythonpath|package[-_]dir/i.test(text)) out.configured = true;
+      for (const block of text.matchAll(/package[-_]dir["']?\s*[=:]\s*(\{[^}]*\}|(?:\r?\n[ \t]+[^\n]+)+)/g)) {
+        for (const m of block[1].matchAll(/["']?([A-Za-z_][\w.]*)["']?[ \t]*[=:][ \t]*["']?([\w./-]+)/g)) {
+          out.renames.push({ name: m[1].split('.'), dir: posix.normalize(join(a, m[2])).replace(/^\.$|\/$/g, '') });
+        }
+      }
+    }
+  }
+  ctx.settings.set(dir, out);
+  return out;
+}
+
+// Names a project folder of the same name does not shadow unless a path setting puts it first.
+const PY_STDLIB = new Set(('abc argparse array ast asyncio base64 bisect builtins calendar collections concurrent configparser contextlib copy csv ctypes '
+  + 'dataclasses datetime decimal difflib dis email enum errno fnmatch fractions functools gc getpass gettext glob gzip hashlib heapq hmac html http '
+  + 'importlib inspect io ipaddress itertools json keyword locale logging lzma math mimetypes multiprocessing numbers operator os pathlib pickle '
+  + 'platform plistlib pprint queue random re secrets select shlex shutil signal site smtplib socket sqlite3 ssl stat statistics string struct '
+  + 'subprocess sys sysconfig tarfile tempfile textwrap threading time timeit tkinter token tokenize tomllib trace traceback types typing unicodedata '
+  + 'unittest urllib uuid venv warnings wave weakref xml zipfile zipimport zlib zoneinfo').split(' '));
 
 // Project-relative './' specifier from the importer: every downstream resolver (uve.mjs, native impact, index-core) already handles it.
 function relSpec(from, target) {
@@ -115,22 +170,22 @@ function resolvePy(edge, ctx) {
   const raw = edge.raw;
   const dots = raw.match(/^\.*/)[0].length;
   const parts = raw.slice(dots).split('.').filter(Boolean);
-  const tryFrom = (base) => {
+  const tryFrom = (base, names = parts) => {
     const hits = [];
     const pkgInit = join(base, '__init__.py');
     if (ctx.files.has(pkgInit)) hits.push(pkgInit);
     let dir = base;
     let leaf = null;
-    for (let i = 0; i < parts.length; i += 1) {
-      const mod = join(dir, `${parts[i]}.py`);
-      const pkg = join(dir, parts[i], '__init__.py');
-      const last = i === parts.length - 1;
+    for (let i = 0; i < names.length; i += 1) {
+      const mod = join(dir, `${names[i]}.py`);
+      const pkg = join(dir, names[i], '__init__.py');
+      const last = i === names.length - 1;
       if (ctx.files.has(mod) && last) { leaf = mod; hits.push(mod); break; }
-      if (ctx.files.has(pkg)) { hits.push(pkg); leaf = pkg; dir = join(dir, parts[i]); continue; }
-      if (ctx.dirs.has(join(dir, parts[i]))) { dir = join(dir, parts[i]); leaf = last ? 'namespace' : null; continue; }
+      if (ctx.files.has(pkg)) { hits.push(pkg); leaf = pkg; dir = join(dir, names[i]); continue; }
+      if (ctx.dirs.has(join(dir, names[i]))) { dir = join(dir, names[i]); leaf = last ? 'namespace' : null; continue; }
       return null;
     }
-    if (parts.length === 0) return hits.length ? hits : (ctx.dirs.has(base) ? [] : null);
+    if (names.length === 0) return hits.length ? hits : (ctx.dirs.has(base) ? [] : null);
     return leaf ? hits : null;
   };
   if (dots > 0) {
@@ -140,13 +195,43 @@ function resolvePy(edge, ctx) {
     const hits = tryFrom(base);
     return hits ? { hits } : { uncertain: true };
   }
-  const roots = [...ancestors(posix.dirname(edge.from)), 'src'];
+  const from = posix.dirname(edge.from);
+  const roots = [...ancestors(from), 'src'];
+  const top = parts[0];
+  const settings = pySettings(from === '.' ? '' : from, ctx);
+  const { renames } = settings;
+  const configured = settings.configured || edge.syspath === true;
+  let near = null;
   for (const r of roots) {
     const hits = tryFrom(r);
-    if (hits && hits.length) return { hits };
+    if (hits && hits.length) { near = hits; break; }
   }
-  const top = parts[0];
-  const local = roots.some((r) => ctx.files.has(join(r, `${top}.py`)) || ctx.dirs.has(join(r, top)));
+  if (near && !configured) return { hits: near };
+  // pytest's `pythonpath`, sys.path edits, src layouts, a sub-project or a Django folder put other folders on the
+  // path, often in ways no file states. So every folder that could hold the name counts: an extra run costs less
+  // than a test reported unaffected. A folder that is itself a package is only a root when something edits the path.
+  const hits = [...(near ?? [])];
+  let local = false;
+  const std = PY_STDLIB.has(top);
+  if (configured || !std) {
+    for (const base of pyTops(ctx).get(top) ?? []) {
+      const inPackage = ctx.files.has(join(base, '__init__.py'));
+      if (inPackage && (!configured || std)) continue;
+      const found = tryFrom(base);
+      if (found) hits.push(...found.filter((hit) => hit !== join(base, '__init__.py')));
+      // A missing submodule below a folder that looks like the module's home: the import is local, its target unknown.
+      else if (!std && !inPackage && (configured || ctx.files.has(join(base, `${top}.py`)) || ctx.files.has(join(base, top, '__init__.py')))) local = true;
+    }
+  }
+  for (const { name, dir } of renames) {
+    if (!name.every((part, i) => parts[i] === part)) continue;
+    // `import pkg` itself is the mapped folder's __init__.py.
+    const rest = parts.slice(name.length);
+    const found = rest.length ? tryFrom(dir, rest) : (ctx.files.has(join(dir, '__init__.py')) ? [join(dir, '__init__.py')] : null);
+    if (found) hits.push(...found); else local = true;
+  }
+  if (hits.length) return { hits };
+  local ||= roots.some((r) => ctx.files.has(join(r, `${top}.py`)) || ctx.dirs.has(join(r, top)));
   return local ? { uncertain: true } : { external: true };
 }
 
@@ -228,6 +313,7 @@ export function resolvePolyglotImports(imports, fileSet, { rootDir = null, readT
   if (!imports.some(isPolyglotEdge)) return imports;
   const reader = readText ?? (rootDir ? (rel) => { try { return fs.readFileSync(path.join(rootDir, rel), 'utf8'); } catch { return null; } } : null);
   const ctx = makeCtx(fileSet, rootDir, reader);
+  ctx.syspath = new Set(imports.filter((edge) => edge?.syspath === true).map((edge) => edge.from));
   const out = [];
   const seen = new Set();
   for (const edge of imports) {
@@ -235,7 +321,7 @@ export function resolvePolyglotImports(imports, fileSet, { rootDir = null, readT
     const key = `${edge.from}\0${edge.kind}\0${edge.raw}\0${edge.optional ? 1 : 0}\0${edge.pathAttr ?? ''}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const base = { from: edge.from, kind: edge.kind, raw: edge.raw, ...(edge.optional ? { optional: true } : {}), ...(edge.pathAttr ? { pathAttr: edge.pathAttr } : {}) };
+    const base = { from: edge.from, kind: edge.kind, raw: edge.raw, ...(edge.optional ? { optional: true } : {}), ...(edge.pathAttr ? { pathAttr: edge.pathAttr } : {}), ...(edge.syspath ? { syspath: true } : {}) };
     const r = isPy(edge.from) ? resolvePy(edge, ctx) : resolveRs(edge, ctx);
     if (r.hits) {
       for (const hit of new Set(r.hits)) if (hit !== edge.from) out.push({ ...base, to: relSpec(edge.from, hit) });
