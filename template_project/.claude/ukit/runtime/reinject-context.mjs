@@ -274,7 +274,7 @@ async function main() {
     ...await buildRouteStateLines(state),
     ...buildApproachSelectorLines(state),
     ...await buildPreviousContextLines(projectRoot, state, config),
-    ...await buildRecentOutputLines(projectRoot, config),
+    ...await buildRecentOutputLines(projectRoot, config, sessionConfig.sessionId),
     ...await buildResolverHintLines(projectRoot, state),
     ...await buildResumableRunLines(projectRoot, state, config),
     ...await buildDuraOneHintLines(projectRoot),
@@ -934,7 +934,7 @@ function deriveContinuationState(state = {}) {
   };
 }
 
-async function buildRecentOutputLines(projectRoot, config) {
+async function buildRecentOutputLines(projectRoot, config, sessionId) {
   if (!config?.tokenPipeline?.outputCompression) {
     return [];
   }
@@ -944,6 +944,8 @@ async function buildRecentOutputLines(projectRoot, config) {
   const entries = Array.isArray(outputHistory?.entries) ? outputHistory.entries : [];
   const fresh = entries
     .filter((entry) => typeof entry?.timestamp === 'number' && (Date.now() - entry.timestamp) <= (30 * 60 * 1000))
+    // Another session's command output is not this session's context (unstamped rows are kept).
+    .filter((entry) => !entry.sessionId || !sessionId || entry.sessionId === sessionId)
     .slice(0, 1);
 
   if (fresh.length === 0) {
