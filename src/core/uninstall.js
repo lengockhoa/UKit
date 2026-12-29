@@ -17,6 +17,7 @@ import { readInstallMetadata } from './metadata.js';
 import { describeInterruption, readJournal } from './installJournal.js';
 import { OWNER_BACKUP_SUFFIX } from './applyPlan.js';
 import { cleanupOmpProjectConfig } from './ompProjectConfig.js';
+import { ukitSettingsLeft } from './ompOwnerText.js';
 import { ownerSettingsRemainder, settingsFormatOf } from './diffPlan.js';
 import { GATEWAY_RESILIENCE_ENV_DEFAULTS } from './gatewayResilienceEnv.js';
 import { removeGitignoreBlock } from './ensureGitignore.js';
@@ -589,6 +590,10 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
       }
       if (outcome.warning) {
         console.warn(`[UKit] .omp/config.yml kept: ${outcome.warning}`);
+      }
+      const left = outcome.text === null ? [] : ukitSettingsLeft(outcome.text, installData.ompConfigOwnership);
+      if (left.length > 0) {
+        console.warn(`[UKit] .omp/config.yml still holds UKit settings: ${left.join(', ')}. Remove them by hand.`);
       }
       if (outcome.text !== null) {
         if (ompIdx !== -1) regularPaths.splice(ompIdx, 1); // not deleted: rewritten (or kept) below
