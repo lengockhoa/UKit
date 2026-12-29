@@ -255,7 +255,7 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
       const sid = payload?.hook_event_name === 'UserPromptSubmit' ? (payload.session_id ?? payload.sessionId) : null;
       const epoch = sid && b.delivery === 'vi' ? await import('../epoch-once.mjs').catch(() => null) : null;
       const again = Boolean(epoch?.wasGiven(projectRoot, sid, 'final-report', FINAL));
-      lang = languageInstruction({ lang: r.prompt.lang, cached: Boolean(getNormalized(projectRoot, r.missionId, r.prompt.textSha256)), promptId: r.prompt.promptId, delivery: b.delivery, short: whole.complete && isShortPrompt(whole.text), again });
+      lang = languageInstruction({ lang: r.prompt.lang, cached: Boolean(getNormalized(projectRoot, r.missionId, r.prompt.textSha256)), promptId: r.prompt.promptId, delivery: b.delivery, short: whole.complete && isShortPrompt(whole.text), again, againFile: again ? epoch.givenFile(sid, 'final-report') : '' });
       if (epoch && !again) epoch.markGiven(projectRoot, sid, 'final-report', FINAL);
     } catch { /* advisory */ }
     let newer = '';

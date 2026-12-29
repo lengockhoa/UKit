@@ -560,26 +560,27 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     return tierLaneModule;
   }
   // Per-skill "first steps" live on the catalog entry (route-catalog.mjs firstSteps); one line per active skill.
-  // Fixed text is given once per context epoch of this session (epoch-once.mjs: until compaction, /clear or a new
-  // session); later prompts of the epoch get `again` (or nothing). `fixedPart` is what must not change for that (default:
-  // the whole text). No session id or unreadable state => full text.
+  // Fixed text is given once per context epoch of this session (epoch-once.mjs: until compaction, /clear, a new session
+  // or an omp branch move); later prompts of the epoch get `again(file)`, which must name `file` (the full text kept on
+  // disk): Claude Code has no hook for /rewind, so a short form has to work even when the full text left the context.
+  // `fixedPart` is what must not change for that (default: the whole text). No session id or unreadable state => full text.
   let epochModule;
-  async function writeOncePerEpoch(id, text, again = '', fixedPart = text) {
+  async function writeOncePerEpoch(id, text, again, fixedPart = text) {
     if (epochModule === undefined) {
       try { epochModule = await import(new URL('./epoch-once.mjs', import.meta.url).href); } catch { epochModule = null; }
     }
     // Only prompt-turn output reaches the model: a tool-call route writes the full text and records nothing.
     const sessionKey = payload.hook_event_name === 'UserPromptSubmit' ? (payload.session_id ?? payload.sessionId) : null;
     if (epochModule?.wasGiven(projectRoot, sessionKey, id, fixedPart)) {
-      if (again) process.stdout.write(again);
+      process.stdout.write(again(epochModule.givenFile(sessionKey, id)));
       return;
     }
     process.stdout.write(text);
-    epochModule?.markGiven(projectRoot, sessionKey, id, fixedPart);
+    epochModule?.markGiven(projectRoot, sessionKey, id, fixedPart, text);
   }
-  // The same skill list as the last one given in this epoch is not named again: those skills are already in context.
+  // Short lines (skill list, handback, delegation note) are written on every prompt: a pointer would be as long.
   async function writeReadSkills(paths) {
-    await writeOncePerEpoch('read-skills', `[ukit-skill-router] Read skills: ${paths.join(', ')}\n`);
+    process.stdout.write(`[ukit-skill-router] Read skills: ${paths.join(', ')}\n`);
   }
   async function writeSkillFirstSteps(activeList) {
     try {
@@ -587,7 +588,8 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       const catalog = await loadRouteCatalog(projectRoot);
       for (const entry of catalog) {
         if (ids.has(entry.id) && typeof entry.firstSteps === 'string' && entry.firstSteps) {
-          await writeOncePerEpoch(`first-steps:${entry.id}`, `[ukit-skill-router] ${entry.firstSteps}\n`);
+          await writeOncePerEpoch(`first-steps:${entry.id}`, `[ukit-skill-router] ${entry.firstSteps}\n`,
+            (file) => `[ukit-skill-router] ${entry.id} first steps: as given earlier in this context; no longer in view? Read ${file}\n`);
         }
       }
     } catch {
@@ -665,15 +667,14 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     if (briefAt < 0) process.stdout.write(`[ukit-skill-router] Tier lane: ${lane.instruction}\n`);
     else {
       await writeOncePerEpoch('tier-lane-brief', `[ukit-skill-router] Tier lane: ${lane.instruction}\n`,
-        `[ukit-skill-router] Tier lane: ${lane.instruction.slice(0, briefAt)} Worker brief and verification: as given earlier in this context.\n`,
+        (file) => `[ukit-skill-router] Tier lane: ${lane.instruction.slice(0, briefAt)} Worker brief and verification: as given earlier in this context; no longer in view? Read ${file}\n`,
         lane.instruction.slice(briefAt));
     }
     if (lane.delegationRequired === true && taskId) {
-      // The same task as the last one named in this epoch: its handback line is already in context.
-      await writeOncePerEpoch('handback', `[ukit-skill-router] Handback: start each worker prompt with "[ukit-task ${taskId}]" so its result binds to this task\n`);
+      process.stdout.write(`[ukit-skill-router] Handback: start each worker prompt with "[ukit-task ${taskId}]" so its result binds to this task\n`);
       if (summary.playbookId === 'feature-implementation') {
         // UKit v4: delegation is guidance, never a source-edit refusal or a run-ending blocker.
-        await writeOncePerEpoch('delegation-preferred', '[ukit-skill-router] Delegation preferred: dispatch the Tier 2 worker for the coding; inline writes are not refused, but only a worker handback counts as delegated.\n');
+        process.stdout.write('[ukit-skill-router] Delegation preferred: dispatch the Tier 2 worker for the coding; inline writes are not refused, but only a worker handback counts as delegated.\n');
       }
     }
   }

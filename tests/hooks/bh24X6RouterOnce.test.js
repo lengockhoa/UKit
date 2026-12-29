@@ -1,6 +1,7 @@
 // @test-size medium
-// bh24 x6-text C4: the worker brief of the Tier lane, the skill list and the delegation note are given once per context
-// epoch of a hook session; later prompts of the epoch keep the lane instruction and the new handback id only.
+// bh24 x6-text C4: the worker brief of the Tier lane is given once per context epoch of a hook session; later prompts of
+// the epoch keep the lane instruction and name the file that holds the brief (Claude Code /rewind has no hook, so the
+// earlier text may be gone). Short lines (skill list, handback, delegation note) are written on every prompt.
 // Another session, a new epoch, and a tool-call route (its output never reaches the model) do not use the short form.
 // Category: integration (4 cases, temp project + temp HOME per case, removed after each).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -12,7 +13,7 @@ import { resetEpoch } from '../../template_project/.claude/ukit/runtime/epoch-on
 
 const PROMPT = fs.readFileSync(path.resolve('tests/fixtures/p1/pilot-ellipsize-feature-prompt.txt'), 'utf8');
 const BRIEF = /Give the worker scope/;
-const SHORT = 'Worker brief and verification: as given earlier in this context.';
+const SHORT = 'Worker brief and verification: as given earlier in this context; no longer in view? Read .ukit/storage/cache/given/s1/tier-lane-brief.md';
 let dir; let home; let k = 0;
 
 beforeEach(() => {
@@ -36,7 +37,7 @@ const say = (sid = 's1') => route({ session_id: sid, hook_event_name: 'UserPromp
 const lane = (out) => out.split('\n').find((l) => l.includes('Tier lane:')) ?? '';
 
 describe('router text given once per context epoch', () => {
-  it('the second prompt of a session gets the short lane, no skill list and no delegation note, but its own handback id', async () => {
+  it('the second prompt of a session gets the short lane naming the kept brief, with the skill list, delegation note and its own handback id', async () => {
     const first = await say();
     expect(lane(first)).toMatch(BRIEF);
     expect(first).toContain('Read skills:');
@@ -45,8 +46,9 @@ describe('router text given once per context epoch', () => {
     expect(lane(second)).toMatch(/Tier lane: Feature-implementation playbook: hand the implementation to a code-tier worker/);
     expect(lane(second)).toContain(SHORT);
     expect(lane(second)).not.toMatch(BRIEF);
-    expect(second).not.toContain('Read skills:');
-    expect(second).not.toContain('Delegation preferred:');
+    expect(second).toContain('Read skills:');
+    expect(second).toContain('Delegation preferred:');
+    expect(fs.readFileSync(path.join(dir, '.ukit/storage/cache/given/s1/tier-lane-brief.md'), 'utf8')).toMatch(BRIEF);
     const id = (out) => /\[ukit-task (task-[0-9a-f]+)\]/.exec(out)?.[1];
     expect(id(second)).toBeTruthy();
     expect(id(second)).not.toBe(id(first));

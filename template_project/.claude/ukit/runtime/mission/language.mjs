@@ -460,7 +460,8 @@ export function checkOwnerReport({ reply, delivery = 'vi', requiredLiterals = []
 }
 
 // The owner-report duties, given in full once per context epoch of a session (epoch-once.mjs); later prompts of the
-// same epoch get FINAL_AGAIN, which keeps the language and section names. ASCII apart from the Vietnamese labels.
+// same epoch get FINAL_AGAIN, which keeps the language and section names, plus the file that holds the full duties
+// (Claude Code /rewind has no hook, so the earlier text may be gone). ASCII apart from the Vietnamese labels.
 export const FINAL = 'Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (not "Còn dở"; only owner-only inputs, decisions, irreversible steps). Do every safe step yourself, ask no one to run or paste; checks and already-working asks edit nothing. Owner choice: one plain question, outcomes, your pick, no ids. Gaps: pick the sensible default, state it in one line and finish the task.';
 export const FINAL_AGAIN = 'Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm, under the report rules given earlier in this context.';
 
@@ -474,7 +475,7 @@ export function isShortPrompt(text) {
 
 // Short English instruction injected through the capture additionalContext path. `again`: the full report duties
 // were already given in this context epoch of the session (the caller checks epoch-once.mjs).
-export function languageInstruction({ lang, cached, promptId, delivery = 'vi', short = false, again = false }) {
+export function languageInstruction({ lang, cached, promptId, delivery = 'vi', short = false, again = false, againFile = '' }) {
   // Owner direction (2026-12-11): Vietnamese in, Vietnamese out, English inside — but NEVER translate the
   // ask first. A translated working copy loses project terms and the prompt's context, so the original
   // is always read directly as the source of truth; `cached`/`short` are kept for callers, not used.
@@ -484,6 +485,6 @@ export function languageInstruction({ lang, cached, promptId, delivery = 'vi', s
     parts.push(`Owner prompt ${promptId} is Vietnamese: read the original directly — it is the source of truth for every requirement, term and name (do not translate or rewrite the ask first); think, plan, code and brief workers in English; code comments and test names are English too, unless the owner asks for another language or the file already uses one; complete it this turn.`);
     if (cached) parts.push(`An earlier English note for ${promptId} exists (ukit mission recall ${promptId}); use it only next to the original, never instead of it.`);
   }
-  if (delivery === 'vi') parts.push(again ? FINAL_AGAIN : FINAL);
+  if (delivery === 'vi') parts.push(again ? `${FINAL_AGAIN}${againFile ? ` No longer in view? Read ${againFile}.` : ''}` : FINAL);
   return parts.join(' ');
 }
