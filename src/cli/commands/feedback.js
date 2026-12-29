@@ -77,8 +77,7 @@ async function emitFeedbackOutcome(projectRoot, config, manualRecord) {
     });
     // The segment store's appendRecord resolves the parent dir by realpath,
     // which ENOENTs when no lifecycle has provisioned it yet (fresh project,
-    // one-shot CLI). Provision the recorder root inline — production does the
-    // same via startLifecycle's crash capture.
+    // one-shot CLI). Provision the recorder root inline.
     await fs.mkdir(segmentsRoot(projectRoot), { recursive: true });
     await recorder.flush({ deadlineMs: OUTCOME_FLUSH_DEADLINE_MS });
   } catch (err) {

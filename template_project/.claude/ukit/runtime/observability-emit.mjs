@@ -13,8 +13,8 @@
  *   loadEmitConfig(projectRoot) → merged emit config (never throws)
  *   runHook(ctx) — in-proc chain step: SessionStart → emitSessionBoot
  *
- * A hook child lives for milliseconds — startLifecycle's interval timers
- * cannot survive it, so the emit is a bounded one-shot write per event
+ * A hook child lives for milliseconds — no interval timer
+ * can survive it, so the emit is a bounded one-shot write per event
  * (SPEC §14). Fire-and-forget, bounded (< SESSION_BOOT_EMIT_DEADLINE_MS),
  * never throws, never delays the session.
  *

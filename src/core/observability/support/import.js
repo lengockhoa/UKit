@@ -248,6 +248,16 @@ function unzip(buf) {
 // Directory input
 // ---------------------------------------------------------------------------
 
+// Names the folder's manifest vouches for. Without a readable one the folder is refused later, so nothing is left out.
+function listedNames(entries) {
+  try {
+    const files = JSON.parse(entries.get(MANIFEST_NAME).toString('utf8'))?.files;
+    return isPlainObject(files) ? (name) => Object.hasOwn(files, name) : () => true;
+  } catch {
+    return () => true;
+  }
+}
+
 async function readBundleDir(dir) {
   const entries = new Map();
   let listing;
@@ -257,11 +267,19 @@ async function readBundleDir(dir) {
     return fail(ioReason(err));
   }
   let total = 0;
-  for (const dent of listing) {
-    // Foreign/unsafe names and non-regular files (symlinks, dirs) are
-    // ignored — a support dir may hold user files; only manifest-listed
-    // members are verified below.
+  let isListed = null;
+  // The manifest goes first: it decides what else is opened.
+  const manifestFirst = [...listing].sort((a, b) => Number(b.name === MANIFEST_NAME) - Number(a.name === MANIFEST_NAME));
+  for (const dent of manifestFirst) {
+    // Only the manifest and what it lists is imported: a support dir may hold
+    // user files or a leftover view, which are neither evidence nor a reason to
+    // refuse, whatever their size. Unsafe names and non-regular files (symlinks,
+    // dirs) are ignored too.
     if (!dent.isFile() || !isSafeEntryName(dent.name)) continue;
+    if (dent.name !== MANIFEST_NAME) {
+      isListed ??= listedNames(entries);
+      if (!isListed(dent.name)) continue;
+    }
     const memberPath = path.join(dir, dent.name);
     // W2-B4 (TASK-C91-015): stat before read — a bundle member past the
     // entry cap is rejected on its declared size, not after its bytes are
