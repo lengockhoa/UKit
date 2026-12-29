@@ -41,8 +41,17 @@ export const rulesHash = () => sha256(fs.readFileSync(SELF));
 
 // quotepath=false: otherwise a changed "src/chấm công.js" arrives as an octal-escaped name no index knows, and every test runs.
 // diff.relative=false: the caller rebases diff names from the repository root itself; a user setting must not do it twice.
+// A hook's GIT_DIR without GIT_WORK_TREE makes git treat `root` as the top of the work tree, so a package below the top
+// gets mixed names. Drop it when git finds that same repository from `root` by itself.
+function gitEnv(root) {
+  const { GIT_DIR: dir, ...rest } = process.env;
+  if (!dir || process.env.GIT_WORK_TREE) return process.env;
+  const found = spawnSync('git', ['rev-parse', '--absolute-git-dir'], { cwd: root, env: rest, encoding: 'utf8', timeout: 20000 });
+  try { return found.status === 0 && fs.realpathSync(found.stdout.trim()) === fs.realpathSync(path.resolve(root, dir)) ? rest : process.env; } catch { return process.env; }
+}
+
 function git(root, args) {
-  const r = spawnSync('git', ['-c', 'core.quotepath=false', '-c', 'diff.relative=false', ...args], { cwd: root, encoding: 'utf8', timeout: 20000, maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync('git', ['-c', 'core.quotepath=false', '-c', 'diff.relative=false', ...args], { cwd: root, env: gitEnv(root), encoding: 'utf8', timeout: 20000, maxBuffer: 64 * 1024 * 1024 });
   return r.status === 0 ? r.stdout.split('\n').map((s) => s.trim()).filter(Boolean) : null;
 }
 

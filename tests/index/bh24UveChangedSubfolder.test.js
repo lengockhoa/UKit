@@ -8,10 +8,13 @@ import { gitChangedFiles } from '../../template_project/.claude/ukit/index/uve.m
 
 let top;
 
-afterEach(() => { fs.rmSync(top, { recursive: true, force: true }); });
+afterEach(() => {
+  delete process.env.GIT_DIR;
+  fs.rmSync(top, { recursive: true, force: true });
+});
 
 describe('changed files of a project in a subfolder of its git repository', () => {
-  it.each(['false', 'true'])('are named from the project with diff.relative=%s', (relative) => {
+  it.each([['false', false], ['true', false], ['false', true]])('are named from the project with diff.relative=%s, GIT_DIR set %s', (relative, hook) => {
     top = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bh24-uve-sub-'));
     const git = (...args) => execFileSync('git', ['-C', top, ...args]);
     const pkg = path.join(top, 'pkg');
@@ -27,6 +30,8 @@ describe('changed files of a project in a subfolder of its git repository', () =
     fs.writeFileSync(path.join(pkg, 'src/a.js'), '2');
     fs.writeFileSync(path.join(pkg, 'src/new.js'), '2');
     fs.writeFileSync(path.join(top, 'o.js'), '2');
+
+    if (hook) process.env.GIT_DIR = path.join(top, '.git'); // a commit hook of a linked worktree sets it alone
 
     expect(gitChangedFiles(pkg).files).toEqual(['../o.js', 'src/a.js', 'src/new.js']);
   });
