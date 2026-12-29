@@ -67,7 +67,7 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     const prompts = listPrompts(projectRoot, missionId);
     const items = readMemoryItems(projectRoot, missionId);
     const b = buildBuckets(g, items, prompts);
-    const working = await buildWorkingMemory({ projectRoot, missionId, graph: g });
+    const working = await buildWorkingMemory({ projectRoot, missionId, graph: g, items });
     const mism = identityMismatches({ active, missionId, sessionKey, git: git || {}, cp, projectRoot });
     const L = [];
     if (mism.length) L.push(`RECONCILE BEFORE MUTATING: ${mism.join('; ')}. Re-verify state (git status, task ownership) before any write.`);

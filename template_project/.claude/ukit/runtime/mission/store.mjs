@@ -553,13 +553,26 @@ export function readEventsTail(projectRoot, mid, sinceSeq = 0) {
   return out;
 }
 
-// Lines of a segment containing any needle, found on the raw buffer: only matching lines are decoded, so memory
-// tracks the matches (not the segment) and an oversized legacy segment never hits the V8 string-length limit.
+// Lines of a segment containing any needle: only matching lines are decoded, so memory tracks the matches (not the
+// segment). One indexOf pass per needle made a kind-filtered read cost (needles x journal bytes), so several needles
+// share one regex pass over a latin1 view (one char per byte: same offsets). An oversized legacy segment stays on the
+// raw buffer and never hits the V8 string-length limit.
+const LATIN1_VIEW_MAX_BYTES = 64 * 1024 * 1024;
 function matchingLines(file, needles) {
   let buf;
   try { buf = fs.readFileSync(file); } catch { return []; }
   const starts = new Map();
-  for (const n of needles) {
+  const view = needles.length > 1 && buf.length <= LATIN1_VIEW_MAX_BYTES ? buf.toString('latin1') : null;
+  if (view !== null) {
+    const any = new RegExp(needles.map((n) => Buffer.from(n).toString('latin1').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+    for (let m = any.exec(view); m; m = any.exec(view)) {
+      const start = m.index === 0 ? 0 : view.lastIndexOf('\n', m.index - 1) + 1;
+      let end = view.indexOf('\n', m.index);
+      if (end < 0) end = view.length;
+      starts.set(start, end);
+      any.lastIndex = end;
+    }
+  } else for (const n of needles) {
     const nb = Buffer.from(n);
     for (let at = buf.indexOf(nb); at >= 0; at = buf.indexOf(nb, at + nb.length)) {
       const start = at === 0 ? 0 : buf.lastIndexOf(0x0a, at - 1) + 1;

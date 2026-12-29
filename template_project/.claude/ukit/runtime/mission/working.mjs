@@ -71,10 +71,10 @@ export function activeTaskOf(graph, foreign = null) {
   return cur || graph.readySet().filter(own)[0] || null;
 }
 
-export async function buildWorkingMemory({ projectRoot, missionId, graph, now = Date.now() } = {}) {
+export async function buildWorkingMemory({ projectRoot, missionId, graph, items: read = null, now = Date.now() } = {}) {
   try {
     const g = graph || await loadGraph({ projectRoot, missionId });
-    const items = readMemoryItems(projectRoot, missionId);
+    const items = read || readMemoryItems(projectRoot, missionId); // `read`: the caller's own scan of the same journal
     const task = activeTaskOf(g);
     const req = task ? g.state.reqs[task.reqIds?.[0]] : null;
     const acs = task ? (task.acIds || []).map((id) => g.state.acs[id]).filter(Boolean).map((a) => ({ id: a.id, status: a.status, text: g.acText(a) })) : [];
