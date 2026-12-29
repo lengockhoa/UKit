@@ -52,7 +52,7 @@ export function countCases(src, lang) {
     const eachBlocks = (s.match(/@pytest\.mark\.parametrize|@parameterized|@ddt/g) || []).length;
     return { declared, eachBlocks };
   }
-  const plain = (s.match(/\b(?:it|test)(?:\.(?:only|skip|concurrent|fails))?\s*\(/g) || []).length;
+  const plain = (s.match(/\b(?:it|test)(?:\.(?:only|skip|concurrent|fails|skipIf|runIf))?\s*\(/g) || []).length;
   const eachBlocks = (s.match(/\b(?:it|test|describe)\.each\b/g) || []).length;
   return { declared: plain + eachBlocks, eachBlocks };
 }

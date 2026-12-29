@@ -33,7 +33,7 @@ export function categorize(rel, src) {
 
 export function countCases(src) {
   const s = stripComments(src);
-  const plain = (s.match(/\b(?:it|test)(?:\.(?:only|skip|concurrent|fails))?\s*\(/g) || []).length;
+  const plain = (s.match(/\b(?:it|test)(?:\.(?:only|skip|concurrent|fails|skipIf|runIf))?\s*\(/g) || []).length;
   const each = (s.match(/\b(?:it|test)\.each\b/g) || []).length;
   return { declared: plain + each, eachBlocks: each };
 }
