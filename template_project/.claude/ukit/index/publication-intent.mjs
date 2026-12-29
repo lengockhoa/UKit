@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:65ee4b81a7c85fc9c12fb74fed8faea036ffe13e5a5cd98a5418e4d06d7d1cb2';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:0b09c17d91573d9c4e75fe203ccbb0bfa899b37aec878dff0f9ea75208134610';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -1177,12 +1177,18 @@ function baseOwnerControl(promptText = '') {
 
 // The whole message is a stop and nothing else.
 const WHOLE_STOP = /^(?:(?:ok(?:ay)?|wait|hey|vâng|vang|ừ|thôi|thoi|hold on|no,)[ ,]+)*(?:(?:please )?stop(?: (?:it|that|please|here|now|all work))*|pause|hold on|(?:tạm )?(?:dừng|ngưng|ngừng)(?: (?:tay|lại|hết))?|(?:tam )?dung lai|dừng tay|đừng làm nữa|dung lam nua)(?:[ ,]+(?:đi|di|em|nha|nhé|ngay|đã|please|now|wait(?: for me)?|(?:đợi|chờ|doi|cho) anh|don't do anything else))*[ .!]*$/u;
+// One sentence: a stop, a joiner and one ban on an action ("stop, do not touch the docs"). Closed on both sides: the stop
+// words carry no object ("stop using X", "stop the server", "don't stop", "stop when ...") and nothing follows the ban
+// that could order more work.
+const STOP_WITH_BAN = /^(?:(?:ok(?:ay)?|wait|hey)[ ,]+)*(?:(?:please )?stop(?: (?:now|here|everything))?|halt|pause|(?:tạm )?(?:dừng|ngưng|ngừng)(?: (?:lại|ngay))?|dung lai(?: ngay)?)(?: (?:đi|nhé|nha))?(?: ?[,:;] ?(?:(?:and|và|va) )?| [-–—] | (?:and|và|va) )(?:(?:do not|don['’]t|never) (?:touch|edit|change|modify|write|create|delete|remove|run|push|publish|deploy|commit|release|merge|install|continue|proceed|start)|(?:không được|đừng|cấm) (?:sửa|xóa|xoá|đụng|chạy|đổi|push|publish|deploy|commit|merge|làm|tiếp tục|ghi|viết|tạo|cài))(?![\p{L}\p{N}])(?<rest>.*)$/u;
+const ORDERS_MORE = /[,;:!?\n]|\. |(?<![\p{L}])(?:but|then|instead|and|so|just|only|except|worry|wait|keep|continue|resume|nhưng|rồi|và|thì|mà|chỉ|tiếp)(?![\p{L}])/u;
 export function classifyOwnerControl(promptText = '') {
   const result = baseOwnerControl(promptText);
   // A reading from the closed lists is final. All this wrapper adds is a message that is nothing but a stop.
   if (result.kind !== null) return result;
   const text = squeezeRuns(promptText ?? '').normalize('NFC').trim().toLowerCase().replace(/[ \t]+/g, ' ');
-  return WHOLE_STOP.test(text) ? { ...result, kind: 'stop' } : result;
+  const rest = STOP_WITH_BAN.exec(text.replace(/[ .!]+$/, ''))?.groups.rest;
+  return WHOLE_STOP.test(text) || (rest !== undefined && !ORDERS_MORE.test(rest)) ? { ...result, kind: 'stop' } : result;
 }
 
 export function classifyTaskSemantics(input = {}) {

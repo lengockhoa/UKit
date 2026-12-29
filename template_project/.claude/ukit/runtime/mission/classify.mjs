@@ -183,7 +183,7 @@ const PASTED_LINE = /^[^\S\n]*(?:>|(?:error|warn(?:ing)?|info|debug|fatal|log)\s
 const REPORTED = /(?<![\p{L}])(?:says?|said|ghi|viết)\s*:[^\n]*/giu;
 const ASKED = /[^.!?\n]*\?+/g;
 const QUOTED = /"[^"\n]*"|“[^”\n]*”|«[^»\n]*»|`[^`\n]*`/g;
-const STOP_PREFIX = /^\s*(?:(?:ok(?:ay)?|please)[ ,]+)*(?:stop(?: (?:now|here|everything))?|halt|pause|(?:tạm )?(?:dừng|ngừng|ngưng)(?: (?:lại|ngay))?|dung lai(?: ngay)?)(?:\s*[,:;!—–]\s*(?:(?:and|và|va)\s+)?|\s+-\s+|\s+(?:and|và|va)\s+)/iu;
+const STOP_PREFIX = /^\s*(?:(?:ok(?:ay)?|please)[ ,]+)*(?:stop(?: (?:now|here|everything))?|halt|pause|(?:tạm )?(?:dừng|ngừng|ngưng)(?: (?:lại|ngay))?|dung lai(?: ngay)?)(?: (?:đi|nhé|nha))?(?:\s*[,:;!—–]\s*(?:(?:and|và|va)\s+)?|\s+[-–—]\s+|\s+(?:and|và|va)\s+)/iu;
 // The patterns below read folded text (no accents, "don't" -> "don t").
 const BAN_LEAD = String.raw`^(?:please )?(?:do not|don t|never|must not|dung|khong duoc|khong|chua|cam)`;
 // A ban whose object is only generic words ("do not take any further action", "đừng sửa gì nữa") stops all work.
@@ -200,8 +200,8 @@ export function stopLimits(text, isStop = () => false) {
   for (const q of extractRequirements(src).requirements) {
     const said = unmarked(q.text).replace(STOP_PREFIX, '');
     const folded = plain(said);
-    const limit = said === unmarked(q.text) ? q.kind === 'prohibition' : RE.prohibition.test(foldIntent(said));
-    if (!limit || !isRestrictionReq('prohibition', said) || isStop(said) || bansAllWork(said) || isTurnLimit(said)
+    // What is left after the stop words is judged as a ban of its own.
+    if ((q.kind !== 'prohibition' && said === unmarked(q.text)) || !isRestrictionReq('prohibition', said) || isStop(said) || bansAllWork(said) || isTurnLimit(said)
       || BARE_WORK.test(folded) || HOLD_ON_GOING.test(folded) || HOLD_ENDS.test(folded)) continue;
     out.push({ ...q, kind: 'prohibition', text: said.replace(/¤(\d+)¤/g, (m, i) => quoted[i] ?? m) });
   }
