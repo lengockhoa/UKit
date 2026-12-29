@@ -706,7 +706,7 @@ export function otherSessionReqs({ prompts, reqs, sid }) {
 }
 
 const CHECK_HEAD = /^(?:(?:then|also|please|roi|hay|nho|xong|xong thi)\s+)*(?:re-?)?(?:run|verify|test|check|confirm|chay|kiem tra)\b/;
-const CHECK_RUNNER = /\b(?:node(?:js)?|npm|yarn|pnpm|npx|bun|vitest|jest|mocha|pytest|python[\d.]*|go test|cargo test|make test|bash|sh)\b(?:\s+(?!(?:and|then|va|roi|also)\b)\S+)*/g;
+const CHECK_RUNNER = /\b(?:node(?:js)?|npm|yarn|pnpm|npx|bun|vitest|jest|mocha|pytest|python[\d.]*|go test|cargo test|make test|bash|sh)\b(?:\s+(?!(?:and|then|va|roi|also|but|so|plus|nhung|de|phai|must|should)\b)[^\s,;]+)*(?=[,;]|\s|$)/g;
 const CHECK_TEST_PATH = /\S*(?:\.test\.|\.spec\.|__tests__|\btests?\/)\S*/g;
 /** A requirement that only asks for a check: a companion form with no change verb and no file target (a leading companion word alone is not enough). */
 function pureCheck(t) {
