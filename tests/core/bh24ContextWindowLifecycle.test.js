@@ -51,8 +51,8 @@ const hosts = async () => {
     codex: codex && [...codex.matchAll(/^model_\w+ = (\d+)$/gm)].map((m) => Number(m[1])),
   };
 };
-const DEFAULTS = { claude: [200_000, 180_000], omp: 170_000, codex: null };
-const LARGE = { claude: [400_000, 375_000], omp: 340_000, codex: [400_000, 340_000] };
+const DEFAULTS = { claude: [240_000, 220_000], omp: 200_000, codex: null };
+const LARGE = { claude: [400_000, 376_000], omp: 333_333, codex: [400_000, 333_333] };
 
 describe('compact.contextWindowTokens through installs', { timeout: 180_000 }, () => {
   it('reaches all three hosts, survives the next install and goes back', async () => {
@@ -66,20 +66,20 @@ describe('compact.contextWindowTokens through installs', { timeout: 180_000 }, (
     await setWindow(1_000);
     expect((await install()).contextWindow.ignored).toContain('is below 100,000');
     expect(await hosts()).toEqual(DEFAULTS);
-    await setWindow(200_000);
+    await setWindow(240_000);
     await install();
     expect(await hosts()).toEqual(DEFAULTS);
   });
 
   it('an omp threshold and a Codex window the owner wrote stay, and uninstall leaves only the owner\'s lines', async () => {
     await install();
-    await fs.writeFile(at('.omp', 'config.yml'), (await read('.omp', 'config.yml')).replace('thresholdTokens: 170000', 'thresholdTokens: 160000'));
+    await fs.writeFile(at('.omp', 'config.yml'), (await read('.omp', 'config.yml')).replace('thresholdTokens: 200000', 'thresholdTokens: 160000'));
     const own = 'model_context_window = 300000\n[tools]\nx = 1\n';
     await fs.writeFile(at('.codex', 'config.toml'), own);
     await setWindow(400_000);
     const { contextWindow } = await install();
     expect(contextWindow.codex.kept).toEqual(['model_context_window']);
-    expect(await hosts()).toEqual({ ...LARGE, omp: 160_000, codex: [340_000, 300_000] });
+    expect(await hosts()).toEqual({ ...LARGE, omp: 160_000, codex: [333_333, 300_000] });
     await uninstallUkit({ projectRoot });
     expect(await read('.codex', 'config.toml')).toBe(own);
   });

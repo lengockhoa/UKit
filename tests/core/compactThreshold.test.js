@@ -320,9 +320,9 @@ describe('compact threshold planning', () => {
 
   it('buildCompactThresholds falls back to the shipped soft threshold', async () => {
     const thresholds = await buildCompactThresholds({ projectRoot: '/nonexistent-ukit-test-root' });
-    expect(thresholds.softThreshold).toBe(100_000);
-    expect(thresholds.hardThreshold).toBe(160_000);
-    expect(thresholds.hardCapTokens).toBe(250_000);
+    expect(thresholds.softThreshold).toBe(150_000);
+    expect(thresholds.hardThreshold).toBe(240_000);
+    expect(thresholds.hardCapTokens).toBe(240_000);
   });
 
   it('cumulative pressure escalates monitor to soft over many small prompts', async () => {
@@ -491,7 +491,7 @@ describe('compact thresholds under negotiated capacity (C92-H-01/H-02)', () => {
     const kept = await buildCompactPressureState(pair(120_000, 190_000), config);
     expect(kept.softThreshold).toBe(120_000);
     const stale = await buildCompactPressureState(pair(400_000, 640_000), config);
-    expect(stale.softThreshold).toBe(100_000);
-    expect(stale.hardThreshold).toBe(160_000);
+    expect(stale.softThreshold).toBe(150_000);
+    expect(stale.hardThreshold).toBe(240_000);
   });
 });

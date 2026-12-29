@@ -78,7 +78,7 @@ describe('auto-compact window vs hard cap', () => {
 
   it('a smaller contextWindowTokens scales the tiers and the host window down', () => {
     expect(deriveCompactBudget({ contextWindowTokens: 120_000 })).toMatchObject({
-      autoCompactWindow: 102_000, stopTokens: 150_000, mandatoryTokens: 120_000,
+      autoCompactWindow: 103_000, stopTokens: 120_000, mandatoryTokens: 105_000,
     });
     expect(deriveCompactBudget({ hardCapTokens: 185_000, tokenThreshold: 115_000 })).toMatchObject({
       stopTokens: 185_000, bestTokens: 115_000,
@@ -92,7 +92,7 @@ describe('auto-compact window vs hard cap', () => {
     expect(fs.readFileSync(SETTINGS, 'utf8')).toContain('{{compact.maxContextTokens}}');
     const rendered = Number(JSON.parse(renderSettings()).env.CLAUDE_CODE_MAX_CONTEXT_TOKENS);
     expect(rendered).toBe(contextWindowTokens);
-    expect(contextWindowTokens).toBeLessThanOrEqual(200_000);
+    expect(contextWindowTokens).toBeLessThanOrEqual(240_000);
     expect(renderedWindow()).toBeLessThanOrEqual(rendered);
   });
 

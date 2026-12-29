@@ -128,16 +128,16 @@ try {
 if (!runtimeConfig || typeof runtimeConfig !== 'object') runtimeConfig = {};
 
 // UKit-owned context tiers (compact.bestTokens/okTokens/mandatoryTokens/stopTokens =
-// 100k/150k/200k/250k; legacy hardCapTokens -> stopTokens, tokenThreshold -> bestTokens).
+// 150k/180k/210k/240k; legacy hardCapTokens -> stopTokens, tokenThreshold -> bestTokens).
 // Resolved by context-capacity.mjs; the inline fallback keeps the shipped numbers when the
 // runtime helper is missing (pre-install tree).
 function inlineTiers() {
   const c = runtimeConfig?.compact ?? {};
   const pos = (v) => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : null);
-  const stop = pos(c.hardCapTokens) ?? pos(c.stopTokens) ?? 250_000;
-  const mandatory = Math.min(pos(c.mandatoryTokens) ?? 200_000, stop);
-  const ok = Math.min(pos(c.okTokens) ?? 150_000, mandatory);
-  const best = Math.min(pos(c.tokenThreshold) ?? pos(c.bestTokens) ?? 100_000, ok);
+  const stop = pos(c.hardCapTokens) ?? pos(c.stopTokens) ?? 240_000;
+  const mandatory = Math.min(pos(c.mandatoryTokens) ?? 210_000, stop);
+  const ok = Math.min(pos(c.okTokens) ?? 180_000, mandatory);
+  const best = Math.min(pos(c.tokenThreshold) ?? pos(c.bestTokens) ?? 150_000, ok);
   return { bestTokens: best, okTokens: ok, mandatoryTokens: mandatory, stopTokens: stop };
 }
 
