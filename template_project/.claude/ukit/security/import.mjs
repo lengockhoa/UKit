@@ -71,12 +71,28 @@ export function parseXml(text) {
       if (!m[5]) { stack.push(node); if (++depth > 200) throw new Error('xml-too-deep'); }
     } else if (m[6]) top.text += dec(m[6]);
   }
+  root.truncated = stack.length > 1; // elements still open at the end: the report was cut off
   return root;
 }
 const kids = (n, name) => (n?.children ?? []).filter((c) => c.name === name);
 const kid = (n, name) => kids(n, name)[0];
 const txt = (n, name) => (name ? kid(n, name)?.text : n?.text)?.trim() ?? '';
 function walk(n, name, out = []) { for (const c of n.children) { if (c.name === name) out.push(c); walk(c, name, out); } return out; }
+
+// Whether only blanks and whole comments follow `</html>`. Walked from the end:
+// one regex for this takes seconds on a page with many unclosed comments.
+function endsWithHtmlClose(text) {
+  let end = text.length;
+  for (;;) {
+    while (end && /[\s\x00\x1a]/.test(text[end - 1])) end--;
+    if (!text.startsWith('-->', end - 3)) break;
+    const previous = text.lastIndexOf('-->', end - 4);
+    const open = text.indexOf('<!--', previous === -1 ? 0 : previous + 3);
+    if (open === -1 || open > end - 7) break;
+    end = open;
+  }
+  return /<\/html\s*>$/i.test(text.slice(0, end));
+}
 
 // ---- CSV ----
 export function parseCsv(text) {
@@ -90,8 +106,11 @@ export function parseCsv(text) {
     else cell += c;
   }
   row.push(cell); if (row.some((x) => x !== '')) rows.push(row);
+  rows.truncated = q; // an unterminated quoted cell: the file was cut off
   return rows;
 }
+const CUT_OFF = 'report is cut off; findings after the cut are missing (compare results are incomplete)';
+const SEVERITY_WORDS = ['critical', 'high', 'medium', 'moderate', 'low', 'informational', 'information', 'info', 'none'];
 const ALIAS = {
   title: ['title', 'name', 'pluginname', 'vulnerability', 'summary', 'issue', 'vulntitle', 'vulnerabilitytitle'], severity: ['severity', 'risk', 'risklevel', 'riskfactor', 'severitylevel', 'vulnerabilityseverity'],
   cve: ['cve', 'cveid', 'cves', 'cveids'], asset: ['host', 'ip', 'hostname', 'asset', 'url', 'path', 'location', 'ipaddress', 'dns', 'assetip', 'assetipaddress'], file: ['file', 'filename'],
@@ -99,10 +118,19 @@ const ALIAS = {
 };
 function fromCsv(text, fmt, w) {
   const rows = parseCsv(text);
+  if (rows.truncated) w.push(CUT_OFF);
   const key = (h) => h.toLowerCase().replace(/[^a-z0-9]/g, '');
   const hi = rows.findIndex((r) => r.length > 1 && r.filter((h) => Object.values(ALIAS).some((a) => a.includes(key(h)))).length >= 2);
   if (hi < 0) { w.push('csv: no recognizable header'); return []; }
   const head = rows[hi].map(key);
+  // A writer may leave trailing columns off, so a short last row is no proof by
+  // itself. It is when the file stops after a comma or inside a severity word.
+  const last = rows.at(-1);
+  if (!rows.truncated && rows.length > hi + 1 && last.length < head.length && !/[\r\n]$/.test(text)) {
+    const cell = last.at(-1).trim().toLowerCase();
+    const cutWord = ALIAS.severity.includes(head[last.length - 1]) && !SEVERITY_WORDS.includes(cell) && SEVERITY_WORDS.some((word) => word.startsWith(cell));
+    if (cell === '' || cutWord) w.push(CUT_OFF);
+  }
   const col = (r, f) => { for (const a of ALIAS[f]) { const i = head.indexOf(a); if (i >= 0 && r[i]) return r[i]; } return ''; };
   return rows.slice(hi + 1).map((r) => {
     const title = col(r, 'title'); const all = r.join(' ');
@@ -306,8 +334,10 @@ export function importReport(text, { format = 'auto', now } = {}) {
     else if (fmt === 'pdf-text') raws = P['pdf-text'](text);
     else if (fmt === 'qualys' || fmt === 'csv') raws = fromCsv(text, fmt, warnings).map((r) => ({ ...r, scanner: fmt }));
     else if (fmt === 'text') raws = P.text(text);
-    else if (fmt === 'burp-html') { raws = P['burp-html'](text); if (raws.truncated) warnings.push(`report has more than ${BURP_HTML_MAX_HEADS} issue headings; only the first ${BURP_HTML_MAX_HEADS} were read (compare results are incomplete)`); }
-    else if (['nessus', 'burp', 'zap-xml', 'rapid7', 'fortify'].includes(fmt) || (fmt === 'checkmarx' && text.trimStart()[0] === '<')) raws = P[fmt](parseXml(text));
+    else if (fmt === 'burp-html') { raws = P['burp-html'](text); if (!endsWithHtmlClose(text)) warnings.push(CUT_OFF); if (raws.truncated) warnings.push(`report has more than ${BURP_HTML_MAX_HEADS} issue headings; only the first ${BURP_HTML_MAX_HEADS} were read (compare results are incomplete)`); }
+    else if (['nessus', 'burp', 'zap-xml', 'rapid7', 'fortify'].includes(fmt) || (fmt === 'checkmarx' && text.trimStart()[0] === '<')) {
+      const xml = parseXml(text); if (xml.truncated) warnings.push(CUT_OFF); raws = P[fmt](xml);
+    }
     else raws = P[fmt](JSON.parse(text));
     if (raws.length > 50000) warnings.push(`report has ${raws.length} findings; only the first 50000 were imported (compare results are incomplete)`);
     raws = raws.slice(0, 50000).filter((r) => r && (r.title || r.ruleId));

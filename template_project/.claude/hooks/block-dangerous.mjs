@@ -755,6 +755,8 @@ const acts = (rest) => (PREVIEW_RE.test(rest) ? '' : rest);
 function dangerousAnywhere(seg, ends = WORD_ENDS) {
   // "rm -rf \.?\.([[:space:]]|$)" — rm -rf . / rm -rf .. (+ trailing ws/EOL)
   if (/rm -rf \.?\.(?:\s|$)/.test(seg)) return true;
+  // every other check below needs `git `; a command can have very many segments
+  if (!seg.includes('git ')) return false;
   // git clean with any flag cluster/order containing f (-df, -xdf, -f -d, --force)
   if (new RegExp(`^.* (?:${FORCE_WORD}|--force)${ends}`).test(acts(after(seg, /git clean(?=\s)/)))) return true;
   // git push with -f/--force/+refspec AFTER the remote/branch
@@ -946,7 +948,7 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   // Only the plain `$x` or `${x}` counts: arithmetic, `${x@P}` and an index run what the text holds.
   // The bare word is read as a variable only where the command holds such a place, not in `--body` or "msg: …".
   let keptNames = 0;
-  const evaluates = /\(\(|\$\[|\$\{[^}]*(?:[!@[]|:(?![-=+?]))|\[\[|\w\[|\s-(?:eq|ne|lt|le|gt|ge|v)\s|(?:^|[\s;&|(])(?:let|declare|typeset|local|integer|readonly|eval)\s/.test(live);
+  const evaluates = /\(\(|\$\[|\$\{(?:(?!\$\{)[^}])*(?:[!@[]|:(?![-=+?]))|\[\[|\w\[|\s-(?:eq|ne|lt|le|gt|ge|v)\s|(?:^|[\s;&|(])(?:let|declare|typeset|local|integer|readonly|eval)\s/.test(live);
   const onlyPrinted = (name) => {
     if ((keptNames += 1) > 100 || !new RegExp(`^${PLAIN_NAME}$`).test(name)) return false;
     const word = new RegExp(`\\b${name}\\b`);
@@ -956,7 +958,7 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
       if (!word.test(seg)) return true;
       const left = seg.replace(assigned, '').replace(plain, '\u00a7');
       if (!left.includes('\u00a7') && (!evaluates || !word.test(left))) return true;
-      if (evaluates && (word.test(left) || /\$\[|\$\{[^}]*\u00a7|\w\[[^\]]*\u00a7|\s-(?:eq|ne|lt|le|gt|ge|v)\s/.test(left))) return false;
+      if (evaluates && (word.test(left) || /\$\[|\$\{(?:(?!\$\{)[^}])*\u00a7|\w\[(?:(?!\w\[)[^\]])*\u00a7|\s-(?:eq|ne|lt|le|gt|ge|v)\s/.test(left))) return false;
       return /^(?:echo|printf|\[|test)$/.test(normalizeExecWord(headOf(seg))) || takesMessage(seg);
     });
   };

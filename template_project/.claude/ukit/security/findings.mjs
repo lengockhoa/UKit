@@ -47,7 +47,7 @@ export function fingerprint(raw, occ = 0) {
     const p = raw.package;
     const pick = (x) => arr(x).map(String).sort()[0];
     const id = pick(raw.ghsa) || pick(raw.cve) || pick(raw.osv);
-    return sha(['dep', p.ecosystem, p.name, p.version, id || raw.ruleId || '', raw.manifest || file].join('|'));
+    return sha(['dep', p.ecosystem, p.name, raw.fingerprintVersion ?? p.version, id || raw.ruleId || '', raw.manifest || file].join('|'));
   }
   if (k === 'secret') return sha(['secret', fam, file, raw.snippetHash || (raw.secret ? sha(raw.secret) : clean(snip)), occ].join('|'));
   if (k === 'config') return sha(['cfg', raw.ruleId || fam, file, snip, occ].join('|'));

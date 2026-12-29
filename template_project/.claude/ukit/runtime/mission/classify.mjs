@@ -100,6 +100,9 @@ function isProhibition(said, folded) {
 }
 
 const FILE_RE = /(?:[\w@.-]+\/)+[\w@.-]+|\b[\w-]+(?:\.[\w-]+)*\.(?:mjs|cjs|js|jsx|ts|tsx|json|md|css|scss|html|py|sh|yml|yaml|go|rs|java|sql)\b/g;
+// Read one unbroken word at a time, and none longer than a path can be: over a long run of dots the pattern started again at
+// every character of it.
+const filesIn = (text) => (String(text).match(/[\w@./-]+/g) ?? []).flatMap((word) => (word.length > 1024 ? [] : word.match(FILE_RE) ?? []));
 
 const cleanFiles = (a) => [...new Set((a || []).map((x) => x.replace(/[.,;:]+$/, '')))];
 // A status check only owns the segment when no other clause carries a work request:
@@ -464,7 +467,7 @@ export function extractRequirements(text) {
     const requirements = (isBareGoOn(src) ? [] : splitSegments(src)).map((seg) => ({
       text: seg, kind: kindOf(seg),
       priority: RE.priority.test(foldText(seg)) ? 'high' : 'normal',
-      files: cleanFiles(seg.match(FILE_RE)),
+      files: cleanFiles(filesIn(seg)),
     })).map((r) => {
       const adv = r.kind === 'suggestion' || r.kind === 'question' || r.kind === 'prohibition' ? null : advisoryClause(r.text);
       return adv ? { ...r, suggestions: [adv] } : r;
@@ -474,7 +477,7 @@ export function extractRequirements(text) {
       requirements,
       constraints: requirements.filter((r) => r.kind === 'constraint').map((r) => r.text),
       prohibitions: requirements.filter((r) => r.kind === 'prohibition').map((r) => r.text),
-      files: cleanFiles(src.match(FILE_RE)),
+      files: cleanFiles(filesIn(src)),
       features: tokens(src).slice(0, 12),
       priority: RE.priority.test(foldText(src)) ? 'high' : 'normal',
     };

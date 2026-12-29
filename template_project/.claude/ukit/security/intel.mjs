@@ -82,20 +82,30 @@ export function compareDpkg(a, b) {
   return x.e !== y.e ? cmpN(x.e, y.e) : dpkgPart(x.u, y.u) || dpkgPart(x.r, y.r);
 }
 
-export function compareRpm(a, b) {
-  a = String(a).replace(/^\d+:/, ''); b = String(b).replace(/^\d+:/, '');
+// rpmvercmp: `~` sorts before the end of the string, `^` after it but before anything else
+function rpmvercmp(a, b) {
   const seg = (s) => s.match(/~|\^|\d+|[A-Za-z]+/g) ?? [];
   const x = seg(a); const y = seg(b);
   for (let i = 0; i < Math.max(x.length, y.length); i++) {
     const p = x[i]; const q = y[i];
     if (p === '~' || q === '~') { if (p !== q) return p === '~' ? -1 : 1; continue; }
     if (p === undefined) return -1; if (q === undefined) return 1;
-    if (p === '^' || q === '^') { if (p !== q) return p === '^' ? 1 : -1; continue; }
+    if (p === '^' || q === '^') { if (p !== q) return p === '^' ? -1 : 1; continue; }
     const pn = /^\d/.test(p); const qn = /^\d/.test(q);
     if (pn !== qn) return pn ? 1 : -1;
     const c = pn ? cmpNumStr(p, q) : cmpN(p, q); if (c) return c;
   }
   return 0;
+}
+
+export function compareRpm(a, b) {
+  // as rpm does: a version that states no epoch has epoch 0
+  const E = /^(\d+):/; const epoch = (v) => E.exec(String(v))?.[1] ?? '0';
+  const c = cmpNumStr(epoch(a), epoch(b)); if (c) return c;
+  // version and release compare separately, so a `^` in the version never meets the release
+  const vr = (v) => { const s = String(v).replace(E, ''); const h = s.lastIndexOf('-'); return h < 0 ? [s, ''] : [s.slice(0, h), s.slice(h + 1)]; };
+  const [va, ra] = vr(a); const [vb, rb] = vr(b);
+  return rpmvercmp(va, vb) || rpmvercmp(ra, rb);
 }
 
 export function compareApk(a, b) {
@@ -114,6 +124,17 @@ export function compareApk(a, b) {
   return cmpN(+(x[4] ?? 0), +(y[4] ?? 0));
 }
 
+// composer: dev < alpha < beta < RC < release < patch (-p1), so a suffix is not always a pre-release
+function compareComposer(a, b) {
+  const R = /^v?(\d+(?:\.\d+)*)(?:[._-]?(stable|beta|b|rc|alpha|a|patch|pl|p)((?:[.-]?\d+(?:[.-]\d+)*)?))?([.-]?dev)?(?:\+.*)?$/i;
+  const rank = { a: -3, alpha: -3, b: -2, beta: -2, rc: -1, stable: 0, patch: 1, pl: 1, p: 1 };
+  const K = (s) => { const m = R.exec(String(s).trim()); return m && { n: m[1].split('.'), r: m[2] ? rank[m[2].toLowerCase()] : m[4] ? -4 : 0, m: m[3]?.match(/\d+/g) ?? [], d: m[4] ? 0 : 1 }; };
+  const x = K(a); const y = K(b);
+  if (!x || !y) return compareSemver(a, b);
+  const list = (p, q) => { for (let i = 0; i < Math.max(p.length, q.length); i++) { const c = cmpNumStr(p[i] ?? '0', q[i] ?? '0'); if (c) return c; } return 0; };
+  return list(x.n, y.n) || cmpN(x.r, y.r) || list(x.m, y.m) || cmpN(x.d, y.d);
+}
+
 const distroBase = (e) => String(e ?? '').split(':')[0];
 export function compareVersions(ecosystem, a, b) {
   try {
@@ -122,6 +143,7 @@ export function compareVersions(ecosystem, a, b) {
       case 'Alpine': return compareApk(a, b);
       case 'Maven': return compareMaven(a, b);
       case 'PyPI': return comparePep440(a, b);
+      case 'Packagist': return compareComposer(a, b);
       case 'Red Hat': case 'Rocky Linux': case 'AlmaLinux': case 'SUSE': case 'openSUSE': case 'RPM': return compareRpm(a, b);
       default: return compareSemver(a, b);
     }
@@ -188,9 +210,30 @@ export function mergeAdvisories(list) {
 const normName = (eco, n) => { n = String(n ?? ''); const b = distroBase(eco); return b === 'PyPI' ? n.toLowerCase().replace(/[-_.]+/g, '-') : b === 'npm' || b === 'Packagist' || b === 'NuGet' ? n.toLowerCase() : n; };
 const ecoOf = (e) => (distroBase(e) === 'GIT' ? 'GIT' : distroBase(e));
 
-/** Does `version` fall in an OSV `affected` entry? -> {affected:bool, fixed:[...]}; null = cannot evaluate. */
+const RPM_ECOSYSTEMS = new Set(['Red Hat', 'Rocky Linux', 'AlmaLinux', 'SUSE', 'openSUSE', 'RPM']);
+
+/**
+ * Does `version` fall in an OSV `affected` entry? -> {affected:bool, fixed:[...]}; null = cannot evaluate.
+ * `affected: null` with `check: 'epoch'`: the rpm version states no epoch and the answer depends on it.
+ */
 export function evalAffected(version, aff, ecosystem) {
   const eco = ecosystem ?? aff?.package?.ecosystem;
+  const stated = evalStated(version, aff, eco);
+  if (!stated || !RPM_ECOSYSTEMS.has(distroBase(eco)) || /^\d+:/.test(String(version))) return stated;
+  const bounds = [...arr(aff?.versions), ...arr(aff?.ranges).flatMap((r) => arr(r?.events).flatMap((e) => Object.values(e ?? {})))];
+  const epochs = uniq(bounds.map((x) => /^([1-9]\d*):/.exec(String(x))?.[1]).filter(Boolean));
+  if (epochs.every((e) => evalStated(`${e}:${version}`, aff, eco)?.affected === stated.affected)) return stated;
+  // `likely`: the numbers alone, epochs set aside, still put the version in range
+  const bare = (x) => (typeof x === 'string' ? x.replace(/^\d+:/, '') : x);
+  const numbersOnly = {
+    ...aff,
+    versions: arr(aff?.versions).map(bare),
+    ranges: arr(aff?.ranges).map((r) => ({ ...r, events: arr(r?.events).map((e) => Object.fromEntries(Object.entries(e ?? {}).map(([k, x]) => [k, bare(x)]))) })),
+  };
+  return { affected: null, check: 'epoch', likely: evalStated(version, numbersOnly, eco)?.affected !== false, fixed: fixedOf(aff) };
+}
+
+function evalStated(version, aff, eco) {
   if (arr(aff?.versions).some((x) => x === version || compareVersions(eco, x, version) === 0)) return { affected: true, fixed: fixedOf(aff) };
   if (!/\d/.test(String(version))) return null; // non-numeric ('latest', branch) cannot be range-evaluated
   let evaluable = false;
@@ -243,26 +286,26 @@ export function matchInventory(inventory, advisories, opts = {}) {
       if (!c?.version || c.range || !c.purl) continue;
       const comp = { ...c, distro: c.distro ?? parsePurl(c.purl)?.distro };
       for (const a of merged) {
-        let hit = null; const fixed = [];
+        let hit = null; let unsure = null; let likely = false; const fixed = []; const maybeFixed = [];
         for (const aff of arr(a.affected)) {
           if (!affectedMatchesComponent(comp, aff)) continue;
           const ev = evalAffected(comp.version, aff, c.ecosystem === 'runtime' ? 'runtime' : aff.package?.ecosystem ?? c.ecosystem);
-          if (ev?.affected) { hit = aff; fixed.push(...ev.fixed); }
+          if (ev?.affected) { hit = aff; fixed.push(...ev.fixed); } else if (ev?.check) { unsure = aff; likely ||= ev.likely; maybeFixed.push(...ev.fixed); }
         }
-        if (!hit) continue;
-        const fixedIn = uniq(fixed); const eco = hit.package?.ecosystem ?? c.ecosystem;
+        if (!hit && !unsure) continue;
+        const fixedIn = uniq(hit ? fixed : maybeFixed); const eco = (hit ?? unsure).package?.ecosystem ?? c.ecosystem;
         const kevInfo = a.cve.map((x) => enrich.kev?.[x.toUpperCase()]).find(Boolean);
         const epss = a.cve.map((x) => enrich.epss?.[x.toUpperCase()]).filter(Boolean).sort((p, q) => q.score - p.score)[0] ?? null;
         const kevKnown = enrich.kev ? (kevInfo ? true : false) : null;
         let sev = a.severity ?? 'medium'; if (kevKnown && (sev === 'low' || sev === 'medium')) sev = 'high';
         out.push({
           providerId: 'intel', ruleId: a.id, category: a.kind === 'eol' ? 'SUP-EOL' : kevKnown ? 'SUP-KEV' : 'SUP-VULN-DEPS',
-          title: (a.summary || `${a.id} affects ${c.name}`).slice(0, 200), severity: a.withdrawn ? 'info' : sev, confidence: c.versionKind === 'declared' ? 'medium' : 'high',
+          title: `${hit ? '' : 'Check the rpm epoch: '}${a.summary || `${a.id} affects ${c.name}`}`.slice(0, 200), severity: a.withdrawn ? 'info' : hit || likely ? sev : 'low', confidence: !hit ? 'low' : c.versionKind === 'declared' ? 'medium' : 'high',
           file: c.source, cwe: [], cve: a.cve, ghsa: a.ghsa, aliases: a.aliases, kev: kevKnown, kevDateAdded: kevInfo ?? null, epss,
-          package: { ecosystem: c.ecosystem, name: c.name, version: c.version, fixedIn }, component: c.component, purl: c.purl, versionKind: c.versionKind,
+          package: { ecosystem: c.ecosystem, name: c.name, version: c.version, fixedIn }, component: c.component, purl: c.purl, versionKind: c.versionKind, ...(c.priorVersion ? { fingerprintVersion: c.priorVersion } : {}),
           withdrawn: a.withdrawn, disputed: a.disputed, advisoryModified: a.modified, advisoryKind: a.kind, advisoryEcosystem: eco,
           ...smallestFixed(c.ecosystem === 'runtime' ? 'runtime' : eco, c.version, fixedIn),
-          message: `${c.name}@${c.version} is within an affected range of ${a.id}${fixedIn.length ? `; fixed in ${fixedIn.join(', ')}` : ''}`.slice(0, 400),
+          message: `${c.name}@${c.version} ${hit ? 'is within an affected range of' : 'states no rpm epoch, so it may or may not be affected by'} ${a.id}${fixedIn.length ? `; fixed in ${fixedIn.join(', ')}` : ''}`.slice(0, 400),
         });
       }
     }

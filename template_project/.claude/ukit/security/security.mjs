@@ -216,7 +216,9 @@ async function scan(ctx, { depth, files = null, mode = 'scan', settle = null } =
   const st = stateOf(root);
   const scanScope = changed ? 'changed' : 'full';
   ctx.covered = coveredIds(results, intel);
-  let scanner = F.mergeState(st.findings, cur, { scanScope, scannedFiles: scopeFiles, now, completedProviders: ctx.covered });
+  // a deleted file is never in the scan list; its findings are gone with it (a URL or other non-path is not a deleted file)
+  const removed = arr(st.findings).map((f) => f.location?.file).filter((f) => f && !f.includes('://') && !fs.existsSync(path.resolve(root, f)));
+  let scanner = F.mergeState(st.findings, cur, { scanScope, scannedFiles: [...scopeFiles, ...removed], now, completedProviders: ctx.covered });
   let extra = extraOf(root);
   if (settle) { // verify: findings get their verdict before the gate and the report read them, so both show one status
     const known = new Set(scanner.map((f) => f.id)); const list = settle([...scanner, ...arr(extra.findings)]);
@@ -525,7 +527,7 @@ async function runSub(ctx, sub, args) {
       if (!closable) c.closureRefused = 'after-report not comparable (parse warnings, different scanner/format)'; const ex = extraOf(root); const at = new Date().toISOString(); let closedN = 0;
       ex.findings = arr(ex.findings).map((f) => (f.imported && gone.has(f.fingerprint) && f.status !== 'verified' ? (closedN++, { ...f, status: 'verified', reassessed: { by: 'after-report', at, scanner: f.imported.scanner ?? null }, history: [...arr(f.history), { at, status: 'verified', by: 'import-compare', note: 'absent in independent after-report' }] }) : f));
       if (closedN) wj(path.join(secDir(root), 'extra.json'), ex);
-      j(ctx, c, `Closed ${c.closed.length}, still open ${c.stillOpen.length}, new ${c.new.length}, discrepancies with local evidence ${c.discrepancies.length}`); return 0;
+      j(ctx, c, `Closed ${c.closed.length}, still open ${c.stillOpen.length}, new ${c.new.length}, discrepancies with local evidence ${c.discrepancies.length}${c.closureRefused ? `\nNo finding was closed: ${c.closureRefused}` : ''}`); return 0;
     }
     case 'inventory': {
       const disc = discoverProject(root, { deadlineMs: 15000 }); const inv = buildInventory(root, { components: disc.components });

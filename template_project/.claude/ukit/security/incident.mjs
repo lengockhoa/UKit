@@ -32,14 +32,14 @@ function countNewlinesBefore(file, end) {
   try { while (pos < end) { const got = fs.readSync(fd, chunk, 0, Math.min(chunk.length, end - pos), pos); if (got <= 0) break; for (let j = 0; j < got; j++) if (chunk[j] === 10) n++; pos += got; } } finally { fs.closeSync(fd); }
   return n;
 }
-const git = (root, args) => spawnSync('git', args, { cwd: root, encoding: 'utf8', timeout: 15000, maxBuffer: 8 * 1024 * 1024, shell: false });
+const git = (root, args, maxBuffer = 8 * 1024 * 1024) => spawnSync('git', args, { cwd: root, encoding: 'utf8', timeout: 15000, maxBuffer, shell: false });
 function inside(root, p) { const r = path.resolve(root, p); const rel = path.relative(root, r); if (rel.startsWith('..') || path.isAbsolute(rel)) return null; try { const rr = fs.realpathSync(root); const ra = fs.realpathSync(r); const rl = path.relative(rr, ra); return !rl.startsWith('..') && !path.isAbsolute(rl) && fs.statSync(ra).isFile() ? r : null; } catch { return null; } }
 
 /**
  * assessIncident(root, {logs:[], allowedLogRoots:[], since, discovery, id, write=true}) -> report {kind:'incident', ...}
  * logs must be inside the project or under allowedLogRoots (user-allowlisted). Read-only on inputs.
  */
-export async function assessIncident(root, { findings = [], logs = [], allowedLogRoots = [], since = null, discovery = null, id = null, write = true } = {}) {
+export async function assessIncident(root, { findings = [], logs = [], allowedLogRoots = [], since = null, discovery = null, id = null, write = true, listingCap = 8 * 1024 * 1024 } = {}) {
   root = path.resolve(root);
   const evidence = []; const exposed = new Set(); const referenced = new Map(); const limitations = [];
   const ref = (rel, abs) => { if (!referenced.has(rel)) { try { const st = fs.statSync(abs); if (!st.isFile() || st.size > LOG_CAP) { referenced.set(rel, null); limitations.push(`not hashed (over cap or not a file): ${cl(rel)}`); } else referenced.set(rel, sha(fs.readFileSync(abs))); } catch { referenced.set(rel, null); } } };
@@ -55,14 +55,26 @@ export async function assessIncident(root, { findings = [], logs = [], allowedLo
       let head = '';
       for (const l of lg.stdout.split('\n')) { if (l.startsWith('\u0001')) { head = l.slice(1); continue; } if (l && SENSITIVE_HIST.test(l)) { ev('history-sensitive-file', 'low', l, 1, `commit ${head} touched ${l}`); } }
     }
-    const st = git(root, ['status', '--porcelain', '-z']);
+    // -uall: a new folder is otherwise one "?? dir/" entry that hides the workflow or script inside it
+    let st = git(root, ['status', '--porcelain', '-z', '-uall'], listingCap);
+    if (st.status !== 0 || st.error) {
+      // too many new files for the full listing: the folder-level one still names tracked changes
+      st = git(root, ['status', '--porcelain', '-z']);
+      limitations.push(st.status !== 0 || st.error ? 'uncommitted changes could not be listed' : 'too many new files to list one by one: files inside new folders were not checked');
+    }
     const ents = (st.stdout || '').split('\0'); // rename/copy entries are followed by a second NUL-separated path (the origin)
+    // installed packages are not project changes: an un-ignored venv would read as thousands of new executables
+    const installed = new Set(); let skipped = 0;
     for (let k = 0; k < ents.length; k++) {
       const l = ents[k]; if (!l) continue;
       const xy = l.slice(0, 2); const f = l.slice(3);
       if (/[RC]/.test(xy)) k++; // skip the origin path; f is the new path
-      if (EXEC_EXT.test(f) || SENSITIVE_HIST.test(f) || /\.(?:service|timer)$|(?:^|\/)crontab$/.test(f)) ev('uncommitted-sensitive-change', xy === '??' ? 'medium' : 'low', f, 1, `${xy.trim()} ${f}`);
+      const dep = xy === '??' && /^(?:.*?\/)?(?:node_modules|site-packages|\.?venv|__pycache__)\//.exec(f)?.[0];
+      if (!(EXEC_EXT.test(f) || SENSITIVE_HIST.test(f) || /\.(?:service|timer)$|(?:^|\/)crontab$/.test(f))) continue;
+      if (dep) { installed.add(dep); skipped++; continue; }
+      ev('uncommitted-sensitive-change', xy === '??' ? 'medium' : 'low', f, 1, `${xy.trim()} ${f}`);
     }
+    if (skipped) limitations.push(`${skipped} new executable or sensitive file(s) under installed-package folders were not listed as evidence: ${cl([...installed].slice(0, 5).join(' '))}`);
     limitations.push('force-push and remote history changes are not visible from a local clone');
   } else limitations.push('not a git work tree: history checks skipped');
 

@@ -825,8 +825,9 @@ function withoutInertHeredocBodies(command) {
     const line = lines[i];
     out.push(line);
     const heredocs = [];
+    const insideQuote = quoteCursor(line);
     for (const m of line.matchAll(/<<(-?)[ \t]*(?:(['"])([^'"\n]+)\2|([A-Za-z_][A-Za-z0-9_]*))/g)) {
-      if (line[m.index - 1] === '<' || line[m.index + 2] === '<' || insideQuote(line, m.index)) continue;
+      if (line[m.index - 1] === '<' || line[m.index + 2] === '<' || insideQuote(m.index)) continue;
       heredocs.push({ strip: m[1] === '-', delimiter: m[3] ?? m[4], quoted: Boolean(m[2]), index: m.index });
     }
     if (!heredocs.length) continue;
@@ -843,9 +844,9 @@ function withoutInertHeredocBodies(command) {
         body.push(lines[i]);
       }
       if (shellConsumer) {
-        out.push(...body);
+        for (const l of body) out.push(l); // a spread of many lines can overflow the stack
       } else if (!heredoc.quoted) {
-        out.push(...(body.join('\n').match(/\$\([^]*?\)|`[^`]*`/g) || []));
+        for (const sub of substitutionsIn(body.join('\n'))) out.push(sub);
       }
       if (closed) out.push(heredoc.delimiter);
     }
@@ -872,17 +873,21 @@ function maskQuotedLiterals(text) {
   return out;
 }
 
-function insideQuote(text, index) {
+// "Is `index` inside a quote?" for indexes asked in rising order: the line is read once, not once per question.
+function quoteCursor(text) {
   let quote = null;
   let escaped = false;
-  for (let i = 0; i < index; i += 1) {
-    const char = text[i];
-    if (escaped) { escaped = false; continue; }
-    if (char === '\\' && quote !== "'") { escaped = true; continue; }
-    if (quote) { if (char === quote) quote = null; continue; }
-    if (char === "'" || char === '"') quote = char;
-  }
-  return quote !== null;
+  let i = 0;
+  return (index) => {
+    for (; i < index; i += 1) {
+      const char = text[i];
+      if (escaped) { escaped = false; continue; }
+      if (char === '\\' && quote !== "'") { escaped = true; continue; }
+      if (quote) { if (char === quote) quote = null; continue; }
+      if (char === "'" || char === '"') quote = char;
+    }
+    return quote !== null;
+  };
 }
 
 const SHELL_C_WRAPPER = /(?:^|[\s;&|({])(?:ba|z|da|k)?sh\s+(?:-o\s+\w+\s+|-[a-z]+\s+)*-[a-z]*c\s+(?:'([^']*)'|"((?:[^"\\]|\\.)*)")/gi;
@@ -890,7 +895,22 @@ const SHELL_C_WRAPPER = /(?:^|[\s;&|({])(?:ba|z|da|k)?sh\s+(?:-o\s+\w+\s+|-[a-z]
 // Keep executable substitutions visible even inside double quotes; single-quoted
 // examples are inert. Recognition only records UNPROVEN — it never executes shell text.
 function executableSubstitutions(command) {
-  return String(command || '').replace(/'[^']*'/g, '').match(/\$\([^]*?\)|`[^`]*`/g) || [];
+  return substitutionsIn(String(command || '').replace(/'[^']*'/g, ''));
+}
+
+// Each `$(…)` up to its first `)` and each backtick pair. A pattern would read to the end again for every unclosed `$(`.
+function substitutionsIn(text) {
+  const found = [];
+  const lastParen = text.lastIndexOf(')');
+  const opener = /\$\(|`/g;
+  for (let m; (m = opener.exec(text));) {
+    const from = m.index + m[0].length;
+    const close = m[0] === '`' ? text.indexOf('`', from) : from > lastParen ? -1 : text.indexOf(')', from);
+    if (close < 0) continue;
+    found.push(text.slice(m.index, close + 1));
+    opener.lastIndex = close + 1;
+  }
+  return found;
 }
 
 // Verification evidence comes from the word(s) that EXECUTE (the runner invocation), never from
@@ -1009,9 +1029,10 @@ function classifyVerifierCommand(command, depth = 0) {
     for (const sub of executableSubstitutions(raw)) {
       merge(classifyVerifierCommand(sub.slice(sub.startsWith('$(') ? 2 : 1, -1), depth + 1));
     }
+    const insideQuote = quoteCursor(raw);
     for (const match of raw.matchAll(SHELL_C_WRAPPER)) {
       // A wrapper that is itself inside a quoted literal (`git commit -m "sh -c 'yarn test'"`) ran nothing.
-      if (insideQuote(raw, match.index)) continue;
+      if (insideQuote(match.index)) continue;
       merge(classifyVerifierCommand(match[1] ?? match[2] ?? '', depth + 1));
     }
   }
@@ -1063,12 +1084,14 @@ function verificationShellUnits(command) {
     if (char === '\\' && quote !== "'") { escaped = true; buffer += char; continue; }
     if (quote) { if (char === quote) quote = null; buffer += char; continue; }
     if (char === "'" || char === '"') { quote = char; buffer += char; continue; }
-    if (char === '#' && (!buffer || /\s$/.test(buffer))) {
+    // The last character of `buffer`, read from the command: looking at a growing string copies it each time.
+    const prev = buffer ? command[i - 1] : '';
+    if (char === '#' && (!buffer || /\s/.test(prev))) {
       while (i < command.length && command[i] !== '\n') i += 1;
       if (i < command.length) close(';');
       continue;
     }
-    if (char === '&' && (/[<>]$/.test(buffer) || command[i + 1] === '>')) { buffer += char; continue; }
+    if (char === '&' && (prev === '<' || prev === '>' || command[i + 1] === '>')) { buffer += char; continue; }
     if (char === '|' || char === '&') {
       const next = command[i + 1];
       const separator = next === char ? char + next : char === '|' && next === '&' ? '|&' : char;

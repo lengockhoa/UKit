@@ -173,7 +173,7 @@ export function protectedMatch(filePath) {
 // ─── Bash: literal mutation targets ──────────────────────────────────────────
 
 // rsync options whose value is the next word.
-const RSYNC_VALUE_RE = /^(?:-[A-Za-z]*[efTBM]|--(?:exclude|include|exclude-from|include-from|files-from|rsh|rsync-path|filter|chmod|chown|usermap|groupmap|log-file|log-file-format|out-format|bwlimit|max-size|min-size|max-delete|backup-dir|partial-dir|suffix|compare-dest|copy-dest|link-dest|timeout|contimeout|port|temp-dir|password-file|block-size|info|debug))$/;
+const RSYNC_VALUE_RE = /^(?:-[A-Za-z]*[efTBM]|--(?:exclude|include|exclude-from|include-from|files-from|rsh|rsync-path|filter|chmod|chown|usermap|groupmap|log-file|log-file-format|out-format|bwlimit|max-size|min-size|max-delete|backup-dir|partial-dir|suffix|compare-dest|copy-dest|link-dest|timeout|contimeout|port|temp-dir|password-file|block-size|info|debug|exclude-if-present))$/;
 const DELETE_CMDS = new Set(['rm', 'unlink', 'shred', 'rmdir']);
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash']);
 const isFlag = (w) => /^-/.test(w);
@@ -188,6 +188,27 @@ function commandWords(raw) {
   let words = stripLeading(raw);
   while (/^(?:if|then|elif|else|while|until|do|!|\{|function)$/.test(words[0] ?? '')) words = stripLeading(words.slice(words[0] === 'function' ? 2 : 1));
   return words;
+}
+
+// The switch that edits in place, alone or in a cluster (`-pi`, `-0pi`, `-dpi`). Only the switches known to
+// take the rest of the word end a cluster: the `i` of `-Mstrict`, `-Ilib` or `-rdigest` edits nothing.
+// Any other letter is read as one more switch, so a cluster not understood here still counts.
+const IN_PLACE_FLAG = {
+  sed: /^-[A-Za-z]*i|^--in-place/,
+  // `-C` and `-0x` values are taken whole, then the cluster goes on (`-CSDpi`); `-d:Mod` and `-V:name` stop at `:`.
+  perl: /^-(?:C[0-9SIOEioeALaD]*(?![0-9SIOEioeALaD])|0x[0-9A-Fa-f]+(?![0-9A-Fa-f])|[^-iCMmIeEFx:=.])*i/,
+  // ruby's `-K` takes exactly one character (`-Kupi`)
+  ruby: /^-(?:K.|[^-ieEFIrCKXx:=])*i/,
+};
+
+// The editor behind a program name: `gsed`, `perl5.34`, `ruby3.2`
+const editorName = (name) => (name === 'gsed' ? 'sed' : /^(perl|ruby)[\d.]*$/.exec(name)?.[1] ?? name);
+/** `xargs [flags] cmd …` runs cmd on the operands written after it too. */
+function underXargs(words) {
+  if (path.basename(words[0] ?? '') !== 'xargs') return words;
+  let k = 1;
+  while (words[k]?.startsWith('-')) k += /^-[ILnPsdEaRS]$/.test(words[k]) ? 2 : 1;
+  return /^(sed|perl|ruby)$/.test(editorName(path.basename(words[k] ?? ''))) ? words.slice(k) : words;
 }
 
 /** Literal mutation targets of a shell command: [{ action, target }]. Unknown commands yield nothing. */
@@ -207,15 +228,15 @@ function targetsOfText(text, depth) {
   const { segments, redirects } = tokenize(text);
   for (const target of redirects) out.push({ action: 'write (redirect)', target });
   for (const rawWords of segments) {
-    const words = commandWords(rawWords);
+    const words = underXargs(commandWords(rawWords));
     if (!words.length) continue;
-    const cmd = path.basename(words[0]);
+    const cmd = editorName(path.basename(words[0]));
     const args = words.slice(1);
     const plain = args.filter((a) => a !== '--' && !isFlag(a));
     if (cmd === 'tee') {
       for (const t of plain) out.push({ action: 'write (tee)', target: t });
     } else if (cmd === 'sed' || cmd === 'perl' || cmd === 'ruby') {
-      const inPlace = args.some((a) => (cmd === 'sed' ? /^-[A-Za-z]*i|^--in-place/ : /^-[A-Za-z]*i/).test(a));
+      const inPlace = args.some((a) => IN_PLACE_FLAG[cmd].test(a));
       if (inPlace) {
         const eIndex = args.findIndex((a) => a === '-e' || a === '-f');
         const files = args.filter((a, idx) => a !== '' && !isFlag(a) && !(eIndex >= 0 && idx === eIndex + 1));
@@ -273,7 +294,28 @@ function editTargets(input) {
   return [...new Set(all.filter((t) => typeof t === 'string' && t))];
 }
 
-const LEAVES_UNSEEN = /\b(?:env|sudo|doas|unshare|nsenter|systemd-run)\b(?:(?!(?<!\s-[ugU])\s(?:make|git|tar|cmake|ninja|go|npm|pnpm|yarn)\s)[\s\S])*\s(?:-\w*[CD]|--chdir|--cwd|--working-directory)|(?:^|\s)chroot\b|\s-execdir\b|(?:^|\s)CDPATH=/;
+// A wrapper that runs the command in another folder (`env -C dir`), or another root, or a folder from CDPATH.
+const ELSEWHERE_ALONE = /(?:^|\s)chroot\b|\s-execdir\b|(?:^|\s)CDPATH=/;
+const WRAPPER_WORD = /\b(?:env|sudo|doas|unshare|nsenter|systemd-run)\b/g;
+const TOOL_WITH_OWN_DIR_FLAG = /(?<!\s-[ugU])(?=\s(?:make|git|tar|cmake|ninja|go|npm|pnpm|yarn)\s)/g;
+const DIR_FLAG = /(?=\s(?:-\w*[CD]|--chdir|--cwd|--working-directory))/g;
+/**
+ * A wrapper word, then its folder flag before any tool that has such a flag of its own. One pass over the
+ * three kinds of position: a single pattern re-reads the rest of the text from every wrapper word.
+ */
+function leavesUnseen(text) {
+  if (ELSEWHERE_ALONE.test(text)) return true;
+  const ends = [...text.matchAll(WRAPPER_WORD)].map((m) => m.index + m[0].length);
+  if (!ends.length) return false;
+  const tools = [...text.matchAll(TOOL_WITH_OWN_DIR_FLAG)].map((m) => m.index);
+  let e = -1; let t = -1;
+  for (const { index: at } of text.matchAll(DIR_FLAG)) {
+    while (e + 1 < ends.length && ends[e + 1] <= at) e += 1;
+    while (t + 1 < tools.length && tools[t + 1] < at) t += 1;
+    if (e >= 0 && (t < 0 || tools[t] < ends[e])) return true;
+  }
+  return false;
+}
 // `~/x` and `$HOME/x` name a known folder, unless the command sets HOME itself.
 const underHome = (to, text) => (/^(?:~|\$HOME|\$\{HOME\})(?=\/|$)/.test(to ?? '') && !/\bHOME=/.test(text) ? path.join(os.homedir(), to.replace(/^[^/]+/, '')) : null);
 const SAME_DIR = new Set(['.', './', '$PWD', '${PWD}', '$(pwd)']);
@@ -291,7 +333,7 @@ function dirsOfText(text, cwd, projectRoot, depth) {
   const { segments } = tokenize(text);
   const repeats = /\(\s*\)/.test(text) || segments.some((w) => /^(?:for|while|until|function)$/.test(w[0]));
   for (const raw of segments) {
-    if (LEAVES_UNSEEN.test(raw.join(' '))) return null;
+    if (leavesUnseen(raw.join(' '))) return null;
     const [cmd, ...args] = commandWords(raw);
     const inner = SHELLS.has(path.basename(cmd ?? '')) && args.includes('-c') ? args[args.indexOf('-c') + 1] : cmd === 'eval' ? args.join(' ') : cmd === 'trap' ? args.find((a) => a !== '--') : '';
     if (inner && depth < 2) {
@@ -340,7 +382,7 @@ function stretches(command, cwd, projectRoot) {
     const { text } = extractHeredocs(reading);
     const all = tokenize(text);
     const whole = JSON.stringify([all.segments, all.redirects]);
-    const cuts = RUNS_LATER.test(text) ? [] : [...text.matchAll(/[\n;&|()]\s*(?=(?:cd|chdir|pushd|popd)\b)/g)].slice(0, 32).map((m) => m.index + m[0].length).filter((c) => {
+    const cuts = RUNS_LATER.test(text) ? [] : [...text.matchAll(/[\n;&|()][^\S\n]*(?=(?:cd|chdir|pushd|popd)\b)/g)].slice(0, 32).map((m) => m.index + m[0].length).filter((c) => {
       const [x, y] = [tokenize(text.slice(0, c)), tokenize(text.slice(c))];
       return JSON.stringify([[...x.segments, ...y.segments], [...x.redirects, ...y.redirects]]) === whole
         && (text.slice(0, c).match(LOOPS) ?? []).length === x.segments.filter((w) => w[0] === 'done').length;
@@ -366,11 +408,18 @@ export function evaluateFileGuard(payload, { projectRoot = '' } = {}) {
   const ctx = { projectRoot, cwd: payload?.cwd || projectRoot, memo: { seen: new Map() } };
   const parts = tool === 'Bash' ? stretches(String(input.command ?? ''), ctx.cwd || process.cwd(), projectRoot)
     : [{ ops: editTargets(input).map((target) => ({ action: EDIT_ACTIONS[tool] || 'edit', target })), dirs: [] }];
-  for (const { ops, dirs } of parts) for (const op of ops) {
+  for (const { ops, dirs } of parts) {
+    // `rm a a a …` asks the filesystem about one name over and over; one answer per part is enough
+    const judged = new Set();
+    for (const op of ops) {
+    const key = `${op.action}\0${op.into ?? ''}\0${op.target}`;
+    if (judged.has(key)) continue;
+    judged.add(key);
     if (op.into !== undefined && !isFolder(op.into, ctx.cwd || process.cwd(), dirs)) continue;
     const hit = classifyTarget(op.target, ctx) || (/^(?:[/\\~$]|[A-Za-z]:)/.test(op.target) ? null
       : [...dirs].map((d) => classifyTarget(d.startsWith('/') ? path.posix.join(d, op.target) : path.join(d, op.target), ctx)).find(Boolean));
     if (hit) return { action: op.action, ruleId: hit.ruleId };
+    }
   }
   return null;
 }
