@@ -19,16 +19,23 @@ export function reply(at, tokens, tool = 'Bash') {
   };
 }
 export const result = (at, chars) => ({ type: 'user', timestamp: iso(at), message: { content: [{ type: 'tool_result', tool_use_id: `t${n}`, content: 'S'.repeat(chars) }] } });
+export const prompt = (at, content = 'SECRET-PROMPT') => ({ type: 'user', timestamp: iso(at), message: { content } });
 export const boundary = (at, { trigger = 'auto', pre = 160_000, ms = 120_000 } = {}) => ({
   type: 'system', subtype: 'compact_boundary', timestamp: iso(at), compactMetadata: { trigger, preTokens: pre, durationMs: ms },
 });
 
-/** `cycles` cycles of `every` minutes that end at `end`; each starts with a compaction. */
-export function session({ end, every = 10, cycles = 6, base = 60_000, tool = 'Bash', chars = 8_000, usage = true, mark = {} }) {
+/** `cycles` cycles of `every` minutes that end at `end`; each starts with a compaction. `rounds` owner messages in each. */
+export function session({ end, every = 10, cycles = 6, base = 60_000, tool = 'Bash', chars = 8_000, usage = true, mark = {}, rounds = 0 }) {
   const lines = [reply(end - cycles * every * MIN - MIN, usage ? base : null, tool)];
   for (let i = cycles; i > 0; i -= 1) {
     const at = end - i * every * MIN;
-    lines.push(boundary(at, mark), reply(at + 1_000, usage ? base : null, tool), result(at + 2_000, chars), reply(at + 3_000, usage ? base + 50_000 : null, tool));
+    lines.push(boundary(at, mark), reply(at + 1_000, usage ? base : null, tool));
+    const steps = Math.max(1, rounds);
+    for (let k = 1; k <= steps; k += 1) {
+      const t = at + k * 3_000;
+      if (rounds) lines.push(prompt(t));
+      lines.push(result(t + 1_000, chars), reply(t + 2_000, usage ? base + (50_000 * k) / steps : null, tool));
+    }
   }
   return lines;
 }

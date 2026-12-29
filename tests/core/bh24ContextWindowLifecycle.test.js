@@ -52,7 +52,7 @@ const hosts = async () => {
   };
 };
 const DEFAULTS = { claude: [200_000, 180_000], omp: 170_000, codex: null };
-const LARGE = { claude: [400_000, 360_000], omp: 340_000, codex: [400_000, 360_000] };
+const LARGE = { claude: [400_000, 375_000], omp: 340_000, codex: [400_000, 340_000] };
 
 describe('compact.contextWindowTokens through installs', { timeout: 180_000 }, () => {
   it('reaches all three hosts, survives the next install and goes back', async () => {
@@ -76,7 +76,7 @@ describe('compact.contextWindowTokens through installs', { timeout: 180_000 }, (
     await setWindow(400_000);
     const { contextWindow } = await install();
     expect(contextWindow.codex.kept).toEqual(['model_context_window']);
-    expect(await hosts()).toEqual({ ...LARGE, omp: 160_000, codex: [360_000, 300_000] });
+    expect(await hosts()).toEqual({ ...LARGE, omp: 160_000, codex: [340_000, 300_000] });
     await uninstallUkit({ projectRoot });
     expect(await read('.codex', 'config.toml')).toBe(own);
   });

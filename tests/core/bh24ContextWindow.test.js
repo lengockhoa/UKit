@@ -23,8 +23,8 @@ describe('the numbers', () => {
     expect(resolveContextTiers({ compact: shipped })).toEqual({ bestTokens: 100_000, okTokens: 150_000, mandatoryTokens: 200_000, stopTokens: 250_000 });
   });
   it.each([
-    [400_000, [200_000, 300_000, 400_000, 500_000], 360_000, 340_000],
-    [1_000_000, [500_000, 750_000, 1_000_000, 1_250_000], 900_000, 850_000],
+    [400_000, [200_000, 300_000, 400_000, 500_000], 375_000, 340_000],
+    [1_000_000, [500_000, 750_000, 1_000_000, 1_250_000], 960_000, 850_000],
   ])('a window of %i scales the tiers and both host numbers', (tokens, tiers, host, omp) => {
     expect(Object.values(resolveContextTiers({ compact: withWindow(tokens) }))).toEqual(tiers);
     expect(deriveHostBudget(withWindow(tokens))).toMatchObject({ contextWindowTokens: tokens, autoCompactWindow: host, ompCompactionThresholdTokens: omp });
@@ -39,8 +39,8 @@ describe('the numbers', () => {
     expect(resolveContextTiers({ compact: withWindow(150_000) })).toMatchObject({ bestTokens: 100_000, stopTokens: 250_000 });
     expect(deriveHostBudget(withWindow(150_000))).toMatchObject({ contextWindowTokens: 150_000, autoCompactWindow: 150_000 });
   });
-  it('the host number stays at or under its ceiling of 1,000,000', () => {
-    expect(deriveHostBudget(withWindow(2_000_000)).autoCompactWindow).toBe(1_000_000);
+  it('nothing goes past a window of 1,000,000', () => {
+    expect(deriveHostBudget(withWindow(2_000_000))).toEqual(deriveHostBudget(withWindow(1_000_000)));
   });
   it.each([
     [{ hardCapTokens: 185_000, tokenThreshold: 115_000, autoCompactWindowRatio: 0.8 }],
@@ -58,7 +58,7 @@ describe('.codex/config.toml', () => {
       const { text, kept } = mergeCodexWindow(own, budget);
       expect(kept).toEqual([]);
       expect(text.indexOf('model_context_window = 400000')).toBeGreaterThan(0);
-      expect(text).toContain('model_auto_compact_token_limit = 360000');
+      expect(text).toContain('model_auto_compact_token_limit = 340000');
       if (own.includes('[a]')) expect(text.indexOf('model_context_window')).toBeLessThan(text.indexOf('[a]'));
       expect(text.startsWith('\uFEFF')).toBe(own.startsWith('\uFEFF'));
       if (own.includes('\r\n')) expect(text.replaceAll('\r\n', '')).not.toContain('\n');
@@ -70,7 +70,7 @@ describe('.codex/config.toml', () => {
     const { text, kept } = mergeCodexWindow(own, budget);
     expect(kept).toEqual(['model_context_window']);
     expect(text.match(/model_context_window/g)).toHaveLength(1);
-    expect(text).toContain('model_auto_compact_token_limit = 360000');
+    expect(text).toContain('model_auto_compact_token_limit = 340000');
   });
 
   let dir;
@@ -104,9 +104,9 @@ describe('settings that keep the window from working', () => {
 
   it('names the key and the file, never the value', () => {
     put(home, 'settings.json', { CLAUDE_CODE_DISABLE_1M_CONTEXT: 'VALUE-7', OTHER: 'x' });
-    expect(found()).toEqual([{ key: 'CLAUDE_CODE_DISABLE_1M_CONTEXT', where: 'your own ~/.claude/settings.json' }]);
+    expect(found()).toEqual([{ key: 'CLAUDE_CODE_DISABLE_1M_CONTEXT', where: '~/.claude/settings.json' }]);
     const lines = formatContextWindowReport({ budget: deriveHostBudget(withWindow(400_000)), codex: { status: 'unchanged', kept: [] }, overrides: found() });
-    expect(lines.join()).toContain('CLAUDE_CODE_DISABLE_1M_CONTEXT is set in your own ~/.claude/settings.json');
+    expect(lines.join()).toContain('CLAUDE_CODE_DISABLE_1M_CONTEXT is set in ~/.claude/settings.json');
     expect(lines.join()).not.toContain('VALUE-7');
   });
   it('is quiet when the key is off, or the window is the shipped one', () => {

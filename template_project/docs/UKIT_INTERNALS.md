@@ -81,8 +81,8 @@ the root contract is the only carrier — keep both in sync with
   should migrate the shared runtime into hidden `.ukit/` when safe.
 - Maintainers can inspect runtime state with `ukit status` and `ukit memory export`, but
   normal teammates should still only need `ukit install`.
-- Constant compaction: after a compaction the owner may get a short report (3 or more in an hour, or over half full right
-  after compacting; at most once an hour per session) on Claude Code and omp. When the owner asks why a session compacts so
+- Constant compaction: after a compaction the owner may get a short report (3 or more in an hour, over half full right
+  after compacting, or under 5 owner messages between two; at most once an hour per session) on Claude Code and omp. When the owner asks why a session compacts so
   often or what it costs, on any host, run `ukit status --compact [--session <id|file>]` and give them the options; change a
   setting only after they choose.
 - Threshold-based compact pressure is internal orchestration; do not expose it to users.

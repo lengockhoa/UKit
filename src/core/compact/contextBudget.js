@@ -42,8 +42,6 @@ function positiveInteger(value, fallback) {
 
 const GATEWAY_HEADROOM_TOKENS = 20_000;
 const GATEWAY_WINDOW_FLOOR = 100_000;
-// CLAUDE_CODE_AUTO_COMPACT_WINDOW takes no more than this.
-const HOST_WINDOW_CEILING = 1_000_000;
 
 export function deriveCompactBudget(compact = {}) {
   const source = scaleCompactToWindow(compact && typeof compact === 'object' ? compact : {});
@@ -63,7 +61,7 @@ export function deriveCompactBudget(compact = {}) {
   // the host's documented minimum). UKit does not write CLAUDE_CODE_MAX_OUTPUT_TOKENS, so nothing else to cap.
   const gatewayLimit = positiveInteger(source.gatewayLimitTokens, 0);
   const gatewayCap = gatewayLimit > 0 ? Math.max(GATEWAY_WINDOW_FLOOR, gatewayLimit - GATEWAY_HEADROOM_TOKENS) : Infinity;
-  const autoCompactWindow = Math.min(hostRaw, contextWindowTokens, stopTokens - 1, gatewayCap, HOST_WINDOW_CEILING);
+  const autoCompactWindow = Math.min(hostRaw, contextWindowTokens, stopTokens - 1, gatewayCap);
   const ompCompactionThresholdTokens = Math.min(
     positiveInteger(source.ompCompactionThresholdTokens, EMERGENCY_BUDGET.ompCompactionThresholdTokens),
     autoCompactWindow,

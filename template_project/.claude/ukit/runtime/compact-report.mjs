@@ -2,13 +2,14 @@
 // Shown by itself after a compaction when it keeps happening (hook-chain-runner.mjs on Claude Code, ukit-bridge.js on
 // omp) and on demand by `ukit status --compact` (all hosts; Codex has no hooks).
 //
-// Two units, never mixed: context size (trigger, baseline) is TOKENS the host measured; what filled the context is
-// CHARACTERS of text counted here. A number the host did not write is null ("not measured"), never 0.
+// A round is one message of the owner with everything done for it. Context size and growth are TOKENS the host
+// measured; what filled the context is CHARACTERS of text counted here. Only the effect of a shorter output limit turns
+// characters into tokens (CHARACTERS_PER_TOKEN). A number the host did not write is null ("not measured"), never 0.
 // Reads counts, sizes and tool names only: no prompt, command or output text leaves this module. Changes no setting.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { SHIPPED_WINDOW } from './context-capacity.mjs';
+import { HOST_WINDOW_SLOPE, MAX_WINDOW, SHIPPED_WINDOW, withoutShippedPins } from './context-capacity.mjs';
 import { cwdInProject, listRollouts } from './mission/codex-rollout.mjs';
 import { resolveLanguagePolicy } from './mission/language.mjs';
 
@@ -21,8 +22,17 @@ const MIN_COMPACTIONS = 3;
 const HIGH_BASELINE = 0.5; // share of the trigger already in use right after a compaction
 const BASELINE_AGE_MS = 3 * WINDOW_MS;
 const RECENT_CYCLES = 5;
-const BIG_RESULT = 10_000; // characters; the limit option 1 suggests
-const PREVIEW = 2_000; // what Claude Code keeps inline of a result over the limit
+const GOAL = 10; // rounds between two compactions
+const GOAL_MIN = 5;
+// The limit option 1 suggests, in characters. Claude Code and omp have UKit's limit of 8,000 already
+// (tokenPipeline.maxResultCharacters); Codex has no hooks, so there it is the host's own, 3,000 tokens.
+const RESULT_LIMIT = { claude: 4_000, omp: 4_000, codex: 6_600 };
+const CHARACTERS_PER_TOKEN = 2.2; // command output in real sessions of 2026-12 (code and Vietnamese text)
+const CUT_SHARE = 0.7; // of long output in those sessions; JSON, failed commands and second looks stay whole
+const LONG_RUN = 8; // requests in a row that only read or run commands are worth a helper agent, which answers in about HELPER_REPLY tokens
+const HELPER_REPLY = 2_000;
+const RUN_KINDS = new Set(['commands', 'reads', 'searches']);
+const WINDOW_STEP = 50_000;
 const REPEAT_MS = WINDOW_MS;
 const REPEAT_WORSE_MS = 15 * MIN;
 const STATE_FILE = 'compact-report.json';
@@ -43,6 +53,8 @@ const textLen = (c) => (Array.isArray(c) ? c.reduce((n, p) => n + (typeof p === 
 const sender = (c) => {
   const text = (typeof c === 'string' ? c : (Array.isArray(c) ? c.find((p) => typeof p?.text === 'string')?.text : '')) || '';
   if (/^\s*<task-notification/.test(text)) return 'agents';
+  if (/^\s*<command-message>/.test(text)) return 'owner'; // a slash command that starts work
+  if (text.startsWith('[Request interrupted')) return 'other';
   return /^\s*(<|# AGENTS\.md)/.test(text) ? 'other' : 'owner';
 };
 const median = (list) => {
@@ -117,9 +129,22 @@ export function readRecord(rec) {
 /** Splits a session into cycles (from one compaction to the next); keeps numbers only. */
 export function createCollector() {
   const names = new Map();
-  const cycle = (at) => ({ at, base: null, peak: null, flow: {}, tools: {}, saved: 0 });
-  const state = { host: null, firstTs: null, lastTs: null, skipped: 0, compactions: [], cycles: [cycle(null)] };
+  const cycle = (at) => ({ at, base: null, peak: null, flow: {}, tools: {}, rounds: 0 });
+  // rounds: how much each one grew the context. saved and delegated: tokens of that growth the options would avoid.
+  const state = { host: null, firstTs: null, lastTs: null, skipped: 0, compactions: [], cycles: [cycle(null)], prompts: 0, rounds: [], saved: 0, delegated: 0 };
   let cur = state.cycles[0];
+  let size = null; // of the last request in this cycle
+  let run = { requests: 0, at: null, grew: 0 };
+  const endRun = () => {
+    if (run.requests >= LONG_RUN) state.delegated += Math.max(0, run.grew - HELPER_REPLY);
+    run = { requests: 0, at: null, grew: 0 };
+  };
+  const startRound = () => {
+    endRun();
+    if (state.prompts > 0) cur.rounds += 1; // the one before is finished
+    state.prompts += 1;
+    state.rounds.push(0);
+  };
   const flow = (what, chars, name) => {
     if (!chars || cur.base == null) return; // before the first measured request it is part of the baseline
     cur.flow[what] = (cur.flow[what] || 0) + chars;
@@ -127,6 +152,7 @@ export function createCollector() {
   };
   return {
     state,
+    end: endRun,
     line(text) {
       if (!text.trim()) return;
       let rec;
@@ -147,11 +173,22 @@ export function createCollector() {
           cur.end = ts;
           cur = cycle(ts);
           state.cycles.push(cur);
+          size = null;
         } else if (e.kind === 'usage') {
           if (e.tokens == null) continue; // error replies carry zeros
           cur.base ??= e.tokens;
           cur.peak = Math.max(cur.peak ?? 0, e.tokens);
+          if (size != null && e.tokens > size) {
+            if (!state.rounds.length) state.rounds.push(0); // the end of a round that began before the part read
+            state.rounds[state.rounds.length - 1] += e.tokens - size;
+            run.grew += e.tokens - size;
+          }
+          size = e.tokens;
         } else if (e.kind === 'call') {
+          if (RUN_KINDS.has(TOOL_KIND.get(String(e.name).toLowerCase()))) {
+            if (run.at !== size) run.requests += 1; // several calls of one request count once
+            run.at = size;
+          } else endRun();
           if (names.size > 5_000) names.clear();
           names.set(e.id, String(e.name ?? ''));
           flow('own', e.chars);
@@ -159,7 +196,10 @@ export function createCollector() {
           const name = e.what ? null : (e.name ?? names.get(e.id) ?? '');
           const what = e.what ?? TOOL_KIND.get(String(name).toLowerCase()) ?? 'other';
           flow(what, e.chars, name);
-          if (what === 'commands' && cur.base != null && e.chars > BIG_RESULT) cur.saved += e.chars - PREVIEW;
+          if (what === 'owner') startRound();
+          const limit = RESULT_LIMIT[state.host ?? 'claude'];
+          // 1,000 more than the limit, as the limit itself does it: a cut has to be worth a second look.
+          if (what === 'commands' && cur.base != null && e.chars >= limit + 1_000) state.saved += CUT_SHARE * (e.chars - limit) / CHARACTERS_PER_TOKEN;
         }
       }
     },
@@ -198,6 +238,7 @@ export async function readSession(file, { maxBytes = MAX_BYTES, deadline = Infin
       if (size > MAX_LINE) { parts = []; size = 0; drop = true; }
     }
     if (!drop && size) collector.line(Buffer.concat(parts).toString('utf8')); // a line still being written is only skipped
+    collector.end();
     return { ...collector.state, whole: start === 0 };
   } catch {
     return null;
@@ -206,8 +247,53 @@ export async function readSession(file, { maxBytes = MAX_BYTES, deadline = Infin
   }
 }
 
-/** The report's numbers for the hour that ends at `end`. */
-export function analyze(session, { end = session?.lastTs } = {}) {
+/** Rounds between compactions in the part that was read, and what each option would make of them. */
+function analyzeRounds(session, { trigger, baseline, windowTokens }) {
+  const grew = session.rounds.filter((v) => v > 0);
+  const total = grew.reduce((n, v) => n + v, 0);
+  const perRound = grew.length ? total / grew.length : null;
+  const closed = session.cycles.slice(0, -1); // each ended with a compaction
+  const later = closed.slice(1);
+  // The owner may have set a larger window outside UKit.
+  const window = Math.max(windowTokens, Math.ceil((trigger ?? 0) / WINDOW_STEP) * WINDOW_STEP);
+  const slope = session.host === 'claude' ? HOST_WINDOW_SLOPE : SHIPPED_WINDOW.ompCompactionThresholdTokens / SHIPPED_WINDOW.contextWindowTokens;
+  const triggerAt = (tokens) => trigger + slope * (tokens - window);
+  const known = perRound != null && trigger != null && baseline != null && trigger > baseline;
+  const expect = (saved = 0, at = trigger, from = baseline) => (known ? (at - from) / (perRound * (1 - saved)) : null);
+  const windowFor = (goal, saved = 0) => {
+    if (!known) return null;
+    const needed = window + (baseline + goal * perRound * (1 - saved) - trigger) / slope;
+    return Math.max(window, Math.ceil(needed / WINDOW_STEP) * WINDOW_STEP);
+  };
+  const share = (tokens) => (total ? Math.min(0.95, tokens / total) : 0);
+  const savedShare = share(session.saved);
+  const delegatedShare = share(session.delegated);
+  const fresh = session.whole ? session.cycles[0].base : null;
+  // The smallest window that reaches the least goal, else the largest there is.
+  const proposed = window >= MAX_WINDOW ? null : Math.min(MAX_WINDOW, Math.max(window + WINDOW_STEP, windowFor(GOAL_MIN) ?? 2 * window));
+  return {
+    // Without one message of the owner in the part read there is nothing to count.
+    firstRounds: session.whole && session.prompts && closed.length ? closed[0].rounds : null,
+    laterRounds: session.prompts && later.length ? median(later.map((c) => c.rounds)) : null,
+    perRound,
+    perRoundMedian: median(grew),
+    savedShare,
+    delegatedShare,
+    window,
+    proposed,
+    expected: {
+      now: expect(),
+      output: savedShare ? expect(savedShare) : null,
+      delegate: delegatedShare ? expect(delegatedShare) : null,
+      split: fresh != null && fresh < baseline ? expect(0, trigger, fresh) : null,
+      window: proposed == null || !known ? null : expect(0, triggerAt(proposed)),
+    },
+    windowFor: known ? { least: windowFor(GOAL_MIN), goal: windowFor(GOAL), leastDelegated: windowFor(GOAL_MIN, delegatedShare), goalDelegated: windowFor(GOAL, delegatedShare) } : null,
+  };
+}
+
+/** The report's numbers for the hour that ends at `end`; rounds are counted over everything that was read. */
+export function analyze(session, { end = session?.lastTs, windowTokens = SHIPPED_WINDOW.contextWindowTokens, overrides = [] } = {}) {
   if (!session || !Number.isFinite(end) || session.firstTs == null) return null;
   const known = session.compactions.filter((c) => c.at <= end + MIN);
   const since = end - WINDOW_MS;
@@ -226,11 +312,9 @@ export function analyze(session, { end = session?.lastTs } = {}) {
   const filled = session.cycles.filter((c) => c.base != null && (c.end ?? end) >= since).slice(-RECENT_CYCLES);
   const flow = {};
   const tools = {};
-  let saved = 0;
   for (const c of filled) {
     for (const [k, v] of Object.entries(c.flow)) flow[k] = (flow[k] || 0) + v;
     for (const [k, v] of Object.entries(c.tools)) tools[k] = (tools[k] || 0) + v;
-    saved += c.saved;
   }
   const chars = Object.values(flow).reduce((n, v) => n + v, 0);
   const share = (v) => (chars ? v / chars : 0);
@@ -251,10 +335,12 @@ export function analyze(session, { end = session?.lastTs } = {}) {
     chars,
     inflow: sorted(flow),
     tools: sorted(tools),
-    savedShare: share(saved),
+    overrides,
+    ...analyzeRounds(session, { trigger, baseline, windowTokens }),
   };
   r.often = r.count >= MIN_COMPACTIONS;
   r.highBaseline = r.baselineCycles >= 3 && r.baselineShare != null && r.baselineShare >= HIGH_BASELINE;
+  r.fewRounds = r.laterRounds != null && r.laterRounds < GOAL_MIN;
   r.advice = advise(r);
   return r;
 }
@@ -262,18 +348,28 @@ export function analyze(session, { end = session?.lastTs } = {}) {
 /** The option to recommend, from the measured main cause: 'output' | 'delegate' | 'split' | 'window'. */
 function advise(r) {
   if (r.highBaseline) return 'split';
+  if (r.delegatedShare >= 0.15 && r.delegatedShare >= r.savedShare) return 'delegate';
   if (r.savedShare >= 0.15) return 'output';
   const top = r.inflow[0]?.name;
   if (['commands', 'reads', 'searches', 'agents'].includes(top)) return 'delegate';
   return top ? 'split' : 'window';
 }
 
+const bothHosts = (text) => ({ claude: text, omp: text });
+
 const TEXT = {
   vi: {
     locale: 'vi-VN',
-    title: (r) => (r.often ? 'UKit: phiên này bị nén ngữ cảnh liên tục.' : (r.highBaseline ? 'UKit: phiên này vừa nén xong đã đầy quá nửa.' : 'UKit: báo cáo nén ngữ cảnh của phiên.')),
+    title: (r) => (r.often ? 'UKit: phiên này bị nén ngữ cảnh liên tục.' : (r.highBaseline ? 'UKit: phiên này vừa nén xong đã đầy quá nửa.' : (r.fewRounds ? 'UKit: phiên này nén ngữ cảnh lại khi chưa làm được 5 vòng.' : 'UKit: báo cáo nén ngữ cảnh của phiên.'))),
     count: (r, n, m) => `- Số lần: ${r.atLeast ? 'ít nhất ' : ''}${n} lần ${r.autoKnown ? 'tự nén' : 'nén'} trong ${m} phút ${r.atLeast ? 'cuối đọc được' : 'qua'}`,
     gap: (m) => `, cách nhau khoảng ${m} phút`,
+    rounds: (first, later) => `- Số vòng làm được (một vòng là một tin nhắn của bạn và mọi việc làm cho nó): ${[first == null ? '' : `${first} vòng trước lần nén đầu`, later == null ? '' : `thường ${later} vòng giữa hai lần nén sau đó`].filter(Boolean).join(', ')}. Mục tiêu ${GOAL}, ít nhất ${GOAL_MIN}.`,
+    noRounds: '- Số vòng giữa hai lần nén: chưa đo được.',
+    perRound: (mid, mean) => `- Mỗi vòng thêm vào ngữ cảnh: thường khoảng ${mid} token, trung bình ${mean} token.`,
+    expected: (x, enough) => ` Dự kiến khoảng ${x} vòng mỗi lần nén${enough ? '' : `, riêng cách này chưa đạt ${GOAL_MIN}`}.`,
+    needed: (least, goal) => `Nếu chỉ nới cửa sổ: ${least ? `muốn ${GOAL_MIN} vòng cần khoảng ${least} token` : `không cửa sổ nào tới 1.000.000 token đạt được ${GOAL_MIN} vòng`}${goal ? `, ${GOAL} vòng cần khoảng ${goal}` : (least ? `, ${GOAL} vòng thì tới 1.000.000 cũng chưa đủ` : '')}.`,
+    neededDelegated: (least, goal) => `Nếu làm cả cách 2: ${least ? `${GOAL_MIN} vòng cần khoảng ${least} token` : `${GOAL_MIN} vòng thì tới 1.000.000 token cũng chưa đủ`}${goal ? `, ${GOAL} vòng cần khoảng ${goal}` : (least ? `, ${GOAL} vòng thì tới 1.000.000 cũng chưa đủ` : '')}.`,
+    overridden: (key, where) => `Lưu ý: ${key} đang được đặt trong ${where}, nên cửa sổ đặt ở cách 4 có thể không có tác dụng. UKit không sửa chỗ đó.`,
     time: (m, p) => `- Thời gian: riêng việc nén mất ${m} phút, bằng ${p}% thời gian đó.`,
     noTime: '- Thời gian nén: chưa đo được (công cụ này không ghi lại).',
     size: (t, b) => `- Mỗi lần nén: model đọc lại khoảng ${t} token để viết tóm tắt, rồi làm tiếp từ ${b}.`,
@@ -285,23 +381,17 @@ const TEXT = {
     kinds: { commands: 'kết quả lệnh', reads: 'đọc file', searches: 'tìm kiếm', agents: 'báo cáo của agent phụ', own: 'chữ agent tự viết', owner: 'tin nhắn của bạn', other: 'công cụ khác' },
     tools: (list) => `- Công cụ trả về nhiều nhất: ${list}.`,
     choose: 'Các cách xử lý:',
-    output: (how, p) => `1. Giới hạn kết quả lệnh dài: ${how}.${p ? ` Bớt được khoảng ${p}% lượng chữ đi vào (ước lượng).` : ''} Đổi lại: agent đôi khi phải mở file để xem phần bị cắt.`,
+    output: (how, p) => `1. Rút ngắn kết quả lệnh dài: ${how}.${p ? ` Bớt được khoảng ${p}% lượng tăng của ngữ cảnh (ước lượng).` : ''} Đổi lại: agent đôi khi phải đọc lại phần bị cắt.`,
     outputHow: {
-      claude: 'đặt "bashOutputMaxChars": 10000 trong .claude/settings.local.json (Claude Code từ 2.1.261), phần dài hơn được lưu ra file',
-      omp: 'đặt tools.artifactSpillThreshold: 10 trong .omp/config.yml, phần dài hơn được lưu ra file',
+      ...bothHosts('UKit đã giới hạn sẵn 8.000 ký tự mỗi kết quả, hạ tokenPipeline.maxResultCharacters xuống 4000 trong .ukit/storage/config.json; bản đầy đủ vẫn được lưu ra file'),
       codex: 'đặt tool_output_token_limit = 3000 trong config.toml của Codex, phần dài hơn bị cắt',
     },
     delegate: '2. Giao việc đọc nhiều và lệnh in nhiều cho agent phụ, chỉ nhận kết luận ngắn. Đổi lại: agent phụ dùng token riêng.',
     split: '3. Mỗi việc lớn một phiên mới, ghi trạng thái ra file trước khi chuyển. Đổi lại: phiên mới phải đọc lại trạng thái.',
-    window: (how, p) => `4. Nới cửa sổ thêm khoảng 50.000 token: ${how}.${p ? ` Lâu nén hơn khoảng ${p}% (ước lượng).` : ''} Đổi lại: mỗi lượt gửi nhiều token hơn, và chỉ dùng được khi model nhận trên 200.000 token.`,
-    windowHow: {
-      claude: 'trong .claude/settings.local.json, mục env, đặt CLAUDE_CODE_AUTO_COMPACT_WINDOW "230000" và CLAUDE_CODE_MAX_CONTEXT_TOKENS "250000"',
-      omp: 'tăng compaction.thresholdTokens trong .omp/config.yml',
-      codex: 'tăng model_auto_compact_token_limit trong config.toml của Codex',
-    },
+    window: (raw, shown) => `4. Nới cửa sổ lên ${shown} token: đặt compact.contextWindowTokens thành ${raw} trong .ukit/storage/config.json rồi chạy ukit install. Đổi lại: mỗi lượt gửi nhiều token hơn, và model phải thật sự nhận được cửa sổ đó.`,
     why: {
-      output: (r, pct) => `Đề xuất: cách 1, vì bớt được khoảng ${pct(r.savedShare)}% lượng chữ đi vào mà không đổi cách làm việc.`,
-      delegate: (r, pct, kinds) => `Đề xuất: cách 2, vì ${kinds[r.inflow[0].name]} chiếm nhiều nhất (${pct(r.inflow[0].share)}%).`,
+      output: (r, pct) => `Đề xuất: cách 1, vì bớt được khoảng ${pct(r.savedShare)}% lượng tăng của ngữ cảnh mà không đổi cách làm việc.`,
+      delegate: (r, pct, kinds) => (r.delegatedShare >= 0.15 ? `Đề xuất: cách 2, vì các chuỗi từ ${LONG_RUN} lần đọc và chạy lệnh liền nhau tạo ra khoảng ${pct(r.delegatedShare)}% lượng tăng của ngữ cảnh.` : `Đề xuất: cách 2, vì ${kinds[r.inflow[0].name]} chiếm nhiều nhất (${pct(r.inflow[0].share)}%).`),
       split: (r, pct) => (r.highBaseline ? `Đề xuất: cách 3, vì vừa nén xong ngữ cảnh đã đầy ${pct(r.baselineShare)}%.` : 'Đề xuất: cách 3, vì ngữ cảnh đầy do chính cuộc làm việc dài, không do một loại kết quả nào.'),
       window: () => 'Chưa đề xuất được: chưa đủ số đo để biết nguyên nhân.',
     },
@@ -313,9 +403,16 @@ const TEXT = {
   },
   en: {
     locale: 'en-US',
-    title: (r) => (r.often ? 'UKit: this session keeps compacting its context.' : (r.highBaseline ? 'UKit: this session is over half full right after each compaction.' : 'UKit: context compaction report for this session.')),
+    title: (r) => (r.often ? 'UKit: this session keeps compacting its context.' : (r.highBaseline ? 'UKit: this session is over half full right after each compaction.' : (r.fewRounds ? 'UKit: this session compacts again in under 5 rounds.' : 'UKit: context compaction report for this session.'))),
     count: (r, n, m) => `- How often: ${r.atLeast ? 'at least ' : ''}${n} ${r.autoKnown ? 'automatic ' : ''}compaction${r.count === 1 ? '' : 's'} in the last ${m} minutes${r.atLeast ? ' that could be read' : ''}`,
     gap: (m) => `, about ${m} minutes apart`,
+    rounds: (first, later) => `- Rounds done (a round is one message of yours and everything done for it): ${[first == null ? '' : `${first} before the first compaction`, later == null ? '' : `typically ${later} between later ones`].filter(Boolean).join(', ')}. The goal is ${GOAL}, at least ${GOAL_MIN}.`,
+    noRounds: '- Rounds between compactions: not measured.',
+    perRound: (mid, mean) => `- Each round adds to the context: typically about ${mid} tokens, ${mean} on average.`,
+    expected: (x, enough) => ` Expected: about ${x} rounds per compaction${enough ? '' : `; this alone does not reach ${GOAL_MIN}`}.`,
+    needed: (least, goal) => `With a larger window alone: ${least ? `${GOAL_MIN} rounds need about ${least} tokens` : `no window up to 1,000,000 tokens reaches ${GOAL_MIN} rounds`}${goal ? `, ${GOAL} need about ${goal}` : (least ? `, and even 1,000,000 is not enough for ${GOAL}` : '')}.`,
+    neededDelegated: (least, goal) => `Together with option 2: ${least ? `${GOAL_MIN} rounds need about ${least} tokens` : `even 1,000,000 tokens are not enough for ${GOAL_MIN} rounds`}${goal ? `, ${GOAL} need about ${goal}` : (least ? `, and even 1,000,000 is not enough for ${GOAL}` : '')}.`,
+    overridden: (key, where) => `Note: ${key} is set in ${where}, so the window of option 4 may have no effect. UKit does not change that place.`,
     time: (m, p) => `- Time: compacting alone took ${m} minutes, ${p}% of that period.`,
     noTime: '- Time spent compacting: not measured (this tool does not record it).',
     size: (t, b) => `- Each compaction: the model rereads about ${t} tokens to write a summary, then continues from ${b}.`,
@@ -327,23 +424,17 @@ const TEXT = {
     kinds: { commands: 'command output', reads: 'file reads', searches: 'searches', agents: 'helper agent reports', own: 'text the agent writes', owner: 'your messages', other: 'other tools' },
     tools: (list) => `- Tools that returned the most: ${list}.`,
     choose: 'Your options:',
-    output: (how, p) => `1. Limit long command output: ${how}.${p ? ` Cuts about ${p}% of the incoming text (estimate).` : ''} Trade-off: the agent sometimes has to look up the part that was cut.`,
+    output: (how, p) => `1. Shorten long command output: ${how}.${p ? ` Removes about ${p}% of what the context grows by (estimate).` : ''} Trade-off: the agent sometimes has to look up the part that was cut.`,
     outputHow: {
-      claude: 'set "bashOutputMaxChars": 10000 in .claude/settings.local.json (Claude Code 2.1.261 or later); longer output is saved to a file',
-      omp: 'set tools.artifactSpillThreshold: 10 in .omp/config.yml; longer output is saved to a file',
+      ...bothHosts('UKit already limits one result to 8,000 characters; lower tokenPipeline.maxResultCharacters to 4000 in .ukit/storage/config.json; the whole output is still saved to a file'),
       codex: 'set tool_output_token_limit = 3000 in the Codex config.toml; longer output is cut',
     },
     delegate: '2. Give broad reading and noisy commands to a helper agent and take back a short conclusion. Trade-off: the helper uses its own tokens.',
     split: '3. Start a new session for each large piece of work, with the state saved to a file first. Trade-off: the new session has to read that state again.',
-    window: (how, p) => `4. Enlarge the window by about 50,000 tokens: ${how}.${p ? ` About ${p}% longer between compactions (estimate).` : ''} Trade-off: each request sends more tokens, and it only works if your model accepts more than 200,000.`,
-    windowHow: {
-      claude: 'in .claude/settings.local.json, under env, set CLAUDE_CODE_AUTO_COMPACT_WINDOW "230000" and CLAUDE_CODE_MAX_CONTEXT_TOKENS "250000"',
-      omp: 'raise compaction.thresholdTokens in .omp/config.yml',
-      codex: 'raise model_auto_compact_token_limit in the Codex config.toml',
-    },
+    window: (raw, shown) => `4. Enlarge the window to ${shown} tokens: set compact.contextWindowTokens to ${raw} in .ukit/storage/config.json and run ukit install. Trade-off: each request sends more tokens, and your model must really accept that window.`,
     why: {
-      output: (r, pct) => `Recommended: option 1, because it removes about ${pct(r.savedShare)}% of the incoming text without changing how you work.`,
-      delegate: (r, pct, kinds) => `Recommended: option 2, because ${kinds[r.inflow[0].name]} take${r.inflow[0].name === 'commands' ? 's' : ''} the most room (${pct(r.inflow[0].share)}%).`,
+      output: (r, pct) => `Recommended: option 1, because it removes about ${pct(r.savedShare)}% of what the context grows by, without changing how you work.`,
+      delegate: (r, pct, kinds) => (r.delegatedShare >= 0.15 ? `Recommended: option 2, because runs of ${LONG_RUN} or more reads and commands in a row make about ${pct(r.delegatedShare)}% of what the context grows by.` : `Recommended: option 2, because ${kinds[r.inflow[0].name]} take${r.inflow[0].name === 'commands' ? 's' : ''} the most room (${pct(r.inflow[0].share)}%).`),
       split: (r, pct) => (r.highBaseline ? `Recommended: option 3, because the context is already ${pct(r.baselineShare)}% full right after a compaction.` : 'Recommended: option 3, because the long conversation itself fills the context, not one kind of result.'),
       window: () => 'No recommendation yet: there are not enough measurements to know the cause.',
     },
@@ -357,6 +448,8 @@ const TEXT = {
 
 const pct = (v) => Math.max(v > 0 ? 1 : 0, Math.round(v * 100));
 
+const needsReport = (r) => r.often || r.highBaseline || r.fewRounds;
+
 /** The report as plain lines. `full` adds the tool names (on-demand report). */
 export function formatReport(r, { lang = 'vi', full = false } = {}) {
   const t = TEXT[lang] || TEXT.en;
@@ -365,24 +458,32 @@ export function formatReport(r, { lang = 'vi', full = false } = {}) {
   const tokens = (v) => n(Math.round(v / 1000) * 1000);
   const minutes = (ms) => (ms < 10 * MIN ? (Math.max(ms, MIN / 10) / MIN).toLocaleString(t.locale, { maximumFractionDigits: 1 }) : n(ms / MIN));
   const host = r.host || 'claude';
-  const room = r.trigger != null && r.baseline != null ? r.trigger - r.baseline : 0;
+  const count = (v) => v.toLocaleString(t.locale, { maximumFractionDigits: v < 10 ? 1 : 0 });
+  const expected = (v) => (v == null ? '' : t.expected(count(v), v >= GOAL_MIN));
+  const upTo = (v) => (v <= MAX_WINDOW ? n(v) : null);
   const lines = [
     t.title(r),
     `${t.count(r, r.count, minutes(r.seenMs))}${r.gapMs == null || !r.count ? '' : t.gap(minutes(r.gapMs))}.`,
+    r.firstRounds == null && r.laterRounds == null ? t.noRounds : t.rounds(r.firstRounds, r.laterRounds == null ? null : count(r.laterRounds)),
+    ...(r.perRound == null ? [] : [t.perRound(tokens(r.perRoundMedian), tokens(r.perRound))]),
     ...(r.count ? [r.compactingMs == null ? t.noTime : t.time(minutes(r.compactingMs), pct(r.compactingShare ?? 0))] : []),
     r.trigger == null ? t.noSize : t.size(tokens(r.trigger), r.baseline == null ? t.noBase : t.base(tokens(r.baseline), r.baselineShare == null ? null : pct(r.baselineShare))),
     r.inflow.length ? t.flow(r.inflow.slice(0, full ? 7 : 3).map((x) => `${t.kinds[x.name]} ${pct(x.share)}%`).join(', ')) : t.noFlow,
     ...(full && r.tools.length ? [t.tools(r.tools.slice(0, 6).map((x) => `${x.name || '?'} ${pct(x.share)}%`).join(', '))] : []),
   ];
-  if (!r.often && !r.highBaseline) return [...lines, t.calm];
+  if (!needsReport(r)) return [...lines, t.calm];
   return [
     ...lines,
     t.choose,
-    t.output(t.outputHow[host], r.savedShare >= 0.05 ? pct(r.savedShare) : null),
-    t.delegate,
-    t.split,
-    // UKit stops new work at 250k, so there is no room to enlarge a window that already runs past 200k.
-    ...(r.trigger > 200_000 ? [] : [t.window(t.windowHow[host], room > 0 ? pct(50_000 / room) : null)]),
+    t.output(t.outputHow[host], r.savedShare > 0 ? pct(r.savedShare) : null) + expected(r.expected.output),
+    t.delegate + expected(r.expected.delegate),
+    t.split + expected(r.expected.split),
+    ...(r.proposed == null ? [] : [t.window(r.proposed, n(r.proposed)) + expected(r.expected.window)]),
+    ...(r.windowFor ? [
+      t.needed(upTo(r.windowFor.least), upTo(r.windowFor.goal)),
+      ...(r.delegatedShare >= 0.05 ? [t.neededDelegated(upTo(r.windowFor.leastDelegated), upTo(r.windowFor.goalDelegated))] : []),
+    ] : []),
+    ...(host === 'claude' && r.proposed != null ? r.overrides.map((o) => t.overridden(o.key, o.where)) : []),
     t.why[r.advice](r, pct, t.kinds),
     t.end,
     ...(full ? [] : [t.more]),
@@ -392,7 +493,8 @@ export function formatReport(r, { lang = 'vi', full = false } = {}) {
 /**
  * Settings outside UKit's own that keep Claude Code from using the project's window: [{key, where}], names only.
  * The project's settings.json wins over the user's; settings.local.json wins over it. CLAUDE_CODE_DISABLE_1M_CONTEXT
- * counts wherever it is, but only matters for a window over 200,000.
+ * counts wherever it is, but only for a window over 200,000 and only for models Claude Code knows by name: names of
+ * the owner's gateway got 1,000,000 with it set (2.1.332), so the report leaves it out.
  */
 export function windowOverrides({ projectRoot, homeDir = os.homedir(), env = process.env, windowTokens = SHIPPED_WINDOW.contextWindowTokens } = {}) {
   const read = (file) => {
@@ -404,7 +506,7 @@ export function windowOverrides({ projectRoot, homeDir = os.homedir(), env = pro
   const found = [];
   if (windowTokens > SHIPPED_WINDOW.contextWindowTokens) {
     const key = 'CLAUDE_CODE_DISABLE_1M_CONTEXT';
-    const place = [['.claude/settings.local.json', local], ['.claude/settings.json', project], ['your own ~/.claude/settings.json', read(user)], ['the shell environment', env]]
+    const place = [['.claude/settings.local.json', local], ['.claude/settings.json', project], ['~/.claude/settings.json', read(user)], ['the shell environment', env]]
       .find(([, values]) => values[key] !== undefined);
     if (place && !/^(|0|false|no|off)$/i.test(String(place[1][key]))) found.push({ key, where: place[0] });
   }
@@ -414,10 +516,15 @@ export function windowOverrides({ projectRoot, homeDir = os.homedir(), env = pro
   return found;
 }
 
-export function reportLanguage(projectRoot) {
-  let config = null;
-  try { config = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')); } catch { /* defaults */ }
-  return resolveLanguagePolicy(config).delivery === 'vi' ? 'vi' : 'en';
+const readConfig = (projectRoot) => {
+  try { return JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')); } catch { return null; }
+};
+export const reportLanguage = (projectRoot) => (resolveLanguagePolicy(readConfig(projectRoot)).delivery === 'vi' ? 'vi' : 'en');
+
+/** The project's window, and what would defeat one above the shipped size. */
+function windowState(projectRoot) {
+  const { contextWindowTokens } = withoutShippedPins(readConfig(projectRoot)?.compact);
+  return { windowTokens: num(contextWindowTokens) ?? SHIPPED_WINDOW.contextWindowTokens, overrides: windowOverrides({ projectRoot }) };
 }
 
 /** True once an hour per session, sooner only when clearly worse. Not recorded = not due, so it can never repeat each time. */
@@ -450,8 +557,8 @@ export async function ownerNotice({ projectRoot, sessionId, transcriptPath, now 
     const late = new Promise((resolve) => { timer = setTimeout(resolve, budgetMs, null); });
     const session = await Promise.race([readSession(transcriptPath, { deadline: Date.now() + budgetMs }), late]);
     clearTimeout(timer);
-    const r = analyze(session, { end: now });
-    if (!r || !(r.often || r.highBaseline)) return null;
+    const r = analyze(session, { end: now, ...windowState(projectRoot) });
+    if (!r || !needsReport(r)) return null;
     return takeTurn(projectRoot, String(sessionId), r, now) ? formatReport(r, { lang: reportLanguage(projectRoot) }).join('\n') : null;
   } catch { return null; }
 }
@@ -489,5 +596,5 @@ export async function sessionReport({ projectRoot, session = null, lang = null, 
   const language = lang || reportLanguage(projectRoot);
   const file = findSession(projectRoot, { session, env });
   if (!file) return [TEXT[language].none];
-  return [...formatReport(analyze(await readSession(file)), { lang: language, full: true }), `(${path.basename(file)})`];
+  return [...formatReport(analyze(await readSession(file), windowState(projectRoot)), { lang: language, full: true }), `(${path.basename(file)})`];
 }

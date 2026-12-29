@@ -774,7 +774,9 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
       passed: true,
       severity: 'warning',
       remediationClass: 'advisory',
-      remedy: `Remove ${override.key} there if you want the window UKit sets. UKit does not change that file.`,
+      remedy: override.key === 'CLAUDE_CODE_DISABLE_1M_CONTEXT'
+        ? 'Nothing to do unless `/context` in Claude Code shows a smaller window than you set.'
+        : `Remove ${override.key} there if you want the window UKit sets. UKit does not change that file.`,
     });
   }
 

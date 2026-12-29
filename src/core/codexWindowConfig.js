@@ -28,7 +28,8 @@ export function mergeCodexWindow(current, budget) {
   const eol = own.includes('\r\n') ? '\r\n' : '\n';
   const wanted = budget === null ? [] : [
     ['model_context_window', budget.contextWindowTokens],
-    ['model_auto_compact_token_limit', budget.autoCompactWindow],
+    // Like omp, Codex compacts at this number itself; Claude Code's number has a buffer below it.
+    ['model_auto_compact_token_limit', budget.ompCompactionThresholdTokens],
   ];
   const kept = wanted.map(([key]) => key).filter((key) => names(own, key));
   const lines = wanted.filter(([key]) => !kept.includes(key)).map(([key, value]) => `${key} = ${value}`);
@@ -58,7 +59,7 @@ async function update(projectRoot, budget) {
 
 export async function applyCodexWindow({ projectRoot, budget }) {
   const shipped = loadShippedCompactBudget();
-  const same = budget.contextWindowTokens === shipped.contextWindowTokens && budget.autoCompactWindow === shipped.autoCompactWindow;
+  const same = budget.contextWindowTokens === shipped.contextWindowTokens && budget.ompCompactionThresholdTokens === shipped.ompCompactionThresholdTokens;
   return update(projectRoot, same ? null : budget);
 }
 
@@ -66,6 +67,9 @@ export const removeCodexWindow = (projectRoot) => update(projectRoot, null);
 
 /** Names the setting and its place only, never the value. */
 export function describeWindowOverride({ key, where }, windowTokens) {
+  if (key === 'CLAUDE_CODE_DISABLE_1M_CONTEXT') {
+    return `${key} is set in ${where}: Claude Code then holds the models it knows by name to 200,000 tokens; names of your own gateway still get ${windowTokens.toLocaleString('en-US')}`;
+  }
   return `${key} is set in ${where}, so Claude Code may not use the context window of ${windowTokens.toLocaleString('en-US')} tokens set for this project`;
 }
 
@@ -75,7 +79,7 @@ export function formatContextWindowReport(report) {
   const n = (value) => value.toLocaleString('en-US');
   const lines = overrides.map((override) => describeWindowOverride(override, budget.contextWindowTokens));
   if (codex.status === 'written') {
-    lines.unshift(`Context window ${n(budget.contextWindowTokens)} tokens, automatic compaction at about ${n(budget.autoCompactWindow)}. Codex reads it from .codex/config.toml once you trust the project there.`);
+    lines.unshift(`Context window ${n(budget.contextWindowTokens)} tokens, automatic compaction at about ${n(budget.ompCompactionThresholdTokens)} in Codex. It reads them from .codex/config.toml once you trust the project there.`);
   }
   if (codex.kept.length) lines.push(`.codex/config.toml already sets ${codex.kept.join(' and ')}; UKit left it as it is.`);
   if (codex.status === 'failed') lines.push(`Could not write the context window for Codex: ${codex.reason}`);

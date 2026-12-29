@@ -195,15 +195,25 @@ export function withoutShippedPins(compact) {
   return own;
 }
 
+// The largest window that has been seen to work through the hosts.
+export const MAX_WINDOW = 1_000_000;
+// Claude Code keeps a fixed buffer of about 33k below its number, so that one follows the window more closely than
+// in proportion: 180,000 at 200,000 and 960,000 at 1,000,000. omp and Codex compact at their number itself.
+export const HOST_WINDOW_SLOPE = 0.975;
+
 // With a window above the shipped one, every number the owner did not change grows with it.
 // A smaller window changes nothing here: it only limits what the host is told.
 export function scaleCompactToWindow(compact) {
   const own = withoutShippedPins(compact);
-  const window = positiveInt(own.contextWindowTokens);
-  if (window === null || window <= SHIPPED_WINDOW.contextWindowTokens) return compact ?? {};
+  const window = Math.min(positiveInt(own.contextWindowTokens) ?? 0, MAX_WINDOW);
+  const more = window - SHIPPED_WINDOW.contextWindowTokens;
+  if (more <= 0) return compact ?? {};
+  own.contextWindowTokens = window;
   for (const [key, shipped] of Object.entries(SHIPPED_WINDOW)) {
     if (key !== 'contextWindowTokens' && (positiveInt(own[key]) ?? shipped) === shipped) {
-      own[key] = Math.round(shipped * (window / SHIPPED_WINDOW.contextWindowTokens));
+      own[key] = key === 'hostAutoCompactTokens'
+        ? Math.round(shipped + more * HOST_WINDOW_SLOPE)
+        : Math.round(shipped * (window / SHIPPED_WINDOW.contextWindowTokens));
     }
   }
   return own;

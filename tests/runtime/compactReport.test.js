@@ -106,7 +106,7 @@ describe('the other hosts', () => {
     const r = await report(lines);
     expect(r).toMatchObject({ host: 'omp', count: 4, autoKnown: false, trigger: 170_000, baseline: 60_000, compactingMs: null });
     expect(r.inflow[0]).toMatchObject({ name: 'reads', chars: 12_000 });
-    expect(formatReport(r, { lang: 'vi' }).join('\n')).toContain('.omp/config.yml');
+    expect(formatReport(r, { lang: 'vi' }).join('\n')).toContain('tokenPipeline.maxResultCharacters');
   });
   it('Codex: the size before a compaction comes from the last measured request', async () => {
     const lines = [];
@@ -126,19 +126,15 @@ describe('the other hosts', () => {
 
 describe('the recommendation follows the measured cause', () => {
   it.each([
-    ['long command output', { chars: 30_000 }, 'output', 'Recommended: option 1'],
-    ['many short command results', { chars: 9_000 }, 'delegate', 'Recommended: option 2'],
-    ['file reads', { tool: 'Read', chars: 30_000 }, 'delegate', 'because file reads take the most room'],
+    ['long command output', { chars: 30_000, rounds: 1 }, 'output', 'Recommended: option 1'],
+    ['short command results', { chars: 3_000, rounds: 1 }, 'delegate', 'because command output takes the most room'],
+    ['long runs of commands in one round', { chars: 30_000 }, 'delegate', 'runs of 8 or more reads and commands in a row'],
+    ['file reads', { tool: 'Read', chars: 30_000, rounds: 1 }, 'delegate', 'because file reads take the most room'],
     ['a high size right after compaction', { base: 100_000, chars: 30_000 }, 'split', 'already 63% full'],
   ])('%s', async (_name, how, advice, words) => {
     const r = await report(session({ end: END, ...how }));
     expect(r.advice).toBe(advice);
     expect(formatReport(r, { lang: 'en' }).join('\n')).toContain(words);
-  });
-  it('a window that already runs past 200k is not offered to grow', async () => {
-    const text = formatReport(await report(session({ end: END, mark: { pre: 217_000 } })), { lang: 'en' }).join('\n');
-    expect(text).toContain('3. Start a new session');
-    expect(text).not.toContain('4. ');
   });
 });
 
@@ -155,6 +151,12 @@ describe('when the owner is told', () => {
   it('a session half full after each compaction is told even when compactions are rare', async () => {
     writeSession(file, session({ end: END, every: 40, cycles: 4, base: 100_000 }));
     expect(await notice()).toContain('đã đầy quá nửa');
+  });
+  it('few rounds are told even when compactions are rare', async () => {
+    writeSession(file, session({ end: END, every: 50, cycles: 4, rounds: 2 }));
+    expect(await notice()).toContain('chưa làm được 5 vòng');
+    writeSession(file, session({ end: END, every: 50, cycles: 4, rounds: 6 }));
+    expect(await notice({ sessionId: 'other' })).toBeNull();
   });
   it('speaks the language the project chose for the owner, Vietnamese by default', async () => {
     writeSession(file, session({ end: END }));
@@ -189,9 +191,9 @@ describe('when the owner is told', () => {
     expect(await notice({ budgetMs: -1 })).toBeNull();
   });
   it('carries no text of the session, only sizes and tool names', async () => {
-    writeSession(file, session({ end: END, chars: 30_000 }));
+    writeSession(file, session({ end: END, chars: 30_000, rounds: 1 }));
     const text = await notice();
-    expect(text).not.toContain('SECRET-COMMAND');
+    expect(text).not.toMatch(/SECRET-(COMMAND|PROMPT)/);
     expect(text).not.toContain('SSSS');
     expect(text.length).toBeLessThan(3_000);
     expect(fs.readFileSync(path.join(dir, '.ukit', 'storage', 'cache', 'compact-report.json'), 'utf8')).not.toMatch(/SECRET|SSSS/);

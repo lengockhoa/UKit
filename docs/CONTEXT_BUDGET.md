@@ -35,12 +35,13 @@ the numbers and rerun **`ukit install`**.
 ### A Project's Own Window (owners)
 
 Set `compact.contextWindowTokens` in the project's `.ukit/storage/config.json` and run `ukit install`; updates keep
-it. Above 200000 all other numbers grow in proportion (400000 gives 200k/300k/400k/500k, host 360000, omp 340000);
-a number the owner changed stays. It reaches Claude Code (`.claude/settings.json`), omp (`.omp/config.yml`, unless
+it. From 200000 to 1000000 (the largest accepted) all other numbers grow with it: 400000 gives 200k/300k/400k/500k,
+host 375000, omp and Codex 340000; 1000000 gives 500k/750k/1M/1.25M, host 960000, omp and Codex 850000. A number the owner changed stays. It reaches Claude Code (`.claude/settings.json`), omp (`.omp/config.yml`, unless
 the owner edited the threshold there) and Codex: `model_context_window` and `model_auto_compact_token_limit` in a
 marked block at the top of `.codex/config.toml`, which Codex reads only in a trusted project. The model must really
-accept the window. `CLAUDE_CODE_DISABLE_1M_CONTEXT` in the user's own Claude settings can defeat it: install and
-`ukit doctor` name the key, UKit never edits that file. `SHIPPED_WINDOW` in `context-capacity.mjs` repeats the
+accept the window. `CLAUDE_CODE_DISABLE_1M_CONTEXT` in the user's own Claude settings holds only models Claude Code
+knows by name to 200000; names of a gateway get the window with it set (measured with 2.1.332). Install and
+`ukit doctor` mention the key, UKit never edits that file. `SHIPPED_WINDOW` in `context-capacity.mjs` repeats the
 shipped numbers; change both together.
 
 Ordering invariant: `100k <= bestTokens <= okTokens <= mandatoryTokens <= stopTokens` and
@@ -57,9 +58,16 @@ last 64 MB at most) and never changes a setting. It keeps two units apart: trigg
 measured, what fills the context is characters of text (pictures are not counted). What the host did not write is
 "not measured".
 
-- **By itself:** right after a compaction, when there were 3 or more automatic ones in the last hour, or when at least 3
-  recent compactions left the context half full or more. At most once an hour per session, after 15 minutes when clearly
+- **By itself:** right after a compaction, when there were 3 or more automatic ones in the last hour, when at least 3
+  recent compactions left the context half full or more, or when a later cycle typically holds under 5 rounds. At most once an hour per session, after 15 minutes when clearly
   worse (state: `.ukit/storage/cache/compact-report.json`). Any doubt is silence.
+- **Rounds:** a round is one message of the owner with everything done for it; the goal is 10 per compaction, at least 5.
+  The report gives the rounds before the first compaction and the median between later ones, the tokens a round adds, and
+  for each option the rounds to expect: (trigger - baseline) / (mean growth of a round x what the option leaves). It says
+  when an option alone stays under 5 and which window would reach 5 and 10. Two of its shares are estimates from real
+  sessions of 2026-12: 2.2 characters per token of command output, and 0.7 of the long output really cut (JSON, failed
+  commands and second looks stay whole). Runs of 8 or more requests that only read or run commands count as work for a
+  helper agent, which leaves 2,000 tokens.
 - **On demand:** `ukit status --compact [--session <id|file>] [--vi|--en]`, newest session of the project by default.
 - **Language:** `language.delivery` in `.ukit/storage/config.json` (Vietnamese unless set to another language, then English).
 - **"At least N":** the part of the file that was read does not reach back a full hour.
