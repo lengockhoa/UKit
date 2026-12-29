@@ -739,6 +739,8 @@ export function releaseEmbedLock(indexDir, token, lockName = 'embed.lock') {
   return false;
 }
 
+const readConfig = (root) => JSON.parse(readFileSync(path.join(root, '.ukit', 'storage', 'config.json'), 'utf8').replace(/^\uFEFF/, ''));
+
 // ---- Auto-start opt-in (E0) ----------------------------------------------------------------
 // Sending file descriptors off-machine needs a per-repo yes: UKIT_INDEX_EMBED_AUTO=1, the repo's
 // .ukit/storage/config.json index.semanticEmbed === true, or a manifest written by an explicit
@@ -747,7 +749,7 @@ export function releaseEmbedLock(indexDir, token, lockName = 'embed.lock') {
 // Explicit revocation only (env AUTO=0 or config index.semanticEmbed=false).
 export function embedRevoked(rootDir, env = process.env) {
   if (String(env.UKIT_INDEX_EMBED_AUTO ?? '').trim() === '0') return true;
-  try { return JSON.parse(readFileSync(path.join(path.resolve(rootDir), '.ukit', 'storage', 'config.json'), 'utf8'))?.index?.semanticEmbed === false; } catch { return false; }
+  try { return readConfig(path.resolve(rootDir))?.index?.semanticEmbed === false; } catch { return false; }
 }
 
 export function embedOptedIn(rootDir, env = process.env) {
@@ -755,7 +757,7 @@ export function embedOptedIn(rootDir, env = process.env) {
   if (String(env.UKIT_INDEX_EMBED_AUTO ?? '').trim() === '1') return true;
   const root = path.resolve(rootDir);
   try {
-    const cfg = JSON.parse(readFileSync(path.join(root, '.ukit', 'storage', 'config.json'), 'utf8'));
+    const cfg = readConfig(root);
     if (cfg?.index?.semanticEmbed === true) return true;
     if (cfg?.index?.semanticEmbed === false) return false; // explicit revocation beats the manifest marker
   } catch { /* no config */ }
@@ -771,7 +773,7 @@ export function embedRepoStatus(rootDir, env = process.env) {
   const root = path.resolve(rootDir);
   const auto = String(env.UKIT_INDEX_EMBED_AUTO ?? '').trim();
   let cfgOptIn;
-  try { cfgOptIn = JSON.parse(readFileSync(path.join(root, '.ukit', 'storage', 'config.json'), 'utf8'))?.index?.semanticEmbed; } catch { /* none */ }
+  try { cfgOptIn = readConfig(root)?.index?.semanticEmbed; } catch { /* none */ }
   let m = null;
   try { m = JSON.parse(readFileSync(path.join(root, '.cache', 'index', SEMANTIC_MANIFEST), 'utf8')); } catch { /* none */ }
   const optInSource = auto === '0' ? 'disabled (UKIT_INDEX_EMBED_AUTO=0)' : auto === '1' ? 'env UKIT_INDEX_EMBED_AUTO=1'
