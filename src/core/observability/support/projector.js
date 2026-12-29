@@ -295,7 +295,7 @@ export function projectDirName(key) {
  *
  * Removes ONLY material this projector owns: names in a manifest that
  * carries our `format`, plus the retention `isOwnedName` allowlist and the
- * `digest-*` convention. Never follows symlinks, never touches foreign
+ * `digest-*` files whose content is a generated digest. Never follows symlinks, never touches foreign
  * files, never removes the directory itself. A missing dir is a clean
  * no-op; a symlinked or non-directory path is a typed refusal.
  */
@@ -337,7 +337,7 @@ export async function invalidateSupportView(dir) {
     const owned =
       (manifestOwned !== null && (name === 'manifest.json'
         || (manifestOwned.has(name) && await listedIsOurs(path.join(dir, name), name, manifestOwned.get(name))))) ||
-      name.startsWith('digest-') ||
+      (name.startsWith('digest-') && await listedIsOurs(path.join(dir, name), name)) ||
       (isOwnedName(name) && await looksGenerated(path.join(dir, name), name));
     if (!owned) continue;
     let target;

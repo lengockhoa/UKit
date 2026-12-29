@@ -313,6 +313,12 @@ export function createRecorder({ root, config, queueSize, writer, clock, samplin
     }
   }
 
+  // While the write was in flight, emit() may have evicted this record (full
+  // queue) or discard() emptied the queue: the head is then a different record.
+  function dequeue(record) {
+    if (state.queue[0] === record) state.queue.shift();
+  }
+
   async function pump(deadlineMs) {
     const started = time.nowMs();
     const deadline = Number.isFinite(deadlineMs) ? started + deadlineMs : null;
@@ -328,7 +334,7 @@ export function createRecorder({ root, config, queueSize, writer, clock, samplin
       const record = state.queue[0];
       const outcome = await writeBounded(record, remaining);
       if (outcome === 'ok') {
-        state.queue.shift();
+        dequeue(record);
         state.written += 1;
         result.written += 1;
         continue;
@@ -341,7 +347,7 @@ export function createRecorder({ root, config, queueSize, writer, clock, samplin
       // Writer failure: drop the failed record (never silently requeue a
       // poison record into an infinite retry), abort the batch, report a
       // typed error — the caller's task is unaffected.
-      state.queue.shift();
+      dequeue(record);
       state.dropped_write += 1;
       state.write_failures += 1;
       state.last_error = outcome;
@@ -359,7 +365,8 @@ export function createRecorder({ root, config, queueSize, writer, clock, samplin
   async function flush({ deadlineMs } = {}) {
     // Serialize concurrent flushes: a second caller waits for the in-flight
     // pump (bounded by that pump's own deadline), then drains what remains.
-    if (state.pumping) {
+    // `while`: several callers may wait for one pump, and only one may take over.
+    while (state.pumping) {
       try {
         await state.pumping;
       } catch {
