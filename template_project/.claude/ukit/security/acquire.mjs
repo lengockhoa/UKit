@@ -38,7 +38,7 @@ const MIB = 1024 * 1024;
 const fail = (code, message) => ({ ok: false, code, message });
 const sha256File = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 export const defaultToolsDir = (home = os.homedir()) => {
-  try { const c = JSON.parse(fs.readFileSync(path.join(home, '.ukit', 'config.json'), 'utf8')); if (typeof c?.security?.toolsDir === 'string' && path.isAbsolute(c.security.toolsDir)) return c.security.toolsDir; } catch { /* default */ }
+  try { const c = JSON.parse(fs.readFileSync(path.join(home, '.ukit', 'config.json'), 'utf8').replace(/^\uFEFF/, '')); if (typeof c?.security?.toolsDir === 'string' && path.isAbsolute(c.security.toolsDir)) return c.security.toolsDir; } catch { /* default */ }
   return path.join(home, '.ukit', 'tools');
 };
 const isLoopbackUrl = (u) => { try { const x = new URL(u); return x.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(x.hostname); } catch { return false; } };

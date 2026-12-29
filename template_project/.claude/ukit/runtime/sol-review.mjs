@@ -38,7 +38,7 @@ function atomicWrite(file, text) {
 // ---------- config ----------
 export function readSolReviewConfig(projectRoot) {
   let c = {};
-  try { c = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'))?.solReview || {}; } catch { /* defaults */ }
+  try { c = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8').replace(/^\uFEFF/, ''))?.solReview || {}; } catch { /* defaults */ }
   const str = (v, d) => (typeof v === 'string' && v.trim() ? v.trim() : d);
   const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() ? (Number.isFinite(Number(v.trim())) ? Number(v.trim()) : NaN) : NaN));
   const t = num(c.timeoutMs); const mr = num(c.maxRounds);

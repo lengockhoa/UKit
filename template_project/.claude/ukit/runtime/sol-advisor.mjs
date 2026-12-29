@@ -45,7 +45,7 @@ const readText = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { ret
 // ---------- config ----------
 export function readAdvisorConfig(projectRoot) {
   let all = {};
-  try { all = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'))?.solReview || {}; } catch { /* defaults */ }
+  try { all = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8').replace(/^\uFEFF/, ''))?.solReview || {}; } catch { /* defaults */ }
   const a = all.advisor && typeof all.advisor === 'object' ? all.advisor : {};
   const str = (v, d) => (typeof v === 'string' && v.trim() ? v.trim() : d);
   const pos = (v, d) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : d);
