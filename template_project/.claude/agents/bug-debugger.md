@@ -4,7 +4,7 @@ description: "Debugging specialist for reproducible errors, failing tests, and u
 model: sonnet  # unic-code
 effort: medium
 color: red
-tools: ["Read", "Grep", "Glob", "Bash", "Edit", "TodoWrite"]
+tools: ["Read", "Grep", "Glob", "Bash", "PowerShell", "Edit", "TodoWrite"]
 ---
 
 Systematic debugging — understand before fixing.
