@@ -617,7 +617,7 @@ function noteLast(g, events) {
 // Older runtimes linked requirements without a cap and left a graph.json of up to ~190 MB, which takes several times a hook's
 // deadline to parse, so it was never read and never rewritten. Nearly all of it is surplus RELATES_TO links: above this size
 // they are cut from the text before parsing, by the same first-MAX_RELATED-per-requirement rule createGraph applies.
-export const OVERSIZED_GRAPH_BYTES = 34 * 1024 * 1024;
+export const OVERSIZED_GRAPH_BYTES = 4 * 1024 * 1024;
 // Matched by the native regex and copied in runs: a replace callback or a walk in JS over 3 million links costs several times
 // as much. A quote inside a JSON string is escaped, so only edge objects match; a link of another shape stays for createGraph.
 const RELATED_LINK = /\{"from":"([\w-]+)","to":"[\w-]+","type":"RELATES_TO"(?:,"promptId":(?:"[\w-]*"|null))?\},?/g;

@@ -28,7 +28,10 @@ const restore = async ({ root, missionId }, sessionKey) => (await renderRestore(
 function grow(file) {
   const link = '{"from":"R-1","to":"R-2","type":"RELATES_TO","promptId":"P-1"},';
   const before = fs.readFileSync(file, 'utf8');
-  const after = before.replace('"edges":[', () => `"edges":[${link.repeat(Math.ceil(OVERSIZED_GRAPH_BYTES / link.length))}`);
+  const links = link.repeat(Math.ceil(OVERSIZED_GRAPH_BYTES / link.length));
+  // No comma after the last link of a graph that had none: the file stays valid JSON.
+  const after = before.replace(/"edges":\[(\]?)/, (_, empty) => `"edges":[${empty ? `${links.slice(0, -1)}]` : links}`);
+  expect(() => JSON.parse(after)).not.toThrow();
   expect(after.length).toBeGreaterThan(OVERSIZED_GRAPH_BYTES);
   fs.writeFileSync(file, after);
 }
@@ -61,7 +64,7 @@ describe('a write to an oversized task graph', () => {
     const link = (to) => `{"from":"R-1","to":"R-${to}","type":"RELATES_TO","promptId":"P-1"},`;
     const first = Array.from({ length: 20 }, (_, i) => link(i + 2)).join('');
     const filler = link(2).repeat(Math.ceil(OVERSIZED_GRAPH_BYTES / link(2).length));
-    fs.writeFileSync(m.file, fs.readFileSync(m.file, 'utf8').replace('"edges":[', () => `"edges":[${first}${filler}`));
+    fs.writeFileSync(m.file, fs.readFileSync(m.file, 'utf8').replace(/"edges":\[(\]?)/, (_, empty) => `"edges":[${first}${empty ? `${filler.slice(0, -1)}]` : filler}`));
     const parse = vi.spyOn(JSON, 'parse');
     await mutateGraph({ projectRoot: m.root, missionId: m.missionId }, (g) => { g.addRequirement({ promptId: 'P-1', kind: 'prohibition', text: 'Keep the audit log' }); });
     expect(Math.max(...parse.mock.calls.map(([text]) => String(text).length))).toBeLessThan(1024 * 1024);
