@@ -1721,7 +1721,9 @@ export function isVerbatimOutputCommand(command) {
     if (VERBATIM_GIT_SUBCOMMANDS.has(sub) && !listingOnly) return true;
     // Quoted values stay one word, so `--grep "fix -p"` is not read as a flag.
     const words = pipeline[0].match(/(?:[^\s"']+|"(?:\\.|[^"\\])*"|'[^']*')+/g) ?? [];
-    if (gitPrintsPatch(sub, words.slice(words.indexOf(sub) + 1))) return true;
+    // The shell removes quotes around a whole word: `"-p"` is the flag -p.
+    const args = words.slice(words.indexOf(sub) + 1).map((w) => w.replace(/^(["'])(.*)\1$/, '$2'));
+    if (gitPrintsPatch(sub, args)) return true;
   }
   if (pipeline.length > 1) {
     const last = segmentWords(pipeline[pipeline.length - 1]);

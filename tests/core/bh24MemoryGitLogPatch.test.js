@@ -19,6 +19,8 @@ describe('git log forms that print patches', () => {
     'git reflog -p',
     'git whatchanged -p',
     'git format-patch --stdout -3',
+    'git log "-p"',
+    "git log '--patch' -3",
   ])('passes %s through', (command) => {
     expect(isVerbatimOutputCommand(command)).toBe(true);
   });
@@ -36,6 +38,7 @@ describe('git log forms that print patches', () => {
     'git stash list',
     'git format-patch -3',
     'git log -p --name-only',
+    'git log --grep "-p" -300',
     'git log --name-status -p -3',
   ])(
     'still summarises %s',
