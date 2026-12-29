@@ -363,14 +363,16 @@ export function settingsFormatOf(text) {
   };
 }
 
-// The layout plus which of the owner's list entries UKit also ships, with their positions: only public template strings,
-// never an owner value. A file that already runs UKit's hooks is not the owner's original, so it proves nothing.
+// The layout plus which of the owner's list entries UKit also ships, with their positions, and which env keys already
+// held UKit's value: only public template strings, never an owner value. A file that already runs UKit's hooks is not the owner's original, so it proves nothing.
 export function settingsRecordOf(existingContent, templateRender) {
   const format = settingsFormatOf(existingContent);
   const existing = parseSettingsJson(existingContent);
   if (!existing || existingContent.includes('hook-chain-runner')) return format;
-  const shipped = parseSettingsJson(templateRender)?.permissions;
+  const { permissions: shipped, env: shippedEnv } = parseSettingsJson(templateRender) ?? {};
   const shared = {};
+  const env = Object.keys(shippedEnv ?? {}).filter((key) => existing.env?.[key] === shippedEnv[key]);
+  if (env.length > 0) shared.env = env;
   for (const key of PERMISSION_LIST_KEYS) {
     const list = existing.permissions?.[key];
     if (!Array.isArray(list) || !Array.isArray(shipped?.[key])) continue;
@@ -411,8 +413,11 @@ export function ownerSettingsRemainder(currentContent, templateContent, { gatewa
       if (Object.keys(hooks).length > 0 || had.has(key)) left.hooks = hooks;
     } else if (key === 'env' && isPlainObject(value)) {
       const owned = hadIn(key);
-      const env = Object.fromEntries(Object.entries(value).filter(([k, v]) => owned.has(k)
-        || (!(k in (template.env ?? {})) && !(k in gatewayDefaults && String(gatewayDefaults[k]) === String(v)))));
+      // Install overwrites the template's env keys, so one is the owner's only if it already held UKit's value.
+      const unchanged = new Set(format?.shared?.env);
+      const env = Object.fromEntries(Object.entries(value).filter(([k, v]) => (k in (template.env ?? {})
+        ? unchanged.has(k)
+        : owned.has(k) || !(k in gatewayDefaults && String(gatewayDefaults[k]) === String(v)))));
       if (Object.keys(env).length > 0 || had.has(key)) left.env = env;
     } else if (key === 'permissions' && isPlainObject(value)) {
       const permissions = {};

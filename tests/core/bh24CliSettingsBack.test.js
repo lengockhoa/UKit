@@ -41,6 +41,15 @@ describe('uninstall keeps owner settings that equal a UKit default', () => {
     expect(format.shared).toEqual({ allow: [[1, 'Read']] });
   });
 
+  it.each([
+    ['another value', '9', { MINE: '1' }],
+    ['the same value', '1', { SHIPPED: '1', MINE: '1' }],
+  ])('keeps an overwritten env key only when it had %s', (_name, own, expected) => {
+    const format = settingsRecordOf(JSON.stringify({ env: { SHIPPED: own, MINE: '1' } }), template);
+    const installed = JSON.stringify({ env: { SHIPPED: '1', MINE: '1' } });
+    expect(JSON.parse(ownerSettingsRemainder(installed, template, { format })).env).toEqual(expected);
+  });
+
   it('records nothing shared for a file that already runs UKit hooks', () => {
     const merged = '{"model":"opus","hooks":{"Stop":[{"hooks":[{"command":"node hook-chain-runner.mjs"}]}]}}';
     expect(settingsRecordOf(merged, template).shared).toBeUndefined();
