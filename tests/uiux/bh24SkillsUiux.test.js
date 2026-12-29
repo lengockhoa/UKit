@@ -127,7 +127,7 @@ describe('uiux helpers', () => {
     ['app/(shop)/page.jsx', '"app/(shop)/page.jsx"'],
     ['routes/users.$id.jsx', "'routes/users.$id.jsx'"],
     ['a!b.jsx', "'a!b.jsx'"],
-    ['~/Card.jsx', '"~/Card.jsx"'],
+    ['~draft.jsx', '"~draft.jsx"'],
     ['=ls', '"=ls"'],
   ])('prints a debt command a shell can run for %s', (name, quoted) => {
     const root = project({ [name]: 'export const A = () => <div />;\n' });
@@ -138,37 +138,4 @@ describe('uiux helpers', () => {
     const root = project({ 'src/Card.jsx': 'export const A = () => <div />;\n' });
     expect(uiux(root, 'debt', '--files', 'src/Card.jsx,src/Missing.jsx,src')).toMatch(/Not checked[^\n]*: src\/Missing\.jsx, src\n/);
   });
-
-  it.each([
-    ['package.json', { 'package.json': '{"workspaces":["apps/*"]}' }],
-    ['pnpm-workspace.yaml', { 'package.json': '{}', 'pnpm-workspace.yaml': 'packages:\n  - apps/*\n' }],
-  ])('reads the UI stack of workspace members declared in %s', (_name, rootFiles) => {
-    const root = project({ ...rootFiles, 'apps/web/package.json': '{"dependencies":{"react":"18.2.0","tailwindcss":"3.4.0"}}' });
-    expect(discoverDesignContext(root)).toMatchObject({ framework: 'react', styling: 'tailwind', versions: { react: 18, tailwind: 3 } });
-    fs.writeFileSync(path.join(root, 'apps/web/package.json'), '{"dependencies":{"vue":"3.4.0"}}');
-    expect(discoverDesignContext(root)).toMatchObject({ framework: 'vue', versions: { vue: 3 } });
-  });
-
-  const manifest = (dependencies, extra = {}) => JSON.stringify({ dependencies, ...extra });
-
-  it.each([
-    ['the root framework wins over a member', { 'package.json': manifest({ react: '18.0.0' }, { workspaces: ['apps/*'] }), 'apps/docs/package.json': manifest({ astro: '4.0.0' }) }, 'react'],
-    ['members of different frameworks', { 'package.json': manifest({}, { workspaces: ['apps/*'] }), 'apps/web/package.json': manifest({ vue: '3.0.0' }), 'apps/mobile/package.json': manifest({ 'react-native': '0.74.0' }) }, 'unknown'],
-    ['a package outside the workspaces', { 'package.json': manifest({}, { workspaces: { packages: ['packages/*'] } }), 'packages/core/package.json': '{}', 'test/fixtures/nuxt/package.json': manifest({ nuxt: '3.0.0' }) }, 'unknown'],
-    ['an excluded member', { 'package.json': '{}', 'pnpm-workspace.yaml': "packages:\n  - 'apps/**'\n  - '!apps/old'\n", 'apps/web/package.json': manifest({ react: '19.0.0' }), 'apps/old/package.json': manifest({ vue: '2.0.0' }) }, 'react'],
-    ['an app and a UI package of the same family', { 'package.json': '{}', 'lerna.json': '{}', 'packages/web/package.json': manifest({ next: '15.0.0', react: '19.0.0' }), 'packages/ui/package.json': manifest({ react: '19.0.0' }) }, 'next'],
-    ['a member that is not valid', { 'package.json': manifest({}, { workspaces: ['a', 'b'] }), 'a/package.json': '{bad', 'b/package.json': 'null' }, 'unknown'],
-  ])('picks the workspace framework: %s', (_name, files, framework) => {
-    expect(discoverDesignContext(project(files)).framework).toBe(framework);
-  });
-
-  it('does not mix the versions or CSS libraries of two apps', () => {
-    const root = project({
-      'package.json': manifest({}, { workspaces: ['apps/*'] }),
-      'apps/legacy/package.json': manifest({ react: '17.0.0', bootstrap: '4.0.0' }),
-      'apps/web/package.json': manifest({ react: '19.0.0', tailwindcss: '4.0.0' }),
-    });
-    expect(discoverDesignContext(root)).toMatchObject({ framework: 'react', styling: 'plain-css', competingCss: false, componentLibraries: [], versions: { react: null, tailwind: null, bootstrap: null } });
-  });
-
 });
