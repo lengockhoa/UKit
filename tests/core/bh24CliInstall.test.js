@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { mergeSettingsJson, ownerSettingsRemainder } from '../../src/core/diffPlan.js';
+import { diffInstallPlan, mergeSettingsJson, ownerSettingsRemainder } from '../../src/core/diffPlan.js';
 import { uninstallUkit } from '../../src/core/uninstall.js';
 import { runUninstall } from '../../src/cli/commands/uninstall.js';
 import { runDecision } from '../../src/cli/commands/decision.js';
@@ -24,8 +24,16 @@ describe('settings.json keeps its BOM and CRLF line endings', () => {
   const user = `${BOM}{\r\n  "permissions": { "allow": ["Bash(ls)"] }\r\n}\r\n`;
   const bareLf = /(?<!\r)\n/;
 
-  it('on install merge', () => {
-    const out = mergeSettingsJson(user, '{"hooks":{},"model":"opus"}\n');
+  it('on install merge', async () => {
+    const root = await mktemp();
+    const targetPath = path.join(root, '.claude', 'settings.json');
+    await fs.mkdir(path.dirname(targetPath), { recursive: true });
+    await fs.writeFile(targetPath, user);
+    const [entry] = await diffInstallPlan({ entries: [{
+      id: 'claude-settings', targetPath, renderedContent: '{"hooks":{},"model":"opus"}\n',
+      mergeStrategy: 'merge_env_overwrite_with_backup',
+    }] });
+    const out = entry.renderedContent;
     expect(out.startsWith(BOM)).toBe(true);
     expect(out).not.toMatch(bareLf);
     expect(JSON.parse(out.slice(1)).permissions.allow).toEqual(['Bash(ls)']);

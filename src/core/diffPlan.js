@@ -317,10 +317,13 @@ function mergeSettingsObjects(existing, rendered, options = {}) {
   return merged;
 }
 
-// Re-serialized settings keep the file's own BOM and newline style.
-function keepTextProfile(original, text) {
-  const body = original.includes('\r\n') ? text.replace(/\n/g, '\r\n') : text;
-  return original.startsWith('\uFEFF') ? `\uFEFF${body}` : body;
+// Re-serialized settings keep the file's own newline style and BOM.
+function keepNewlines(original, text) {
+  return original.includes('\r\n') ? text.replace(/\n/g, '\r\n') : text;
+}
+
+function keepBom(original, text) {
+  return original.startsWith('\uFEFF') ? `\uFEFF${text}` : text;
 }
 
 // Merge rendered settings.json with the user's existing file per the ownership model above.
@@ -330,7 +333,7 @@ export function mergeSettingsJson(existingContent, renderedContent, options = {}
   const existing = parseSettingsJson(existingContent);
   const rendered = parseSettingsJson(renderedContent);
   if (!existing || !rendered) return renderedContent;
-  return keepTextProfile(existingContent, `${JSON.stringify(mergeSettingsObjects(existing, rendered, options), null, 2)}\n`);
+  return keepNewlines(existingContent, `${JSON.stringify(mergeSettingsObjects(existing, rendered, options), null, 2)}\n`);
 }
 
 // Uninstall view of the shared file: what is left once UKit's own entries are taken out (the reverse of the ownership
@@ -371,7 +374,7 @@ export function ownerSettingsRemainder(currentContent, templateContent, { gatewa
       left[key] = value;
     }
   }
-  return Object.keys(left).length > 0 ? keepTextProfile(currentContent, `${JSON.stringify(left, null, 2)}\n`) : null;
+  return Object.keys(left).length > 0 ? keepBom(currentContent, keepNewlines(currentContent, `${JSON.stringify(left, null, 2)}\n`)) : null;
 }
 
 function withoutGatewayEnv(settings) {
@@ -517,7 +520,8 @@ function resolveFileAction(entry, existingContent, ompOwnership = null, settings
       migrationMarker: settingsMigration?.marker ?? null,
       shippedDefaults: settingsMigration?.shippedDefaults ?? null,
     };
-    const merged = mergeSettingsJson(existingContent, entry.renderedContent, mergeOptions);
+    // The BOM goes back on here: mergeSettingsJson returns text that JSON.parse accepts.
+    const merged = keepBom(existingContent, mergeSettingsJson(existingContent, entry.renderedContent, mergeOptions));
     action = settingsJsonIgnoresGatewayEnvDiff(existingContent, entry.renderedContent, mergeOptions) ? 'unchanged' : 'update';
     const migratedKeys = mergeOptions.migrateDefaults ? settingsDefaultsMigrationKeys(existingContent, entry.renderedContent, mergeOptions) : [];
     return { ...entry, renderedContent: merged, exists, action, existingContent, ...(migratedKeys.length ? { settingsDefaultsMigrated: migratedKeys } : {}) };
