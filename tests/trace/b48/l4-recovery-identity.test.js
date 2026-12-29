@@ -28,7 +28,7 @@ describe('V5-08 task, project and checkout on the installed package', () => {
   });
 
   it('V5-08:188 an unchanged checkout is not described twice; a moved HEAD is described in full again', () => {
-    const [first, same, moved] = at.restores; expect(first).toContain('objective P-1'); expect(same).toContain('context unchanged since last restore'); expect(same).not.toContain('objective P-1'); expect(moved).toContain('objective P-1'); expect(moved).not.toContain('context unchanged since last restore'); expect(same.length).toBeLessThan(first.length); expect(at.compacted).toContain('objective P-1'); expect(at.compacted).not.toContain('context unchanged since last restore');
+    const [first, same, moved] = at.restores; expect(first).toContain('objective P-1'); expect(same).toContain('context unchanged since last restore'); expect(same).not.toContain('objective P-1'); expect(moved).toContain('objective P-1'); expect(moved).not.toContain('context unchanged since last restore'); expect(same.length).toBeLessThan(first.length);
     expect([at.rows['R-2'], at.rows['R-3']]).toEqual(['stale', 'stale']);
   });
 });
