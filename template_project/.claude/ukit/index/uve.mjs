@@ -283,7 +283,35 @@ function djangoSettings(root, graph, top) {
   return { modules, unknown: used && !modules.size };
 }
 // What a request or a URL lookup loads and Django's startup does not: a test client, reverse(), resolve(), a live server.
-const URL_USE = /\b\w*[Cc]lient\b|(?<![.\w])(?:reverse|reverse_lazy|resolve|resolve_url|redirect)\s*\(|live_server|LiveServer|APITestCase|get_absolute_url|render_to_string|get_template\b|\bdjango_app\b|\bselenium\b|\bpage\.goto\b|ROOT_URLCONF|mark\.urls\b/;
+const URL_USE = /\b\w*[Cc]lient\b|(?<![.\w])(?:reverse|reverse_lazy|resolve|resolve_url|redirect)\s*\(|live_server|LiveServer|APITestCase|get_absolute_url|(?<![\w])render\s*\(|render_to_string|get_template\b|TemplateResponse|call_command|get_resolver|\bdjango_app\b|\bselenium\b|\bpage\.goto\b|ROOT_URLCONF|mark\.urls\b/;
+const PY_TEST_FILE = /(^|\/)(test_[^/]*|[^/]*_test|tests)\.py$/;
+// The statements at the left edge, each with its body; decorators stay with what they decorate.
+function pyBlocks(body) {
+  const blocks = [];
+  for (const part of body.split(/^(?=@|def |async def |class |[A-Za-z_])/m)) {
+    if (blocks.length && /^@/.test(blocks.at(-1)) && !/^(?:async )?(?:def|class) /m.test(blocks.at(-1))) blocks[blocks.length - 1] += part;
+    else blocks.push(part);
+  }
+  return blocks;
+}
+// The names `body` takes from the files `targets`; null when an import of one of them cannot be read.
+function importedNames(body, targets) {
+  const stems = new Set(targets.map((t) => path.posix.basename(t.endsWith('/__init__.py') ? path.posix.dirname(t) : t, '.py')));
+  const names = []; const found = new Set();
+  for (const m of body.matchAll(/^[ \t]*(?:from[ \t]+([\w.]+)[ \t]+)?import[ \t]+(\([^)]*\)|[^\n#;]*)/gm)) {
+    const module = m[1]?.split('.').filter(Boolean).at(-1);
+    for (const part of m[2].replace(/#.*$/gm, '').replace(/[()\\]/g, ' ').split(',')) {
+      const [name, , alias] = part.trim().split(/\s+/);
+      if (!name) continue;
+      const stem = [module, ...name.split('.')].find((s) => stems.has(s));
+      if (!stem) continue;
+      if (name === '*') return null;
+      found.add(stem);
+      names.push(alias ?? name.split('.')[0]);
+    }
+  }
+  return found.size === stems.size ? names : null;
+}
 /**
  * The import list with ROOT_URLCONF and MIDDLEWARE moved off the settings: an edge from there says every test loads the views.
  * They hang from the test files that reach a client or a URL lookup instead. Anything not understood leaves the list as it is.
@@ -322,28 +350,52 @@ function djangoRequestImports(root, files, imports) {
   for (const f of settings) for (const [e, to] of out.get(f) ?? []) if (loads(e, to)) { dropped.add(e); targets.add(to); }
   if (!urls) return imports;
   const users = []; const py = [...known].filter((f) => f.endsWith('.py'));
-  const fixtures = new Set();
+  const shared = new Map(); // conftest.py and the other files that hold fixtures or hooks, cut into top level blocks
   for (const f of py) {
     if (settings.has(f)) continue;
-    const body = text(f);
+    const body = readText(path.join(root, f));
+    if (body === null) return imports;
     // A module-level reverse() runs while Django starts: then the URLs are loaded for every test.
     if (/^\w+\s*=[^\n]*(?<![.\w])reverse\(/m.test(body)) return imports;
-    if (!URL_USE.test(body)) continue;
-    if (path.posix.basename(f) !== 'conftest.py') { users.push(f); continue; }
-    // A conftest fixture that uses a client: the tests that ask for it use one. Anywhere else in a conftest it is every test.
-    for (const block of body.split(/^(?=@|def |async def |class |[A-Za-z_])/m).reduce((all, part) => { if (all.length && /^@[^\n]*(?:\n(?![A-Za-z_@]).*)*\n?$/.test(all.at(-1))) all[all.length - 1] += part; else all.push(part); return all; }, [])) {
-      if (!URL_USE.test(block) || /^(?:from|import)\s/.test(block)) continue;
-      const name = /^@(?:pytest(?:_asyncio)?\.)?fixture(?![^\n]*autouse)[\s\S]*?\bdef (\w+)/.exec(block)?.[1];
-      if (!name) return imports;
-      fixtures.add(name);
+    const conftest = path.posix.basename(f) === 'conftest.py';
+    if (conftest || (!PY_TEST_FILE.test(f) && /^@(?:[\w.]+\.)?fixture\b|\bfixture\(|^(?:async )?def pytest_/m.test(body))) shared.set(f, pyBlocks(body));
+    if (!conftest && URL_USE.test(body)) users.push(f);
+  }
+  const fixtures = new Set(); const helpers = new Map(); // names a shared file imports from a file that can request
+  const reach = () => {
+    const seen = new Set(users);
+    for (const f of seen) for (const from of importers.get(f) ?? []) if (!settings.has(from)) seen.add(from);
+    return seen;
+  };
+  const seen = reach();
+  for (const [f] of shared) {
+    const used = (out.get(f) ?? []).filter(([, to]) => seen.has(to));
+    if (!used.length) continue;
+    const names = importedNames(text(f), used.map(([, to]) => to));
+    if (!names) return imports;
+    helpers.set(f, names);
+  }
+  // Fixtures that request, directly or through a helper or another such fixture, until no new one is found.
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [f, blocks] of shared) {
+      const names = [...fixtures, ...(helpers.get(f) ?? [])];
+      const asks = names.length ? new RegExp(`(?<![\\w])(?:${names.join('|')})(?![\\w])`) : null;
+      for (const block of blocks) {
+        if (/^(?:from|import)\s/.test(block) || !(URL_USE.test(block) || asks?.test(block))) continue;
+        const found = /^@(?:[\w.]+\.)?fixture\b([\s\S]*?)^(?:async )?def (\w+)/m.exec(block);
+        // Anything else that requests (a hook, a helper, an autouse fixture, a computed name) can run for every test.
+        if (!found || /autouse|name\s*=\s*(?!['"])/.test(found[1])) return imports;
+        const name = /name\s*=\s*['"](\w+)['"]/.exec(found[1])?.[1] ?? found[2];
+        if (!fixtures.has(name)) { fixtures.add(name); grew = true; }
+      }
     }
   }
   if (fixtures.size) {
-    const asks = new RegExp(`\\b(?:${[...fixtures].join('|')})\\b`);
-    for (const f of py) if (isTestPath(f) && path.posix.basename(f) !== 'conftest.py' && asks.test(text(f))) users.push(f);
+    const asks = new RegExp(`(?<![\\w])(?:${[...fixtures].join('|')})(?![\\w])`);
+    for (const f of py) if (isTestPath(f) && path.posix.basename(f) !== 'conftest.py' && asks.test(text(f))) seen.add(f);
+    for (const f of seen) for (const from of importers.get(f) ?? []) if (!settings.has(from)) seen.add(from);
   }
-  const seen = new Set(users);
-  for (const f of seen) for (const from of importers.get(f) ?? []) if (!settings.has(from)) seen.add(from);
   const added = [];
   for (const from of seen) {
     if (!isTestPath(from) || path.posix.basename(from) === 'conftest.py') continue;

@@ -28,7 +28,7 @@ const IMPORTS = [
 ];
 const conftest = (decorator) => `import pytest\nfrom rest_framework.test import APIClient\n\n${decorator}\ndef api():\n    return APIClient()\n`;
 
-function load(extra) {
+function load(extra, imports = IMPORTS) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-django-'));
   roots.push(root);
   const files = { ...PROJECT, ...extra };
@@ -40,7 +40,7 @@ function load(extra) {
   const write = (name, value) => fs.writeFileSync(path.join(root, '.cache', 'index', name), JSON.stringify(value));
   fs.mkdirSync(path.join(root, '.cache', 'index'), { recursive: true });
   write('meta.json', meta);
-  write('imports.json', { ...meta, items: IMPORTS });
+  write('imports.json', { ...meta, items: imports });
   write('files.json', { ...meta, items: Object.keys(files).map((filePath) => ({ filePath })) });
   return loadIndex(root).imports;
 }
@@ -53,6 +53,26 @@ describe('what Django loads only for a request', () => {
 
     expect(imports.filter((e) => e.from === 'proj/settings.py')).toEqual([]);
     expect(requesters(imports)).toEqual(['tests/test_client.py', 'tests/test_fixture.py', 'tests/test_link.py']);
+  });
+
+  it.each([
+    ['a fixture asks for a fixture that asks for a client', {
+      'tests/conftest.py': `${conftest('@pytest.fixture')}@pytest.fixture\ndef page(api):\n    return api.get("/")\n@pytest.fixture\ndef seen(page):\n    return page\n`,
+      'tests/test_seen.py': 'def test_s(seen):\n    pass\n',
+    }],
+    ['the fixture is renamed with name=', {
+      'tests/conftest.py': conftest('@pytest.fixture(name="seen")'), 'tests/test_seen.py': 'def test_s(seen):\n    pass\n',
+    }],
+    ['a plugin file defines the fixture', {
+      'tests/plugin.py': conftest('@pytest.fixture').replace('def api', 'def seen'), 'tests/test_seen.py': 'def test_s(seen):\n    pass\n',
+    }],
+    ['the test renders a template', { 'tests/test_seen.py': 'def test_s():\n    render(None, "a.html")\n' }],
+    ['the test imports a view that renders a template', {
+      'shop/pages.py': 'def page(request):\n    return render(request, "a.html")\n', 'tests/test_seen.py': 'from shop.pages import page\n',
+    }],
+  ])('counts the test as one that can request when %s', (_name, extra) => {
+    const imports = [...IMPORTS, edge('tests/test_seen.py', '../shop/pages.py', 'shop.pages', false)];
+    expect(requesters(load(extra, imports))).toContain('tests/test_seen.py');
   });
 
   it.each([
