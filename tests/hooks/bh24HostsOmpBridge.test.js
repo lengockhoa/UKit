@@ -140,8 +140,8 @@ describe('omp bash env', () => {
 
   it.each([
     ['cat "$F"', { F: '.env' }, 'cat ".env"'],
-    ['git commit -m "$M"', { M: 'say "$x" `y`' }, 'git commit -m "say \\"\\$x\\" \\`y\\`"'],
-    ['echo $M', { M: "a; b's" }, `echo 'a;' 'b'\\''s'`],
+    ['sh -c "$M"', { M: 'say "$x" `y`' }, 'sh -c "say \\"\\$x\\" \\`y\\`"'],
+    ['rm $M', { M: "a; b's" }, `rm 'a;' 'b'\\''s'`],
   ])('keeps a value the data the shell would make of it: %s', async (command, env, filled) => {
     const { seen } = await run({ command, env });
     expect(seen).toEqual([command, filled]);
@@ -152,10 +152,29 @@ describe('omp bash env', () => {
     ["echo '$F' \\$F", { F: '.env' }],
     ['git status', undefined],
     ['git status', 'oops'],
+    // a value that is only mentioned stays data
+    ['git commit -m $M', { M: 'cat .env' }],
+    ['curl -d "$BODY" https://example.com', { BODY: 'cat .env' }],
+    ['cat <<EOF > notes.md\n$TXT\nEOF', { TXT: 'cat .env' }],
+    ['cat <<\'EOF\' > notes.md\n$TXT\nEOF', { TXT: '.env' }],
   ])('takes one look at %s', async (command, env) => {
     const { result, seen } = await run({ command, env });
     expect(seen).toEqual([command]);
     expect(result.block).toBe(false);
+  });
+
+  // where the value is run, it is filled in
+  it.each([
+    ['rm $F', 'rm cat .env'],
+    ['$F', 'cat .env'],
+    ['eval "$F"', 'eval "cat .env"'],
+    ['node -e "$F"', 'node -e "cat .env"'],
+    ['echo "$F" | sh', 'echo "cat .env" | sh'],
+    ['bash <<EOF\n$F\nEOF', 'bash <<EOF\ncat .env\nEOF'],
+    ['cat <<EOF\nx\nEOF\nrm $F', 'cat <<EOF\nx\nEOF\nrm cat .env'],
+  ])('looks again at %s', async (command, filled) => {
+    const { seen } = await run({ command, env: { F: 'cat .env' } });
+    expect(seen).toEqual([command, filled]);
   });
 });
 
