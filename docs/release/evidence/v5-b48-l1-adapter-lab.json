@@ -270,7 +270,7 @@
    "date": "2026-12-29",
    "platform": "darwin-x64",
    "adapter": "cargo",
-   "adapterHash": "25986578748be7a821d4c2b5aa337022b1cd4d0b3e89aa31280070a5346db027",
+   "adapterHash": "eeb8b1cc7dc9d7a1b0266c416d767eaf0ea6ccebf6bf3e3a69d6f90858a69f11",
    "frameworkVersion": "1.100.1",
    "facts": {
     "discovered": true,
@@ -549,7 +549,7 @@
    "repository": "https://github.com/dtolnay/semver",
    "commit": "9e60e4c214ce1d6df47e0db031eb5bf9453789d4",
    "frameworkVersion": "1.100.1",
-   "adapterHash": "25986578748be7a821d4c2b5aa337022b1cd4d0b3e89aa31280070a5346db027",
+   "adapterHash": "eeb8b1cc7dc9d7a1b0266c416d767eaf0ea6ccebf6bf3e3a69d6f90858a69f11",
    "adapter": "cargo",
    "command": "cargo test --tests",
    "own": {
