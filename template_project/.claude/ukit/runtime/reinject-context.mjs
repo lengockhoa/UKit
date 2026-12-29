@@ -36,6 +36,7 @@ try {
   planRequiredEvidence = null;
 }
 import { resolveRecordFreshness } from './memory-freshness.mjs';
+import { resetEpoch, startsEpoch } from './epoch-once.mjs';
 import { resolveMemoryStage } from './memory-flags.mjs';
 import { recallForHook, redactRecallDocs, renderMarkdownDoc } from './memory-recall.mjs';
 import { withValidity, staleSuffix } from './memory-validity.mjs';
@@ -172,6 +173,20 @@ function stateMissingEvidence(state) {
 }
 
 export const HOST_CONTEXT_CAP = 10000;
+// What the steps of the same hook printed before this one counts against the host's limit too (hook-chain-runner.mjs).
+// The reserve is for the step after it (a pending owner question).
+const SPOKEN_CHARS = Math.max(0, Number(process.env.UKIT_HOOK_CONTEXT_USED) || 0);
+// When little is left the reserve is given up, never the limit: the entry stays within 10,000 characters and the
+// hint block goes first (finalizeOutput keeps the restored task, cuts the hints).
+const ROOM_WITH_RESERVE = SPOKEN_CHARS ? HOST_CONTEXT_CAP - SPOKEN_CHARS - 400 : HOST_CONTEXT_CAP;
+const CONTEXT_ROOM = ROOM_WITH_RESERVE >= 1500
+  ? ROOM_WITH_RESERVE
+  : Math.max(0, Math.min(1500, HOST_CONTEXT_CAP - SPOKEN_CHARS - 1));
+// Around a compaction the hint block carries only what this session's route state adds; the fixed rules are in CLAUDE.md
+// and AGENTS.md, which the host keeps in context (Fast Classification, Execution Contract, Long-Run Continuity, Index-First Loop).
+const HINT_MAX_TOKENS = 240;
+const HINT_LINE_CHARS = 420;
+const FIXED_RULE_LINE = /^- (?:Continue rule|Execution rule|Post-compact discipline|If Claude hooks block|Context resolver available)\b/;
 export const PRECOMPACT_OUTPUT_CAP = 4000;
 export const RESCUE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -265,9 +280,14 @@ async function main() {
     }
   })();
   const hookEvent = typeof hookPayload.hook_event_name === 'string' ? hookPayload.hook_event_name : '';
-  const keepReady = (text) => { ready = text && `${text}\n${SHORTENED_NOTE}`; };
+  // A new context epoch (compaction, /clear, new session; not resume): once-per-epoch text is given in full again.
+  if (startsEpoch(hookEvent, hookPayload.source)) resetEpoch(projectRoot, hookPayload.session_id ?? hookPayload.sessionId);
+  const keepReady = (text) => {
+    const withNote = text && `${text}\n${SHORTENED_NOTE}`;
+    ready = withNote && (withNote.length <= CONTEXT_ROOM ? withNote : text.slice(0, CONTEXT_ROOM).replace(/[\uD800-\uDBFF]$/, ''));
+  };
   // Settings that cannot be read in time count as unset: the mission step falls back to its defaults.
-  const missionOptions = async (onReady) => ({ onReady, config: (await within(configRead, OPTIONAL_READ_MS)) ?? {} });
+  const missionOptions = async (onReady) => ({ onReady, config: (await within(configRead, OPTIONAL_READ_MS)) ?? {}, room: CONTEXT_ROOM - 1 });
   // Claude Code only injects SessionStart stdout into model context, so the restoration block
   // is emitted there (source=compact). PreCompact is the checkpoint writer.
   if (hookEvent === 'SessionStart' && hookPayload.source !== 'compact') {
@@ -276,7 +296,7 @@ async function main() {
     const restored = hookPayload.source === 'resume'
       ? await restoreWithRescue(projectRoot, hookPayload, await missionOptions(keepReady))
       : await readRescueInjection(projectRoot, hookPayload.session_id);
-    if (restored) await deliver(restored.slice(0, HOST_CONTEXT_CAP).replace(/[\uD800-\uDBFF]$/, ''));
+    if (restored) await deliver(restored.slice(0, CONTEXT_ROOM).replace(/[\uD800-\uDBFF]$/, ''));
     return;
   }
   let missionNote = '';
@@ -307,9 +327,10 @@ async function main() {
   }
   const finalizeOutput = (out) => {
     if (hookEvent === 'SessionStart') {
-      if (!restored) return out.slice(0, HOST_CONTEXT_CAP).replace(/[\uD800-\uDBFF]$/, '');
-      const room = HOST_CONTEXT_CAP - restored.length - 1;
-      return `${room > 0 ? out.slice(0, room).replace(/[\uD800-\uDBFF]$/, '') : ''}\n${restored}`.slice(0, HOST_CONTEXT_CAP).replace(/[\uD800-\uDBFF]$/, '');
+      if (!restored) return out.slice(0, CONTEXT_ROOM).replace(/[\uD800-\uDBFF]$/, '');
+      const room = CONTEXT_ROOM - restored.length - 1;
+      const hints = room > 0 ? out.slice(0, room).replace(/[\uD800-\uDBFF]$/, '') : '';
+      return (hints ? `${hints}\n${restored}` : restored).slice(0, CONTEXT_ROOM).replace(/[\uD800-\uDBFF]$/, '');
     }
     if (hookEvent !== 'PreCompact') return out;
     if (!missionNote) return capSummaryInstructions(out);
@@ -321,10 +342,11 @@ async function main() {
   const header = '=== PROJECT CONTEXT (post-compaction) ===';
   const footer = '=== END ===';
 
+  const brief = hookEvent === 'SessionStart' || hookEvent === 'PreCompact';
   const rawStaticLines = buildStaticGuidanceLines(state, { compact: false });
-  const staticLines = buildStaticGuidanceLines(state, { compact: compressEnabled });
+  const staticLines = brief ? [] : buildStaticGuidanceLines(state, { compact: compressEnabled });
 
-  const dynamicLines = [
+  const allDynamicLines = [
     ...await buildRouteStateLines(state),
     ...buildApproachSelectorLines(state),
     ...await buildPreviousContextLines(projectRoot, state, config),
@@ -339,7 +361,9 @@ async function main() {
     '- If Claude hooks block broad verification, follow the routed targeted order or ask for explicit full-suite confirmation.',
   ].filter(Boolean);
 
-  const rawBodyLines = [...rawStaticLines, ...dynamicLines];
+  const dynamicLines = brief ? briefHints(allDynamicLines) : allDynamicLines;
+
+  const rawBodyLines = [...rawStaticLines, ...allDynamicLines];
   const bodyLines = [...staticLines, ...dynamicLines];
   const pressureState = await readCompactPressureState(projectRoot, sessionConfig);
 
@@ -376,7 +400,8 @@ async function main() {
     || line.startsWith('- Resumed hypothesis:')
     || line.startsWith('- Recent delegation hint:')
   ));
-  const maxTokens = Math.max(160, Math.min(640, Number(config.memory?.maxInjectionTokens) || 320));
+  const configuredTokens = Math.max(160, Math.min(640, Number(config.memory?.maxInjectionTokens) || 320));
+  const maxTokens = brief ? Math.min(HINT_MAX_TOKENS, configuredTokens) : configuredTokens;
   const thresholdPlan = await buildThresholdCompactPlan({
     state: pressureState,
     config,
@@ -486,6 +511,18 @@ async function main() {
   });
 
   await finish(output, [savePressure, savePromptCache, saveHistory]);
+}
+
+// The state of this session only: fixed rules go, the reasons of a continuation that the debt line already names go, and a
+// long line is cut (the output is stored under .ukit/storage/cache/tee, a memory answers `ukit memory recall`).
+function briefHints(lines) {
+  const debt = lines.some((line) => line.startsWith('- Completion debt:'));
+  return lines.filter((line) => !FIXED_RULE_LINE.test(line)).map((line) => {
+    const short = debt && line.startsWith('- Continuation required:') ? line.replace(/ \| reasons=[^|]*(?= \||$)/, '') : line;
+    if (short.length <= HINT_LINE_CHARS) return short;
+    const rest = short.startsWith('- Previous context:') ? 'ukit memory recall' : short.startsWith('- Recent command output:') ? '.ukit/storage/cache/tee' : '.claude/ukit/skill-router-state.json';
+    return `${short.slice(0, HINT_LINE_CHARS - rest.length - 12).replace(/[\uD800-\uDBFF]$/, '')}… (whole: ${rest})`;
+  });
 }
 
 function shouldCompress(config) {

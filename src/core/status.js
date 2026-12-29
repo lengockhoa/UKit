@@ -251,6 +251,7 @@ export async function buildStatusReport(projectRoot) {
   const projectImportant = {
     state: piInspection.state,
     codePointCount: piInspection.codePointCount,
+    characterCount: piInspection.characterCount ?? piInspection.codePointCount,
     oversized: piInspection.oversized,
     wiring: {
       claude: piWiring.claude.wired,
@@ -302,8 +303,8 @@ export async function buildStatusReport(projectRoot) {
 }
 
 const PROJECT_IMPORTANT_STATE_LABELS = {
-  ready: (pi) => `ready / ${pi.codePointCount.toLocaleString('en-US')} of 6,000 code points`,
-  oversized: () => 'oversized / >6,000 code points / injects first 6,000',
+  ready: (pi) => `ready / ${(pi.characterCount ?? pi.codePointCount).toLocaleString('en-US')} of 6,000 characters`,
+  oversized: () => 'oversized / >6,000 characters / injects first 6,000',
   empty: () => 'empty / not injected',
   missing: () => 'missing / not injected',
   'invalid-utf8': () => 'invalid UTF-8 / not injected',

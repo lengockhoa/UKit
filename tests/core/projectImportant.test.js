@@ -60,7 +60,7 @@ describe('frozen constants', () => {
     );
     expect(PROJECT_IMPORTANT_ENVELOPE_FOOTER).toBe('</ukit_project_important>');
     expect(PROJECT_IMPORTANT_WARNINGS.oversized).toBe(
-      '[UKit warning: PROJECT_IMPORTANT.md exceeds 6,000 Unicode code points. Only the first 6,000 code points are included in this context epoch, so later rules are MISSING here: read the full root PROJECT_IMPORTANT.md before project work. Owner: shorten the file to restore full injection.]',
+      '[UKit warning: PROJECT_IMPORTANT.md exceeds 6,000 characters (UTF-16 units; an emoji counts 2). Only the first 6,000 are included in this context epoch, so later rules are MISSING here: read the full root PROJECT_IMPORTANT.md before project work. Owner: shorten the file to restore full injection.]',
     );
     expect(PROJECT_IMPORTANT_WARNINGS.missing).toBe(
       '[UKit] PROJECT_IMPORTANT.md was not injected: file is missing. Run `ukit install`.',
@@ -140,21 +140,30 @@ describe('oversize boundary', () => {
 });
 
 // --- 3. emoji + combining marks at boundary ---
-describe('code-point counting at boundary', () => {
-  it('emoji counts as 1 code point — 5,999 ascii + emoji = 6,000 ready', async () => {
+// bh24 x6: the limit counts UTF-16 units, as Claude Code counts hook output (an emoji counts 2).
+describe('UTF-16 counting at boundary', () => {
+  it('emoji counts as 2 characters — 5,999 ascii + emoji = 6,001: oversized, the pair is never split', async () => {
     copyFixture('emoji-at-6000.md');
     const r = await inspect();
-    expect(r.state).toBe('ready');
+    expect(r.state).toBe('oversized');
     expect(r.codePointCount).toBe(6000);
-    expect(r.body.endsWith('😀')).toBe(true);
+    expect(r.characterCount).toBe(6001);
+    expect(r.body).toBe('a'.repeat(5999));
   });
 
-  it('no surrogate split at position 6,000 — emoji inside limit kept whole', async () => {
-    copyFixture('emoji-over.md'); // 5,999 + 😀 + z = 6,001 → body = first 6,000
+  it('no surrogate split at position 6,000 — an emoji that does not fit whole is left out', async () => {
+    copyFixture('emoji-over.md'); // 5,999 + 😀 + z = 6,002 units → body = first 5,999
     const r = await inspect();
     expect(r.state).toBe('oversized');
-    expect(r.body).toBe('a'.repeat(5999) + '😀');
-    expect(codePoints(r.body)).toBe(6000);
+    expect(r.body).toBe('a'.repeat(5999));
+  });
+
+  it('6,000 emoji inject 3,000 of them: the entry stays within the host limit', async () => {
+    writeTarget('😀'.repeat(6000));
+    const r = await inspect();
+    expect(r.state).toBe('oversized');
+    expect(r.body).toBe('😀'.repeat(3000));
+    expect(r.rendered.length).toBeLessThan(7000);
   });
 
   it('combining mark counts as its own code point', async () => {

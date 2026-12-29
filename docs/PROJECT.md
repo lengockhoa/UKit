@@ -29,7 +29,7 @@ skills, and hooks. A hidden `.ukit/` runtime holds shared state. One durable con
 and uninstall never deletes it (it backs it up instead). At each context epoch the
 installed `hooks/project-important.mjs` step + `runtime/project-important.mjs` render its body
 (`project-important.sh` is only a thin call for old settings)
-(up to 6,000 Unicode code points) into advisory session context; the inspector lives in
+(up to 6,000 characters, counted in UTF-16 units as Claude Code counts them) into advisory session context; the inspector lives in
 `src/core/projectImportant.js` with a byte-parity mirror for the installed runtime.
 
 `unic-decision` is an LLM-based decision service reached through the UNIC gateway
@@ -43,7 +43,7 @@ are identifiers only.
 ## Key Modules
 
 - `src/decision/client.js` + `src/decision/protocol.js` — typed `unic-decision` client; UNIC Provider's OpenAI-compatible API is transport for the local non-LLM decision model
-- `src/core/projectImportant.js` — PROJECT_IMPORTANT.md inspector + deterministic envelope renderer (6,000-code-point limit, strict UTF-8, no symlink follow)
+- `src/core/projectImportant.js` — PROJECT_IMPORTANT.md inspector + deterministic envelope renderer (6,000-character UTF-16 limit, strict UTF-8, no symlink follow)
 - `src/core/sensitiveValueScanner.js` — fail-closed secret scan gating mandate injection (labels only, never values)
 - `src/core/uninstall.js` — managed-file deletion + owner-file backup (`*.ukit-backup[.n]` siblings at root)
 - `src/core/runInstallPipeline.js` — manifest → render → plan → apply install flow

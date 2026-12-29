@@ -7,15 +7,17 @@
  *
  * Deliberate mirror: the installed runtime cannot import package source, so
  * this file keeps the same constants, state names, scanner semantics, and
- * 6,000-code-point output as the source module; drift is locked out by
+ * 6,000-character output as the source module; drift is locked out by
  * tests/consistency/projectImportantRuntimeParity.test.js (spec §12.2).
  *
  * Guarantees:
  * - Open no-follow → fstat → isFile → fd-read (no symlink resolution, no
- *   whole-file readFile on arbitrary sizes; stops after code point 6,001).
+ *   whole-file readFile on arbitrary sizes; stops after character 6,001).
+ * - The limit counts UTF-16 units, as Claude Code counts hook output (an emoji
+ *   or other astral character counts 2); a surrogate pair is never split.
  * - Strict UTF-8 decode (no U+FFFD injection); leading BOM excluded from
  *   count and body, source bytes never modified.
- * - Code-point counting only — never String.length on owner text.
+ * - Counting on decoded code points (units = 1 or 2 each), never on bytes.
  * - Byte-identical rendered output for identical input/config.
  * - `body` exists only on the runtime-local return; never serialized into
  *   diagnostics.
@@ -41,7 +43,9 @@ import {
 // deadline and exits the host hook silently (BUG-C23-04 class).
 
 export const PROJECT_IMPORTANT_FILENAME = 'PROJECT_IMPORTANT.md';
+// Counted in UTF-16 units (the name is kept for callers): 6,000 emoji would be 12,000 characters to the host.
 export const PROJECT_IMPORTANT_CODEPOINT_LIMIT = 6000;
+const units = (cp) => (cp > 0xffff ? 2 : 1);
 
 export const PROJECT_IMPORTANT_STATES = [
   'ready',
@@ -78,7 +82,7 @@ const END_MARKER = '--- END PROJECT_IMPORTANT.md ---\n';
 
 export const PROJECT_IMPORTANT_WARNINGS = {
   oversized:
-    '[UKit warning: PROJECT_IMPORTANT.md exceeds 6,000 Unicode code points. Only the first 6,000 code points are included in this context epoch, so later rules are MISSING here: read the full root PROJECT_IMPORTANT.md before project work. Owner: shorten the file to restore full injection.]',
+    '[UKit warning: PROJECT_IMPORTANT.md exceeds 6,000 characters (UTF-16 units; an emoji counts 2). Only the first 6,000 are included in this context epoch, so later rules are MISSING here: read the full root PROJECT_IMPORTANT.md before project work. Owner: shorten the file to restore full injection.]',
   missing:
     '[UKit] PROJECT_IMPORTANT.md was not injected: file is missing. Run `ukit install`.',
   'unsafe-type':
@@ -166,10 +170,11 @@ export async function inspectProjectImportant(options = {}) {
     const fst = await handle.stat();
     if (!fst.isFile()) return invalidResult('unsafe-type');
 
-    // Streamed, bounded strict decode: stop at code point 6,001.
+    // Streamed, bounded strict decode: stop past 6,000 UTF-16 units.
     const decoder = createStrictDecoder();
     const buf = Buffer.allocUnsafe(READ_CHUNK);
     const cps = [];
+    let unitCount = 0;
     let bom = false;
     let firstChunk = true;
     let done = false;
@@ -196,7 +201,8 @@ export async function inspectProjectImportant(options = {}) {
       }
       for (const cp of decoder.decode(chunk)) {
         cps.push(cp);
-        if (cps.length >= PROJECT_IMPORTANT_CODEPOINT_LIMIT + 1) {
+        unitCount += units(cp);
+        if (unitCount >= PROJECT_IMPORTANT_CODEPOINT_LIMIT + 1) {
           done = true;
           break;
         }
@@ -207,8 +213,14 @@ export async function inspectProjectImportant(options = {}) {
       return { ...invalidResult('empty'), bom };
     }
 
-    const oversized = cps.length > PROJECT_IMPORTANT_CODEPOINT_LIMIT;
-    const injected = oversized ? cps.slice(0, PROJECT_IMPORTANT_CODEPOINT_LIMIT) : cps;
+    const oversized = unitCount > PROJECT_IMPORTANT_CODEPOINT_LIMIT;
+    let injected = cps;
+    if (oversized) {
+      let room = PROJECT_IMPORTANT_CODEPOINT_LIMIT;
+      let n = 0;
+      while (n < cps.length && room - units(cps[n]) >= 0) { room -= units(cps[n]); n += 1; }
+      injected = cps.slice(0, n);
+    }
     for (const cp of injected) {
       if (isForbiddenControl(cp)) {
         return { ...invalidResult('unsafe-control'), bom, codePointCount: cps.length };
@@ -217,6 +229,7 @@ export async function inspectProjectImportant(options = {}) {
 
     const body = String.fromCodePoint(...injected);
     const codePointCount = cps.length;
+    const characterCount = unitCount;
 
     // Secret gate on the body that would be injected.
     const gateEnabled = isSensitiveDataGateEnabled(config);
@@ -227,6 +240,7 @@ export async function inspectProjectImportant(options = {}) {
         ...invalidResult('secret-blocked'),
         bom,
         codePointCount,
+        characterCount,
         oversized,
       };
     }
@@ -235,6 +249,7 @@ export async function inspectProjectImportant(options = {}) {
       state: oversized ? 'oversized' : 'ready',
       body,
       codePointCount,
+      characterCount,
       oversized,
       bom,
       rendered: undefined,

@@ -54,7 +54,8 @@ describe('instructions are read along each affected normal entry path', () => {
 
     // Claude session: installed SessionStart chain runs the installed hook; hook is wired first.
     const settings = JSON.parse(fs.readFileSync(path.join(root, '.claude', 'settings.json'), 'utf8'));
-    const chain = settings.hooks.SessionStart[0].hooks[0].command;
+    // two entries: the host caps the output of each entry on its own
+    const chain = settings.hooks.SessionStart[0].hooks.map((h) => h.command).join('\n');
     expect(chain.indexOf('project-important.mjs')).toBeGreaterThan(-1);
     expect(chain.indexOf('project-important.mjs')).toBeLessThan(chain.indexOf('auto-prune-bash.sh'));
     const session = spawnSync('node', [runner, '--emit-verdict', '-', `${path.join(root, '.claude', 'hooks', 'project-important.mjs')}:8`], {

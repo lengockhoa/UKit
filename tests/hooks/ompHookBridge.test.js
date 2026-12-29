@@ -1818,7 +1818,8 @@ describe('default export', () => {
   // `input` added (P0 owner-STOP): observation-only subscription that records the host's own input order so a
   // prompt queued before an owner STOP cannot be mistaken for a post-STOP request. It returns nothing.
   // `message_end` added (V5-08): omp 18.20.0 delivers a finished background job only as an async-result custom message.
-  it('is a function that wires the 12 consumed omp events onto pi.on', () => {
+  // session_branch / session_tree added (bh24 x6): a branch or tree move starts a new context epoch (epoch-once.mjs).
+  it('is a function that wires the 14 consumed omp events onto pi.on', () => {
     const registered = [];
     const fakePi = {
       on: (eventName) => registered.push(eventName),
@@ -1833,11 +1834,13 @@ describe('default export', () => {
         'input',
         'message_end',
         'session.compacting',
+        'session_branch',
         'session_compact',
         'session_shutdown',
         'session_start',
         'session_stop',
         'session_switch',
+        'session_tree',
         'tool_call',
         'tool_result',
       ].sort(),

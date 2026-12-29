@@ -1,6 +1,6 @@
 ---
 name: testing-quality
-description: Quality-driven testing methodology combining Test-Driven Development (TDD) principles with common anti-pattern prevention - enforces test-first implementation and clean, reliable test practices. Also use when writing or planning tests (small focused files, fixture teardown, isolated test data) and when running a full or large test suite, or when tests are slow, swap, or grow in RAM (memory-safe sequential batches). Also use for slow or fast-by-design tests (spawn, install, sleep, env, time budgets), for writing vitest/jest/Vue/pytest tests, for flaky tests, and when asked to speed up or improve any project's existing test suite.
+description: Test-first (TDD) methodology with anti-pattern prevention. Use when writing or planning tests in vitest/jest/Vue/pytest (small focused files, fixture teardown, isolated data), when running a full or large test suite, when tests are slow, flaky, swap or grow in RAM (spawn, install, sleep, time budgets, memory-safe batches), and when asked to speed up or improve any project's existing test suite.
 ---
 
 # Testing Quality & TDD
@@ -86,7 +86,7 @@ Applies whenever a task adds or changes tests — a feature, a regression fix, a
 1. **Plan the test layout before writing.** Note the feature, category (unit / integration / app-heavy / e2e), expected case count *including parametrize expansion*, the files you will create, and how fixtures are torn down. Budgets: see the table in "Sizes and budgets" below. Over budget → split by behaviour into focused files. Never write one 200-case file when the cases group into smaller modules. Do not split if it breaks a fixture lifecycle.
 2. **Every fixture that builds something releases it.** App, server, client, DB, browser, thread, subprocess, async task: use `yield` + `try/finally` (pytest) or `afterEach`/`afterAll` (JS). Cancel background tasks, close connections, unregister the app from global registries, clear docs/OpenAPI singletons. Prefer one app per module (`scope="module"`) when tests do not mutate app state. Never give each test a uniquely named app without unregistering it.
 3. **Isolate data before import.** Point data, DB, log and telemetry paths to a temp dir *before* the app module is imported. Disable schedulers, sweeps and auto-fetch. App code reads paths from config at call time, not at import. Tests never touch real project data, real auth/system DBs or shared logs.
-4. **Tests stay independent.** No shared mutable state, no order dependence, and each test passes when run alone.
+4. **Tests stay independent.** No shared mutable state (Hard Rule 7).
 
 ## Sizes and budgets (single source of numbers)
 
@@ -131,7 +131,7 @@ Triggered by "speed up / fix slow / flaky tests", "audit the tests", or onboardi
 3. **Rank** by estimated seconds saved; take the top files first (usually top 20 files = ~half the time).
 4. **Convert in waves** (3-5 files): same case count or higher, each old assertion mapped to a new one, mutation check, before/after median of 3, one boundary e2e kept.
 5. **Lock** with case/time budgets and a ratchet (`audit --changed`, CI time budget); re-run the audit after each wave.
-No test deletion, no assertion weakening, no skipped tests, no excluded files. A project with no tests: add tests only through the TDD cycle for the behaviour touched, not a bulk generation.
+Hard Rule 10 holds, and no file is excluded. A project with no tests: add tests only through the TDD cycle for the behaviour touched, not a bulk generation.
 
 ## Review checklist for new/changed tests
 
@@ -154,7 +154,7 @@ node .claude/ukit/index/test-batches.mjs run --guard <real-data-dir>
 - `INFRA` lines are batches that died (timeout, SIGKILL/OOM, signal, no report). They are never assertion failures and never PASS; a killed **single-file** batch means smaller batches cannot help — investigate that file's memory.
 - After the work: delete probe scripts, temp logs and superseded run logs, and remove tools you tried and abandoned (for example xdist). Nothing left over.
 
-Never skip, deselect or `xfail` tests to save RAM or time. Never loosen trust/permission settings to make tests pass.
+Hard Rule 10 holds here too: never skip, deselect or `xfail`. Never loosen trust/permission settings to make tests pass.
 
 ## Quick Reference
 

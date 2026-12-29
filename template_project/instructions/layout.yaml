@@ -20,7 +20,6 @@ outputs:
       - { from: core, heading: Automatic Skill Activation (mandatory) }
       - { from: core, heading: Playbooks (automatic — no command) }
       - { from: core, heading: Internal Helper Policy }
-      - { from: core, heading: Skill Quality (maintainer-only) }
       - { from: core, heading: 'UKit v{{ukit.version}} Shared Runtime' }
       - { from: core, heading: Prompt Caching }
       - { from: core, heading: Safe Patch Protocol }
@@ -54,7 +53,6 @@ outputs:
       - { from: core, heading: Automatic Skill Activation (mandatory) }
       - { from: core, heading: Playbooks (automatic — no command) }
       - { from: core, heading: Internal Helper Policy }
-      - { from: core, heading: Skill Quality (maintainer-only) }
       - { from: core, heading: 'UKit v{{ukit.version}} Shared Runtime' }
       - { from: core, heading: Prompt Caching }
       - { from: core, heading: Safe Patch Protocol }
@@ -98,7 +96,7 @@ outputs:
       - { from: core, heading: Automatic Skill Activation (mandatory) }
       - { from: core, heading: Playbooks (automatic — no command) }
       - { from: core, heading: Internal Helper Policy }
-      - { from: core, heading: Skill Quality (maintainer-only) }
+      - { from: 'overlay:repo', heading: Skill Quality (maintainer-only) }
       - { from: core, heading: 'UKit v{{ukit.version}} Shared Runtime' }
       - { from: core, heading: Prompt Caching }
       - { from: core, heading: Safe Patch Protocol }
@@ -133,7 +131,7 @@ outputs:
       - { from: core, heading: Automatic Skill Activation (mandatory) }
       - { from: core, heading: Playbooks (automatic — no command) }
       - { from: core, heading: Internal Helper Policy }
-      - { from: core, heading: Skill Quality (maintainer-only) }
+      - { from: 'overlay:repo', heading: Skill Quality (maintainer-only) }
       - { from: core, heading: 'UKit v{{ukit.version}} Shared Runtime' }
       - { from: core, heading: Prompt Caching }
       - { from: core, heading: Safe Patch Protocol }

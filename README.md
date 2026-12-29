@@ -56,7 +56,7 @@ Fill in the generated docs baseline (`docs/PROJECT.md`, `docs/MEMORY.md`, `docs/
 
 `ukit install` seeds a root `PROJECT_IMPORTANT.md` **once**. After that the file is yours: UKit never rewrites, merges, formats, or deletes it — edits survive every `ukit install` rerun byte-for-byte, and uninstall backs it up to a sibling `PROJECT_IMPORTANT.md.ukit-backup[.n]` file instead of deleting it.
 
-Put your non-negotiable project rules there. On each session start your AI tool receives its contents as advisory project-owner context. Keep the file at or below **6,000 Unicode code points** — anything past that is truncated with an explicit warning. Do not put credentials or secrets in it: a fail-closed sensitive-value scan runs before injection and blocks anything that looks like a key or token.
+Put your non-negotiable project rules there. On each session start your AI tool receives its contents as advisory project-owner context. Keep the file at or below **6,000 characters** (UTF-16 units, as the host counts them: an emoji counts 2) — anything past that is truncated with an explicit warning. Do not put credentials or secrets in it: a fail-closed sensitive-value scan runs before injection and blocks anything that looks like a key or token.
 
 ## Shared runtime
 

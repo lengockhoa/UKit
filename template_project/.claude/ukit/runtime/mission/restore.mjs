@@ -96,15 +96,34 @@ function fitRestore({ L, maxChars, block, tail, reqs, total, restrictionIds }) {
   const section = () => (reqs.length ? [header(shown.length), ...lines, hidden(shown)] : [hidden(shown)]).filter(Boolean).join('\n');
   const need = section().length;
   let head = redactText(before.join('\n')).text;
-  if (head.length + need + 1 > room) head = `${head.slice(0, Math.max(0, room - need - 2))}…`;
+  if (head.length + need + 1 > room) {
+    // A cut head keeps a standing owner STOP whole and first; with almost no room it is the only thing left.
+    const isStop = (l) => l.startsWith('- owner STOP in ');
+    const stop = redactText(before.filter(isStop).join('\n')).text;
+    const other = redactText(before.filter((l) => !isStop(l)).join('\n')).text;
+    if (stop && stop.length + need + 3 > room) return `${stop}\n${redactText(end).text}`.slice(0, maxChars);
+    head = stop
+      ? `${stop}\n${other.slice(0, Math.max(0, room - need - stop.length - 3))}…`
+      : `${other.slice(0, Math.max(0, room - need - 2))}…`;
+  }
   for (const r of ordered) {
     lines.push(`- ${r.id} (${r.promptId}) [${r.status}] ${clip(r.text, 140)}`);
     shown.push(r.id);
     if (redactText(`${head}\n${section()}`).text.length > room) { lines.pop(); shown.pop(); break; }
   }
   let body = redactText([head, section()].filter(Boolean).join('\n')).text;
-  const rest = redactText(after.join('\n')).text;
-  if (rest && room - body.length > 2) body += `\n${rest.length < room - body.length ? rest : `${rest.slice(0, room - body.length - 2)}…`}`;
+  // Whole lines only, the open-task list first: a line cut in the middle ("- pending, worded as t…") says nothing.
+  const rest = after.map((l) => redactText(l).text);
+  const first = (l) => l.startsWith('PENDING (') || l.startsWith('- pending, worded as');
+  const keep = new Set();
+  let left = room - body.length;
+  for (const pass of [true, false]) {
+    rest.forEach((l, i) => { if (first(l) === pass && !keep.has(i) && l.length + 1 <= left) { keep.add(i); left -= l.length + 1; } });
+  }
+  const kept = rest.filter((_, i) => keep.has(i));
+  const more = `… ${rest.length - kept.length} more line(s): ukit mission status`;
+  if (kept.length < rest.length && more.length + 1 <= left) kept.push(more);
+  if (kept.length) body += `\n${kept.join('\n')}`;
   return `${body}\n${redactText(end).text}`.slice(0, maxChars);
 }
 
@@ -266,7 +285,12 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     const pend = b.pending.filter((t) => t.id !== task?.id).slice(0, 10);
     if (pend.length || b.failures.length) {
       L.push(`PENDING (${b.pending.length} open tasks)${b.failures.length ? ' / FAILURES' : ''}:`);
-      for (const t of pend) L.push(`- ${t.id} ${t.status}: ${clip(t.title, 100)}`);
+      // A task made from a requirement listed above carries its words; naming the pair says it without printing them again.
+      const twin = new Map(pend.filter((t) => t.status === 'pending')
+        .map((t) => [t, reqs.find((r) => r.text === t.title || (t.title.length >= 100 && r.text.startsWith(t.title)))]).filter(([, r]) => r));
+      const pairs = [...twin].map(([t, r]) => `${t.id} = ${r.id}`);
+      if (twin.size > 3) L.push(`- pending, worded as the requirement: ${pairs.slice(0, 30).join(', ')}${pairs.length > 30 ? `, +${pairs.length - 30} more (ukit mission status)` : ''}`);
+      for (const t of pend) if (twin.size < 4 || !twin.has(t)) L.push(`- ${t.id} ${t.status}: ${clip(t.title, 100)}`);
       if (b.pending.length > pend.length + (task ? 1 : 0)) L.push(`- +${b.pending.length - pend.length - (task ? 1 : 0)} more (use recall)`);
       for (const f of b.failures.slice(-5)) L.push(`- FAILURE ${f.id}: ${clip(f.text, 120)}`);
     }

@@ -251,13 +251,31 @@ function readPromptInjectionCap(projectRoot) {
   } catch { return DEFAULT_MAX_PROMPT_INJECTION_CHARS; }
 }
 
-function capPromptOutput(out, payloadText, firstScriptArg) {
+function promptProjectRoot(payload, firstScriptArg) {
+  const first = firstScriptArg ? parseScriptArg(firstScriptArg).scriptPath : '';
+  return first ? path.resolve(path.dirname(first), '../..') : (payload.cwd || process.cwd());
+}
+
+// Text given once per context epoch (epoch-once.mjs) is marked by the steps as they write it; when the cap below then
+// cuts the prompt context, that text did not reach the model whole, so the marks of this run are taken back.
+async function snapshotPromptMarks(payloadText, firstScriptArg) {
+  try {
+    if (!payloadText?.includes('UserPromptSubmit')) return null;
+    const payload = JSON.parse(payloadText);
+    if (payload?.hook_event_name !== 'UserPromptSubmit') return null;
+    const epoch = await import(new URL('./epoch-once.mjs', import.meta.url).href);
+    const snapshot = epoch.snapshotGiven(promptProjectRoot(payload, firstScriptArg), payload.session_id ?? payload.sessionId);
+    return snapshot ? { epoch, snapshot } : null;
+  } catch { return null; }
+}
+
+function capPromptOutput(out, payloadText, firstScriptArg, marks = null) {
   try {
     const payload = JSON.parse(payloadText || '{}');
     if (payload?.hook_event_name !== 'UserPromptSubmit') return out;
-    const first = firstScriptArg ? parseScriptArg(firstScriptArg).scriptPath : '';
-    const projectRoot = first ? path.resolve(path.dirname(first), '../..') : (payload.cwd || process.cwd());
-    return capPromptInjection(out, readPromptInjectionCap(projectRoot));
+    const capped = capPromptInjection(out, readPromptInjectionCap(promptProjectRoot(payload, firstScriptArg)));
+    if (capped !== out && marks) marks.epoch.restoreGiven(marks.snapshot);
+    return capped;
   } catch { return out; }
 }
 
@@ -394,8 +412,9 @@ function noticeDue(projectRoot, sessionId, name) {
 
 // The owner's report about constant compaction. It is asked for here, not from a chain step: a step's own message is not
 // shown next to the plain context of the others, and Claude Code drops the messages of its compaction events.
-async function compactNotice(projectRoot, payload) {
-  if (payload.agent_id) return [];
+async function compactNotice(projectRoot, payload, scriptPaths) {
+  // Session start runs two chains at once; the one with the owner rules asks, so the report comes once.
+  if (payload.agent_id || !scriptPaths.some((p) => path.basename(parseScriptArg(p).scriptPath) === RULES_STEP)) return [];
   try {
     const { ownerNotice } = await import('./compact-report.mjs');
     const text = await ownerNotice({ projectRoot, sessionId: payload.session_id, transcriptPath: payload.transcript_path });
@@ -620,6 +639,10 @@ async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortC
       // --emit-verdict; this one is set in both modes. Direct invocations
       // (no runner) never see it and stay armed.
       UKIT_HOOK_TELEMETRY_BY_RUNNER: '1',
+      // Claude Code shows one hook's output only up to 10,000 characters and a 2,000-character preview beyond it, so
+      // the restore step has to know what the steps before it already printed.
+      ...(!chainMarker && payload?.hook_event_name === 'SessionStart'
+        ? { UKIT_HOOK_CONTEXT_USED: String(results.reduce((sum, r) => sum + r.stdout.length, 0)) } : {}),
     };
     const stepDeadlineMs = Math.min(childBudgetsMs[scriptIndex], remainingMs);
     // TASK-001: `.mjs` args run in-proc via runHook(ctx); `.sh` stays a child
@@ -952,6 +975,7 @@ try {
   }
   // PowerShell is judged and recorded as what it does: see shell-tools.mjs.
   if (payloadText.includes('"PowerShell"')) ({ payloadText, scriptPaths } = await asShellPayload(payloadText, scriptPaths));
+  const promptMarks = await snapshotPromptMarks(payloadText, scriptPaths[0]);
   const chain = await run(payloadText, scriptPaths, {
     chainMarker: !emitVerdict,
     // B1: only the --emit-verdict contract short-circuits on a decision; the
@@ -1171,11 +1195,11 @@ try {
           const notices = [
             ...(warnings && noticeDue(root, payload.session_id, 'no-bash-notice') ? [NO_BASH_NOTICE] : []),
             ...(noRules && noticeDue(root, payload.session_id, 'no-rules-step-notice') ? [NO_RULES_STEP_NOTICE] : []),
-            ...(payload.source === 'compact' ? await compactNotice(root, payload) : []),
+            ...(payload.source === 'compact' ? await compactNotice(root, payload, scriptPaths) : []),
           ];
           print(notices.length ? withSystemMessage(chain.results, notices.join('\n')) : out);
         } else {
-          print(capPromptOutput(out, payloadText, scriptPaths[0]));
+          print(capPromptOutput(out, payloadText, scriptPaths[0], promptMarks));
         }
         // A spawn-unavailable `last` carries only the warning already written above.
         if (last.stderr && last.failureKind !== 'spawn-unavailable') tell(last.stderr);
