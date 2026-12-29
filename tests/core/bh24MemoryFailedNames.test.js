@@ -63,6 +63,11 @@ describe('failing test names survive compression', () => {
     expect(summary).toContain('test_p[a b 1]');
   });
 
+  it('keeps pytest parameter ids that hold spaces apart', () => {
+    const summary = summarize('pytest', (n, i) => `FAILED tests/test_x.py::test_p[a b ${i}] - assert`, { count: 30 });
+    expect(many(30, (i) => `test_p[a b ${i}]`).filter((id) => !summary.includes(id))).toEqual([]);
+  });
+
   it('reads a 200 KB line of brackets in linear time', () => {
     const started = Date.now();
     compressToolOutput({ command: './t', stdout: `Failed x${' ['.repeat(100000)}\n` });

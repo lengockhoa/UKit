@@ -1288,7 +1288,8 @@ const FAILED_TEST_PATTERNS = [
   /^FAIL\s+\S+ > (.+)$/, // vitest
   /^test (\S+) \.\.\. FAILED$/, // cargo
   /^--- FAIL: (\S+)/, // go
-  /^FAILED (\S+::\S+)/, // pytest
+  // pytest; a parameter id in brackets may hold spaces.
+  /^FAILED ([^\s[]+::[^\s[]+(?:\[.*?\](?= - |$))?)/,
   /^(?:FAIL|ERROR): (\S+ \(\S+\))/, // unittest
   // No `[` inside the duration: every ` [` of a long line would rescan the rest of it.
   /^Failed (\S.*?) \[[^[\]]*\d ?m?s\]$/, // dotnet test
