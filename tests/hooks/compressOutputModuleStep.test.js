@@ -24,7 +24,7 @@ describe('compress-output in-proc module step', () => {
   it.each([
     ['small output passes through', mk('ls', 'a\n')],
     ['failing test run is replaced with a recoverable summary', mk('npx vitest run', many(3000, (i) => (i % 50 ? `ok ${i}` : `FAIL t${i}`)))],
-    ['verbatim content read passes through', mk('cat big.txt', many(3000, (i) => `line ${i}`))],
+    ['verbatim content read passes through', mk('cat big.txt', many(800, (i) => `line ${i}`))],
     ['omp harness gets plain text', mk('yarn test', many(3000, (i) => `pass ${i}`), { ukit_harness: 'omp' })],
   ])('%s — identical to the .sh wrapper', (_name, input) => {
     const sh = run('compress-output.sh', input);

@@ -19,6 +19,7 @@ import {
 } from './token-utils.mjs';
 import { isSensitiveDataGateEnabled, loadSensitiveAllowlist, redactText } from './sensitive-value-scanner.mjs';
 import { updateCompactPressureFromOutput } from './compact-threshold.mjs';
+import { boundBashResult } from './bash-result-bound.mjs';
 
 // Hook-context self-deadline (2.4.1 orphan-leak class): the compress-output hook passes
 // UKIT_HOOK_DEADLINE_MS so a wedged read can never orphan this process past the hook
@@ -1797,6 +1798,17 @@ async function main() {
   if (out) process.stdout.write(out);
 }
 
+// Kept word for word up to tokenPipeline.maxResultCharacters; beyond it the middle stays on disk.
+async function boundVerbatimResult(payload, { config, ...rest }) {
+  const { cacheRoot } = buildRuntimePaths(rest.projectRoot);
+  const redaction = { storedCopy: true, gateEnabled: isSensitiveDataGateEnabled(config), allowlistHashes: loadSensitiveAllowlist(config) };
+  const bounded = await boundBashResult(payload, {
+    ...rest, config, cacheRoot, harness: resolveHookHarness(payload), store: writeTeeLog, redact: (text) => redactText(text, redaction).text,
+  });
+  if (bounded) await maybeSweepTeeCache(path.join(cacheRoot, 'tee')).catch(noteSweepFailure);
+  return bounded;
+}
+
 // Shared by the CLI and hooks/compress-output.mjs; returns hook stdout or '' (pass-through).
 export async function compressHookPayload(payload, { projectRoot } = {}) {
   payload = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
@@ -1849,7 +1861,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
   // 3.5.14 (#11): count-ranked tables pass through raw (their order is the content).
   // A patch is exact text whatever printed it (`gh pr diff`, `git stash show -p`).
   if (isVerbatimOutputCommand(command) || isPassThroughOutput(stdout) || stripAnsi(stdout).startsWith('diff --git ')) {
-    return '';
+    return boundVerbatimResult(payload, { command, stdout, exitCode, config, projectRoot });
   }
 
   // Nothing written under .ukit keeps a secret value. The summary the model gets now is left as

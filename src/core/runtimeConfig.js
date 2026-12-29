@@ -448,6 +448,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       promptCache: true,
       outputMaxTokens: 600,
       outputMaxLines: 40,
+      maxResultCharacters: 8000,
     },
     router: {
       enabled: true,
@@ -952,6 +953,10 @@ export function validateRuntimeConfig(config) {
     }
     if (config.tokenPipeline.outputMaxLines !== undefined) {
       pushPositiveNumberError(errors, config.tokenPipeline.outputMaxLines, 'tokenPipeline.outputMaxLines');
+    }
+    const resultLimit = config.tokenPipeline.maxResultCharacters;
+    if (resultLimit !== undefined && !(typeof resultLimit === 'number' && Number.isFinite(resultLimit) && resultLimit >= 0)) {
+      errors.push('tokenPipeline.maxResultCharacters must be 0 (off) or a positive number.');
     }
   }
 

@@ -73,6 +73,10 @@ the root contract is the only carrier — keep both in sync with
   `.ukit/storage/cache/compact-pressure.json`,
   `.ukit/storage/cache/output-history.json`, and preserved raw tool outputs under
   `.ukit/storage/cache/tee/`.
+- A Bash result that is kept word for word (file reads, patches, chained commands) is limited to
+  `tokenPipeline.maxResultCharacters` characters (default 8000, at least 2000, 0 = off) on Claude Code and omp. The start,
+  the end and the error lines stay; a marker gives the file with the whole output and the `sed` command for the cut part.
+  Failed commands, JSON and an output the host has shortened stay as they are. Codex has no hooks: narrow the command.
 - If an older repo still has a visible `ukit/` runtime root, rerun `ukit install`; UKit
   should migrate the shared runtime into hidden `.ukit/` when safe.
 - Maintainers can inspect runtime state with `ukit status` and `ukit memory export`, but
