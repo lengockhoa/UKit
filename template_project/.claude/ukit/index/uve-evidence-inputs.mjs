@@ -14,8 +14,8 @@ import { fileURLToPath } from 'node:url';
 import { isJvmFile } from './lib/batch-kit.mjs';
 import { DISCOVERY_RE, FIXTURE_RE, GENERATED_RE, isManifestPath, toolchainOf } from './uve-candidate.mjs';
 import { factsOf, langOf } from './lib/file-facts.mjs';
-import { readJson, sha256 as sha } from './lib/kit.mjs';
-import { grouped, keyOf, nodeId } from './uve-keys.mjs';
+import { packageNameOf, readJson, realOf, sha256 as sha, toPosix } from './lib/kit.mjs';
+import { digestOf, grouped, keyOf, nodeId } from './uve-keys.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -54,6 +54,24 @@ export const factsIn = (graph, hasher, file) => once(hasher, nodeId('facts', key
   const kept = graph?.facts?.get(file); return kept && kept.sha === hasher.file(file) ? kept.facts : factsOf(file, hasher.text(file) ?? '');
 });
 
+// `node_modules/<pkg>` below the root on the way up from `file` (Node takes those first): [folder, id], read once per plan; null: unreadable, so run the tests.
+export function nearerPackages(root, hasher, file, spec) {
+  const found = [];
+  for (let at = path.posix.dirname(file); at !== '.' && !isBuiltin(spec); at = path.posix.dirname(at)) {
+    const dir = `${at}/node_modules/${packageNameOf(spec)}`; const id = once(hasher, nodeId('nearer', keyOf('file', dir)), () => folderId(root, hasher, dir));
+    if (id === null) return null; if (id) found.push([dir, id]); // '': not there
+  }
+  return found;
+}
+function folderId(root, hasher, dir) {
+  const read = (rel) => hasher.file(rel) ?? (() => { throw new Error('unreadable'); })();
+  const walk = (d) => fs.readdirSync(path.join(root, d), { withFileTypes: true }).flatMap((e) => { const p = `${d}/${e.name}`; return e.isDirectory() ? walk(p) : [`${p} ${e.isSymbolicLink() ? fs.readlinkSync(path.join(root, p)) : read(p)}`]; });
+  let stat; try { stat = fs.lstatSync(path.join(root, dir)); } catch (e) { return e.code === 'ENOENT' || e.code === 'ENOTDIR' ? '' : null; }
+  try {
+    if (stat.isDirectory()) return digestOf(walk(dir).sort());
+    return stat.isSymbolicLink() ? `${toPosix(path.relative(root, realOf(path.join(root, dir))))} ${read(`${dir}/package.json`)}` : read(dir); // a link counts by where it points
+  } catch { return null; }
+}
 const splitPackage = (spec) => (spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0]);
 
 /** The installed identity of a non-relative import, or why it has none. */
