@@ -114,8 +114,9 @@ export async function acquireTool(id, { toolsDir = defaultToolsDir(), platform =
     fs.chmodSync(exe, 0o755);
     fs.writeFileSync(path.join(stage, '.ukit-tool.json'), JSON.stringify({ id, version: pin.version, sha256: sha, exeSha256: sha256File(exe), source: url, platform: `${platform}-${arch}`, installedAt: new Date().toISOString() }), { mode: 0o600 });
     fs.mkdirSync(path.dirname(finalDir), { recursive: true });
-    fs.rmSync(finalDir, { recursive: true, force: true });
-    fs.renameSync(stage, finalDir);
+    // another run may install the same version at the same time: a verified install already in place is as good as ours
+    const place = () => { try { fs.renameSync(stage, finalDir); return true; } catch (e) { if (installed(finalDir, binName, pin.version, sha)) return true; if (e.code === 'ENOENT') throw e; return false; } };
+    if (!place()) { fs.rmSync(finalDir, { recursive: true, force: true }); if (!place()) return fail('acquire-failed', `cannot replace ${finalDir}`); }
     return { ok: true, path: path.join(finalDir, binName), version: pin.version };
   } catch (e) { return fail('acquire-failed', String(e?.message || e).slice(0, 200)); }
   finally { cleanup(); }
@@ -127,19 +128,21 @@ function probeVersion(file, args = ['--version']) {
   return /\d+\.\d+(?:\.\d+)?/.exec(`${r.stdout}\n${r.stderr}`)?.[0] ?? null;
 }
 
+// the executable itself is re-hashed before every use: a swapped binary is never run
+function installed(dir, binName, version, want) {
+  try {
+    const rec = JSON.parse(fs.readFileSync(path.join(dir, '.ukit-tool.json'), 'utf8')); const exe = path.join(dir, binName);
+    return Boolean(rec.version === version && want && rec.sha256 === want && fs.lstatSync(exe).isFile() && rec.exeSha256 && sha256File(exe) === rec.exeSha256);
+  } catch { return false; }
+}
+
 /** findTool(id, {toolsDir, env, platform, arch}) -> {path, version, source:'managed'|'path'} | null */
 export function findTool(id, { toolsDir = defaultToolsDir(), env = process.env, platform = process.platform, arch = process.arch, pins = PINS } = {}) {
   const pin = pins[id]; const binBase = pin?.binary ?? id;
   const binName = binBase + (platform === 'win32' ? '.exe' : '');
   if (pin) {
     const dir = path.join(toolsDir, id, pin.version);
-    try {
-      const rec = JSON.parse(fs.readFileSync(path.join(dir, '.ukit-tool.json'), 'utf8'));
-      const want = pin.assets[`${platform}-${arch}`]?.[1];
-      const exe = path.join(dir, binName);
-      // the executable itself is re-hashed before every use: a swapped binary is never run
-      if (rec.version === pin.version && want && rec.sha256 === want && fs.lstatSync(exe).isFile() && rec.exeSha256 && sha256File(exe) === rec.exeSha256) return { path: exe, version: pin.version, source: 'managed' };
-    } catch { /* fall through to PATH */ }
+    if (installed(dir, binName, pin.version, pin.assets[`${platform}-${arch}`]?.[1])) return { path: path.join(dir, binName), version: pin.version, source: 'managed' };
   }
   for (const d of String(env.PATH ?? env.Path ?? '').split(path.delimiter)) {
     if (!d || !path.isAbsolute(d)) continue;

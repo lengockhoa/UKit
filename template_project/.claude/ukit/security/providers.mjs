@@ -15,13 +15,15 @@ export const clean = (s, cap = 300) => redactText(String(s ?? '').replace(/\u001
 const sev = (s) => { const v = String(s ?? '').toLowerCase(); if (v === 'moderate') return 'medium'; if (v === 'error') return 'high'; if (v === 'warning') return 'medium'; if (v === 'note') return 'low'; return SEVS.includes(v) ? v : 'medium'; };
 const arr = (x) => (Array.isArray(x) ? x : []);
 const safeRel = (root, f) => { if (typeof f !== 'string' || !f) return undefined; let r = f.replace(/\\/g, '/').replace(/^file:\/\//, ''); if (path.isAbsolute(r)) { const rr = path.relative(root, r).replace(/\\/g, '/'); if (rr === '..' || rr.startsWith('../') || path.isAbsolute(rr)) return undefined; r = rr; } r = r.replace(/^\.\//, ''); return r.split('/').includes('..') ? undefined : clean(r, 300); };
+// a folder scan reports `/web/app.tf`: the leading slash is the scanned folder, not the disk
+const inScan = (root, f) => safeRel(root, f) ?? (typeof f === 'string' ? safeRel(root, f.replace(/^\/+/, '')) : undefined);
 const raw = (id, o) => ({ providerId: id, ruleId: clean(o.ruleId || 'unknown', 120), category: o.category ?? null, title: clean(o.title || o.ruleId || 'finding', 200), severity: o.severity || 'medium', confidence: o.confidence || 'medium', file: o.file, line: o.line, endLine: o.endLine, snippet: o.snippet ? clean(o.snippet, 300) : undefined, snippetHash: o.snippetHash, cwe: o.cwe || [], cve: o.cve || [], ghsa: o.ghsa || [], package: o.package, kev: o.kev ?? null, message: clean(o.message || o.title || '', 400), ruleset: o.ruleset });
 const json = (text, ctx) => { try { return JSON.parse(text); } catch { ctx?.warn?.('malformed-output'); return null; } };
 const cweList = (x) => [...new Set(arr(x).map((c) => { const m = /CWE-(\d+)/i.exec(String(c)); return m ? `CWE-${Number(m[1])}` : null; }).filter(Boolean))];
 
 // ---------- builtin text walking ----------
 function textFiles(ctx) {
-  const root = ctx.root; const out = [];
+  const root = ctx.root; const out = []; const large = [];
   const list = ctx.files || ctx.discovery?.files || [];
   const only = ctx.changed ? new Set(ctx.changed) : null;
   for (const rel of list) {
@@ -29,13 +31,16 @@ function textFiles(ctx) {
     if (/\.(png|jpe?g|gif|ico|pdf|zip|gz|tgz|woff2?|ttf|mp[34]|lockb|min\.js|map|svg|wasm|exe|dll|so|dylib)$/i.test(rel)) continue;
     const abs = path.join(root, rel);
     let st; try { st = fs.lstatSync(abs); } catch { continue; }
-    if (!st.isFile() || st.size > MAX_TEXT) continue;
-    let t; try { t = fs.readFileSync(abs, 'utf8'); } catch { continue; }
+    if (!st.isFile()) continue;
+    if (st.size > MAX_TEXT) { large.push(rel); continue; }
+    let t; try { const b = fs.readFileSync(abs); t = b[0] === 0xff && b[1] === 0xfe ? b.toString('utf16le', 2) : b.toString('utf8'); } catch { continue; }
     if (t.includes('\u0000')) continue;
     out.push([rel, t]);
   }
+  gap(ctx, large, 'file(s) over 1 MiB were not read by the builtin checks');
   return out;
 }
+function gap(ctx, files, what) { if (files.length) ctx.warn?.(`${files.length} ${what}: ${clean(files.slice(0, 3).join(', '), 80)}${files.length > 3 ? ', ...' : ''}`); }
 const entropy = (s) => { const m = {}; for (const c of s) m[c] = (m[c] || 0) + 1; return -Object.values(m).reduce((a, n) => a + (n / s.length) * Math.log2(n / s.length), 0); };
 const lineSnippet = (l) => l.trim().slice(0, 200);
 // secret values never leave memory: masked line + sha256(value) for fingerprinting
@@ -52,13 +57,13 @@ const builtinSecrets = {
   id: 'builtin-secrets', label: 'UKit builtin secrets', caps: ['secrets'], license: 'MIT', maintained: true, network: 'none', defaultEnabled: true, depth: 'quick', builtin: true,
   async version() { return 'builtin-1'; },
   async run(ctx) {
-    const out = [];
+    const out = []; const long = new Set();
     for (const [rel, text] of textFiles(ctx)) {
       const base = path.posix.basename(rel);
       if (/^\.env(\.[\w-]+)?$/.test(base) && !/\.(example|sample|template|dist)$/.test(base)) out.push(raw('builtin-secrets', { ruleId: 'env-file-committed', category: 'DAT-HARDCODED-SECRET', title: 'Environment file present in project tree', severity: 'medium', confidence: 'medium', file: rel, line: 1, cwe: ['CWE-798'], message: 'dotenv file may hold credentials; check it is untracked' }));
       const lines = text.split('\n'); const seen = new Set();
       for (let i = 0; i < lines.length; i++) {
-        const l = lines[i]; if (l.length > 2000) continue;
+        const l = lines[i]; if (l.length > 500) long.add(rel); if (l.length > 2000) continue;
         let hit = false;
         for (const { label, re } of TOKEN_PATTERNS) {
           const rx = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`);
@@ -66,9 +71,10 @@ const builtinSecrets = {
         }
         if (hit) continue;
         const m = GENERIC_ASSIGN.exec(l.slice(0, 500));
-        if (m && !PLACEHOLDER.test(m[2]) && (!NOT_SECRET_VALUE.test(m[2]) || SECRET_URL(m[1], m[2])) && entropy(m[2]) >= 3.2 && !seen.has(m[1])) { seen.add(m[1]); out.push(raw('builtin-secrets', { ruleId: 'generic-high-entropy-assignment', category: 'DAT-HARDCODED-SECRET', title: 'High-entropy credential assignment', severity: 'medium', confidence: 'low', file: rel, line: i + 1, ...mask(l, m[2]), cwe: ['CWE-798'], message: 'credential-like literal assigned (value redacted)' })); }
+        if (m && !PLACEHOLDER.test(m[2]) && (!NOT_SECRET_VALUE.test(m[2]) || SECRET_URL(m[1], m[2])) && entropy(m[2]) >= 3.2 && !seen.has(`${m[1]}\0${m[2]}`)) { seen.add(`${m[1]}\0${m[2]}`); out.push(raw('builtin-secrets', { ruleId: 'generic-high-entropy-assignment', category: 'DAT-HARDCODED-SECRET', title: 'High-entropy credential assignment', severity: 'medium', confidence: 'low', file: rel, line: i + 1, ...mask(l, m[2]), cwe: ['CWE-798'], message: 'credential-like literal assigned (value redacted)' })); }
       }
     }
+    gap(ctx, [...long], 'file(s) have lines over 500 characters, checked only in part');
     return out;
   },
   buildArgs() { return null; }, parse() { return []; },
@@ -414,7 +420,7 @@ const idsOf = (a) => ({ cve: a.filter((x) => /^CVE-/i.test(x)).map((x) => x.toUp
 const grype = ext('grype', ['deps', 'container'], { v: ['version'], x: { license: 'Apache-2.0' } }, (ctx) => run(ctx, 'grype', [`dir:${ctx.root}`, '-o', 'json']), (text, ctx) => {
   const j = json(text, ctx); if (!j) return [];
   return arr(j.matches).map((m) => { const v = m.vulnerability || {}; const a = m.artifact || {}; const { cve, ghsa } = idsOf([v.id, ...arr(m.relatedVulnerabilities).map((r) => r?.id)].filter((x) => typeof x === 'string'));
-    return raw('grype', { ruleId: v.id, category: 'SUP-VULN-DEPS', title: v.description || v.id, severity: sev(v.severity), confidence: 'high', file: safeRel(ctx.root, a.locations?.[0]?.path), cve, ghsa, package: pkgOf(a.type, a.name, a.version, v.fix?.versions), message: v.id }); });
+    return raw('grype', { ruleId: v.id, category: 'SUP-VULN-DEPS', title: v.description || v.id, severity: sev(v.severity), confidence: 'high', file: (j.source?.type === 'image' ? safeRel : inScan)(ctx.root, a.locations?.[0]?.path), cve, ghsa, package: pkgOf(a.type, a.name, a.version, v.fix?.versions), message: v.id }); });
 });
 const syft = ext('syft', ['inventory'], { v: ['version'], x: { license: 'Apache-2.0', textOutput: true } }, (ctx) => run(ctx, 'syft', [`dir:${ctx.root}`, '-o', 'cyclonedx-json']), () => []); // SBOM only, no findings
 const BANDIT = [[/^B10[2]$|^B307$/, 'INJ-RCE'], [/^B60[2-7]$/, 'INJ-CMD'], [/^B608$/, 'INJ-SQL'], [/^B30[12]$|^B506$/, 'INJ-DESER'], [/^B30[3-5]$|^B32\d$/, 'DAT-WEAK-CRYPTO'], [/^B10[5-7]$/, 'DAT-HARDCODED-SECRET'], [/^B50[1-4]$/, 'DAT-TRANSPORT']];
@@ -424,7 +430,7 @@ const bandit = ext('bandit', ['sast'], { v: ['--version'], x: { license: 'Apache
 });
 const checkov = ext('checkov', ['iac'], { v: ['--version'], x: { license: 'Apache-2.0' } }, (ctx) => run(ctx, 'checkov', ['-d', ctx.root, '-o', 'json', '--quiet', '--compact']), (text, ctx) => {
   const j = json(text, ctx); if (!j) return [];
-  return (Array.isArray(j) ? j : [j]).flatMap((b) => arr(b?.results?.failed_checks).map((c) => raw('checkov', { ruleId: c.check_id, category: /docker/i.test(b.check_type || '') ? 'SUP-DOCKERFILE' : 'SUP-K8S-IAC', title: c.check_name || c.check_id, severity: sev(c.severity || 'medium'), confidence: 'high', file: safeRel(ctx.root, c.file_path), line: c.file_line_range?.[0], endLine: c.file_line_range?.[1], message: c.check_name })));
+  return (Array.isArray(j) ? j : [j]).flatMap((b) => arr(b?.results?.failed_checks).map((c) => raw('checkov', { ruleId: c.check_id, category: /docker/i.test(b.check_type || '') ? 'SUP-DOCKERFILE' : 'SUP-K8S-IAC', title: c.check_name || c.check_id, severity: sev(c.severity || 'medium'), confidence: 'high', file: safeRel(ctx.root, c.file_abs_path) ?? inScan(ctx.root, c.file_path), line: c.file_line_range?.[0], endLine: c.file_line_range?.[1], message: c.check_name })));
 });
 const kubescape = ext('kubescape', ['iac'], { v: ['version'], x: { license: 'Apache-2.0' } }, (ctx) => run(ctx, 'kubescape', ['scan', ctx.root, '--format', 'json']), (text, ctx) => {
   const j = json(text, ctx); if (!j) return [];

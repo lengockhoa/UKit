@@ -104,7 +104,7 @@ export async function assessIncident(root, { findings = [], logs = [], allowedLo
   }
   // exposed credentials (labels only)
   try {
-    const sf = await secrets.run({ root, files, discovery });
+    const sf = await secrets.run({ root, files, discovery, warn: (w) => limitations.push(w) });
     for (const f of sf) { exposed.add(`${f.ruleId} @ ${f.file}`); ev('exposed-credential', f.severity === 'high' ? 'high' : 'medium', f.file, f.line, `${f.ruleId} (value redacted)`); }
   } catch { limitations.push('secrets scan failed'); }
 

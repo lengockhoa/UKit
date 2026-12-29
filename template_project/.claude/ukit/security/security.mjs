@@ -191,6 +191,7 @@ async function scan(ctx, { depth, files = null, mode = 'scan', settle = null } =
 
   const cacheDir = path.join(secDir(root), 'cache'); const inputDigest = statDigest(root, scopeFiles);
   const results = []; const raws = []; let stoppedEarly = false;
+  const warn = (w) => { const t = String(w).slice(0, 160); if (!ctx.warn.includes(t)) ctx.warn.push(t); };
   for (const s of sel.selected) {
     if (await stopped(ctx)) { stoppedEarly = true; break; }
     const p = s.provider;
@@ -199,10 +200,10 @@ async function scan(ctx, { depth, files = null, mode = 'scan', settle = null } =
     const key = sha([p.id, ver, PROVIDER_CODE, REGISTRY_VERSION, inputDigest, '', String(flags.target ?? ''), depth].join('|'));
     const cf = path.join(cacheDir, `${p.id}-${key.slice(0, 20)}.json`);
     const hit = cacheable ? rj(cf) : null;
-    if (hit && hit.key === key && !flags.refresh) { results.push({ id: p.id, status: 'cache-hit', version: hit.version, elapsedMs: 0, caps: p.caps, count: hit.findings.length }); raws.push(...hit.findings); continue; }
-    const r = await runProvider(p, { root, discovery, changed: changed ?? undefined, deadlineMs: Number(flags['deadline-ms']) || 120000, memMb: Number(flags['mem-mb']) || 1536, shouldStop: () => ctx.stopFlag, bins: tools.bins, allowNetwork: Boolean(flags['allow-network']), offline: Boolean(flags.offline), target, targetAuthorized: Boolean(target), warn: (w) => ctx.warn.push(String(w).slice(0, 160)) });
+    if (hit && hit.key === key && !flags.refresh) { results.push({ id: p.id, status: 'cache-hit', version: hit.version, elapsedMs: 0, caps: p.caps, count: hit.findings.length }); raws.push(...hit.findings); arr(hit.warnings).forEach(warn); continue; }
+    const r = await runProvider(p, { root, discovery, changed: changed ?? undefined, deadlineMs: Number(flags['deadline-ms']) || 120000, memMb: Number(flags['mem-mb']) || 1536, shouldStop: () => ctx.stopFlag, bins: tools.bins, allowNetwork: Boolean(flags['allow-network']), offline: Boolean(flags.offline), target, targetAuthorized: Boolean(target), warn });
     results.push({ id: p.id, status: r.status, version: r.version, reason: r.reason, elapsedMs: r.elapsedMs, caps: p.caps, count: r.findings.length });
-    if (r.status === 'ok') { raws.push(...r.findings); if (cacheable) try { wj(cf, { key, version: r.version, findings: r.findings }); } catch { /* cache is best effort */ } }
+    if (r.status === 'ok') { raws.push(...r.findings); if (cacheable) try { wj(cf, { key, version: r.version, findings: r.findings, warnings: r.warnings }); } catch { /* cache is best effort */ } }
     else if (r.status === 'cancelled') { stoppedEarly = true; break; }
   }
   if (target && !stoppedEarly) {
@@ -322,6 +323,7 @@ function summary(r) {
   L.push(`Coverage: ${n('tested') + n('ai-reviewed')} tested, ${n('planned')} planned-not-run, ${n('not-tested') + n('blocked')} not tested/blocked, ${n('not-applicable')} not applicable`);
   const pr = r.providers.map((p) => `${p.id}:${p.status}`).join(' '); if (pr) L.push(`Checks run: ${pr}`);
   if (r.skipped.length) L.push(`Skipped: ${r.skipped.slice(0, 6).map((s) => `${s.id} (${s.reason})`).join('; ')}`);
+  for (const x of arr(r.warnings).slice(0, 6)) L.push(oneLine(`  warning: ${x}`));
   if (r.disagreements) L.push(`Disagreements: ${r.disagreements} (investigate; neither side auto-wins)`);
   L.push(`Vulnerability data: ${r.intel.complete && !r.intel.stale ? 'live and complete' : 'INCOMPLETE or stale — this is not a pass'}`);
   const cl = r.proposal.classes; L.push(`Proposed work: A ${cl.A.length} safe | B ${cl.B.length} compat-sensitive | C ${cl.C.length} protected core (owner design) | D ${cl.D.length} non-security | E ${cl.E.length} unverified`);
