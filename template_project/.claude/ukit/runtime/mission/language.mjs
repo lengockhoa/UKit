@@ -96,9 +96,8 @@ function blocks(text) {
 }
 // Every repetition is bounded so a long token without spaces stays linear.
 // URLs keep their scheme; double-quoted strings (ASCII or curly quotes) are exact product text (a UI label stays in its
-// locale); bare file names with a known extension are casing-sensitive (README.md is not readme.md). A flag never
-// follows a letter or digit: the "-time" in "real-time" is part of the word.
-const LITERAL = /`[^`\n]{1,200}`|\bhttps?:\/\/[^\s`"'<>)]{1,200}|"[^"\n]{1,120}"|“[^”\n]{1,120}”|(?:\.{0,2}\/)?[\w.-]{1,120}\/[\w./-]{1,200}|\b[\w-]{1,80}\.(?:md|mdx|js|mjs|cjs|ts|tsx|jsx|json|jsonl|ya?ml|vue|py|sh|txt|toml|lock|css|html)\b|\bv?\d{1,6}(?:\.\d{1,6}){1,3}\b|\b[A-Z][A-Z0-9]{0,5}-\d{1,6}\b|(?<![0-9A-Za-z_À-ɏ̀-ͯḀ-ỿ])--?[a-z][\w-]{0,60}|\b\d{2,12}\b/g;
+// locale); bare file names with a known extension are casing-sensitive (README.md is not readme.md).
+const LITERAL = /`[^`\n]{1,200}`|\bhttps?:\/\/[^\s`"'<>)]{1,200}|"[^"\n]{1,120}"|“[^”\n]{1,120}”|(?:\.{0,2}\/)?[\w.-]{1,120}\/[\w./-]{1,200}|\b[\w-]{1,80}\.(?:md|mdx|js|mjs|cjs|ts|tsx|jsx|json|jsonl|ya?ml|vue|py|sh|txt|toml|lock|css|html)\b|\bv?\d{1,6}(?:\.\d{1,6}){1,3}\b|\b[A-Z][A-Z0-9]{0,5}-\d{1,6}\b|--?[a-z][\w-]{0,60}|\b\d{2,12}\b/g;
 // A match cut by a length cap (the next char would continue the token) is dropped: it is not an exact literal.
 export function literalsOf(text) {
   const t = String(text ?? ''); const out = new Set();

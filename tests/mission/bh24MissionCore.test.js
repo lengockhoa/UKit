@@ -3,7 +3,6 @@ import { cleanRoots, setup } from './_wp3-helpers.js';
 import { bashJobStep, captureStep, dispatchStep, ompJobNoticeStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
 import { goalStatus } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { loadGraph, mutateGraph, persistGraph } from '../../template_project/.claude/ukit/runtime/mission/graph.mjs';
-import { literalsOf } from '../../template_project/.claude/ukit/runtime/mission/language.mjs';
 import { readPlan, reconcile, setPlan } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 import { appendEvent, drainSpool, readEvents, withMissionLock } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 
@@ -43,17 +42,6 @@ describe('spool', () => {
     await whileLocked(c, () => Promise.all(Array.from({ length: 12 }, (_, i) => appendEvent(c.projectRoot, c.missionId, { kind: 'goal.work', dedupeKey: `w${i}`, data: {} }, { deadlineMs: 0 }))));
     await drainSpool(c.projectRoot, c.missionId);
     expect(readEvents(c.projectRoot, c.missionId).filter((e) => e.kind === 'goal.work')).toHaveLength(12);
-  });
-});
-
-describe('literals', () => {
-  it('does not read a hyphenated word as a flag', () => {
-    expect(literalsOf('real-time e-mail, hỏi sol-advisor, Claude-Code pre-push')).toEqual([]);
-  });
-
-  it('still reads real flags', () => {
-    expect(literalsOf('run --watch -v cmd=--x (-y) [--all] "q" \'--r\'')).toEqual(['--watch', '-v', '--x', '-y', '--all', 'q', '--r']);
-    expect(literalsOf('--start')).toEqual(['--start']);
   });
 });
 
