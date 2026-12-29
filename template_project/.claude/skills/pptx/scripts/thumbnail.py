@@ -46,7 +46,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from inventory import extract_text_inventory
+from inventory import extract_text_inventory, require_package
 from PIL import Image, ImageDraw, ImageFont
 from pptx import Presentation
 
@@ -104,6 +104,7 @@ def main():
     if not input_path.exists() or input_path.suffix.lower() != ".pptx":
         print(f"Error: Invalid PowerPoint file: {args.input}")
         sys.exit(1)
+    require_package(input_path)
 
     # Construct output path (always JPG)
     output_path = Path(f"{args.output_prefix}.jpg")

@@ -17,7 +17,7 @@ Contribute skills from your local branch back to the upstream repository.
 - Skill applies broadly (not project-specific)
 - Pattern/technique others would benefit from
 - Well-tested and documented
-- Follows writing-skills guidelines
+- Follows skill-quality guidelines
 
 **Keep personal when:**
 - Project-specific or organization-specific
@@ -29,7 +29,7 @@ Contribute skills from your local branch back to the upstream repository.
 
 - `gh` CLI installed and authenticated
 - Working directory is `~/.config/superpowers/skills/` (your local clone)
-- **REQUIRED:** Skill has been tested using writing-skills TDD process
+- **REQUIRED:** Skill has been pressure-tested with the `skill-quality` skill
 
 ## Sharing Workflow
 
@@ -151,4 +151,4 @@ Each skill should:
 
 ## Related Skills
 
-- **writing-skills** - REQUIRED: How to create well-tested skills before sharing
+- **skill-quality** - REQUIRED: How to test a skill before sharing

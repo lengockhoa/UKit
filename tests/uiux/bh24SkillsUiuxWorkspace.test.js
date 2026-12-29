@@ -42,6 +42,15 @@ describe('uiux design discovery in a workspace', () => {
     expect(discoverDesignContext(project(files)).framework).toBe(framework);
   });
 
+  it('keeps the Tailwind of an app beside a UI package that only has Radix', () => {
+    const root = project({
+      'package.json': manifest({}, { workspaces: ['apps/*', 'packages/*'] }),
+      'apps/web/package.json': manifest({ next: '15.0.0', tailwindcss: '4.0.0' }),
+      'packages/ui/package.json': manifest({ '@radix-ui/react-dialog': '1.0.0' }),
+    });
+    expect(discoverDesignContext(root)).toMatchObject({ styling: 'tailwind', componentLibraries: ['radix', 'tailwind'] });
+  });
+
   it('does not mix the versions or CSS libraries of two apps', () => {
     const root = project({
       'package.json': manifest({}, { workspaces: ['apps/*'] }),
@@ -51,4 +60,17 @@ describe('uiux design discovery in a workspace', () => {
     expect(discoverDesignContext(root)).toMatchObject({ framework: 'react', styling: 'plain-css', competingCss: false, componentLibraries: [], versions: { react: null, tailwind: null, bootstrap: null } });
   });
 
+  it.each([
+    ['styled-components', { 'styled-components': '6.0.0' }, 'plain-css'],
+    ['Emotion', { '@mui/material': '6.0.0', '@emotion/react': '11.0.0' }, 'plain-css'],
+    ['vanilla-extract', { '@vanilla-extract/css': '1.0.0' }, 'plain-css'],
+    ['a component library only', { antd: '5.0.0' }, 'tailwind'],
+  ])('counts %s in an app without Tailwind as a rival only when it is a way of styling', (_name, admin, styling) => {
+    const root = project({
+      'package.json': manifest({}, { workspaces: ['apps/*'] }),
+      'apps/admin/package.json': manifest({ react: '19.0.0', ...admin }),
+      'apps/web/package.json': manifest({ react: '19.0.0', tailwindcss: '4.0.0' }),
+    });
+    expect(discoverDesignContext(root).styling).toBe(styling);
+  });
 });

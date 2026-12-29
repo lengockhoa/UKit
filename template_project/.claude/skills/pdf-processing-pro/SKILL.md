@@ -5,7 +5,7 @@ description: Production-ready PDF processing - forms, tables, OCR, validation, b
 
 # PDF Processing Pro
 
-Production-ready PDF processing toolkit with pre-built scripts, comprehensive error handling, and support for complex workflows.
+PDF recipes for forms, tables, OCR and batch work, with one included script (`scripts/analyze_form.py`). Everything else is library code you run yourself.
 
 ## Quick start
 
@@ -26,18 +26,28 @@ python scripts/analyze_form.py input.pdf --output fields.json
 # Returns: JSON with all form fields, types, and positions
 ```
 
-### Fill PDF form with validation
+### Fill a PDF form
+
+The `pdf` skill ships the filling scripts. From the project root:
 
 ```bash
-python scripts/fill_form.py input.pdf data.json output.pdf
-# Validates all fields before filling, includes error reporting
+python .claude/skills/pdf/scripts/extract_form_field_info.py input.pdf field_info.json
+# write field_values.json: [{"field_id": "...", "page": 1, "value": "..."}]
+python .claude/skills/pdf/scripts/fill_fillable_fields.py input.pdf field_values.json output.pdf
+# Checks field ids, pages and values before writing
 ```
 
 ### Extract tables from PDF
 
-```bash
-python scripts/extract_tables.py report.pdf --output tables.csv
-# Extracts all tables with automatic column detection
+```python
+import csv
+import pdfplumber
+
+with pdfplumber.open("report.pdf") as pdf, open("tables.csv", "w", newline="", encoding="utf-8") as f:
+    out = csv.writer(f)
+    for page in pdf.pages:
+        for table in page.extract_tables():
+            out.writerows(table)
 ```
 
 ### Basic manipulation (pypdf)
@@ -54,26 +64,6 @@ with open("merged.pdf", "wb") as f:
 ```
 
 Tool choice: `pypdf`/`qpdf` manipulation, `pdfplumber` text/tables, `pytesseract` + `pdf2image` OCR, `reportlab` generation.
-
-## Features
-
-### ✅ Production-ready scripts
-
-All scripts include:
-- **Error handling**: Graceful failures with detailed error messages
-- **Validation**: Input validation and type checking
-- **Logging**: Configurable logging with timestamps
-- **Type hints**: Full type annotations for IDE support
-- **CLI interface**: `--help` flag for all scripts
-- **Exit codes**: Proper exit codes for automation
-
-### ✅ Comprehensive workflows
-
-- **PDF Forms**: Complete form processing pipeline
-- **Table Extraction**: Advanced table detection and extraction
-- **OCR Processing**: Scanned PDF text extraction
-- **Batch Operations**: Process multiple PDFs efficiently
-- **Validation**: Pre and post-processing validation
 
 ## Advanced topics
 
@@ -110,86 +100,22 @@ For scanned PDFs and image-based documents:
 
 See [OCR.md](OCR.md)
 
-## Included scripts
-
-### Form processing
+## Included script
 
 **analyze_form.py** - Extract form field information
 ```bash
-python scripts/analyze_form.py input.pdf [--output fields.json] [--verbose]
+python scripts/analyze_form.py input.pdf [--output fields.json] [--summary] [--verbose]
 ```
 
-**fill_form.py** - Fill PDF forms with data
-```bash
-python scripts/fill_form.py input.pdf data.json output.pdf [--validate]
-```
-
-**validate_form.py** - Validate form data before filling
-```bash
-python scripts/validate_form.py data.json schema.json
-```
-
-### Table extraction
-
-**extract_tables.py** - Extract tables to CSV/Excel
-```bash
-python scripts/extract_tables.py input.pdf [--output tables.csv] [--format csv|excel]
-```
-
-### Text extraction
-
-**extract_text.py** - Extract text with formatting preservation
-```bash
-python scripts/extract_text.py input.pdf [--output text.txt] [--preserve-formatting]
-```
-
-### Utilities
-
-**merge_pdfs.py** - Merge multiple PDFs
-```bash
-python scripts/merge_pdfs.py file1.pdf file2.pdf file3.pdf --output merged.pdf
-```
-
-**split_pdf.py** - Split PDF into individual pages
-```bash
-python scripts/split_pdf.py input.pdf --output-dir pages/
-```
-
-**validate_pdf.py** - Validate PDF integrity
-```bash
-python scripts/validate_pdf.py input.pdf
-```
+Exit codes: 0 success, 1 file not found, 2 invalid input, 3 processing error.
 
 ## Common workflows
 
 Three worked workflows (form submissions, report data extraction, batch processing): [`workflows-and-troubleshooting.md`](workflows-and-troubleshooting.md#common-workflows).
 
-## Error handling
-
-All scripts follow consistent error patterns:
-
-```python
-# Exit codes
-# 0 - Success
-# 1 - File not found
-# 2 - Invalid input
-# 3 - Processing error
-# 4 - Validation error
-
-# Example usage in automation
-result = subprocess.run(["python", "scripts/fill_form.py", ...])
-
-if result.returncode == 0:
-    print("Success")
-elif result.returncode == 4:
-    print("Validation failed - check input data")
-else:
-    print(f"Error occurred: {result.returncode}")
-```
-
 ## Dependencies
 
-All scripts require:
+The script and recipes use:
 
 ```bash
 pip install pdfplumber pypdf pillow pytesseract pandas
@@ -205,11 +131,9 @@ Optional for OCR:
 
 ## Performance tips
 
-- **Use batch processing** for multiple PDFs
-- **Enable multiprocessing** with `--parallel` flag (where supported)
+- **Process page by page** and write results as you go
 - **Cache extracted data** to avoid re-processing
 - **Validate inputs early** to fail fast
-- **Use streaming** for large PDFs (>50MB)
 
 ## Best practices
 
@@ -227,11 +151,8 @@ Common issues (missing modules, tesseract not found, memory errors on large PDFs
 
 ## Getting help
 
-All scripts support `--help`:
-
 ```bash
 python scripts/analyze_form.py --help
-python scripts/extract_tables.py --help
 ```
 
 For detailed documentation on specific topics, see:

@@ -63,7 +63,6 @@ Task tool (general-purpose):
 **Dispatch code-reviewer subagent:**
 ```
 Task tool (code-reviewer):
-  Use template at requesting-code-review/code-reviewer.md
 
   WHAT_WAS_IMPLEMENTED: [from subagent's report]
   PLAN_OR_REQUIREMENTS: Task N from [plan-file]
@@ -71,6 +70,8 @@ Task tool (code-reviewer):
   HEAD_SHA: [current commit]
   DESCRIPTION: [task summary]
 ```
+
+If the host has no `code-reviewer` subagent, review the diff yourself with the `code-review` skill. With no subagent tool at all, use `executing-plans` instead.
 
 **Code reviewer returns:** Strengths, Issues (Critical/Important/Minor), Assessment
 
@@ -102,9 +103,8 @@ After all tasks complete, dispatch final code-reviewer:
 ### 7. Complete Development
 
 After final review passes:
-- Announce: "I'm using the finishing-a-development-branch skill to complete this work."
-- **REQUIRED SUB-SKILL:** Use finishing-a-development-branch
-- Follow that skill to verify tests, present options, execute choice
+- **REQUIRED SUB-SKILL:** Use `verification-before-completion`
+- Report the branch and its test result, offer the options (merge, open a PR, keep the branch), and do only what your partner chooses
 
 Worked two-task example (dispatch → review → fix → complete): [`example-workflow.md`](example-workflow.md).
 
@@ -131,9 +131,8 @@ Worked two-task example (dispatch → review → fix → complete): [`example-wo
 ## Integration
 
 **Required workflow skills:**
-- **writing-plans** - REQUIRED: Creates the plan that this skill executes
-- **requesting-code-review** - REQUIRED: Review after each task (see Step 3)
-- **finishing-a-development-branch** - REQUIRED: Complete development after all tasks (see Step 7)
+- **code-review** - Review after each task (see Step 3)
+- **verification-before-completion** - REQUIRED: before reporting the work complete (see Step 7)
 
 **Subagents must use:**
 - **test-driven-development** - Subagents follow TDD for each task (if installed; otherwise `testing-quality`)
