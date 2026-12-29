@@ -159,7 +159,7 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard, 
         .filter((r) => r.storedId === id || r.record.id === id || r.record.id === recordIdFor(id)) : [];
       const storedIds = new Set(found.map((r) => r.storedId));
       const unread = id ? (prior.unread ?? [])
-        .filter((r) => r.id === id || storedIds.has(r.id) || recordIdFor(r.id) === id) : [];
+        .filter((r) => r.id === id || storedIds.has(r.id) || r.id === recordIdFor(id) || recordIdFor(r.id) === id) : [];
       for (const r of unread) storedIds.add(r.id);
       const matches = [...found.map((r) => r.record), ...unread.map((r) => ({ ...r, unreadable: true }))];
       if (matches.length === 0) return { result: { status: 'not-found' } };

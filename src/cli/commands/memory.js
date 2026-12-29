@@ -185,10 +185,8 @@ function printGuardRejection(res) {
   if (res.reason === 'ambiguous-id') {
     console.log(`[UKit] rejected: ambiguous-id — "${res.id}" matches ${res.matches.length} records, so nothing was changed:`);
     listRecords(res.matches);
-    // One stored as r-5 and one stored literally under r-5's mem_ id both read as that id.
-    console.log(new Set(res.matches.map((r) => r.id)).size > 1
-      ? '  Run the command again with an id that names only one of them (the id shown above).'
-      : '  No id you can type names only one of them: change one of the two ids in records.json.');
+    // One stored as r-5 and one stored literally under r-5's mem_ id: every spelling reaches both.
+    console.log('  No id you can type names only one of them: change one of the two ids in records.json.');
     process.exitCode = 1;
     return;
   }
