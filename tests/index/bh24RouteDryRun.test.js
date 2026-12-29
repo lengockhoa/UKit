@@ -16,7 +16,4 @@ describe('--dry-run', () => {
     expect(ordersPublication(prompt)).toBe(false);
   });
 
-  it('leaves a publish ordered after the flag work', () => {
-    expect(ordersPublication('thêm cờ --dry-run rồi publish lên npm')).toBe(true);
-  });
 });

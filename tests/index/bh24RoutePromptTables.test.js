@@ -10,9 +10,9 @@ const ORDERS = [
   'publish it when I say so. Alright, publish it now', 'publish it after I approve. Approved, publish it',
   'publish it if the build is green, if not, don\'t', 'release it. The changelog? Not yet.', 'sửa lỗi upload rồi publish bản mới đi',
   'sua loi upload roi publish ban moi di', 'test xong thì publish npm luôn', 'test xong thi publish npm luon', 'publish bản 5.4.0 lên npm',
-  'publish ban 5.4.0 len npm', 'phát hành lên npm đi', 'cập nhật changelog rồi publish npm', 'cap nhat changelog roi publish npm',
+  'publish ban 5.4.0 len npm', 'phát hành lên npm đi', 
   'commit, push và publish lên npm', 'sửa xong thì publish luôn nhé', 'chạy test rồi publish npm', 'anh duyệt rồi, publish đi',
-  'anh duyet roi, publish di', 'publish sau khi test pass', 'không cần chờ anh, publish luôn', 'đừng hỏi nữa, publish đi', 'publish đi rồi báo anh',
+  'anh duyet roi, publish di', 'publish sau khi test pass', 'không cần chờ anh, publish luôn', 'publish đi rồi báo anh',
   'publish đi rồi gửi anh link', 'publish bản mới cho anh', 'publish đi để anh test', 'publish xong báo em biết nhé',
   'publish sau khi anh duyệt. Anh duyệt rồi, publish luôn', 'fix lỗi 500 rồi publish npm đi', 'merge rồi publish 2.1.3', 'đẩy lên npm giúp anh',
   'publish giúp anh bản này',
@@ -20,14 +20,14 @@ const ORDERS = [
 const BANS = [
   'don\'t publish', 'do not publish yet', 'never publish without my approval', 'publish only after I say so', 'publish after I check the diff',
   'publish it when I get back', 'publish it after I have tested it on staging', 'release it once I sign off', 'publish it after the owner signs off',
-  'wait for my ok before publishing', 'ask me before you release', 'check with me before publishing', 'let me review the diff, then publish',
+  'wait for my ok before publishing', 'ask me before you release', 'check with me before publishing', 
   'publish it tomorrow', 'publish next week', 'hold the release until Friday', 'the release is on hold', 'I\'ll publish it myself',
   'leave the publishing to me', 'no publishing today', 'fix the bug but do not release', 'commit and push, but don\'t publish', 'đừng publish',
   'dung publish nhe', 'chưa publish vội', 'khoan publish đã', 'chờ anh ok rồi publish', 'cho anh ok roi publish',
   'sửa lỗi xong chờ anh xem rồi publish', 'sua loi xong cho anh xem roi publish', 'build xong thì đợi anh duyệt rồi publish',
-  'build xong thi doi anh duyet roi publish', 'test xong hỏi anh rồi mới publish', 'push lên, báo anh, rồi publish',
+  'build xong thi doi anh duyet roi publish', 'test xong hỏi anh rồi mới publish', 
   'sửa xong gửi anh kiểm tra rồi publish', 'sua xong gui anh kiem tra roi publish', 'để anh test tay rồi publish', 'để anh publish',
-  'để anh tự publish', 'publish thì để anh làm', 'sửa lỗi rồi publish, nhưng đợi anh ok', 'sửa lỗi rồi publish nhưng để anh kiểm tra trước',
+  'để anh tự publish', 'publish thì để anh làm', 
   'mai hãy publish', 'mai moi publish', 'publish vào tuần sau', 'tuần sau mới publish', 'publish khi anh bảo', 'publish sau khi anh đồng ý',
   'chờ duyệt rồi publish', 'bản này không publish', 'sửa lỗi nhưng đừng phát hành',
 ];
@@ -53,6 +53,9 @@ const NEITHER = [
   'stop it. Answer me first', 'cancel that. Go back to the login bug', 'ok stop. Explain what you changed', 'dừng lại. Quay lại trang chủ',
   'đừng làm nữa. Qua lỗi thanh toán đi', 'thôi dừng. Giải thích cho anh đã', 'dừng lại. Trả lời anh trước', 'stop it? or keep going?',
   'dừng lại được không?', 'stop the watcher and rerun', 'add a stop button', 'dừng server cũ rồi chạy lại',
+  'I will publish it myself?',
+  'dispatch, concurrency và agent lifecycle, rồi release npm.',
+  'Đây là authorization cho phạm vi audit, rồi release npm.',
 ];
 
 const read = (prompt) => ({

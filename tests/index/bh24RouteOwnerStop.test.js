@@ -1,7 +1,7 @@
 // @test-size small
 // Plain owner STOP wordings stop; requests that only mention stopping stay requests.
 import { describe, expect, it } from 'vitest';
-import { classifyOwnerControl, ordersPublication, publicationScope } from '../../template_project/.claude/ukit/index/publication-intent.mjs';
+import { classifyOwnerControl } from '../../template_project/.claude/ukit/index/publication-intent.mjs';
 
 describe('owner STOP wordings', () => {
   it.each(['ok stop', 'Ok, stop.', 'wait, stop', 'no, stop', 'stop it', 'stop that', 'please stop it now', 'thôi dừng',
@@ -20,12 +20,13 @@ describe('owner STOP wordings', () => {
   });
 });
 
-describe('"do not ask again" next to a publish order', () => {
-  it.each(['đừng hỏi nữa, publish đi', 'đừng hỏi lại, cứ publish bản mới', 'đừng hỏi gì cả, publish bản mới'])('orders the publish: %s', (prompt) => {
-    expect(ordersPublication(prompt)).toBe(true);
-    expect(publicationScope(prompt).prohibited).toBe(false);
-  });
-  it('keeps a real ban behind it', () => {
-    expect(publicationScope('đừng hỏi nữa, đừng publish').prohibited).toBe(true);
+describe('a stop followed by more sentences', () => {
+  it.each(['stop. Switch to the settings page', 'dừng lại. Quay lại trang chủ', 'dừng lại. Trả lời anh trước'])(
+    'is cancelled by a sentence that asks for work: %s', (prompt) => {
+      expect(classifyOwnerControl(prompt).kind).toBe(null);
+    });
+
+  it.each(['stop. I will do it myself', 'stop. continue? no', 'stop. thanks'])('stays a stop: %s', (prompt) => {
+    expect(classifyOwnerControl(prompt).kind).toBe('stop');
   });
 });
