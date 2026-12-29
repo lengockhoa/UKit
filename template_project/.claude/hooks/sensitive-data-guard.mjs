@@ -1279,7 +1279,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
   // Code text only: `s.replace("open('.env')", x)` names the call inside a string.
   const codeSpans = (code, runner) => {
     const strings = runner === 'python' ? /'''[\s\S]*?(?:'''|$)|"""[\s\S]*?(?:"""|$)|'(?:\\[\s\S]|[^'\\\n])*'?|"(?:\\[\s\S]|[^"\\\n])*"?|#[^\n]*/g
-      : /'(?:\\[\s\S]|[^'\\\n])*'?|"(?:\\[\s\S]|[^"\\\n])*"?|`(?:\\[\s\S]|[^`\\])*`?|\/\/[^\n]*/g;
+      : /'(?:\\[\s\S]|[^'\\\n])*'?|"(?:\\[\s\S]|[^"\\\n])*"?|`(?:\\[\s\S]|[^`\\])*`?|\/\/[^\n]*|\/(?<=(?:^|[=(,:;!&|?{}[+*%<>~^]|\breturn)[ \t]{0,8}\/)(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n]){0,100}\]|[^/\\[\n]){1,300}\//g;
     return [...code.matchAll(strings)].map((m) => [m.index, m.index + m[0].length]);
   };
   // Whether a place in the code is code: not in a comment or a string, unless in the `${…}` or f-string `{…}` of one. Asked in order.
@@ -1290,8 +1290,25 @@ async function evaluate({ rawInput, projectRoot, env }) {
       const from = spans[at]?.[0] ?? index;
       if (from >= index) return true;
       const inner = code.slice(Math.max(from, index - 1000), index);
-      return (code[from] === '`' && inner.includes('${')) || (/['"]/.test(code[from]) && /[fF]/.test(code[from - 1] ?? '') && inner.includes('{'));
+      return (code[from] === '`' && inner.includes('${')) || (/['"]/.test(code[from]) && /[fF][rR]?$/.test(code.slice(Math.max(0, from - 2), from)) && inner.includes('{'));
     };
+  };
+  // `eval("…")`, python `exec("…")`: the string is code too
+  const evaluated = (code, runner, depth = 0) => {
+    const spans = codeSpans(code, runner);
+    const counts = codeAt(code, spans);
+    const call = runner === 'python' ? /(?<![\w.$])(?:eval|exec)\(\s*[rRbBfFuU]{0,2}(?=['"])/g : /(?<![\w.$])eval\(\s*(?=['"`])/g;
+    const texts = [];
+    for (const m of code.matchAll(call)) {
+      if (depth >= 2 || texts.length >= 8) break;
+      const at = m.index + m[0].length;
+      const span = counts(m.index) && spans.find(([from]) => from === at);
+      if (!span) continue;
+      const quotes = code.startsWith(code[at].repeat(3), at) ? 3 : 1;
+      const inner = code.slice(at + quotes, span[1] - quotes).replace(/\\([\\'"`])/g, '$1').replace(/\\n/g, '\n');
+      texts.push(inner, ...evaluated(inner, runner, depth + 1));
+    }
+    return texts;
   };
   const codeReads = (code, spans) => {
     const files = [];
@@ -1685,14 +1702,18 @@ async function evaluate({ rawInput, projectRoot, env }) {
         : /^(node|nodejs|bun)$/.test(headBase) ? /^(-[ep]{1,2}|--eval|--print)$/ : null;
       if (codeFlag) {
         const at = args.findIndex((t) => codeFlag.test(unquote(t)));
-        const code = at === -1 ? '' : unquote(args[at + 1] ?? '').replace(/\\(['"])/g, '$1');
-        for (const read of CODE_READS) {
-          for (const m of code.matchAll(read)) {
-            const kind = classifySecretFile(m[2]);
-            if (kind && !pathAllowed(m[2])) found.push({ label: `${headBase} code reads ${kind}`, value: m[2], isPath: true });
+        const raw = at === -1 ? '' : unquote(args[at + 1] ?? '');
+        const runner = headBase.startsWith('py') ? 'python' : 'node';
+        // as written too: unescaping first would cut the string `exec('…\\'x\\'…')` is given
+        for (const code of [raw.replace(/\\(['"])/g, '$1'), ...evaluated(raw, runner)]) {
+          for (const read of CODE_READS) {
+            for (const m of code.matchAll(read)) {
+              const kind = classifySecretFile(m[2]);
+              if (kind && !pathAllowed(m[2])) found.push({ label: `${headBase} code reads ${kind}`, value: m[2], isPath: true });
+            }
           }
+          for (const run of depth < MAX_SUBST_DEPTH ? codeRuns(code, codeAt(code, codeSpans(code, runner))) : []) found.push(...scanBashShapes(run, depth + 1).filter((f) => f.isPath));
         }
-        for (const run of depth < MAX_SUBST_DEPTH ? codeRuns(code, codeAt(code, codeSpans(code, headBase.startsWith('py') ? 'python' : 'node'))) : []) found.push(...scanBashShapes(run, depth + 1).filter((f) => f.isPath));
       }
       // `git show REV:path` / `git cat-file -p REV:path` print the committed file.
       if (headBase === 'git') {
@@ -1813,7 +1834,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
         // would no longer match
         for (const finding of scanBashShapes(text, depth + 1)) if (finding.isPath || !known.has(finding.label)) found.push(finding);
       }
-      for (const { runner, text } of codes) {
+      for (const { runner, text } of codes.flatMap((c) => [c, ...evaluated(c.text, c.runner).map((inner) => ({ runner: c.runner, text: inner }))])) {
         const spans = codeSpans(text, runner);
         for (const run of codeRuns(text, codeAt(text, spans))) found.push(...scanBashShapes(run, depth + 1).filter((f) => f.isPath));
         for (const file of codeReads(text, spans)) {
