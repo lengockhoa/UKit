@@ -21,9 +21,9 @@ async function project() {
   const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, 'codex'), CLAUDE_PROJECT_DIR: proj };
   const file = path.join(proj, '.ukit/storage/cache/route-state/s1.json');
   const route = () => spawnSync(process.execPath, [path.join(proj, '.claude/ukit/index/route-task.mjs'), '--prompt', 'fix bug in a.js', '--session-id', 's1'], { cwd: proj, env, encoding: 'utf8', timeout: 30000 });
-  const hook = () => spawnSync('bash', [path.join(proj, '.claude/hooks/skill-router.sh')], {
+  const hook = (prompt = 'fix bug in a.js') => spawnSync('bash', [path.join(proj, '.claude/hooks/skill-router.sh')], {
     cwd: proj, env, encoding: 'utf8', timeout: 30000,
-    input: JSON.stringify({ prompt: 'fix bug in a.js', session_id: 's1', hook_event_name: 'UserPromptSubmit', cwd: proj }),
+    input: JSON.stringify({ prompt, session_id: 's1', hook_event_name: 'UserPromptSubmit', cwd: proj }),
   });
   return { file, route, hook };
 }
@@ -46,6 +46,16 @@ describe('a half-written session route file', () => {
     const result = hook();
     expect(result.stdout + result.stderr).not.toContain('existing session route unavailable');
     expect(JSON.parse(await fs.readFile(file, 'utf8')).sessionId).toBe('s1');
+  });
+
+  it.skipIf(process.platform === 'win32').each(damaged)('keeps an owner STOP the shared state still shows (%j)', async (bytes) => {
+    const { file, hook } = await project();
+    hook();
+    hook('stop');
+    expect(JSON.parse(await fs.readFile(file, 'utf8')).ownerControl?.kind).toBe('stop');
+    await fs.writeFile(file, bytes);
+    hook('what is the status?');
+    expect(JSON.parse(await fs.readFile(file, 'utf8')).ownerControl?.kind).toBe('stop');
   });
 
   it('still refuses a route that names another session, and keeps it', async () => {

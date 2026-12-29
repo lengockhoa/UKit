@@ -1492,10 +1492,16 @@ async function main() {
     ? candidatePreviousState
     : candidatePreviousState.routePublicationIncomplete ? {}
     : await (async () => {
-      const committed = await readJson(path.join(rootDir, '.ukit', 'storage', 'cache', 'route-state', `${sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`), {});
-      if (committed.routePublicationIncomplete) return {};
+      const committed = await readJson(path.join(rootDir, '.ukit', 'storage', 'cache', 'route-state', `${sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`), null);
+      // A missing or damaged session route cannot say whether the owner stopped this session: keep the STOP
+      // the shared slot still shows for it, or the rewrite would erase the last sign of it.
+      const stop = candidatePreviousState.ownerControl;
+      if (!committed && candidatePreviousState.sessionId === sessionId && stop?.kind === 'stop' && stop.sessionId === sessionId) {
+        return candidatePreviousState.routePersistenceRevision ? { sessionId, ownerControl: stop } : candidatePreviousState;
+      }
+      if (committed?.routePublicationIncomplete) return {};
       if (!candidatePreviousState.routePersistenceRevision) return candidatePreviousState;
-      return committed.routePersistenceRevision === candidatePreviousState.routePersistenceRevision ? candidatePreviousState : {};
+      return committed?.routePersistenceRevision === candidatePreviousState.routePersistenceRevision ? candidatePreviousState : {};
     })();
   const escalationConfig = await readMergedConfig(rootDir);
   const targetFile = readFlagValue(args, '--target');
