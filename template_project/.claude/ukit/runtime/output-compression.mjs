@@ -1683,7 +1683,8 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
 
   // 3.5.11: content reads, bounded pipelines and chained commands pass through raw.
   // 3.5.14 (#11): count-ranked tables pass through raw (their order is the content).
-  if (isVerbatimOutputCommand(command) || isPassThroughOutput(stdout)) {
+  // A patch is exact text whatever printed it (`gh pr diff`, `git stash show -p`).
+  if (isVerbatimOutputCommand(command) || isPassThroughOutput(stdout) || stripAnsi(stdout).startsWith('diff --git ')) {
     return '';
   }
 

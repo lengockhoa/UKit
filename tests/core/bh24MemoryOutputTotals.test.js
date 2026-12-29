@@ -1,5 +1,8 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { compressToolOutput } from '../../template_project/.claude/ukit/runtime/output-compression.mjs';
+import { compressHookPayload, compressToolOutput } from '../../template_project/.claude/ukit/runtime/output-compression.mjs';
 
 const many = (make) => Array.from({ length: 200 }, (_, i) => make(i));
 
@@ -13,5 +16,18 @@ describe('run totals survive compression', () => {
   ])('%s keeps its total line', (command, lines, total) => {
     const { summary } = compressToolOutput({ command, stdout: `${[...lines, total].join('\n')}\n` });
     expect(summary.replace(/\s+/g, ' ')).toContain(`- ${total.replace(/\s+/g, ' ')}`);
+  });
+});
+
+describe('patch output', () => {
+  it.each(['gh pr diff 12', 'git stash show -p'])('%s is passed through', async (command) => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'bh24-diff-'));
+    const stdout = `diff --git a/src/a.js b/src/a.js\n${many((i) => `-const v${i} = ${i};\n+const v${i} = ${i + 1};`).join('\n')}`;
+    try {
+      await expect(compressHookPayload({ tool_input: { command }, tool_response: { stdout, stderr: '' } }, { projectRoot: root }))
+        .resolves.toBe('');
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
   });
 });
