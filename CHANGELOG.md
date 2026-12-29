@@ -2,17 +2,28 @@
 
 All notable changes to UKit are documented here.
 
-## 5.2.98 - 2026-12-29
+## 5.2.99 - 2026-12-29
+
+### Faster
+- **Long missions**: the first prompt and the restore after a compaction no longer slow down with the size of the task store. Measured on this Mac: 3.7 s to 0.8 s with a 101 MiB store, 16-21 s to 3.3-4 s with 190 MiB. An oversized store is rewritten small, and the restore says what it left out.
+- **Long pastes and commands** no longer push the prompt router, the mission capture, the file guard or auto-allow past their deadline.
+- `ukit` loads only the module of the command that runs.
 
 ### Fixes
-- **Memory**: a rule that is forgotten or purged also leaves `docs/MEMORY.md` and the older memory files; purging a project rule no longer removes the same rule of the user. Source notes survive two sessions writing at once and stay under their size limit. An unreadable cache no longer makes recall fail, and a damaged older memory file is kept aside before it is rewritten.
-- **Compressed output**: the totals and the names of failing tests (up to 40 names) are kept for pytest, unittest, go, node:test, mocha, cargo, tsc, jest, vitest, dotnet, gradle, maven, phpunit and rspec. A git patch is passed through whole when the output starts with it, whichever command printed it (`gh pr diff`, `git stash show -p`). A summary always cites the log of its own output, and one session no longer sees the command output recorded for another session.
-- **Install and update**: a full disk no longer truncates `settings.json`. An interrupted install is named as such, and an update run by this version that was rolled back is not reported as unfinished. Line endings of settings files are kept, host files that start with a byte order mark are read, and for projects first installed with this version, uninstall restores the original content of `settings.json`, with its formatting and key order.
-- **Links**: `docs/MEMORY.md` that is a symbolic link stays one, and the font, gateway and self-improvement scripts work when their folder is a link.
-- **Journals**: a journal or evidence file whose last line was cut by a crash keeps the next record, and a retried step of `ukit vm run` gets its result.
-- **Word, PowerPoint and PDF skills**: deleting or restoring Word paragraphs with links, fields, numbering or text boxes gives a valid file; slides keep list numbers and a leading minus sign, and a line that is only wrapped in the HTML source is no longer broken on the slide; PDF check boxes and radio buttons are filled as such.
-- **UI skill**: the component inventory reads props behind strings, comments, regular expressions and non-English letters and no longer lists the false ones they caused.
-- **Web test skill**: `with_server.py` stops the servers it started and refuses a port that is already taken.
-- Small faults: `ukit feedback` with the word help, an empty value of a `ukit decision` option, archived tasks proposed again, two skills with an unreadable header, and `find-polluter.sh` saying "all clean" without having run a test.
+- **Test selection**: tests are no longer skipped when a git-ignored `.env` file, a linked or git-ignored package, a nearer `node_modules` folder, a Django settings module, a `conftest`/`pytest_plugins` entry or a further Python import form changes what they load. Python, Go and Rust tests are not handed to a JavaScript-only test script. Rust, JVM and PHPUnit tests are found in more forms.
+- **Memory**: `purge` and `forget` act on exactly the named record and name the kept copies. `export` and `status` say when a store cannot be read; an export no longer writes a partial file. A project backup and a user backup can share a folder, and a backup refuses a folder whose manifest it cannot read. Vietnamese notes are found when the question is typed without accents. Entries that an already finished migration dropped do not come back.
+- **Install and uninstall**: comments, own entries and edited lists in `.omp/config.yml` are kept. A file with two keys of the same name, or with list, map or alias keys, is left as it is and the install says why. A linked `settings.json` stays a link. A rolled-back update is recorded as restored. Uninstall names what it leaves in `.omp/config.yml` and `.claude/settings.local.json`.
+- **Git hooks**: the index refresh block also runs when the owner's hook exits early, and its removal gives the file back.
+- **Secret files**: the guard also stops `git show`, `git diff`, `git log -p`, `git blame`, `git grep`, `jq`, `yq`, uploads with `curl`, `wget`, `scp` or `rsync`, and `python`/`node` one-liners that print or send a secret file. Everyday filters and metadata queries run. Secret values are masked in stored tool output, and renamed environment files stay out of the advisor's diff.
+- **Windows**: hook commands run in PowerShell, Git Bash and sh, a refused tool call stays refused when the exit status is lost, the guard reads PowerShell commands, and project rules reach a session without bash.
+- **Orders in the prompt**: publish, wait, ban and playbook choice are read better in English and Vietnamese; a report, a product name or a question is no longer taken for a publish order.
+- **Missions and handoff**: a journal of several sessions keeps every event, a lock of a dead process is taken over, a reused job id ends the older job, and a hand-written `paused: yes` line pauses the run.
+- **Worktrees**: landing carries force-added ignored files, and cleanup keeps a worktree that still holds files the landing left behind.
+- **Safe Patch**: mixed line endings are kept line by line, and a multi-line anchor is found in a CRLF file.
+- **Security scan**: version order for rpm, composer and SUSE/Red Hat releases is right, and a scan that could not load its rules or was cut off no longer closes findings.
+- **Skills**: Office files with very large parts no longer take gigabytes of memory; PDF forms on rotated pages, flattening and the field list are right; the UI skill reads the stack of workspace members; skills arrive with the files they point to.
 
-Entries for 1.0.0 through 5.2.97 are archived in `docs/archive/CHANGELOG-*.md` (GitHub repository).
+### Smaller package
+- Code, schema files and scratch tests that nothing installed uses are no longer shipped.
+
+Entries for 1.0.0 through 5.2.98 are archived in `docs/archive/CHANGELOG-*.md` (GitHub repository).
