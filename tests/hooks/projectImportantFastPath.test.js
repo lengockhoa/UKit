@@ -1,4 +1,3 @@
-// @test-serial: it asserts a wall-clock limit of a few hundred ms
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -93,8 +92,8 @@ afterEach(() => {
   fs.rmSync(tmpRoot, { recursive: true, force: true });
 });
 
-describe('project-important.sh exact-invalidation fast path', () => {
-  it('keeps first-run output byte-identical and makes a held-input repeat fast', () => {
+describe('project-important.sh thin call', () => {
+  it('prints the renderer bytes and does not wait for a producer that holds stdin open', () => {
     const first = runHook();
     const baseline = spawnSync(
       'node',
@@ -104,18 +103,19 @@ describe('project-important.sh exact-invalidation fast path', () => {
     expect(first.status).toBe(0);
     expect(first.stdout).toBe(baseline.stdout);
     expect(first.stderr).toBe('');
-    expect(fs.existsSync(path.join(tmpRoot, CACHE_RELATIVE))).toBe(true);
 
     const repeat = runHookWithHeldStdin();
     expect(repeat.status).toBe(0);
     expect(repeat.stdout).toBe(first.stdout);
-    expect(repeat.elapsedMs).toBeLessThan(200);
+    expect(repeat.elapsedMs).toBeLessThan(15_000);
   });
 
-  it('reruns and refreshes the cache when PROJECT_IMPORTANT.md changes', () => {
-    const first = runHook();
+  it('follows a change of PROJECT_IMPORTANT.md and ignores a cache file left by an older version', () => {
     const cachePath = path.join(tmpRoot, CACHE_RELATIVE);
-    const firstCache = fs.readFileSync(cachePath, 'utf8');
+    const first = runHook();
+    expect(fs.existsSync(cachePath)).toBe(false);
+    fs.mkdirSync(path.dirname(cachePath), { recursive: true });
+    fs.writeFileSync(cachePath, 'stale bytes from an older version\n', 'utf8');
     fs.writeFileSync(
       path.join(tmpRoot, PROJECT_FILE),
       'Owner rule: changed content invalidates the previous result.\n',
@@ -126,22 +126,6 @@ describe('project-important.sh exact-invalidation fast path', () => {
     expect(changed.status).toBe(0);
     expect(changed.stdout).not.toBe(first.stdout);
     expect(changed.stdout).toContain('changed content invalidates');
-    expect(fs.readFileSync(cachePath, 'utf8')).not.toBe(firstCache);
-  });
-
-  it('treats a missing or corrupt cache as a cold run without an error', () => {
-    const cachePath = path.join(tmpRoot, CACHE_RELATIVE);
-    const cold = runHook();
-    fs.rmSync(cachePath);
-    const missing = runHook();
-    expect(missing.status).toBe(0);
-    expect(missing.stdout).toBe(cold.stdout);
-    expect(fs.existsSync(cachePath)).toBe(true);
-
-    fs.writeFileSync(cachePath, 'garbage cache with no metadata\n', 'utf8');
-    const corrupt = runHook();
-    expect(corrupt.status).toBe(0);
-    expect(corrupt.stdout).toBe(cold.stdout);
-    expect(fs.readFileSync(cachePath, 'utf8')).not.toBe('garbage cache with no metadata\n');
+    expect(changed.stdout).not.toContain('stale bytes');
   });
 });

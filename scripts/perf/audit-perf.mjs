@@ -697,7 +697,7 @@ function buildFindings(context) {
   }
 
   // 3. project-important.sh tail (SPEC §2.2).
-  const pi = perHook.get('project-important.sh');
+  const pi = perHook.get('project-important.mjs') ?? perHook.get('project-important.sh');
   if (pi && pi.p95 !== null) {
     const piClusters = records.filter((record) => record.hookCounts
       && record.hookCounts['project-important.sh']);

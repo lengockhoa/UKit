@@ -29,6 +29,7 @@ export async function inspectProjectImportantWiring(projectRoot, options = {}) {
 
   const runtimeModulePath = path.join(projectRoot, '.claude', 'ukit', 'runtime', 'project-important.mjs');
   const hookPath = path.join(projectRoot, '.claude', 'hooks', 'project-important.sh');
+  const modulePath = path.join(projectRoot, '.claude', 'hooks', 'project-important.mjs');
   const settingsPath = path.join(projectRoot, '.claude', 'settings.json');
   const ompBridgePath = path.join(projectRoot, '.omp', 'hooks', 'pre', 'ukit-bridge.js');
   const agentsPath = path.join(projectRoot, 'AGENTS.md');
@@ -62,8 +63,10 @@ export async function inspectProjectImportantWiring(projectRoot, options = {}) {
     const commands = sessionStart.flatMap((entry) => (
       Array.isArray(entry?.hooks) ? entry.hooks.map((h) => String(h?.command ?? '')) : []
     ));
-    const idx = commands.findIndex((cmd) => cmd.includes('project-important.sh'));
-    settingsWired = idx === 0;
+    // A current install names the .mjs step (which must exist); settings written before it name the .sh.
+    const first = commands[0] ?? '';
+    settingsWired = first.includes('project-important.sh')
+      || (first.includes('project-important.mjs') && await exists(modulePath));
   } catch {
     settingsWired = false;
   }
@@ -93,7 +96,7 @@ export async function inspectProjectImportantWiring(projectRoot, options = {}) {
   if (ompInstalled && ompBridgeExists) {
     try {
       const bridge = await readFile(ompBridgePath, 'utf8');
-      ompWired = /session_start\s*:\s*\[\s*['"]project-important\.sh/.test(bridge);
+      ompWired = /session_start\s*:\s*\[\s*['"]project-important\.(?:mjs|sh)/.test(bridge);
     } catch {
       ompWired = false;
     }
