@@ -16,7 +16,7 @@ const arr = (v) => (typeof v === 'string' ? arr([v]) : Array.isArray(v) ? v.filt
 /** Load the owner-confirmed registry; missing/corrupt/unknown version -> null (everything 'uncertain'). */
 export function loadRegistry(root) {
   try {
-    const j = JSON.parse(fs.readFileSync(path.join(root, REGISTRY_REL), 'utf8'));
+    const j = JSON.parse(fs.readFileSync(path.join(root, REGISTRY_REL), 'utf8').replace(/^\uFEFF/, ''));
     if (!j || j.version !== 1) return null;
     return {
       version: 1, protected: arr(j.protected), unprotected: arr(j.unprotected), businessLogic: arr(j.businessLogic),
@@ -44,8 +44,10 @@ export function globToRegExp(glob, caseSensitive = false) {
 }
 /** True when rel (or any ancestor directory of it) matches the glob — so `src/core` covers its whole tree. */
 export function matchGlob(glob, rel, caseSensitive = false) {
-  const re = globToRegExp(glob, caseSensitive);
-  const parts = rel.split('/');
+  // macOS lists accented names decomposed while owners type them composed: restrictive rules match either form
+  const form = (s) => (caseSensitive ? s : String(s).normalize('NFC'));
+  const re = globToRegExp(form(glob), caseSensitive);
+  const parts = form(rel).split('/');
   for (let i = 1; i <= parts.length; i++) if (re.test(parts.slice(0, i).join('/'))) return true;
   return false;
 }

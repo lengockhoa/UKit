@@ -32,7 +32,7 @@ function countNewlinesBefore(file, end) {
   try { while (pos < end) { const got = fs.readSync(fd, chunk, 0, Math.min(chunk.length, end - pos), pos); if (got <= 0) break; for (let j = 0; j < got; j++) if (chunk[j] === 10) n++; pos += got; } } finally { fs.closeSync(fd); }
   return n;
 }
-const git = (root, args, maxBuffer = 8 * 1024 * 1024) => spawnSync('git', args, { cwd: root, encoding: 'utf8', timeout: 15000, maxBuffer, shell: false });
+const git = (root, args, maxBuffer = 8 * 1024 * 1024) => spawnSync('git', ['-c', 'core.quotepath=off', ...args], { cwd: root, encoding: 'utf8', timeout: 15000, maxBuffer, shell: false });
 function inside(root, p) { const r = path.resolve(root, p); const rel = path.relative(root, r); if (rel.startsWith('..') || path.isAbsolute(rel)) return null; try { const rr = fs.realpathSync(root); const ra = fs.realpathSync(r); const rl = path.relative(rr, ra); return !rl.startsWith('..') && !path.isAbsolute(rl) && fs.statSync(ra).isFile() ? r : null; } catch { return null; } }
 
 /**
@@ -47,13 +47,16 @@ export async function assessIncident(root, { findings = [], logs = [], allowedLo
   const startedAt = new Date().toISOString();
 
   // git history anomalies
-  const g = git(root, ['rev-parse', '--is-inside-work-tree']);
+  const g = git(root, ['rev-parse', '--is-inside-work-tree', '--show-prefix']);
   if (g.status === 0) {
+    // git names files from the repository root, which can be above the assessed folder
+    const prefix = g.stdout.split(/\r?\n/)[1] || '';
+    const fromRoot = (f) => (prefix ? path.posix.relative(prefix, f) : f);
     const args = ['log', '--name-only', '--pretty=format:%x01%h %an %ad', '--date=short', '-n', '200', ...(since && /^[\w:.+-]+$/.test(since) ? [`--since=${since}`] : [])];
     const lg = git(root, args);
     if (lg.status === 0) {
       let head = '';
-      for (const l of lg.stdout.split('\n')) { if (l.startsWith('\u0001')) { head = l.slice(1); continue; } if (l && SENSITIVE_HIST.test(l)) { ev('history-sensitive-file', 'low', l, 1, `commit ${head} touched ${l}`); } }
+      for (const l of lg.stdout.split('\n')) { if (l.startsWith('\u0001')) { head = l.slice(1); continue; } if (l && SENSITIVE_HIST.test(l)) { ev('history-sensitive-file', 'low', fromRoot(l), 1, `commit ${head} touched ${l}`); } }
     }
     // -uall: a new folder is otherwise one "?? dir/" entry that hides the workflow or script inside it
     let st = git(root, ['status', '--porcelain', '-z', '-uall'], listingCap);
@@ -72,7 +75,7 @@ export async function assessIncident(root, { findings = [], logs = [], allowedLo
       const dep = xy === '??' && /^(?:.*?\/)?(?:node_modules|site-packages|\.?venv|__pycache__)\//.exec(f)?.[0];
       if (!(EXEC_EXT.test(f) || SENSITIVE_HIST.test(f) || /\.(?:service|timer)$|(?:^|\/)crontab$/.test(f))) continue;
       if (dep) { installed.add(dep); skipped++; continue; }
-      ev('uncommitted-sensitive-change', xy === '??' ? 'medium' : 'low', f, 1, `${xy.trim()} ${f}`);
+      ev('uncommitted-sensitive-change', xy === '??' ? 'medium' : 'low', fromRoot(f), 1, `${xy.trim()} ${f}`);
     }
     if (skipped) limitations.push(`${skipped} new executable or sensitive file(s) under installed-package folders were not listed as evidence: ${cl([...installed].slice(0, 5).join(' '))}`);
     limitations.push('force-push and remote history changes are not visible from a local clone');
@@ -97,7 +100,7 @@ export async function assessIncident(root, { findings = [], logs = [], allowedLo
     }
   }
   for (const rel of files.filter((f) => /(?:^|\/)package\.json$/.test(f))) {
-    try { const pj = inside(root, rel); if (!pj || fs.statSync(pj).size > 1024 * 1024) continue; const j = JSON.parse(fs.readFileSync(pj, 'utf8')); for (const k of ['preinstall', 'install', 'postinstall']) { const s = j.scripts?.[k]; if (typeof s === 'string') ev('lifecycle-script', /curl|wget|http|node\s+-e|base64/i.test(s) ? 'high' : 'low', rel, 1, `${k}: ${s}`); } } catch { /* ignore */ }
+    try { const pj = inside(root, rel); if (!pj || fs.statSync(pj).size > 1024 * 1024) continue; const j = JSON.parse(fs.readFileSync(pj, 'utf8').replace(/^\uFEFF/, '')); for (const k of ['preinstall', 'install', 'postinstall']) { const s = j.scripts?.[k]; if (typeof s === 'string') ev('lifecycle-script', /curl|wget|http|node\s+-e|base64/i.test(s) ? 'high' : 'low', rel, 1, `${k}: ${s}`); } } catch { /* ignore */ }
   }
   // exposed credentials (labels only)
   try {

@@ -193,7 +193,7 @@ function configFindings(ctx) {
   });
   for (const c of d.components || []) if (c.kind === 'node') {
     for (const m of c.manifests.filter((x) => x.endsWith('package.json'))) {
-      let j; try { j = JSON.parse(rd(m)); } catch { continue; }
+      let j; try { j = JSON.parse(rd(m).replace(/^\uFEFF/, '')); } catch { continue; }
       for (const k of ['preinstall', 'install', 'postinstall', 'prepare']) { const s = j.scripts?.[k]; if (typeof s === 'string' && /\b(?:curl|wget)\b|https?:\/\/|node\s+-e\b|\|\s*(?:ba)?sh/.test(s)) add('npm-lifecycle-remote', 'SUP-LIFECYCLE', `${k} script downloads or evals code`, 'high', 'medium', m, 1, `${k}: ${s}`.slice(0, 200), 'CWE-506'); }
       for (const [n, v] of Object.entries({ ...j.dependencies, ...j.devDependencies })) if (/^(?:git\+|git:|https?:|github:)/.test(String(v))) add('dep-nonregistry-source', 'SUP-INTEGRITY', `dependency ${clean(n, 80)} from non-registry source`, 'medium', 'high', m, 1, undefined, 'CWE-829');
       if (j.devDependencies?.['@vue/cli-service'] || j.dependencies?.['@vue/cli-service']) { const dir = path.dirname(m); const vc = ['vue.config.js', 'vue.config.cjs', 'vue.config.mjs', 'vue.config.ts'].map((x) => (dir === '.' ? x : `${dir}/${x}`)).find((x) => fs.existsSync(path.join(ctx.root, x)));
