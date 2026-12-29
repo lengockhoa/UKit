@@ -165,13 +165,19 @@ function rotate(base) {
   }
 }
 
+// True when a crash left the last line unterminated: a record appended straight after it is glued to it and lost.
+function tornTail(fd) {
+  const { size } = fs.fstatSync(fd); const last = Buffer.alloc(1);
+  return size > 0 && fs.readSync(fd, last, 0, 1, size - 1) === 1 && last[0] !== 0x0a;
+}
+
 export function appendJsonlSync(base, obj, { maxBytes = SEGMENT_MAX_BYTES, raw = false } = {}) {
   try {
     fs.mkdirSync(path.dirname(base), { recursive: true });
     const live = `${base}.jsonl`;
     try { if (fs.statSync(live).size >= maxBytes) rotate(base); } catch { /* absent */ }
-    const fd = fs.openSync(live, 'a');
-    try { fs.writeSync(fd, `${raw ? obj : JSON.stringify(obj)}\n`); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    const fd = fs.openSync(live, 'a+');
+    try { fs.writeSync(fd, `${tornTail(fd) ? '\n' : ''}${raw ? obj : JSON.stringify(obj)}\n`); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
     return true;
   } catch { return false; }
 }
@@ -303,8 +309,10 @@ export function readJsonl(base) {
 export function repairTornTail(base) {
   try {
     const live = `${base}.jsonl`;
+    // One byte decides; the whole segment (up to 4 MiB) is read only when there is something to cut.
+    const fd = fs.openSync(live, 'r');
+    try { if (!tornTail(fd)) return false; } finally { fs.closeSync(fd); }
     const buf = fs.readFileSync(live);
-    if (!buf.length || buf[buf.length - 1] === 0x0a) return false;
     const cut = buf.lastIndexOf(0x0a) + 1;
     fs.truncateSync(live, cut);
     return true;
