@@ -3,6 +3,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { discoverDesignContext } from '../../template_project/.claude/ukit/uiux/context.mjs';
 
 const dirs = [];
@@ -72,5 +73,16 @@ describe('uiux design discovery in a workspace', () => {
       'apps/web/package.json': manifest({ react: '19.0.0', tailwindcss: '4.0.0' }),
     });
     expect(discoverDesignContext(root).styling).toBe(styling);
+  });
+
+  it('does not point a Vue app at frontend-vue when that skill is not installed', async () => {
+    const source = fileURLToPath(new URL('../../template_project/.claude/ukit/uiux/route.mjs', import.meta.url));
+    const root = project({ '.claude/ukit/uiux/route.mjs': fs.readFileSync(source, 'utf8') });
+    const { routeDesign } = await import(pathToFileURL(path.join(root, '.claude/ukit/uiux/route.mjs')).href);
+    const hints = () => routeDesign({ isUi: true }, { framework: 'vue' }).hints;
+    expect(hints()).toEqual([]);
+    fs.mkdirSync(path.join(root, '.claude/skills/frontend-vue'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.claude/skills/frontend-vue/SKILL.md'), 'x');
+    expect(hints()).toEqual(['.claude/skills/frontend-vue/SKILL.md']);
   });
 });

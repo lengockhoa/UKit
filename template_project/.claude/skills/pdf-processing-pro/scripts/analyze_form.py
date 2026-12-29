@@ -46,10 +46,31 @@ class FormField:
         reference = getattr(field_dict, 'indirect_reference', None)
         self.node = reference.get_object() if reference is not None else field_dict
 
+    def _get(self, key: str, default: Any = None) -> Any:
+        """A field attribute; a child field such as addr.city inherits it from its parent."""
+        node = self.node
+        for _ in range(32):  # a damaged file can loop its parents
+            if key in node:
+                return node[key]
+            if '/Parent' not in node:
+                break
+            node = node['/Parent']
+        return self.raw_data.get(key, default)
+
+    @property
+    def kids(self) -> list:
+        kids = self.node['/Kids'] if '/Kids' in self.node else []
+        return [kid.get_object() for kid in kids]
+
+    @property
+    def is_group(self) -> bool:
+        """True for a parent such as addr: it only holds named fields and is not fillable."""
+        return any('/T' in kid for kid in self.kids)
+
     @property
     def field_type(self) -> str:
         """Get field type."""
-        ft = self.raw_data.get('/FT', '')
+        ft = self._get('/FT', '')
         type_map = {
             '/Tx': 'text',
             '/Btn': 'button',  # checkbox or radio
@@ -61,26 +82,26 @@ class FormField:
     @property
     def value(self) -> Optional[str]:
         """Get current field value."""
-        val = self.raw_data.get('/V')
+        val = self._get('/V')
         return str(val) if val else None
 
     @property
     def default_value(self) -> Optional[str]:
         """Get default field value."""
-        dv = self.raw_data.get('/DV')
+        dv = self._get('/DV')
         return str(dv) if dv else None
 
     @property
     def is_required(self) -> bool:
         """Check if field is required."""
-        flags = self.raw_data.get('/Ff', 0)
+        flags = self._get('/Ff', 0)
         # Bit 2 indicates required
         return bool(flags & 2)
 
     @property
     def is_readonly(self) -> bool:
         """Check if field is read-only."""
-        flags = self.raw_data.get('/Ff', 0)
+        flags = self._get('/Ff', 0)
         # Bit 1 indicates read-only
         return bool(flags & 1)
 
@@ -90,7 +111,7 @@ class FormField:
         if self.field_type != 'choice':
             return []
 
-        opts = self.raw_data.get('/Opt', [])
+        opts = self._get('/Opt', [])
         if isinstance(opts, list):
             return [str(opt) for opt in opts]
         return []
@@ -99,7 +120,7 @@ class FormField:
     def max_length(self) -> Optional[int]:
         """Get max length for text fields."""
         if self.field_type == 'text':
-            return self.node.get('/MaxLen')
+            return self._get('/MaxLen')
         return None
 
     @property
@@ -108,9 +129,9 @@ class FormField:
         if '/Rect' in self.node:
             return self.node['/Rect']
         # A radio group keeps its rectangles on the child widgets
-        for kid in self.node.get('/Kids', []):
-            if '/Rect' in kid.get_object():
-                return kid.get_object()['/Rect']
+        for kid in self.kids:
+            if '/Rect' in kid:
+                return kid['/Rect']
         return None
 
     def to_dict(self) -> Dict[str, Any]:
@@ -199,6 +220,8 @@ class PDFFormAnalyzer:
             for field_name, field_dict in raw_fields.items():
                 try:
                     field = FormField(field_name, field_dict)
+                    if field.is_group:
+                        continue
                     fields[field_name] = field.to_dict()
                 except Exception as e:
                     logger.warning(f"Error processing field {field_name}: {e}")
