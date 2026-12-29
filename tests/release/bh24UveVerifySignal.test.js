@@ -37,7 +37,6 @@ describe.skipIf(process.platform === 'win32')('a stopped release verifier', () =
     const ended = new Promise((resolve) => verifier.on('exit', (code, sig) => resolve(sig ?? code)));
     const read = () => (fs.existsSync(pids) ? fs.readFileSync(pids, 'utf8').trim().split('\n').filter(Boolean).map(Number) : []);
     await until(() => read().length > 0);
-    await new Promise((r) => setTimeout(r, 500));
     verifier.kill(signal);
     expect(await ended).toBe(130);
     phases.push(...read());
