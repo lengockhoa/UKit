@@ -186,8 +186,9 @@ const REDACTION_RULES = [
   { tag: 'secret', re: /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi },
   { tag: 'secret', re: /\bssh-(?:rsa|ed25519|dss)\s+[A-Za-z0-9+/=]{20,}/g },
   { tag: 'secret', re: /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@[^\s]+/gi },
-  { tag: 'secret', re: /\b[A-Za-z_][A-Za-z0-9_-]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)[A-Za-z0-9_-]*\s*=\s*(?:"(?:(?:[^"\\]|\\[\s\S])*"|(?:[^"\\\r\n]|\\(?:\r\n|[\s\S]))*\\?)|'(?:(?:[^'\\]|\\[\s\S])*'|(?:[^'\\\r\n]|\\(?:\r\n|[\s\S]))*\\?)|[^\s"']+)/gi },
-  { tag: 'secret', re: /\b[A-Za-z_][A-Za-z0-9_-]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)[A-Za-z0-9_-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"']+)/gi },
+  // a key name is read once: only its first possible start is tried, and the keyword is looked for once
+  { tag: 'secret', re: /\b(?=[A-Za-z_])(?<!\b[A-Za-z_][A-Za-z0-9_-]*?)[A-Za-z_](?=[A-Za-z0-9_-]*?(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL))[A-Za-z0-9_-]*\s*=\s*(?:"(?:(?:[^"\\]|\\[\s\S])*"|(?:[^"\\\r\n]|\\(?:\r\n|[\s\S]))*\\?)|'(?:(?:[^'\\]|\\[\s\S])*'|(?:[^'\\\r\n]|\\(?:\r\n|[\s\S]))*\\?)|[^\s"']+)/gi },
+  { tag: 'secret', re: /\b(?=[A-Za-z_])(?<!\b[A-Za-z_][A-Za-z0-9_-]*?)[A-Za-z_](?=[A-Za-z0-9_-]*?(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL))[A-Za-z0-9_-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"']+)/gi },
   // bare credential assignments: password=…, token: …, "password":"…", ?access_token=…
   {
     tag: 'secret',

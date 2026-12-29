@@ -50,6 +50,15 @@ describe('redaction reaches past quotes and spaces', () => {
     expect(redact(`Copied ${text}`)).toBe(`Copied ${expected}`);
   });
 
+  // A few milliseconds when linear, over ten seconds when a KEY= rule rescans the name, so the limit has wide room.
+  it('reads a very long key-like name once', () => {
+    const text = 'a_KEY'.repeat(40_000);
+    const started = Date.now();
+    expect(redactString(text, { maxChars: text.length })).toBe(text);
+    expect(redactSecrets(text)).toBe(text);
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
+
   it('keeps the words after a path outside a home or volume root', () => {
     expect(redact('ran /usr/bin/env then read docs/a.md')).toBe('ran [REDACTED:path] then read docs/a.md');
   });

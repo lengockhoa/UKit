@@ -34,13 +34,14 @@ export const REDACTION_RULES = [
   // scheme://user:pass@host — credentials and embedded hostnames
   { tag: 'secret', re: /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@[^\s]+/gi },
   // KEY=value assignments for well-known secret names (.env content)
+  // the keyword is looked for once per name, so a long name is read in linear time
   {
     tag: 'secret',
-    re: /\b[A-Za-z_][A-Za-z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)[A-Za-z0-9_]*\s*=\s*(?:"(?:(?:[^"\\]|\\[\s\S])*"|(?:[^"\\\r\n]|\\(?:\r\n|[\s\S]))*\\?)|'(?:(?:[^'\\]|\\[\s\S])*'|(?:[^'\\\r\n]|\\(?:\r\n|[\s\S]))*\\?)|[^\s"']+)/g,
+    re: /\b[A-Za-z_](?=[A-Za-z0-9_]*?(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL))[A-Za-z0-9_]*\s*=\s*(?:"(?:(?:[^"\\]|\\[\s\S])*"|(?:[^"\\\r\n]|\\(?:\r\n|[\s\S]))*\\?)|'(?:(?:[^'\\]|\\[\s\S])*'|(?:[^'\\\r\n]|\\(?:\r\n|[\s\S]))*\\?)|[^\s"']+)/g,
   },
   {
     tag: 'secret',
-    re: /\b[A-Za-z_][A-Za-z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)[A-Za-z0-9_]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"']+)/g,
+    re: /\b[A-Za-z_](?=[A-Za-z0-9_]*?(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL))[A-Za-z0-9_]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"']+)/g,
   },
   // bare credential assignments: password=…, token: …, "password":"…", ?access_token=…
   {
