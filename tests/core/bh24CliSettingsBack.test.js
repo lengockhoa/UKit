@@ -17,8 +17,8 @@ async function folder() {
   return root;
 }
 
-function install(root, home) {
-  const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), XDG_CONFIG_HOME: path.join(home, '.config'), UKIT_CODEX_PLUGIN: 'off' };
+function install(root, home, extra = {}) {
+  const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), XDG_CONFIG_HOME: path.join(home, '.config'), UKIT_CODEX_PLUGIN: 'off', ...extra };
   return spawnSync(process.execPath, [path.join(REPO, 'bin', 'ukit'), 'install'], { cwd: root, env, encoding: 'utf8', timeout: 120000 }).status;
 }
 
@@ -63,5 +63,21 @@ describe('uninstall keeps owner settings that equal a UKit default', () => {
     await uninstallUkit({ projectRoot: root });
     expect(await fs.readFile(file, 'utf8')).toBe(original);
     expect((await fs.lstat(path.join(root, SETTINGS))).isSymbolicLink()).toBe(linked);
+  });
+});
+
+describe('a first install interrupted under 5.2.98', () => {
+  it('uninstall still removes the .omp/config.yml that run created', async () => {
+    const root = await folder();
+    const home = await folder();
+    await fs.writeFile(path.join(root, 'package.json'), '{"name":"x"}\n');
+    expect(install(root, home, { UKIT_TEST_FAULT_AT: 'prune' })).toBe(1);
+    // Put the journal into the 5.2.98 shape: only the text of the created file, no layout or managed record.
+    const file = path.join(root, '.claude', 'ukit', '.ukit', 'install.journal.json');
+    const { ompOwnership, settingsFormat, managed, ...journal } = JSON.parse(await fs.readFile(file, 'utf8'));
+    await fs.writeFile(file, JSON.stringify({ ...journal, ompCreated: ompOwnership.installedText }));
+    expect(install(root, home)).toBe(0);
+    await uninstallUkit({ projectRoot: root });
+    await expect(fs.access(path.join(root, '.omp', 'config.yml'))).rejects.toThrow();
   });
 });

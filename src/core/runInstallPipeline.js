@@ -592,7 +592,9 @@ async function runPipeline({
   let journaledFormat = null;
   if (!ledgerOwnership) {
     const unfinished = await readJournal(pathConfig.installMetaPath);
-    const record = describeInterruption(unfinished) ? unfinished.ompOwnership : null;
+    // 5.2.98 journaled only the text of a file it created, as `ompCreated`.
+    const record = !describeInterruption(unfinished) ? null : unfinished.ompOwnership
+      ?? (typeof unfinished.ompCreated === 'string' ? { originalText: null, installedText: unfinished.ompCreated } : null);
     // Without a ledger, the settings file on disk may already be the merged one: keep the original's format.
     journaledFormat = describeInterruption(unfinished) && !installMetaData ? unfinished.settingsFormat ?? null : null;
     if (typeof record?.installedText === 'string') {
