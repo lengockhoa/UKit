@@ -129,8 +129,34 @@ describe('sessions that share one mission', () => {
     await say('s2', 'What is the status?');
     const { full, short } = await both('s2');
     expect(full).not.toMatch(/^ACTIVE TASK|^NEXT: Start/m);
-    expect(full).toMatch(/^NEXT: No open task of this session/m);
     expect(short).not.toMatch(/; task/);
+    for (const text of [full, short]) expect(text).toMatch(/No open task of this session\. Open from an earlier or other session: T-1 Implement the LOGIN-TOKEN[^\n]*, stopped by the owner in P-2[;,] take it only if the owner means it/);
+  });
+
+  it.each(['ok', 'go ahead', 'Why does the test fail?'])('a session under a new id that only says "%s" is told which task is open', async (prompt) => {
+    await say('s1', 'Continue.');
+    await say('s2', prompt);
+    for (const text of Object.values(await both('s2'))) {
+      expect(text).toMatch(/Open from an earlier or other session: T-1 Implement the LOGIN-TOKEN/);
+      expect(text).not.toContain('stopped by the owner');
+    }
+  });
+
+  it.each([[['Do T-1 now']], [['Làm T-1 đi em']], [['Rewrite the PARSER in src/parse.js', 'Do T-1 now']]])('a task the owner orders by its id is this session\'s own: %j', async (prompts) => {
+    for (const p of prompts) await say('s2', p);
+    const { full, short } = await both('s2');
+    expect(full).toMatch(/^ACTIVE TASK T-1 /m);
+    expect(short).toContain('; task T-1: ');
+    expect(full + short).not.toContain('earlier or other session');
+  });
+
+  it.each([['Why did T-1 stop?', 'none'], ['Do not touch T-1.', 'none'], ['Rewrite the PARSER in src/parse.js. Do not touch T-1.', 'T-2'], ['Rewrite the whole PARSER in src/parse.js the way T-1 did.', 'T-2']])('"%s" does not hand over the named task', async (prompt, own) => {
+    await say('s2', prompt);
+    for (const text of Object.values(await both('s2'))) {
+      if (own === 'none') expect(text).toContain('No open task of this session.');
+      else expect(text).toMatch(/(?:ACTIVE TASK|; task) T-2\b/);
+      expect(text).not.toMatch(/(?:ACTIVE TASK|; task) T-1\b/);
+    }
   });
 
   it.each([['a new session', null], ['a session told to continue', 'Continue the earlier work.']])('%s still gets the unfinished task', async (_name, prompt) => {
@@ -143,7 +169,10 @@ describe('sessions that share one mission', () => {
   it('a session with no prompt of its own shows only a STOP that stands for the whole mission', async () => {
     expect((await both('new')).short).toContain('owner STOP in P-2');
     await say('s2', 'Rewrite the PARSER in src/parse.js');
-    for (const text of Object.values(await both('new'))) expect(text).not.toContain('owner STOP in');
+    for (const text of Object.values(await both('new'))) {
+      expect(text).not.toContain('owner STOP in');
+      expect(text).toMatch(/(?:ACTIVE TASK|; task) T-1 [^\n]*stopped by the owner in P-2/);
+    }
     for (const text of Object.values(await both('s1'))) expect(text).toContain('owner STOP in P-2');
   });
 });
