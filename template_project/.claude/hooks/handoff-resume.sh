@@ -134,9 +134,12 @@ function withoutListedEvidence(step) {
 }
 
 // A long field is cut; RUN.md, which the resume tells to read first, holds it whole.
+// Lists (ScopePlans, ScopeQueue, TaskScope lines) and Next/Authorization get less room: a run with
+// 150 tasks must not push the session-start entry past the host's 10,000-character limit.
 const FIELD_CHARS = 1200;
-const bounded = (value) => (value.length > FIELD_CHARS
-  ? `${value.slice(0, FIELD_CHARS).replace(/[\uD800-\uDBFF]$/, '')}… (whole in docs/AI_HANDOFF/RUN.md)` : value);
+const LIST_CHARS = 400;
+const bounded = (value, max = FIELD_CHARS) => (value.length > max
+  ? `${value.slice(0, max).replace(/[\uD800-\uDBFF]$/, '')}… (whole in docs/AI_HANDOFF/RUN.md)` : value);
 
 async function emitOrdinaryResume(payload, source) {
   // A session actively driving (or handed) a fullstack run is owned by that run —
@@ -208,7 +211,29 @@ function parseTaskScopeLine(line) {
   return { line, key: normalizeScopeKey(m[1]), kind: m[2].toLowerCase(), value: normalizeScopeKey(m[3]) };
 }
 
+const TASK_SCOPE_MAX_CHARS = 1200;
+
+// The chosen lines, cut to TASK_SCOPE_MAX_CHARS in total; what is left out is counted and pointed at.
 function boundedTaskScopeLines(all, runCycle, currentTask) {
+  const chosen = chosenTaskScopeLines(all, runCycle, currentTask);
+  const kept = [];
+  let used = 0;
+  for (const line of chosen) {
+    if (used + Math.min(line.length, 400) > TASK_SCOPE_MAX_CHARS) break;
+    kept.push(line);
+    used += Math.min(line.length, 400);
+  }
+  const withheld = all.length - kept.length;
+  if (withheld > 0) {
+    kept.push(
+      `… ${withheld} more TaskScope mapping line(s) withheld — the full frozen map is on disk in `
+      + 'docs/AI_HANDOFF/RUN.md (never truncated); this resume shows the current cycle and the CurrentTask repair chain.',
+    );
+  }
+  return kept;
+}
+
+function chosenTaskScopeLines(all, runCycle, currentTask) {
   if (all.length <= TASK_SCOPE_FULL_BUDGET) return all;
   const parsed = all.map(parseTaskScopeLine).filter(Boolean);
   const byKey = new Map(parsed.map((p) => [p.key, p]));
@@ -247,15 +272,7 @@ function boundedTaskScopeLines(all, runCycle, currentTask) {
       take(p);
     }
   }
-  const shown = chosen.slice(0, TASK_SCOPE_MAX_SHOWN);
-  const withheld = all.length - shown.length;
-  if (withheld > 0) {
-    shown.push(
-      `… ${withheld} more TaskScope mapping line(s) withheld — the full frozen map is on disk in `
-      + 'docs/AI_HANDOFF/RUN.md (never truncated); this resume shows the current cycle and the CurrentTask repair chain.',
-    );
-  }
-  return shown;
+  return chosen.slice(0, TASK_SCOPE_MAX_SHOWN);
 }
 
 (async () => {
@@ -402,7 +419,7 @@ function boundedTaskScopeLines(all, runCycle, currentTask) {
   if (source === 'startup' || source === 'clear') {
     process.stdout.write([
       'UKit note: docs/AI_HANDOFF/RUN.md has an unfinished handoff-fullstack run '
-        + `(Phase: ${phase}; Next: ${next || 'not recorded'}).`,
+        + `(Phase: ${phase}; Next: ${bounded(next, LIST_CHARS) || 'not recorded'}).`,
       'It belongs to an earlier session. Ignore it unless the user asks to continue it; their current request comes first.',
       'To pick it up the user can run /ukit:handoff-fullstack; to discard it, /ukit:handoff-clear.',
     ].join('\n') + '\n');
@@ -433,7 +450,7 @@ function boundedTaskScopeLines(all, runCycle, currentTask) {
       ];
     process.stdout.write([
       'UKit note: docs/AI_HANDOFF/RUN.md has an unfinished handoff-fullstack run '
-        + `(Phase: ${phase}; Next: ${next || 'not recorded'}),`,
+        + `(Phase: ${phase}; Next: ${bounded(next, LIST_CHARS) || 'not recorded'}),`,
       ...why,
     ].join('\n') + '\n');
     process.exit(0);
@@ -444,15 +461,15 @@ function boundedTaskScopeLines(all, runCycle, currentTask) {
     `  Goal:   ${bounded(goal) || '(not recorded)'}`,
     `  Base:   ${base || '(not recorded)'}`,
     `  Phase:  ${phase}`,
-    `  Cursor: ${cursor || '(not recorded)'}`,
-    `  Next:   ${next || '(not recorded)'}`,
+    `  Cursor: ${bounded(cursor, LIST_CHARS) || '(not recorded)'}`,
+    `  Next:   ${bounded(next, LIST_CHARS) || '(not recorded)'}`,
     ...(acceptance ? [`  Acceptance: ${bounded(acceptance)}`] : []),
-    ...(currentTask ? [`  CurrentTask: ${currentTask}`] : []),
+    ...(currentTask ? [`  CurrentTask: ${bounded(currentTask, LIST_CHARS)}`] : []),
     ...(retryFingerprint ? [`  RetryFingerprint: ${retryFingerprint} (RetryCount: ${retryCount || '0'})`] : []),
-    ...(scopePlans ? [`  ScopePlans: ${scopePlans}`] : []),
-    ...(scopeQueue ? [`  ScopeQueue: ${scopeQueue}`] : []),
-    ...taskScope.map((line) => `  ${line}`),
-    ...(authorization ? [`  Authorization: ${authorization}`] : []),
+    ...(scopePlans ? [`  ScopePlans: ${bounded(scopePlans, LIST_CHARS)}`] : []),
+    ...(scopeQueue ? [`  ScopeQueue: ${bounded(scopeQueue, LIST_CHARS)}`] : []),
+    ...taskScope.map((line) => `  ${bounded(line, LIST_CHARS)}`),
+    ...(authorization ? [`  Authorization: ${bounded(authorization, LIST_CHARS)}`] : []),
     '',
     'This is a CONTINUATION, not a new cycle. Do not re-plan, do not overwrite PLAN.md or the',
     'task files, and do not ask the user whether to continue — they already asked for a',
@@ -474,7 +491,24 @@ function boundedTaskScopeLines(all, runCycle, currentTask) {
     out.push('to continue. Resume immediately rather than reporting status and waiting.');
   }
 
-  process.stdout.write(`${out.join('\n')}\n`);
+  // Claude Code shows one hook entry up to 10,000 characters. What the steps before this one printed counts
+  // (hook-chain-runner.mjs sets UKIT_HOOK_CONTEXT_USED), and the task restore after it needs room for the owner STOP
+  // and restrictions: when the full resume does not fit, the short form points at RUN.md for the rest.
+  const used = Math.max(0, Number(process.env.UKIT_HOOK_CONTEXT_USED) || 0);
+  const room = used ? Math.max(700, 10000 - used - 2500) : Infinity;
+  let resumeText = out.join('\n');
+  if (resumeText.length > room) {
+    resumeText = [
+      'UKIT HANDOFF RESUME — an unfinished handoff-fullstack run was found on disk.',
+      'This is a CONTINUATION, not a new cycle: do not re-plan or ask whether to continue. Read docs/AI_HANDOFF/RUN.md and INDEX.md, then execute the `Next:` step with a bounded read of the active phase section of .claude/commands/ukit/handoff-fullstack.md.',
+      `  Phase: ${phase}; Cursor: ${bounded(cursor, 120) || '(not recorded)'}; CurrentTask: ${bounded(currentTask, 120) || '-'}`,
+      `  Next: ${bounded(next, 300) || '(not recorded)'}`,
+      'Goal, scope, acceptance, authorization and the task map are shown short or not at all (no room left in this session-start entry): RUN.md holds them whole.',
+      `  Goal: ${bounded(goal, 300) || '(not recorded)'}`,
+    ].join('\n');
+    if (resumeText.length > room) resumeText = resumeText.slice(0, room).replace(/[\uD800-\uDBFF]$/, '');
+  }
+  process.stdout.write(`${resumeText}\n`);
   process.exit(0);
 })().catch((err) => {
   // Advisory hook: an unexpected error must never surface as a silent masked

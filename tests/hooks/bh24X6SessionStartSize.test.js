@@ -156,7 +156,8 @@ describe('the resume block', () => {
   it('a next step of another form stays word for word', () => {
     expect(intent({ nextStep: 'Run the migration on the copy first.' })).toContain('Next step: Run the migration on the copy first.');
   });
-  it('a very long goal of a handoff run is cut with the file that holds it whole; its next step is not', async () => {
+  // The next step is bounded too (a 150-task run pushed the entry past 10,000 characters): its start stays, RUN.md holds it whole.
+  it('a very long goal and next step of a handoff run are cut with the file that holds them whole', async () => {
     for (const rel of ['.claude/hooks/handoff-resume.sh', '.claude/ukit']) fs.cpSync(path.join(TPL, rel), path.join(project, rel), { recursive: true });
     const runId = `handoff-${'e'.repeat(64)}`;
     const ids = { taskInstanceId: 'task-1', routeGeneration: 'task-1' };
@@ -170,6 +171,9 @@ describe('the resume block', () => {
     expect(goal).toContain('ship it');
     expect(goal).toMatch(/whole in docs\/AI_HANDOFF\/RUN\.md\)$/);
     expect(goal.length).toBeLessThan(1300);
-    expect(out).toContain('LAST-WORD');
+    const nextLine = out.split('\n').find((line) => line.trim().startsWith('Next:'));
+    expect(nextLine).toContain('finish task-002, then verify it');
+    expect(nextLine).toMatch(/whole in docs\/AI_HANDOFF\/RUN\.md\)$/);
+    expect(nextLine.length).toBeLessThan(500);
   });
 });
