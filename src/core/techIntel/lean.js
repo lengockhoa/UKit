@@ -162,6 +162,13 @@ function sweepText(ctx, text, cite) {
   }
 }
 
+// The code at `index` sits behind a comment opener on its own line (a minified line is only looked at nearby).
+function commentedOut(text, index) {
+  const from = Math.max(0, index - 200);
+  const before = text.slice(from, index);
+  return /^\s*\*(?!\/)|\/\*(?![^\n]*\*\/)|(?:^|[\s;{}])\/\//.test(before.slice(before.lastIndexOf('\n') + 1));
+}
+
 function exportsSummary(text, c) {
   const names = new Set();
   for (const m of text.matchAll(/\bexports\.([A-Za-z_$][\w$]*)\s*=/g)) names.add(m[1]);
@@ -180,7 +187,8 @@ function exportsSummary(text, c) {
       if (n !== 'default' && /^[A-Za-z_$][\w$]*$/.test(n ?? '')) names.add(n);
     }
   }
-  if (/\bmodule\.exports\s*=\s*require\s*\(|\bexport\s*\*\s*from\b/.test(text)) incomplete(c, 'the main file re-exports another file; those names were not read', 'export');
+  const reExports = [...text.matchAll(/\bmodule\.exports\s*=\s*require\s*\(|\bexport\s*\*\s*from\b/g)];
+  if (reExports.some((m) => !commentedOut(text, m.index))) incomplete(c, 'the main file re-exports another file; those names were not read', 'export');
   for (const m of text.matchAll(/\bexport\s+(?:default\s+)?(?:async\s+)?(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/g)) names.add(m[1]);
   return [...names];
 }

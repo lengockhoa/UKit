@@ -73,4 +73,15 @@ describe('main file of a package', () => {
     expect(result.inventory.capped).toContain('export');
     expect(result.unknowns.join(' ')).toContain(note);
   });
+
+  it.each([
+    ['a line comment', "// old: module.exports = require('./impl')"],
+    ['a doc comment', "/**\n * module.exports = require('./impl')\n */"],
+    ['a block comment', "/* export * from './impl' */"],
+  ])('is not fooled by a re-export inside %s', async (_label, comment) => {
+    const files = (names) => ({ 'package.json': '{}', 'index.js': `${comment}\n${cjs(names)}` });
+    const before = await recon(files('keep, gone'));
+    const after = await recon(files('keep'));
+    expect(diffInventory(before, after).removed).toEqual(['export:gone']);
+  });
 });
