@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
-import { dispatchStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
+import { bashJobStep, dispatchStep, ompJobNoticeStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
 import { goalStatus } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { loadGraph, mutateGraph, persistGraph } from '../../template_project/.claude/ukit/runtime/mission/graph.mjs';
 import { literalsOf } from '../../template_project/.claude/ukit/runtime/mission/language.mjs';
@@ -89,5 +89,35 @@ describe('a save without a sequence check keeps what another session wrote meanw
     expect((await persistGraph(stale, where)).ok).toBe(true);
     const reqs = (await loadGraph(where)).state.reqs;
     expect(Object.values(reqs).map((r) => `${r.text}:${r.status}`)).toEqual(['csv export:conflict', 'dark mode:active']);
+  });
+});
+
+describe('omp job ids are counters of one host process', () => {
+  const omp = (c, sessionKey) => ({ session_id: sessionKey, ukit_harness: 'omp' });
+  const launch = (c, sessionKey, command, call) => bashJobStep({ projectRoot: c.projectRoot, config, payload: { ...omp(c, sessionKey), hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_use_id: call, tool_input: { command, async: true }, tool_response: { details: { async: { state: 'running', jobId: 'bg_1' } } } } });
+  const done = (c, sessionKey) => ompJobNoticeStep({ projectRoot: c.projectRoot, config, payload: { ...omp(c, sessionKey), ukit_omp_jobs: [{ jobId: 'bg_1', type: 'bash', status: 'completed' }] } });
+  const open = (c, sessionKey) => goalStatus(c.projectRoot, c.missionId, sessionKey).openJobs.filter((j) => j.kind === 'bash').map((j) => j.command);
+  const agentIn = (c, sessionKey) => dispatchStep({ projectRoot: c.projectRoot, config, payload: { hook_event_name: 'PreToolUse', tool_name: 'Agent', session_id: sessionKey, tool_use_id: `goal-${sessionKey}`, tool_input: { description: 'x', subagent_type: 'general-purpose' } } });
+
+  it('keeps each session its own bg_1 and ends only that one', async () => {
+    const c = await setup();
+    await agentIn(c, c.sessionKey);
+    await agentIn(c, 'other');
+    await launch(c, c.sessionKey, 'yarn build', 'call-1');
+    expect((await launch(c, 'other', 'yarn e2e', 'call-2')).jobStarted).toBe(true);
+    await done(c, 'other');
+    expect(open(c, c.sessionKey)).toEqual(['yarn build']);
+    expect(open(c, 'other')).toEqual([]);
+  });
+
+  it('tracks bg_1 again after a host restart, and a session without a job ends nobody else\'s', async () => {
+    const c = await setup();
+    await agentIn(c, c.sessionKey);
+    await launch(c, c.sessionKey, 'yarn build', 'call-1');
+    await done(c, 'other');
+    expect(open(c, c.sessionKey)).toEqual(['yarn build']);
+    await done(c, c.sessionKey);
+    expect((await launch(c, c.sessionKey, 'yarn migrate', 'call-9')).jobStarted).toBe(true);
+    expect(open(c, c.sessionKey)).toEqual(['yarn migrate']);
   });
 });

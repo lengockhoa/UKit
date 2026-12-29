@@ -1028,7 +1028,7 @@ export async function bashJobStep({ projectRoot, payload, config } = {}) {
     if (omp && OMP_END[omp.state]) {
       const missionId = existingMissionId(projectRoot, sessionKey);
       if (!missionId) return { ok: true, skipped: 'no-mission' };
-      return await jobEnd({ projectRoot, missionId, sessionKey, taskId: omp.jobId, status: OMP_END[omp.state] });
+      return await jobEnd({ projectRoot, missionId, sessionKey, taskId: omp.jobId, status: OMP_END[omp.state], ownSessionOnly: true });
     }
     const taskId = (omp?.state === 'running' ? omp.jobId : null) || backgroundTaskId(payload.tool_response ?? payload.tool_result);
     if (!taskId) return { ok: true, skipped: 'no-task-id' };
@@ -1056,7 +1056,7 @@ export async function ompJobNoticeStep({ projectRoot, payload, config } = {}) {
     const missionId = existingMissionId(projectRoot, sessionKey);
     if (!missionId) return { ok: true, skipped: 'no-mission' };
     const results = [];
-    for (const j of jobs) results.push(await jobEnd({ projectRoot, missionId, sessionKey, taskId: j.jobId, status: j.status }));
+    for (const j of jobs) results.push(await jobEnd({ projectRoot, missionId, sessionKey, taskId: j.jobId, status: j.status, ownSessionOnly: true }));
     return { ok: results.every((r) => r?.ok !== false), results };
   } catch { return { ok: false }; }
 }

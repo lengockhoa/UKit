@@ -209,6 +209,9 @@ export function predecessorGoals(projectRoot, missionId, { exclude = null, persi
   } catch { return []; }
 }
 
+// omp numbers background jobs bg_1, bg_2, ... in each host process: such an id names a job only within its session and launch.
+const countedJobId = (tid) => /^bg_\d+$/.test(tid);
+
 // V5-08: a background shell command is goal work. Attaches only to an existing, un-stopped goal (never activates one).
 // taskId = the host's background task id (PostToolUse launch ack); its <task-notification> ends it.
 // pid = the real OS pid of the launched process (Codex has no host task id): recorded with its start time so a reused pid is never
@@ -224,14 +227,20 @@ export async function jobStart({ projectRoot, missionId, sessionKey, engine = nu
     if (g.stopped) return { ok: true, skipped: 'goal-stopped' };
     // V5-08: a STOP given in another session of this task also covers this one; its own goal record does not know about it.
     if (standingOwnerStop(listPrompts(projectRoot, missionId))) return { ok: true, skipped: 'owner-stop' };
-    if (g.jobs.some((x) => x.taskId === tid)) return { ok: true, duplicate: true, goalId: g.goalId };
+    const counted = countedJobId(tid);
+    if (g.jobs.some((x) => x.taskId === tid && (!counted || (toolUseId ? x.toolUseId === clean(toolUseId, 80) : x.status === 'running')))) return { ok: true, duplicate: true, goalId: g.goalId };
     const heavy = classifyHeavy(command); const accepted = acceptedRevision(projectRoot, missionId);
     let candidate = ''; try { candidate = readPlan(projectRoot, missionId)?.candidate?.id || ''; } catch { /* no plan */ }
-    const ev = await appendEvent(projectRoot, missionId, { kind: 'goal.job', dedupeKey: `goal.job:${tid}`, sessionKey, engine, data: { goalId: g.goalId, taskId: tid, toolUseId: clean(toolUseId, 80), kind: 'bash', command: clean(command, 160), startedAt: now, ...(candidate ? { candidate: clean(candidate, 80) } : {}), ...(accepted ? { accepted } : {}), ...(heavy ? { heavy } : {}), ...(pid ? { proc: processIdentity(pid, probe ? { probe } : {}) } : {}) } });
+    const ev = await appendEvent(projectRoot, missionId, { kind: 'goal.job', dedupeKey: counted ? `goal.job:${sessionKey}:${tid}:${toolUseId || now}` : `goal.job:${tid}`, sessionKey, engine, data: { goalId: g.goalId, taskId: tid, toolUseId: clean(toolUseId, 80), kind: 'bash', command: clean(command, 160), startedAt: now, ...(candidate ? { candidate: clean(candidate, 80) } : {}), ...(accepted ? { accepted } : {}), ...(heavy ? { heavy } : {}), ...(pid ? { proc: processIdentity(pid, probe ? { probe } : {}) } : {}) } });
     if (!ev.ok) return { ok: false, reason: ev.reason };
     // V5-08: a concurrent start of the same host task lost the dedupe race; the winner owns the plan job (no second one).
     if (ev.duplicate) return { ok: true, duplicate: true, goalId: g.goalId };
-    const j = await startJob({ projectRoot, missionId, jobId: `bash-${tid}`, kind: 'bash', key: tid, hostId: tid, blocks: clean(command, 80), command, owner: g.goalId });
+    const planJob = { projectRoot, missionId, jobId: `bash-${tid}`, kind: 'bash', key: tid, hostId: tid, blocks: clean(command, 80), command, owner: g.goalId };
+    let j = await startJob(planJob);
+    if (counted && (j?.reason === 'duplicate-job-id' || j?.reason === 'already-running')) {
+      const own = crypto.createHash('sha1').update(`${sessionKey}\n${toolUseId || now}`).digest('hex').slice(0, 8);
+      j = await startJob({ ...planJob, jobId: `bash-${tid}-${own}`, key: own });
+    }
     return { ok: true, goalId: g.goalId, jobStarted: Boolean(j?.ok), ...(j?.ok ? {} : { jobReason: j?.reason }) };
   } catch { return { ok: false, reason: 'error' }; }
 }
@@ -266,16 +275,17 @@ export async function reconcileJobs({ projectRoot, missionId, sessionKey, probe 
   return out;
 }
 
-export async function jobEnd({ projectRoot, missionId, sessionKey, taskId, status = 'completed' } = {}) {
+// ownSessionOnly: the end is a host notice, which for a counted id can only speak of this session's own job.
+export async function jobEnd({ projectRoot, missionId, sessionKey, taskId, status = 'completed', ownSessionOnly = false } = {}) {
   try {
     const tid = clean(taskId, 80);
     if (!projectRoot || !missionId || !sessionKey || !tid || !OUTCOME[status]) return { ok: false, reason: 'invalid' };
     let owner = sessionKey;
     let g = goalStatus(projectRoot, missionId, owner);
     let job = g?.jobs.find((x) => x.taskId === tid);
-    if (!job) {
+    if (!job && !(ownSessionOnly && countedJobId(tid))) {
       // V5-08 #275: after a resume under a new session id the host still delivers the end of a job the previous session
-      // launched (restore lists it as an open job). Host task ids are mission-unique (goal.job dedupe), so the end is
+      // launched (restore lists it as an open job). Such host task ids are mission-unique (goal.job dedupe), so the end is
       // attributed to the launching session's goal instead of being dropped and leaving the job running forever.
       const launch = readEventsOfKinds(projectRoot, missionId, ['goal.job']).filter((e) => e.data?.taskId === tid).at(-1);
       if (launch?.sessionKey && launch.sessionKey !== sessionKey) {
@@ -287,8 +297,9 @@ export async function jobEnd({ projectRoot, missionId, sessionKey, taskId, statu
     if (!job) return { ok: true, skipped: 'unknown-job' };
     if (job.status !== 'running') return { ok: true, duplicate: true };
     const outcome = job.stopRequested ? 'cancelled' : OUTCOME[status];
-    const r = await appendEvent(projectRoot, missionId, { kind: 'goal.job.end', dedupeKey: `goal.job.end:${tid}`, sessionKey: owner, data: { goalId: g.goalId, taskId: tid, status, ...(masterMoved(job.accepted, acceptedRevision(projectRoot, missionId)) ? { masterMoved: true } : {}), ...(owner !== sessionKey ? { endedBy: clean(sessionKey, 80) } : {}) } });
-    await endJob({ projectRoot, missionId, jobId: `bash-${tid}`, outcome, ref: tid, ...(job.stopRequested ? { reported: OUTCOME[status] } : {}) });
+    const r = await appendEvent(projectRoot, missionId, { kind: 'goal.job.end', dedupeKey: countedJobId(tid) ? `goal.job.end:${owner}:${tid}:${job.toolUseId || job.startedAt}` : `goal.job.end:${tid}`, sessionKey: owner, data: { goalId: g.goalId, taskId: tid, status, ...(masterMoved(job.accepted, acceptedRevision(projectRoot, missionId)) ? { masterMoved: true } : {}), ...(owner !== sessionKey ? { endedBy: clean(sessionKey, 80) } : {}) } });
+    const planJobId = countedJobId(tid) ? readEventsOfKinds(projectRoot, missionId, ['job.start']).filter((e) => e.data?.hostId === tid && e.data?.owner === g.goalId).at(-1)?.data.jobId : null;
+    await endJob({ projectRoot, missionId, jobId: planJobId || `bash-${tid}`, outcome, ref: tid, ...(job.stopRequested ? { reported: OUTCOME[status] } : {}) });
     return { ok: Boolean(r.ok), duplicate: Boolean(r.duplicate) };
   } catch { return { ok: false, reason: 'error' }; }
 }
