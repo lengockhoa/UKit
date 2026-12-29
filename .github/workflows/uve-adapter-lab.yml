@@ -72,6 +72,20 @@ jobs:
           note cargo test --tests
           note cargo test --test it
           note node "$GITHUB_WORKSPACE/template_project/.claude/ukit/index/test-batches.mjs" run --framework cargo --json --root "$g"
+          note node "$GITHUB_WORKSPACE/template_project/.claude/ukit/index/test-batches.mjs" run --framework cargo --json --root "$g" -- --features ui
+          w="$RUNNER_TEMP/gated2"; mkdir -p "$w/a/src" "$w/a/tests" "$w/b/src" "$w/b/tests"
+          printf '[workspace]\nresolver = "2"\nmembers = ["a", "b"]\n' > "$w/Cargo.toml"
+          for p in a b; do
+            printf '[package]\nname = "%s"\nversion = "0.1.0"\nedition = "2021"\n[features]\nx = []\n[[test]]\nname = "it"\nrequired-features = ["x"]\n' "$p" > "$w/$p/Cargo.toml"
+            printf '#[test]\nfn lib_%s() {}\n' "$p" > "$w/$p/src/lib.rs"
+          done
+          printf '#[test]\nfn must_fail() { panic!("a really fails"); }\n' > "$w/a/tests/it.rs"
+          printf '#[test]\nfn fine() {}\n' > "$w/b/tests/it.rs"
+          git -C "$w" init -q; cd "$w"
+          note cargo test --tests --features a/x
+          note cargo test -p a -p b --test it --features a/x
+          note node "$GITHUB_WORKSPACE/template_project/.claude/ukit/index/test-batches.mjs" run --framework cargo --json --root "$w" -- --features a/x
+          note node "$GITHUB_WORKSPACE/template_project/.claude/ukit/index/test-batches.mjs" run --framework cargo --json --root "$w"
           cat "$log"
       - name: junit adapter contract
         if: success() || failure()
