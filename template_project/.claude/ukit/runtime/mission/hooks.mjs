@@ -37,7 +37,7 @@ import { recordSessionBase, claimWorktree, worktreeAddPath, isolatedWorktreeOf, 
 import { parseOmpTaskPayload } from './omp-task-shape.mjs';
 import { launchedJobs } from '../owner-stop-cancel.mjs';
 import { parseReplyContract, checkReply, lastAssistantText } from '../playbook-reply.mjs';
-import { extractRequirements, isBareGoOn, otherSessionReqs, isRestrictionReq as isRestriction, isTurnLimit } from './classify.mjs';
+import { bansAllWork, extractRequirements, isBareGoOn, otherSessionReqs, isRestrictionReq as isRestriction, isTurnLimit } from './classify.mjs';
 import { bareAnswerOf } from '../pending-confirmation.mjs';
 import { askedEffects, isBareYes } from './effect-ban.mjs';
 import { detectMaterials, refreshMaterials } from './materials.mjs';
@@ -115,6 +115,18 @@ async function stopStep({ projectRoot, missionId, sessionKey, transcriptPath = n
   const hostIds = new Map([...launchedJobs(transcriptPath)].map(([id, use]) => [use, id]));
   const list = running.map((x) => `${hostIds.get(x.toolUseId) || x.toolUseId}${x.description ? ` (${clip(x.description, 60)})` : ''}`).join(', ');
   return clip(`[owner STOP] state saved${seq ? ` (checkpoint #${seq})` : ''}; no new work starts until the owner explicitly resumes.${running.length ? ` Still running and owned by this task, stop them now with the host's stop tool (Claude: TaskStop by id): ${list} (omp: write proc://<id>/kill).` : ''}${alive ? ` Background shells still running (UKit cannot kill them; stop them the same way; UKit settles a dead job itself, or record it with \`ukit mission job end <id> killed\` after the owner resumes): ${alive}.` : ''}`, 900);
+}
+
+// A restriction said in the same message as the STOP ("stop. do not touch the docs") still binds the work after the resume:
+// it is recorded (no task, no AC). The stop words themselves and "do nothing more" are the STOP, not a requirement.
+async function recordStopLimits({ projectRoot, missionId, prompt }) {
+  try {
+    const whole = readPromptText(projectRoot, missionId, prompt);
+    const text = whole.complete ? whole.text : prompt.text;
+    const limits = extractRequirements(text).requirements.filter((q) => q.kind === 'prohibition' && isRestriction(q.kind, q.text) && !bansAllWork(q.text.replace(/\s+(?:else|more)[.!]*$/i, '')));
+    if (!limits.length) return;
+    await mutateGraph({ projectRoot, missionId }, (gr) => gr.applyPrompt({ ...prompt, text }, { classification: { relation: { type: 'independent', targets: [], score: 1, method: 'owner-stop' }, extracted: { requirements: limits } } }));
+  } catch { /* the STOP itself must never fail on this */ }
 }
 
 // V5-08 #168: an owner resume is a record of its own: which STOP it lifts, from which session and engine, and the checkout then
@@ -195,7 +207,10 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     if (!r?.ok || system) return landed || '';
     if (isMainCheckout(projectRoot, payload?.cwd)) recordSessionBase(projectRoot, sessionKey); // V5-15 A25 provenance base
     const playbookNote = ownerStop ? '' : await checkPendingPlaybook({ projectRoot, missionId: r.missionId, payload });
-    if (ownerStop) return await stopStep({ projectRoot, missionId: r.missionId, sessionKey, transcriptPath: payload?.transcript_path });
+    if (ownerStop) {
+      await recordStopLimits({ projectRoot, missionId: r.missionId, prompt: r.prompt });
+      return await stopStep({ projectRoot, missionId: r.missionId, sessionKey, transcriptPath: payload?.transcript_path });
+    }
     let resumeNote = '';
     if (!keepsOwnerStop(text)) {
       resumeNote = await resumeRecordStep({ projectRoot, missionId: r.missionId, sessionKey, engine, prompt: r.prompt });
