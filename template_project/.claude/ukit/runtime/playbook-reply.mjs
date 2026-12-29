@@ -81,11 +81,14 @@ const hasAnchor = (low, a) => { for (let i = low.indexOf(a); i !== -1; i = low.i
 const missingOf = (fields, low) => fields.filter((f) => !f.anchors.some((a) => hasAnchor(low, a))).map((f) => f.label);
 
 // The anchors are English words, so a reply written in Vietnamese, Chinese, ... cannot be judged by them.
-const nonEnglish = (text) => {
+// Quoted messages and code are someone else's words: only the reply's own prose says what language it is in.
+const ownProse = (text) => text.replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`|"[^"\n]{0,500}"|“[^”\n]{0,500}”|«[^»\n]{0,500}»|^[ \t]*>.*$/gm, ' ');
+const nonEnglish = (raw) => {
+  const text = ownProse(raw);
   const letters = text.normalize('NFC').match(/\p{L}/gu) || [];
   return letters.length > 0 && letters.filter((c) => c > '\x7f').length / letters.length > 0.08;
 };
-const verdictOf = (missing, text) => (missing.length && nonEnglish(text) ? { ok: true, missing: [], checked: false } : { ok: missing.length === 0, missing, checked: true });
+const verdictOf = (missing, text) => (missing.length && nonEnglish(text) ? { ok: true, missing: [], checked: false, reason: 'language' } : { ok: missing.length === 0, missing, checked: true });
 
 export function checkReply(contract, text) {
   if (!contract?.ok) return { ok: true, missing: [], checked: false };

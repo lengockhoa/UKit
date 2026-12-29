@@ -6,8 +6,8 @@ const contract = parseReplyContract('---\nid: bug-fix\n---\n1. Fix.\n\nReply: wh
 describe('playbook Reply check and reply language', () => {
   it('does not judge a Vietnamese reply by English words', () => {
     const reply = 'Đã sửa xong lỗi. Nguyên nhân gốc: biến bị gán sai. Đã kiểm chứng bằng bộ kiểm thử, không còn rủi ro.';
-    expect(checkReply(contract, reply)).toEqual({ ok: true, missing: [], checked: false });
-    expect(checkReply(contract, reply.normalize('NFD'))).toEqual({ ok: true, missing: [], checked: false });
+    expect(checkReply(contract, reply)).toEqual({ ok: true, missing: [], checked: false, reason: 'language' });
+    expect(checkReply(contract, reply.normalize('NFD'))).toEqual({ ok: true, missing: [], checked: false, reason: 'language' });
   });
 
   it('still reports the sections a short English reply lacks', () => {
@@ -15,5 +15,11 @@ describe('playbook Reply check and reply language', () => {
     expect(verdict.checked).toBe(true);
     expect(verdict.ok).toBe(false);
     expect(verdict.missing).toContain('root cause');
+  });
+
+  it('still checks an English reply that quotes Vietnamese', () => {
+    const verdict = checkReply(contract, 'Done. The message was "Đã sửa xong lỗi, không còn rủi ro nào nữa nhé".\n```\nLỗi: không tìm thấy tệp\n```');
+    expect(verdict.checked).toBe(true);
+    expect(verdict.ok).toBe(false);
   });
 });

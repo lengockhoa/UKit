@@ -333,7 +333,7 @@ export async function replyCheckStep({ projectRoot, payload, replyText, playbook
     let raw;
     try { raw = fs.readFileSync(act.file, 'utf8'); } catch { return { playbook: act.id, checked: false }; }
     const verdict = checkReply(parseReplyContract(raw), String(replyText ?? ''));
-    if (!verdict.checked) return { playbook: act.id, checked: false };
+    if (!verdict.checked) return { playbook: act.id, checked: false, ...(verdict.reason ? { reason: verdict.reason } : {}) };
     if (missionId) {
       if (rec?.id === act.id) writeActiveFile(projectRoot, missionId, { ...rec, checked: true });
       await addEvidence({
