@@ -60,6 +60,38 @@ function shippedConfig() {
   return YAML.parse(fs.readFileSync(SHIPPED_URL, 'utf8').replace(/\{\{[^}]*\}\}/g, 'x'));
 }
 
+// A list of rules, told apart by their `match`: the merge may have rewritten a rule of the owner, so its value alone
+// does not say whether the owner still has it. A rule that did not change since the install goes back to the original.
+function ownerList(before, inst, now, isUkits) {
+  const lists = [before, inst, now];
+  const matchOf = (item) => (isObject(item) && item.match !== undefined ? stable(item.match) : undefined);
+  const once = (id) => lists.every((list) => list.filter((item) => matchOf(item) === id).length < 2);
+  const byId = (list) => {
+    const map = new Map();
+    for (const item of list) {
+      const match = matchOf(item);
+      let id = match !== undefined && once(match) ? `match ${match}` : stable(item);
+      while (map.has(id)) id += ' again';
+      map.set(id, item);
+    }
+    return map;
+  };
+  const [was, set, left] = lists.map(byId);
+  const kept = new Map();
+  for (const [id, item] of left) {
+    if (!set.has(id) || !same(set.get(id), item)) kept.set(id, item);
+    else if (was.has(id)) kept.set(id, was.get(id));
+    else if (!isUkits(item)) kept.set(id, item);
+  }
+  // A rule the install itself left out is still the owner's.
+  for (const [id, item] of was) if (!set.has(id) && !left.has(id)) kept.set(id, item);
+  const shared = [...was.keys()].filter((id) => set.has(id) && left.has(id));
+  const order = (map) => [...map.keys()].filter((id) => shared.includes(id)).join('\n');
+  // Original order, unless the owner put the rules in another one.
+  const ids = order(set) === order(left) ? new Set([...was.keys(), ...kept.keys()]) : kept.keys();
+  return [...ids].filter((id) => kept.has(id)).map((id) => kept.get(id));
+}
+
 // What the owner's data must be: the original with the owner's later changes, and nothing UKit added.
 function ownerData(inst, now, orig, shipped) {
   const out = new Map(Object.entries(orig));
@@ -77,10 +109,7 @@ function ownerData(inst, now, orig, shipped) {
       const before = owned && Array.isArray(orig[key]) ? orig[key] : [];
       const theirs = Array.isArray(shipped[key]) ? shipped[key] : [];
       const isUkits = (item) => theirs.some((s) => same(s, item) || (isObject(s) && isObject(item) && s.match === item.match));
-      const list = [
-        ...before.filter((item) => !(has(inst[key], item) && !has(now[key], item))),
-        ...now[key].filter((item) => !has(before, item) && !(has(inst[key], item) && isUkits(item))),
-      ];
+      const list = ownerList(before, inst[key], now[key], isUkits);
       if (!(same(list, before) && (owned || list.length === 0))) out.set(key, list);
     } else if (!same(inst[key], now[key]) || (!ukits && !owned)) out.set(key, now[key]);
   }
