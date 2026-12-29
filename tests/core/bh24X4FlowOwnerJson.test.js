@@ -33,9 +33,11 @@ it('hostJsonText writes the BOM and the line ends of the original', () => {
 
 describe('a CRLF file stays CRLF', () => {
   it('when an install fills in the runtime config', async () => {
-    const f = put(tmp(), '.ukit/storage/config.json', crlfJson({ version: 1, mine: 'giữ' }));
-    const [entry] = await diffInstallPlan({ entries: [{ id: 'runtime-config', targetPath: f, renderedContent: '{\n  "version": 1,\n  "added": true\n}\n' }] });
-    expect(JSON.parse(entry.renderedContent)).toMatchObject({ mine: 'giữ', added: true });
+    const renderedContent = read(path.resolve(import.meta.dirname, '../../template_project/ukit/storage/config.json')).replace('{{ukit.version}}', '3.4.28');
+    const { safePatch, ...older } = JSON.parse(renderedContent);
+    const f = put(tmp(), 'config.json', crlfJson({ ...older, mine: 'giữ' }));
+    const [entry] = await diffInstallPlan({ entries: [{ id: 'runtime-config', targetPath: f, renderedContent }] });
+    expect(JSON.parse(entry.renderedContent)).toMatchObject({ mine: 'giữ', safePatch });
     expect(entry.action).toBe('update');
     expect(loneLf(entry.renderedContent)).toBe(0);
   });
