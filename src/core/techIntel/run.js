@@ -74,11 +74,12 @@ export async function runTechIntel(opts) {
       const prior = (await listEnvelopes(projectRoot)).find((e) => !e.partial && e.resultKey === key && String(e.question ?? '').trim().replace(/\s+/g, ' ').toLowerCase() === normQ);
       if (prior) return { status: 'no-new-evidence', evidenceId: prior.evidenceId, info: `same question + same target digest already analyzed; reuse evidence ${prior.evidenceId} (use --force to re-run)` };
     }
-    const cached = await readResult(projectRoot, key);
+    const stored = await readResult(projectRoot, key);
+    const cached = opts.force ? null : stored; // --force re-reads the target
     const relPath = auths[0].rel;
     const know = await findKnowledge(projectRoot, { relPath, digest: admits[0].digest });
     if (know.stale.length) await markStale(projectRoot, know.stale, { homeDir });
-    const decision = decideTechIntel({ question, target: relPath, gap, gapKind, knowledgeHit: know.hit, cacheHit: Boolean(cached), targetBytes: admits[0].bytes, config, forceStatic, targetKind: admits[0].kind });
+    const decision = decideTechIntel({ question, target: relPath, gap, gapKind, knowledgeHit: know.hit, cacheHit: Boolean(stored), targetBytes: admits[0].bytes, config, forceStatic, targetKind: admits[0].kind });
     if (['none', 'source-first', 'use-knowledge', 'skip:low-value'].includes(decision.action)) return { status: 'decision', decision, knowledge: know.record?.id ?? null };
 
     const target = (i) => ({ relPath: auths[i].rel, digest: admits[i].digest, kind: admits[i].kind });

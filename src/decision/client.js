@@ -39,7 +39,7 @@ import {
   DECISION_CONTRACT_VERSION,
   observedModelOf,
 } from './protocol.js';
-import { resolveCheckpoint } from '../../template_project/.claude/ukit/index/unic-decision.mjs';
+import { fetchWithOwnRedirect, REDIRECT_HINT, resolveCheckpoint } from '../../template_project/.claude/ukit/index/unic-decision.mjs';
 import {
   redactStatePacket,
   assertStateBudget,
@@ -295,13 +295,11 @@ export function createDecisionClient({
       // Race the transport await too — a transport that ignores the abort
       // signal (or a hung socket before headers) must not outlive deadlineAt.
       res = await raceAbort(
-        transport(url, {
+        fetchWithOwnRedirect(transport, url, {
           method: 'POST',
           headers: { 'content-type': 'application/json', ...headers },
           body,
           signal: controller.signal,
-          // The key and the state go to the configured endpoint only, never to where it redirects.
-          redirect: 'manual',
         }),
         controller.signal,
       );
@@ -578,6 +576,7 @@ export function createDecisionClient({
         fallbackCode:
           lastStatus ?? (lastError === 'timeout' ? 'deadline-exceeded' : 'transport-error'),
         ...(httpStatus !== null ? { httpStatus } : {}),
+        ...(httpStatus >= 300 && httpStatus < 400 ? { hint: REDIRECT_HINT } : {}),
         requestFingerprint: fingerprint,
       });
     } finally {
@@ -613,7 +612,7 @@ export function createDecisionClient({
       // socket is released instead of idling to its own timeout.
       await discard();
       if (res?.ok === false || status < 200 || status >= 300) {
-        return { status: 'unavailable', httpStatus: status };
+        return { status: 'unavailable', httpStatus: status, ...(status >= 300 && status < 400 ? { hint: REDIRECT_HINT } : {}) };
       }
       return { status: 'ok', checkpoint };
     } catch (err) {

@@ -60,3 +60,30 @@ describe('a redirecting gateway never receives the key or the state elsewhere', 
     expect(reached).toEqual([]);
   });
 });
+
+describe('the one redirect a sender follows', () => {
+  const answer = (status, location) => ({ status, headers: { get: () => location }, body: { cancel: async () => {} } });
+  async function sent(from, status, location) {
+    const urls = [];
+    await hook.fetchWithOwnRedirect(async (url, init) => { urls.push(url); expect(init.redirect).toBe('manual'); return answer(urls.length === 1 ? status : 307, location); }, from, {});
+    return urls.slice(1);
+  }
+
+  it.each([
+    ['http://gw.test/v1', 308, 'https://gw.test/v1', ['https://gw.test/v1']],
+    ['http://gw.test:8080/v1', 307, '/v1/', ['http://gw.test:8080/v1/']],
+    ['https://gw.test/v1', 307, 'http://gw.test/v1', []],
+    ['https://gw.test/v1', 307, 'https://other.test/v1', []],
+    ['https://gw.test/v1', 308, 'https://gw.test:8443/v1', []],
+    ['http://gw.test:8080/v1', 308, 'https://gw.test:8080/v1', []],
+    ['https://gw.test/v1', 301, '/v1/', []],
+  ])('from %s on %i to %s', async (from, status, location, expected) => {
+    expect(await sent(from, status, location)).toEqual(expected);
+  });
+
+  it('says to set the final URL when it does not follow', async () => {
+    const { home, env } = await redirectingGateway();
+    const client = createDecisionClient({ env, homeDir: home, projectRoot: home });
+    expect((await client.requestBatch(batch)).hint).toContain('final URL');
+  });
+});

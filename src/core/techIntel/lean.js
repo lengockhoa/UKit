@@ -12,7 +12,7 @@ import { runHookProcess } from '../../../template_project/.claude/ukit/runtime/h
 import { cleanText } from './evidence.js';
 import { checkTargetArg } from './policy.js';
 
-export const LEAN_VERSION = '1.0.0';
+export const LEAN_VERSION = '1.0.1';
 export const TRUSTED_DIRS = Object.freeze(['/usr/bin', '/bin', '/usr/sbin', '/opt/homebrew/bin', '/usr/local/bin', '/home/linuxbrew/.linuxbrew/bin']);
 
 const LIM = Object.freeze({
@@ -165,13 +165,15 @@ function sweepText(ctx, text, cite) {
 function exportsSummary(text, c) {
   const names = new Set();
   for (const m of text.matchAll(/\bexports\.([A-Za-z_$][\w$]*)\s*=/g)) names.add(m[1]);
-  let objects = 0;
-  for (const m of text.matchAll(/module\.exports\s*=\s*\{([^}]{0,4000})\}/g)) {
-    objects += 1;
-    for (const k of m[1].split(',')) { const n = /^\s*([A-Za-z_$][\w$]*)/.exec(k)?.[1]; if (n) names.add(n); }
+  let close = -1;
+  for (const m of text.matchAll(/module\.exports\s*=\s*\{/g)) {
+    const from = m.index + m[0].length;
+    if (from <= close) continue; // inside the object already read
+    close = text.indexOf('}', from);
+    if (close === -1) { incomplete(c, 'a module.exports object has no end; its export names were not read', 'export'); break; }
+    for (const k of text.slice(from, close).split(',')) { const n = /^\s*([A-Za-z_$][\w$]*)/.exec(k)?.[1]; if (n) names.add(n); }
   }
   for (const m of text.matchAll(/\bexport\s+(?:default\s+)?(?:async\s+)?(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/g)) names.add(m[1]);
-  if (objects < (text.match(/module\.exports\s*=\s*\{/g)?.length ?? 0)) incomplete(c, 'export');
   return [...names];
 }
 
@@ -181,7 +183,7 @@ function finishJsSweeps(ctx, mainExports) {
   if (counts.length) c.obs('observation', 'electron-surface', counts.slice(0, 14).join(', '), 'regex sweep');
   const chans = [...state.channels].sort();
   c.inventory.channels = chans;
-  if (chans.length >= LIM.channels * 4) incomplete(c, 'channel');
+  if (chans.length >= LIM.channels * 4) incomplete(c, `channel list capped at ${LIM.channels * 4}`, 'channel');
   for (const ch of chans.slice(0, LIM.channels)) c.line('channels', ch);
   if (chans.length) c.obs('observation', 'channels', `${chans.length} channel-like literals: ${chans.slice(0, 12).join(', ')}`, 'regex sweep');
   if (state.sourcemaps.length) { c.obs('observation', 'sourcemap', `sourceMappingURL in ${state.sourcemaps.length} file(s): ${state.sourcemaps.slice(0, 3).join('; ')}`, 'sourceMappingURL'); for (const s of state.sourcemaps) c.line('sourcemaps', s); }
@@ -190,31 +192,44 @@ function finishJsSweeps(ctx, mainExports) {
 
 // ---------- entry sources (directory / asar share one sweep) ----------
 // What was not read in full cannot prove that something is absent: diffInventory reads these marks.
-function incomplete(c, ...kinds) {
+function incomplete(c, why, ...kinds) {
+  if (why) c.unknown(why);
   c.inventory.capped = [...new Set([...(c.inventory.capped ?? []), ...kinds])];
 }
 
 function listingCapped(c, max = LIM.maxFiles) {
-  incomplete(c, 'file');
-  c.unknown(`listing capped at ${max} files; the rest was not read`);
+  incomplete(c, `listing capped at ${max} files; the rest was not read`, 'file');
+}
+
+// One part of the tree that was not listed: only paths under it prove nothing.
+function unreadPath(c, rel, why) {
+  if (!rel) return incomplete(c, why, 'file');
+  c.unknown(why);
+  (c.inventory.unread ??= []).push(rel);
 }
 
 async function walkDir(root, ctx) {
   const entries = [];
   const walk = async (dir, rel, depth) => {
-    if (depth > LIM.maxDepth || entries.length >= LIM.maxFiles) { incomplete(ctx.c, 'file'); return; }
+    if (entries.length >= LIM.maxFiles) { listingCapped(ctx.c); return; }
+    if (depth > LIM.maxDepth) { unreadPath(ctx.c, rel, `folder deeper than ${LIM.maxDepth} levels not read: ${rel}`); return; }
     let items;
-    try { items = await fs.readdir(dir, { withFileTypes: true }); } catch { incomplete(ctx.c, 'file'); return; }
+    try { items = await fs.readdir(dir, { withFileTypes: true }); } catch { unreadPath(ctx.c, rel, `folder not readable: ${rel || '.'}`); return; }
     items.sort((a, b) => (a.name < b.name ? -1 : 1));
     for (const d of items) {
       if (entries.length >= LIM.maxFiles) { listingCapped(ctx.c); return; }
       const r = rel ? `${rel}/${d.name}` : d.name;
       if (d.isSymbolicLink()) continue;
-      if (d.isDirectory()) { if (!SKIP_DIRS.has(d.name) && path.join(dir, d.name) !== ctx.exclude) await walk(path.join(dir, d.name), r, depth + 1); continue; }
+      if (d.isDirectory()) {
+        if (path.join(dir, d.name) === ctx.exclude) ctx.c.line('excluded', `${r}: the records of this tool itself, not listed`);
+        else if (!SKIP_DIRS.has(d.name)) await walk(path.join(dir, d.name), r, depth + 1);
+        continue;
+      }
       if (!d.isFile()) continue;
       const full = path.join(dir, d.name);
       const st = await fs.lstat(full).catch(() => null);
       if (st) entries.push({ path: r, size: st.size, read: (max) => readSlice(full, 0, Math.min(st.size, max)) });
+      else unreadPath(ctx.c, r, `file not readable: ${r}`);
     }
   };
   await walk(root, '', 0);
@@ -247,15 +262,18 @@ async function parseAsar(real, fileSize) {
   const entries = [];
   let rejected = 0;
   let cut = false;
+  const deep = [];
+  const skipped = [];
   const walk = (node, rel, depth) => {
-    if (depth > LIM.maxDepth + 6 || entries.length >= LIM.maxFiles) { cut = true; return; }
+    if (entries.length >= LIM.maxFiles) { cut = true; return; }
+    if (depth > LIM.maxDepth + 6) { deep.push(rel); return; }
     for (const [name, child] of Object.entries(node.files ?? {})) {
-      if (!safeAsarName(name) || !child || typeof child !== 'object') { rejected += 1; continue; }
+      if (!safeAsarName(name) || !child || typeof child !== 'object') { rejected += 1; skipped.push(rel ? `${rel}/${name}` : name); continue; }
       const r = rel ? `${rel}/${name}` : name;
       if (child.files) { walk(child, r, depth + 1); continue; }
       if (typeof child.link === 'string') continue; // a symlink entry has no data of its own, like one on disk
       const size = Number(child.size);
-      if (!Number.isInteger(size) || size < 0) { rejected += 1; continue; }
+      if (!Number.isInteger(size) || size < 0) { rejected += 1; skipped.push(r); continue; }
       if (child.unpacked === true) {
         const full = path.join(unpackedRoot, ...r.split('/'));
         entries.push({ path: r, size, unpacked: true, read: async (max) => {
@@ -266,12 +284,12 @@ async function parseAsar(real, fileSize) {
         continue;
       }
       const offset = Number(child.offset);
-      if (!Number.isInteger(offset) || offset < 0 || dataOffset + offset + size > fileSize) { rejected += 1; continue; }
+      if (!Number.isInteger(offset) || offset < 0 || dataOffset + offset + size > fileSize) { rejected += 1; skipped.push(r); continue; }
       entries.push({ path: r, size, read: (max) => readSlice(real, dataOffset + offset, Math.min(size, max)) });
     }
   };
   walk(doc, '', 0);
-  return { ok: true, entries, rejected, cut };
+  return { ok: true, entries, rejected, cut, deep, skipped };
 }
 
 async function reconEntries(ctx, entries, label) {
@@ -295,7 +313,7 @@ async function reconEntries(ctx, entries, label) {
       c.inventory.deps = Object.entries(pkg.dependencies ?? {}).map(([k, v]) => `${k}@${v}`);
       c.line('package', `name=${pkg.name} version=${pkg.version} main=${pkg.main}`);
       for (const d of c.inventory.deps.slice(0, 30)) c.line('package', `dep ${d}`);
-    } catch { incomplete(c, 'dep', 'export'); c.unknown('package.json unreadable or invalid JSON'); }
+    } catch { incomplete(c, 'package.json unreadable or invalid JSON', 'dep', 'export'); }
   }
   // main (if any) first so exports are summarised even when budgets run out
   const ordered = [...js].sort((a, b) => (a.path === mainPath ? -1 : b.path === mainPath ? 1 : 0));
@@ -303,10 +321,10 @@ async function reconEntries(ctx, entries, label) {
   try {
     for (const e of ordered) {
       await ctx.probe();
-      if (c.budget.bytesRead >= LIM.totalBytes) { incomplete(c, 'channel', 'export'); c.unknown('byte budget reached; remaining JS files not scanned'); break; }
+      if (c.budget.bytesRead >= LIM.totalBytes) { incomplete(c, 'byte budget reached; remaining JS files not scanned', 'channel', 'export'); break; }
       const buf = await e.read(LIM.jsFileBytes);
       c.budget.bytesRead += buf.length;
-      if (e.size > LIM.jsFileBytes) { incomplete(c, 'channel', 'export'); c.unknown(`${e.path} truncated to ${LIM.jsFileBytes} bytes`); }
+      if (e.size > LIM.jsFileBytes) incomplete(c, `${e.path} truncated to ${LIM.jsFileBytes} bytes`, 'channel', 'export');
       const text = buf.toString('latin1');
       sweepText(ctx, text, e.path);
       if (e.path === mainPath) mainExports = exportsSummary(text, c);
@@ -490,7 +508,7 @@ async function reconWasm(ctx, real, st) {
     while (p < buf.length) {
       const id = buf[p]; const [size, q] = uleb(buf, p + 1);
       sections.push(`${id}:${size}`);
-      if (id === 7 && size >= 4 * 1024 * 1024) incomplete(c, 'export');
+      if (id === 7 && size >= 4 * 1024 * 1024) incomplete(c, 'wasm export section too large; names partial', 'export');
       if ((id === 2 || id === 7) && size < 4 * 1024 * 1024) {
         let [count, r] = uleb(buf, q);
         for (let i = 0; i < count && imports.length + exportsList.length < LIM.wasmNames * 2; i += 1) {
@@ -512,8 +530,8 @@ async function reconWasm(ctx, real, st) {
       }
       p = q + size;
     }
-  } catch { incomplete(c, 'export'); c.unknown('wasm sections truncated or malformed; names partial'); }
-  if (imports.length + exportsList.length >= LIM.wasmNames * 2 || st.size > buf.length) incomplete(c, 'export');
+  } catch { incomplete(c, 'wasm sections truncated or malformed; names partial', 'export'); }
+  if (imports.length + exportsList.length >= LIM.wasmNames * 2 || st.size > buf.length) incomplete(c, 'wasm names partial: size or name limit reached', 'export');
   c.line('sections', `id:size ${sections.slice(0, 30).join(' ')}`);
   for (const n of imports.slice(0, LIM.wasmNames)) c.line('imports', n);
   for (const n of exportsList.slice(0, LIM.wasmNames)) c.line('exports', n);
@@ -566,7 +584,7 @@ async function reconText(ctx, real, st) {
   c.obs('observation', 'format', `text/JS file, ${st.size} bytes${st.size > LIM.jsFileBytes ? ` (first ${LIM.jsFileBytes} scanned)` : ''}`, 'stat');
   const text = buf.toString('latin1');
   sweepText(ctx, text, path.basename(real));
-  if (st.size > LIM.jsFileBytes) incomplete(c, 'channel', 'export');
+  if (st.size > LIM.jsFileBytes) incomplete(c, `only the first ${LIM.jsFileBytes} bytes scanned`, 'channel', 'export');
   finishJsSweeps(ctx, exportsSummary(text, c));
 }
 
@@ -595,7 +613,9 @@ export async function leanRecon({ real, kind, finds = [], maxBytes = 6144, deadl
         targetType = 'asar';
         c.obs('observation', 'format', `asar archive, ${asar.entries.length} files${asar.rejected ? `, ${asar.rejected} unsafe entries rejected` : ''}`, 'pickle header');
         if (asar.rejected) c.unknown(`${asar.rejected} asar entries rejected (path traversal or invalid offsets)`);
-        if (asar.cut || asar.rejected) incomplete(c, 'file');
+        if (asar.cut) listingCapped(c);
+        for (const rel of asar.deep) unreadPath(c, rel, `asar folder too deep, not read: ${rel}`);
+        if (asar.skipped.length) c.inventory.unread = [...(c.inventory.unread ?? []), ...asar.skipped];
         await reconEntries(ctx, asar.entries, 'asar');
       } else targetType = 'binary';
     }
@@ -615,7 +635,7 @@ export async function leanRecon({ real, kind, finds = [], maxBytes = 6144, deadl
   } finally {
     if (ctx.state.tmpDir) await fs.rm(ctx.state.tmpDir, { recursive: true, force: true }).catch(() => {});
   }
-  if (partial) incomplete(c, 'file', 'export', 'channel', 'dep');
+  if (partial) incomplete(c, null, 'file', 'export', 'channel', 'dep');
   const result = c.result(targetType);
   if (aborted) result.aborted = aborted;
   if (partial) result.partial = true;

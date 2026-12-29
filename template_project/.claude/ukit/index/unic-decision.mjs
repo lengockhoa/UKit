@@ -572,6 +572,32 @@ function requestFingerprint(body) {
   return createHash('sha256').update(body).digest('hex').slice(0, 16);
 }
 
+export const REDIRECT_HINT = 'the gateway redirects; set the base URL to the final URL';
+
+// The only redirect a sender of the key follows: one 307/308 hop that stays on the same host, on the same scheme
+// and port or from http to https on the default ports.
+function ownRedirectTarget(response, url) {
+  if (response?.status !== 307 && response?.status !== 308) return null;
+  try {
+    const location = response.headers?.get?.('location');
+    if (!location) return null;
+    const from = new URL(url);
+    const to = new URL(location, from);
+    if (to.hostname !== from.hostname || to.username || to.password) return null;
+    const unchanged = to.protocol === from.protocol && to.port === from.port;
+    const upgraded = from.protocol === 'http:' && to.protocol === 'https:' && !from.port && !to.port;
+    return unchanged || upgraded ? to.href : null;
+  } catch { return null; }
+}
+
+export async function fetchWithOwnRedirect(fetchImpl, url, init) {
+  const response = await fetchImpl(url, { ...init, redirect: 'manual' });
+  const next = ownRedirectTarget(response, url);
+  if (!next) return response;
+  try { await response.body?.cancel?.(); } catch { /* best-effort release */ }
+  return fetchImpl(next, { ...init, redirect: 'manual' });
+}
+
 function isTransientStatus(status) {
   return status === 429 || (status >= 500 && status <= 599);
 }
@@ -728,13 +754,11 @@ async function postWithDeadline(transport, url, headers, body, deadlineAt, now =
     // Race the transport await too — a transport that ignores the abort
     // signal (or a hung socket before headers) must not outlive deadlineAt.
     res = await raceAbort(
-      transport(url, {
+      fetchWithOwnRedirect(transport, url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', ...headers },
         body,
         signal: controller.signal,
-        // The key and the state go to the configured endpoint only, never to where it redirects.
-        redirect: 'manual',
       }),
       controller.signal,
     );
@@ -1103,6 +1127,7 @@ export async function requestBatch(batch, {
     checkpoint,
     fallbackCode: finalCode,
     ...(httpStatus !== null ? { httpStatus } : {}),
+    ...(httpStatus >= 300 && httpStatus < 400 ? { hint: REDIRECT_HINT } : {}),
     requestFingerprint: fingerprint,
   });
 }
@@ -1146,7 +1171,7 @@ export async function runHealthProbe({
     // socket is released instead of idling to its own timeout (W3-UD5).
     await discard();
     if (res?.ok === false || status < 200 || status >= 300) {
-      return { status: 'unavailable', httpStatus: status };
+      return { status: 'unavailable', httpStatus: status, ...(status >= 300 && status < 400 ? { hint: REDIRECT_HINT } : {}) };
     }
     return { status: 'ok', checkpoint };
   } catch (err) {

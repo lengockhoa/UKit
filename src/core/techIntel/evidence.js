@@ -116,7 +116,13 @@ export function diffInventory(a, b) {
   };
   const A = sig(a); const B = sig(b);
   // absence from a side that did not read a whole category proves nothing about it
-  const known = (other, x) => !other?.inventory?.capped?.includes(x.slice(0, x.indexOf(':')));
+  const known = (other, x) => {
+    const at = x.indexOf(':');
+    const kind = x.slice(0, at);
+    if (other?.inventory?.capped?.includes(kind)) return false;
+    const name = x.slice(at + 1);
+    return kind !== 'file' || !other?.inventory?.unread?.some((p) => name === p || name.startsWith(`${p}/`));
+  };
   const added = [...B].filter((x) => !A.has(x) && known(a, x)).sort();
   const removed = [...A].filter((x) => !B.has(x) && known(b, x)).sort();
   const cap = (arr) => arr.slice(0, 60);

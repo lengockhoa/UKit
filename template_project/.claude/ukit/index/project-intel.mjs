@@ -207,6 +207,30 @@ function cargoTargets(root, files, manifestFiles) {
   return out;
 }
 
+// Strings of `dependencies = [ ... ]`, read in one pass: a regex over comments and quotes backtracks without bound.
+// Inline tables and nested arrays are skipped; what was read before a malformed part is kept.
+function tomlDependencyStrings(text) {
+  const open = /^dependencies\s*=\s*\[/m.exec(text);
+  const found = [];
+  let depth = open ? 1 : 0;
+  for (let i = open ? open.index + open[0].length : 0; depth > 0 && i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '#') {
+      const end = text.indexOf('\n', i);
+      i = end === -1 ? text.length : end;
+    } else if (ch === '"' || ch === "'") {
+      let j = i + 1;
+      while (j < text.length && text[j] !== ch && text[j] !== '\n') j += ch === '"' && text[j] === '\\' ? 2 : 1;
+      if (text[j] !== ch) break;
+      if (depth === 1) found.push(text.slice(i + 1, j));
+      i = j;
+    } else if (ch === '[' || ch === '{') depth++;
+    else if (ch === ']' || ch === '}') depth--;
+    else if (ch === '=' && depth === 1) break; // never closed: this is a later key
+  }
+  return found;
+}
+
 export function extractDependencies(root, files) {
   const deps = [];
   const add = (ecosystem, manifest, scope, name, version) => deps.push({ ecosystem, manifest, scope, name, version: sanitizeSpec(version) });
@@ -228,10 +252,8 @@ export function extractDependencies(root, files) {
       }
     } else if (base === 'pyproject.toml') {
       const t = readText(path.join(root, f)) || '';
-      // The array ends at the first `]` outside a string or comment: extras ("uvicorn[standard]") carry one.
-      const arr = /^dependencies\s*=\s*\[((?:[\s,]|#[^\n]*|"(?:[^"\\\n]|\\.)*"|'[^'\n]*')*)\]/m.exec(t);
-      for (const q of arr?.[1].matchAll(/#[^\n]*|"((?:[^"\\\n]|\\.)*)"|'([^'\n]*)'/g) || []) {
-        const m = /^([A-Za-z0-9_.-]+)\s*(?:\[[^\]]*\])?\s*(.*)$/.exec(q[1] ?? q[2] ?? '');
+      for (const entry of tomlDependencyStrings(t)) {
+        const m = /^([A-Za-z0-9_.-]+)\s*(?:\[[^\]]*\])?\s*(.*)$/.exec(entry);
         if (m) add('pypi', f, 'dependencies', m[1], m[2]);
       }
       for (const [n, v] of Object.entries(tomlSection(t, 'tool.poetry.dependencies'))) add('pypi', f, 'dependencies', n, v);
@@ -299,17 +321,20 @@ export function deriveComponents(files, identity) {
 // digests keyed by path relative to the component; structureFingerprint hashes only the relative names.
 // `prevByPath` (incremental refresh): a component whose evidenceHash is unchanged is reused as-is.
 function withEvidence(components, files, perFile, prevByPath = null) {
+  const kept = new Set(components.map((c) => prevByPath?.get(c.path)?.id).filter(Boolean));
   return components.map((c) => {
     const members = files.filter((f) => f === c.path || f.startsWith(`${c.path}/`));
     const h = createHash('sha256');
     for (const f of members) h.update(`${f}\0${perFile[f]}\n`);
     const evidenceHash = h.digest('hex');
     const prev = prevByPath?.get(c.path);
-    if (prev && prev.evidenceHash === evidenceHash) return { ...prev, id: c.id };
+    // The document's id stands; a derived one steps aside when another component already holds it.
+    const id = prev?.id || (kept.has(c.id) ? `${c.id}-${sha256(c.path.normalize('NFC')).slice(0, 6)}` : c.id);
+    if (prev && prev.evidenceHash === evidenceHash) return { ...prev, id };
     const rel = (f) => f.slice(c.path.length + 1);
     const ch = createHash('sha256'); const sh = createHash('sha256');
     for (const f of members) { ch.update(`${rel(f)}\0${perFile[f]}\n`); sh.update(`${rel(f)}\n`); }
-    return { ...c, status: 'VERIFIED', evidenceHash, contentFingerprint: ch.digest('hex'), structureFingerprint: sh.digest('hex') };
+    return { ...c, id, status: 'VERIFIED', evidenceHash, contentFingerprint: ch.digest('hex'), structureFingerprint: sh.digest('hex') };
   });
 }
 
@@ -342,7 +367,11 @@ export function collect(root, opts = {}) {
   for (const f of files) if (/(^|\/)(main\.(rs|go|py)|__main__\.py|lib\.rs|Program\.cs|index\.(js|ts)|app\.(js|ts|py)|server\.(js|ts))$/.test(f) && f.split('/').length <= 3) entryPoints.push({ kind: 'conventional', path: f });
   for (const ep of cargoTargets(root, files, manifestFiles)) if (!entryPoints.some((e) => e.path === ep.path)) entryPoints.push(ep);
   const fp = fingerprintFiles(root, files);
-  const prevByPath = Array.isArray(opts.previous?.components) ? new Map(opts.previous.components.filter((c) => c.path && c.evidenceHash).map((c) => [c.path, c])) : null;
+  const previous = Array.isArray(opts.previous?.components) ? opts.previous.components : null;
+  const idUses = new Map();
+  for (const c of previous || []) idUses.set(c.id, (idUses.get(c.id) || 0) + 1);
+  // an id the previous document gave to two components identifies neither
+  const prevByPath = previous && new Map(previous.filter((c) => c.path && c.evidenceHash).map((c) => [c.path, idUses.get(c.id) > 1 ? { ...c, id: null } : c]));
   const git = gitMeta(root, isGit);
   const indexMeta = readJson(path.join(root, '.cache', 'index', 'meta.json'));
   return {
@@ -619,6 +648,12 @@ export function validate(docPath, opts = {}) {
 
 // -z: without it git quotes non-ASCII names ("\\304\\221..."), which then match no file. --relative: a root below the
 // work tree gets paths relative to itself, like ls-files. Returns [] for the untracked part on failure, null for diff.
+// Files git sees as moved since `commit`: changedSince lists both names of each.
+function movedSince(root, commit) {
+  const out = git(root, ['diff', '--name-status', '-M', '--diff-filter=R', '--relative', '-z', commit]) || '';
+  return Math.floor(out.split('\0').filter(Boolean).length / 3);
+}
+
 function changedSince(root, commit) {
   // --no-renames: with rename detection (git's default) a moved file is listed only under its new name, and the
   // sections that cite the old one look reusable.
@@ -814,7 +849,9 @@ export function planUpdate(docPath, opts = {}) {
   const newComponents = cur.components.filter((c) => !comps.some((k) => k.id === c.id || k.path === c.path)).map((c) => c.path);
   if (newComponents.length) affectedSections.add('PI-05');
   if (changed.length) affectedSections.add('PI-A1').add('PI-A3');
-  const changedRatio = cur.inventory.files ? changed.length / cur.inventory.files : 0;
+  // a moved file is one change, though both of its names are listed
+  const changedCount = changed.length - (changed.length ? movedSince(root, safeCommit(meta.commit)) : 0);
+  const changedRatio = cur.inventory.files ? changedCount / cur.inventory.files : 0;
   if (changedRatio > 0.4) reasonsFull.push(`${Math.round(changedRatio * 100)}% of files changed — scope changed materially`);
   return {
     code: 0,

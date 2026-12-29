@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { afterEach, describe, expect, test } from 'vitest';
-import { deriveComponents, extractDependencies, extractRefs, planUpdate, semanticDiff } from '../../template_project/.claude/ukit/index/project-intel.mjs';
+import { collectFacts, deriveComponents, extractDependencies, extractRefs, planUpdate, semanticDiff } from '../../template_project/.claude/ukit/index/project-intel.mjs';
 
 let dirs = [];
 afterEach(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); dirs = []; });
@@ -67,6 +67,31 @@ describe('project-intel facts', () => {
     fs.writeFileSync(baseline, `---\ncommit: ${git('rev-parse', 'HEAD').trim()}\n---\n`);
     git('mv', 'src/old.js', 'src/new.js');
     git('commit', '-qm', 'two');
-    expect(planUpdate(baseline, { root }).changedSample.sort()).toEqual(['src/new.js', 'src/old.js']);
+    const plan = planUpdate(baseline, { root });
+    expect(plan.changedSample.sort()).toEqual(['src/new.js', 'src/old.js']);
+    // one file moved, one file in the tree: the move counts once
+    expect(plan.reasons).toContain('100% of files changed — scope changed materially');
+  });
+});
+
+describe('project-intel readers and ids', () => {
+  test.each([
+    ['a comment banner and an array that never closes', `[project]\ndependencies = [\n  ${'#'.repeat(79)}\n  "a>=1",\n\n[tool.x]\ny = 1\n`, ['a >=1']],
+    ['an inline table inside the array', '[tool.x]\ndependencies = [\n  "z>=2", { name = "a" },\n  "b",\n]\n', ['z >=2', 'b ']],
+  ])('reads a pyproject array with %s', (_label, toml, expected) => {
+    expect(specs(project({ 'pyproject.toml': toml }), ['pyproject.toml'])).toEqual(expected);
+  });
+
+  test('keeps the component id the previous document chose', () => {
+    const root = project({ 'src/auth/index.js': 'export const a = 1;\n' });
+    const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd: root, encoding: 'utf8' });
+    git('init', '-q');
+    git('add', '-A');
+    git('commit', '-qm', 'one');
+    const first = collectFacts(root);
+    const previous = { ...first, components: first.components.map((c) => ({ ...c, id: 'identity-service' })) };
+    expect(collectFacts(root, { previous }).components.map((c) => c.id)).toEqual(['identity-service']);
+    fs.appendFileSync(path.join(root, 'src/auth/index.js'), 'export const b = 2;\n');
+    expect(collectFacts(root, { previous }).components.map((c) => c.id)).toEqual(['identity-service']);
   });
 });

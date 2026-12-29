@@ -88,10 +88,57 @@ describe('techIntel compare', () => {
   it('runs recon on the project root, whose storage the run itself writes into', async () => {
     const { proj, home, put } = await world();
     await put('index.js', 'exports.a = 1\n');
-    const run = () => runTechIntel({ projectRoot: proj, homeDir: home, op: 'recon', target: '.', gap: 'g', forceStatic: true, force: true, config: { timeoutMs: 8000 } });
+    const run = () => runTechIntel({ projectRoot: proj, homeDir: home, op: 'recon', target: '.', gap: 'g', forceStatic: true, config: { timeoutMs: 8000 } });
     const first = await run();
     const second = await run();
     expect([first.status, second.status, second.cacheHit]).toEqual(['completed', 'completed', true]);
     expect(first.envelope.sections.find((s) => s.name === 'files').lines).toEqual(['1 files, 1 JS', 'index.js (14)']);
+  });
+});
+
+describe('techIntel compare with a part that was not read', () => {
+  it('holds back only the files under a folder deeper than the depth limit', async () => {
+    const { proj, put } = await world();
+    const deep = Array.from({ length: 17 }, (_, i) => `d${i}`).join('/');
+    await put('one/gone.js', '');
+    await put(`one/${deep}/hidden.js`, '');
+    await put('two/fresh.js', '');
+    await put(`two/${deep}/hidden.js`, '');
+    const two = await recon(path.join(proj, 'two'), 'directory');
+    const diff = diffInventory(await recon(path.join(proj, 'one'), 'directory'), two);
+    expect(diff.added).toEqual(['file:fresh.js']);
+    expect(diff.removed).toEqual(['file:gone.js']);
+    expect(two.unknowns.join(' ')).toContain('deeper than 14 levels');
+  });
+
+  it('keeps comparing the files outside an unread path', () => {
+    const a = { inventory: { files: ['lock/x', 'lockfile', 'gone'] } };
+    const b = { inventory: { files: [], unread: ['lock'] } };
+    expect(diffInventory(a, b).removed.sort()).toEqual(['file:gone', 'file:lockfile']);
+  });
+
+  it('reads the export names of a module.exports object longer than 4000 characters', async () => {
+    const { proj, put } = await world();
+    const names = Array.from({ length: 600 }, (_, i) => `exported${i}`);
+    await put('one/index.js', `module.exports = { ${[...names, 'gone'].join(', ')} };`);
+    await put('two/index.js', `module.exports = { ${names.join(', ')} };`);
+    const diff = diffInventory(await recon(path.join(proj, 'one'), 'directory'), await recon(path.join(proj, 'two'), 'directory'));
+    expect(diff.removed).toEqual(['export:gone']);
+  });
+
+  it('says why when an export object has no end', async () => {
+    const { proj, put } = await world();
+    await put('one/index.js', 'module.exports = { a,');
+    const result = await recon(path.join(proj, 'one'), 'directory');
+    expect(result.inventory.capped).toContain('export');
+    expect(result.unknowns.join(' ')).toContain('no end');
+  });
+
+  it('reads the target again under --force', async () => {
+    const { proj, home, put } = await world();
+    await put('a.js', 'x');
+    const run = (force) => runTechIntel({ projectRoot: proj, homeDir: home, op: 'recon', target: '.', gap: 'g', forceStatic: true, force, config: { timeoutMs: 8000 } });
+    const results = [await run(false), await run(false), await run(true)];
+    expect(results.map((r) => r.cacheHit)).toEqual([false, true, false]);
   });
 });
