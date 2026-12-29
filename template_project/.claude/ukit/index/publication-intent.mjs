@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:257ac907d1d8bb4e2e0a106cee77442c75f3a98c1cdca8cc0606f6b1e8339fb4';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:f176d38cae59872601180f5e850fa7e5714e541e16cbbc6f535282e35c77fca0';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -1060,10 +1060,11 @@ function baseOwnerControl(promptText = '') {
 // The whole message is a stop and nothing else.
 const WHOLE_STOP = /^(?:(?:ok(?:ay)?|wait|hey|vâng|vang|ừ|thôi|thoi|hold on|no,)[ ,]+)*(?:(?:please )?stop(?: (?:it|that|please|here|now|all work))*|pause|hold on|(?:tạm )?(?:dừng|ngưng|ngừng)(?: (?:tay|lại|hết))?|(?:tam )?dung lai|dừng tay|đừng làm nữa|dung lam nua)(?:[ ,]+(?:đi|di|em|nha|nhé|ngay|đã|please|now|wait(?: for me)?|(?:đợi|chờ|doi|cho) anh|don't do anything else))*[ .!]*$/u;
 export function classifyOwnerControl(promptText = '') {
-  // A stop read by the closed lists is final: the only thing added here is a message that is nothing but a stop.
   const result = baseOwnerControl(promptText);
+  // A reading from the closed lists is final. All this wrapper adds is a message that is nothing but a stop.
+  if (result.kind !== null) return result;
   const text = squeezeRuns(promptText ?? '').normalize('NFC').trim().toLowerCase().replace(/[ \t]+/g, ' ');
-  return result.kind === null && WHOLE_STOP.test(text) ? { ...result, kind: 'stop' } : result;
+  return WHOLE_STOP.test(text) ? { ...result, kind: 'stop' } : result;
 }
 
 export function classifyTaskSemantics(input = {}) {
