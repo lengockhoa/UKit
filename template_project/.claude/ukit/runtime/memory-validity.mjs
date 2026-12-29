@@ -111,8 +111,13 @@ async function saveAnchors(root, store, keep) {
   const file = storePath(root);
   await fsp.mkdir(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-  await fsp.writeFile(tmp, `${JSON.stringify(store)}\n`, 'utf8');
-  await fsp.rename(tmp, file);
+  try {
+    await fsp.writeFile(tmp, `${JSON.stringify(store)}\n`, 'utf8');
+    await fsp.rename(tmp, file);
+  } catch (error) {
+    await fsp.rm(tmp, { force: true }).catch(() => {}); // a half-written copy (full disk) must not pile up
+    throw error;
+  }
 }
 
 // Two writers (parallel sessions, parallel `memory v2 add`) must not overwrite
