@@ -344,14 +344,16 @@ function createSearchableText(type, content) {
   ].filter(Boolean).join('\n');
 }
 
-// An export gets pasted elsewhere. The write gate only flags long credential values, so `password=` of any
-// length is masked here, and the home folder (which carries the account name) is written as `~`.
-const EXPORT_PASSWORD_RE = /(?<![A-Za-z0-9])((?:password|passwd|pwd)\s*=\s*)(?!\[REDACTED|[$<{%]|(?:process\.env|os\.environ|env|config|options|this|self)\.)(?:"[^"\n]+"|'[^'\n]+'|[^\s"'&;,)\]}]{4,})/gi;
+// An export gets pasted elsewhere. The write gate only flags long credential values, so `password` values of any
+// length are masked here, and the home folder (which carries the account name) is written as `~`.
+// Quoted values, closed or not, and `=` values are masked; a bare `password: word` only when it has a digit or
+// a symbol, so prose such as `password: required` stays. A call such as `password = getPassword()` is code.
+const EXPORT_PASSWORD_RE = /(?<![A-Za-z0-9])((?:password|passwd|pwd)(?:["']?\s*:\s*|\s*=(?!=)\s*))(?!\[REDACTED|[$<{%]|(?:process\.env|os\.environ|env|config|options|this|self)\.|[A-Za-z_$][\w$.]*\([\w$., ]*\))(?:"(?:[^"\\\n]|\\[\s\S])+(?:"|\\?$)|'(?:[^'\\\n]|\\[\s\S])+(?:'|\\?$)|(?<==\s*)[^\s"'&;,)\]}]{4,}|(?=[^\s"'&;,)\]}]*[0-9!@#^*])[^\s"'&;,)\]}]{4,})/gim;
 
 function scrubExport(data, { config, homeDir = os.homedir() }) {
   const home = String(homeDir).replace(/[\\/]+$/, '');
   const homeRe = home.length > 1
-    ? new RegExp(`${home.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_.-])`, 'gu')
+    ? new RegExp(`(?<=^|[^\\p{L}\\p{N}_.~-]|(?:^|\\s)-[A-Za-z])(?<!\\/[^\\s\\/"'=:]{1,255})${home.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_.-])`, 'gmu')
     : null;
   const secrets = isSensitiveDataGateEnabled(config);
   const walk = (value) => {
@@ -370,12 +372,16 @@ function scrubExport(data, { config, homeDir = os.homedir() }) {
 
 // `requireReadable` is for the backup lane (`ukit memory export`): an unreadable
 // store loads as no records, and an export of that looks like an empty memory.
-export async function exportMemory(projectRoot, { homeDir, requireReadable = false } = {}) {
+// `scrub: false` is for comparing a new note with stored ones: like with like, and nothing is printed.
+export async function exportMemory(projectRoot, { homeDir, requireReadable = false, scrub = true } = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   // FR-023/025: export is a bulk read lane — redact at the store boundary so
   // every caller (CLI, future lanes) gets defense-in-depth, not just the CLI.
   const config = await loadRuntimeConfig(projectRoot, { homeDir });
-  const redact = (data) => scrubExport(redactWritePayload({ meta: data }, { config }).payload.meta, { config, homeDir });
+  const redact = (data) => {
+    const gated = redactWritePayload({ meta: data }, { config }).payload.meta;
+    return scrub ? scrubExport(gated, { config, homeDir }) : gated;
+  };
   const active = await v2Active(projectRoot, { homeDir });
   if (requireReadable) {
     const { unreadLegacyFiles } = await import('./migrate.js');

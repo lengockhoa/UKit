@@ -186,20 +186,20 @@ const REDACTION_RULES = [
   { tag: 'secret', re: /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi },
   { tag: 'secret', re: /\bssh-(?:rsa|ed25519|dss)\s+[A-Za-z0-9+/=]{20,}/g },
   { tag: 'secret', re: /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@[^\s]+/gi },
-  { tag: 'secret', re: /\b[A-Za-z_][A-Za-z0-9_-]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)[A-Za-z0-9_-]*\s*=\s*(?:"(?:[^"\\]|\\.)*(?:"|\\?$)|'(?:[^'\\]|\\.)*(?:'|\\?$)|[^\s"']+)/gi },
+  { tag: 'secret', re: /\b[A-Za-z_][A-Za-z0-9_-]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)[A-Za-z0-9_-]*\s*=\s*(?:"(?:[^"\\]|\\[\s\S])*(?:"|\\?$)|'(?:[^'\\]|\\[\s\S])*(?:'|\\?$)|[^\s"']+)/gi },
   // bare credential assignments: password=…, token: …, "password":"…", ?access_token=…
   {
     tag: 'secret',
-    re: /(?<![A-Za-z0-9])(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret)["']?\s*[=:]\s*(?:"(?:[^"\\]|\\.)*(?:"|\\?$)|'(?:[^'\\]|\\.)*(?:'|\\?$)|[^\s"',;&]+)/gi,
+    re: /(?<![A-Za-z0-9])(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret)["']?\s*[=:]\s*(?:"(?:[^"\\]|\\[\s\S])*(?:"|\\?$)|'(?:[^'\\]|\\[\s\S])*(?:'|\\?$)|[^\s"',;&]+)/gi,
   },
   // HTTP Basic credentials
   { tag: 'secret', re: /\bBasic\s+[A-Za-z0-9+/]{8,}={0,2}/g },
   // UNC paths (\\host\share\…)
   { tag: 'path', re: /\\\\[\w.$-]+(?:\\[^\s"'\\]+)+/g },
   // under a home or volume root, a folder name with spaces is part of the path while a slash follows it
-  { tag: 'path', re: /(?<![\p{L}\p{N}_.-])\/(?:Users|home|Volumes)\/(?:[\p{L}\p{M}\p{N}_.@+-]+(?: [\p{L}\p{M}\p{N}_.@+-]+){0,5}\/)*[\p{L}\p{M}\p{N}_.@+-]+/gu },
+  { tag: 'path', re: /(?<![\p{L}\p{N}_.-])\/(?:Users|home|Volumes)\/(?:[\p{L}\p{M}\p{N}_.@+-]+(?:(?!(?<=\.[A-Za-z][A-Za-z0-9]{0,7}) (?:to|into|onto|from|and|or|in|on|at|is|was|with|as|of|for|by|but|because|failed|then|vs|not)(?![\p{L}\p{N}_])) [\p{L}\p{M}\p{N}_.@+-]+){0,5}\/)*[\p{L}\p{M}\p{N}_.@+-]+/gu },
   { tag: 'path', re: /\/[\p{L}\p{M}\p{N}_.@+-]+(?:\/[\p{L}\p{M}\p{N}_.@+-]+)+/gu },
-  { tag: 'path', re: /\b[A-Za-z]:\\(?:[^\s"'\\]*(?: [^\s"'\\]+){0,5}\\)*[^\s"']*/g },
+  { tag: 'path', re: /\b[A-Za-z]:\\(?:[^\s"'\\]*(?:(?!(?<=\.[A-Za-z][A-Za-z0-9]{0,7}) (?:to|into|onto|from|and|or|in|on|at|is|was|with|as|of|for|by|but|because|failed|then|vs|not)(?![A-Za-z0-9_])) [^\s"'\\]+){0,5}\\)*[^\s"']*/g },
   { tag: 'pii', re: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
 ];
 const FORBIDDEN_CHARS_RE =

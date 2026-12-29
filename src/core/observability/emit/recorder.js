@@ -319,6 +319,21 @@ export function createRecorder({ root, config, queueSize, writer, clock, samplin
     if (state.queue[0] === record) state.queue.shift();
   }
 
+  async function settledWithin(promise, ms) {
+    let timer;
+    try {
+      return await Promise.race([
+        promise.then(() => true, () => true),
+        new Promise((resolve) => {
+          timer = setTimeout(() => resolve(false), Math.max(0, ms));
+          if (timer.unref) timer.unref();
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function pump(deadlineMs) {
     const started = time.nowMs();
     const deadline = Number.isFinite(deadlineMs) ? started + deadlineMs : null;
@@ -366,11 +381,17 @@ export function createRecorder({ root, config, queueSize, writer, clock, samplin
     // Serialize concurrent flushes: a second caller waits for the in-flight
     // pump (bounded by that pump's own deadline), then drains what remains.
     // `while`: several callers may wait for one pump, and only one may take over.
+    // Each caller keeps its own deadline, however many pumps it waits behind.
+    const started = time.nowMs();
+    const until = Number.isFinite(deadlineMs) ? started + deadlineMs : null;
     while (state.pumping) {
-      try {
-        await state.pumping;
-      } catch {
-        /* pump() never rejects; belt-and-suspenders */
+      if (until === null) {
+        await state.pumping.catch(() => {}); // pump() never rejects; belt-and-suspenders
+      } else if (!await settledWithin(state.pumping, until - time.nowMs())) {
+        return {
+          status: 'partial', reason: 'deadline', written: 0, dropped: 0,
+          remaining: state.queue.length, elapsed_ms: Math.max(0, time.nowMs() - started),
+        };
       }
     }
     // Drain pending self-telemetry into the same flush: ONE aggregate per
@@ -399,7 +420,7 @@ export function createRecorder({ root, config, queueSize, writer, clock, samplin
         payload: { reason_code: 'CONFIG_INVALID', dropped_count: 1 },
       }, policyAtFlush);
     }
-    const run = pump(deadlineMs);
+    const run = pump(until === null ? deadlineMs : Math.max(0, until - time.nowMs()));
     state.pumping = run;
     try {
       const result = await run;

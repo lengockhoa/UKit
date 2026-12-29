@@ -78,4 +78,18 @@ describe('recorder queue while a write is in flight', () => {
     await flushed;
     expect(written).toEqual(['r1', 'r2', 'r3']);
   });
+
+  it('lets a second flush give up at its own deadline while the first is still writing', async () => {
+    const written = [];
+    const { writer, open } = heldWriter(written);
+    const recorder = createRecorder({ root: '/unused', config, writer });
+    recorder.emit(record(1));
+    const first = recorder.flush();
+    await tick();
+    const second = await recorder.flush({ deadlineMs: 20 });
+    expect(second).toMatchObject({ status: 'partial', reason: 'deadline', written: 0, remaining: 1 });
+    open();
+    await first;
+    expect(written).toEqual(['r1']);
+  });
 });

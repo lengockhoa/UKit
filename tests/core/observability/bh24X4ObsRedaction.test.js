@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { redactString } from '../../../src/core/observability/privacy/redaction.js';
+import { redactSecrets } from '../../../template_user/codex/skills/ukit-advisor/scripts/claude-session-reader.mjs';
 
 const key = ['pass', 'word'].join('');
 const value = `${['hun', 'ter'].join('')} two`;
@@ -21,6 +22,19 @@ describe('redaction reaches past quotes and spaces', () => {
     ['a Windows profile', 'C:\\Users\\Jane Doe\\My Files\\a.txt', '[REDACTED:path]'],
   ])('hides folder names with spaces under %s', (_, text, expected) => {
     expect(redact(text)).toBe(expected);
+  });
+
+  it('hides a quoted value that continues after a backslash and a line break', () => {
+    const text = `DB_${key.toUpperCase()}="line1\\\n${value}"`;
+    expect(redact(text)).toBe('[REDACTED:secret]');
+    expect(redactSecrets(text)).not.toContain(value);
+  });
+
+  it.each([
+    ['/Users/me/a.txt to build/out.js', '[REDACTED:path] to build/out.js'],
+    ['C:\\Users\\me\\a.txt to build\\out.js', '[REDACTED:path] to build\\out.js'],
+  ])('keeps the prose after a file path: %s', (text, expected) => {
+    expect(redact(`Copied ${text}`)).toBe(`Copied ${expected}`);
   });
 
   it('keeps the words after a path outside a home or volume root', () => {

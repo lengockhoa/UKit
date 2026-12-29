@@ -2,7 +2,8 @@ import fs from 'fs-extra';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { exportMemory } from '../../src/core/memory/store.js';
+import { runMemory } from '../../src/cli/commands/memory.js';
+import { exportMemory, listPendingPatternCandidates } from '../../src/core/memory/store.js';
 import { addRecord } from '../../src/core/memory/storeV2.js';
 
 const made = [];
@@ -38,5 +39,58 @@ describe('ukit memory export hides what the write gate lets through', () => {
       `pass ${key}=process.env.DB_PW to connect`,
       `${homeDir}-old is another folder`,
     ].sort());
+  });
+});
+
+describe('ukit memory export leaves prose and other paths alone', () => {
+  it('masks colon, JSON and unclosed values, not calls, plain words or a path inside another', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'x4-export-'));
+    const homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'x4-export-home-'));
+    made.push(root, homeDir);
+    const texts = [
+      `${key} = getPassword() in login`,
+      `the form says ${key}: required`,
+      `db ${key}: ${value}`,
+      `{"${key}":"${value}"} is the fixture`,
+      `local ${key}="${value} and on`,
+      `served from /srv${homeDir}/app`,
+    ];
+    for (const text of texts) {
+      await addRecord(root, { type: 'procedure', scope: 'repo', text, createdBy: 'test', projectId: 'demo' }, { homeDir });
+    }
+
+    const data = await exportMemory(root, { homeDir });
+
+    expect(data.otherRecords.map((record) => record.text).sort()).toEqual([
+      `${key} = getPassword() in login`,
+      `the form says ${key}: required`,
+      `db ${key}: [REDACTED:password]`,
+      `{"${key}":[REDACTED:password]} is the fixture`,
+      `local ${key}=[REDACTED:password]`,
+      `served from /srv${homeDir}/app`,
+    ].sort());
+  });
+});
+
+describe('ukit memory propose after the export is scrubbed', () => {
+  it('still sees an approved note with a home path as a duplicate', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'x4-propose-'));
+    const homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'x4-propose-home-'));
+    made.push(root, homeDir);
+    await fs.ensureDir(path.join(root, '.ukit'));
+    const text = `always read the deploy notes in ${homeDir}/work/clients/acme/deploy.md first`;
+    const run = (...argv) => runMemory({ projectRoot: root, homeDir, argv: [...argv, '--project', 'demo'] });
+    const exitCode = process.exitCode;
+    try {
+      await run('propose', text);
+      const [candidate] = await listPendingPatternCandidates(root, 'demo', { homeDir });
+      await run('approve', candidate.id);
+      await run('propose', text);
+
+      expect(process.exitCode).toBe(1);
+      expect(await listPendingPatternCandidates(root, 'demo', { homeDir })).toEqual([]);
+    } finally {
+      process.exitCode = exitCode;
+    }
   });
 });
