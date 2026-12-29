@@ -3,6 +3,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 
 import { withFileLock } from '../fileOps.js';
+import { importTargetResolver } from '../../../template_project/.claude/ukit/index/lib/index-core.mjs';
 import { getArtifactPath, INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION, normalizeRelative } from '../../index/paths.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { createEdge, getSemanticProvider } from './providers.js';
@@ -41,9 +42,11 @@ async function readArtifact(rootDir, name) {
   }
 }
 
+// Words of any script, in one Unicode spelling: `tínhTổng` is one word, not `t`, `nht`, `ng`.
 function tokenize(text) {
   return String(text ?? '')
-    .split(/[^A-Za-z0-9_$]+/)
+    .normalize('NFC')
+    .split(/[^\p{L}\p{M}\p{N}_$]+/u)
     .map((t) => t.toLowerCase())
     .filter(Boolean);
 }
@@ -86,20 +89,6 @@ function bm25Score(queryTokens, docTokens, avgDocLen, { k1, b }) {
   return score;
 }
 
-function resolveRelativeSpecifier(fromFile, specifier, fileSet) {
-  const candidates = [];
-  if (specifier.startsWith('.')) {
-    const base = path.posix.normalize(path.posix.join(path.posix.dirname(fromFile), specifier));
-    candidates.push(base, `${base}.js`, `${base}.ts`, `${base}.mjs`, `${base}.jsx`, `${base}.tsx`, `${base}/index.js`, `${base}/index.ts`);
-  } else {
-    candidates.push(specifier);
-  }
-  for (const candidate of candidates) {
-    if (fileSet.has(candidate)) return candidate;
-  }
-  return null;
-}
-
 function makeEvidence({ path: filePath, why, excerpt }) {
   const item = { level: 'L1', source: 'index', why };
   if (filePath) item.path = filePath;
@@ -115,8 +104,9 @@ function exactLane(fileItems, normalizedQuery, queryBase) {
   const seen = new Set();
   for (const item of fileItems) {
     if (!item?.filePath || seen.has(item.filePath)) continue;
-    const base = path.posix.basename(item.filePath).toLowerCase();
-    if (item.filePath === normalizedQuery || base === queryBase || base === normalizedQuery.toLowerCase()) {
+    const filePath = item.filePath.normalize('NFC');
+    const base = path.posix.basename(filePath).toLowerCase();
+    if (filePath === normalizedQuery || base === queryBase || base === normalizedQuery.toLowerCase()) {
       seen.add(item.filePath);
       lane.push(laneEntry(item.filePath, `exact-path match for "${normalizedQuery}"`));
     }
@@ -125,11 +115,12 @@ function exactLane(fileItems, normalizedQuery, queryBase) {
 }
 
 function symbolLane(symbolItems, normalizedQuery, fileSet) {
+  const wanted = normalizedQuery.toLowerCase();
   const lane = [];
   const seen = new Set();
   for (const sym of symbolItems) {
     if (!sym?.name || !sym?.filePath || seen.has(sym.filePath)) continue;
-    if (sym.name === normalizedQuery || sym.name.toLowerCase() === normalizedQuery.toLowerCase()) {
+    if (sym.name.normalize('NFC').toLowerCase() === wanted) {
       if (fileSet.has(sym.filePath)) {
         seen.add(sym.filePath);
         lane.push(laneEntry(
@@ -424,7 +415,7 @@ export async function retrieve(projectRoot, query, { mode = 'search', limit, sna
   const fileItems = filesArtifact?.items ?? [];
   const symbolItems = symbolsArtifact?.items ?? [];
   const fileSet = new Set(fileItems.map((f) => f.filePath));
-  const normalizedQuery = String(query ?? '').trim();
+  const normalizedQuery = String(query ?? '').normalize('NFC').trim();
   const queryTokens = tokenize(normalizedQuery);
   const queryBase = path.posix.basename(normalizedQuery).toLowerCase();
 
@@ -511,11 +502,14 @@ export async function retrieve(projectRoot, query, { mode = 'search', limit, sna
     if (!importsArtifact) {
       omitted.push({ what: 'impact-lane', why: 'index-missing' });
     } else {
+      const resolveTarget = await importTargetResolver({ rootDir, imports: importItems, fileSet });
+      const importersOf = new Map(anchors.map((anchor) => [anchor.path, []]));
+      for (const imp of importItems) {
+        if (!imp?.from || !imp?.to) continue;
+        importersOf.get(resolveTarget(imp.from, imp.to))?.push(imp);
+      }
       for (const anchor of anchors) {
-        for (const imp of importItems) {
-          if (!imp?.from || !imp?.to) continue;
-          const resolved = resolveRelativeSpecifier(imp.from, imp.to, fileSet);
-          if (resolved !== anchor.path) continue;
+        for (const imp of importersOf.get(anchor.path)) {
           relations.push(createEdge({
             from: imp.from,
             to: anchor.path,

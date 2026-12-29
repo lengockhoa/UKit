@@ -6211,6 +6211,24 @@ async function loadFreshImportAliasContext(rootDir) {
   };
 }
 
+/**
+ * importTargetResolver({ rootDir, imports, fileSet }) -> (from, to) => indexed path | null.
+ * The one way to turn an imports.json row into a file: extensions, tsconfig aliases, `./x.js` for x.ts.
+ */
+export async function importTargetResolver({ rootDir, imports = [], fileSet }) {
+  const absoluteRoot = path.resolve(rootDir);
+  const aliasContext = importsNeedAliasContext(imports)
+    ? await loadImportAliasContext({ rootDir: absoluteRoot }).catch(() => null)
+    : null;
+  return (from, to) => (fileSet.has(to) ? to : resolveImportSpecifier({
+    rootDir: absoluteRoot,
+    fromFilePath: from,
+    specifier: to,
+    indexedFileSet: fileSet,
+    aliasContext,
+  }));
+}
+
 function resolveImportSpecifier({
   rootDir,
   fromFilePath,

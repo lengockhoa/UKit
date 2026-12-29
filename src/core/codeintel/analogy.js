@@ -10,7 +10,7 @@ import { loadRuntimeConfig } from '../runtimeConfig.js';
 // reasons — never throws, never fabricates analogies.
 //
 // fingerprint = sorted-unique normalized features:
-//   lowercase [a-z0-9_$.-] tokens (length >= 3, minus stopwords) plus
+//   lowercase [letters digits _$.-] tokens (length >= 3, minus stopwords) plus
 //   camelCase/punctuation sub-splits so `routeTaskFiles` shares features with
 //   "route task files" and `src/routing.js` shares `routing`.
 
@@ -28,8 +28,8 @@ function pushToken(set, raw) {
   if (token.length >= 3 && !STOPWORDS.has(token)) set.add(token);
   // Sub-split on punctuation + camelCase boundaries so compound tokens share
   // features with their parts (e.g. `routeTaskFiles` → route/task/files).
-  const split = String(raw ?? '').replace(/([a-z0-9])([A-Z])/g, '$1 $2');
-  for (const part of split.split(/[^A-Za-z0-9_$]+/)) {
+  const split = String(raw ?? '').replace(/([\p{Ll}0-9])(\p{Lu})/gu, '$1 $2');
+  for (const part of split.split(/[^\p{L}\p{M}\p{N}_$]+/u)) {
     const sub = part.toLowerCase();
     if (sub.length >= 3 && !STOPWORDS.has(sub)) set.add(sub);
   }
@@ -40,7 +40,7 @@ function pushToken(set, raw) {
  */
 export function fingerprintText(text) {
   const features = new Set();
-  for (const token of String(text ?? '').split(/[^A-Za-z0-9_$.-]+/)) {
+  for (const token of String(text ?? '').normalize('NFC').split(/[^\p{L}\p{M}\p{N}_$.-]+/u)) {
     pushToken(features, token);
   }
   return [...features].sort();

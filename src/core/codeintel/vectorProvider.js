@@ -34,7 +34,8 @@ function fnv1a(str) {
 
 function wordTokens(text) {
   return String(text ?? '')
-    .split(/[^A-Za-z0-9_$]+/)
+    .normalize('NFC')
+    .split(/[^\p{L}\p{M}\p{N}_$]+/u)
     .map((t) => t.toLowerCase())
     .filter(Boolean);
 }
