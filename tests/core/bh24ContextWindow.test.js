@@ -17,17 +17,17 @@ describe('the numbers', () => {
   });
   it('the defaults did not change', () => {
     for (const compact of [undefined, null, {}, shipped]) {
-      expect(deriveHostBudget(compact)).toMatchObject({ contextWindowTokens: 200_000, autoCompactWindow: 180_000, ompCompactionThresholdTokens: 170_000, stopTokens: 250_000 });
+      expect(deriveHostBudget(compact)).toMatchObject({ contextWindowTokens: 240_000, autoCompactWindow: 220_000, ompCompactionThresholdTokens: 200_000, stopTokens: 240_000 });
     }
     expect(deriveHostBudget(shipped)).toEqual(loadShippedCompactBudget());
-    expect(resolveContextTiers({ compact: shipped })).toEqual({ bestTokens: 100_000, okTokens: 150_000, mandatoryTokens: 200_000, stopTokens: 250_000 });
+    expect(resolveContextTiers({ compact: shipped })).toEqual({ bestTokens: 150_000, okTokens: 180_000, mandatoryTokens: 210_000, stopTokens: 240_000 });
   });
   it.each([
-    [400_000, [200_000, 300_000, 400_000, 500_000], 375_000, 340_000],
-    [1_000_000, [500_000, 750_000, 1_000_000, 1_250_000], 960_000, 850_000],
-    [170_000, [85_000, 127_500, 170_000, 212_500], 150_750, 144_500],
-    [150_000, [75_000, 112_500, 150_000, 187_500], 131_250, 127_500],
-    [100_000, [50_000, 75_000, 100_000, 125_000], 100_000, 85_000],
+    [400_000, [250_000, 300_000, 350_000, 400_000], 376_000, 333_333],
+    [1_000_000, [625_000, 750_000, 875_000, 1_000_000], 961_000, 833_333],
+    [170_000, [106_250, 127_500, 148_750, 170_000], 151_750, 141_667],
+    [150_000, [93_750, 112_500, 131_250, 150_000], 132_250, 125_000],
+    [100_000, [62_500, 75_000, 87_500, 100_000], 100_000, 83_333],
   ])('a window of %i scales the tiers and both host numbers', (tokens, tiers, host, omp) => {
     expect(Object.values(resolveContextTiers({ compact: withWindow(tokens) }))).toEqual(tiers);
     expect(deriveHostBudget(withWindow(tokens))).toMatchObject({ contextWindowTokens: tokens, autoCompactWindow: host, ompCompactionThresholdTokens: omp });
@@ -35,11 +35,11 @@ describe('the numbers', () => {
   });
   it('a number the owner changed stays; the others scale', () => {
     const compact = withWindow(400_000, { stopTokens: 380_000, hostAutoCompactTokens: 300_000 });
-    expect(resolveContextTiers({ compact })).toMatchObject({ bestTokens: 200_000, stopTokens: 380_000, mandatoryTokens: 380_000 });
+    expect(resolveContextTiers({ compact })).toMatchObject({ bestTokens: 250_000, stopTokens: 380_000, mandatoryTokens: 350_000 });
     expect(deriveHostBudget(compact)).toMatchObject({ autoCompactWindow: 300_000, ompCompactionThresholdTokens: 300_000 });
   });
   it('a number the owner changed is still limited to a smaller window', () => {
-    expect(deriveHostBudget(withWindow(150_000, { hostAutoCompactTokens: 160_000 }))).toMatchObject({ autoCompactWindow: 150_000, ompCompactionThresholdTokens: 127_500 });
+    expect(deriveHostBudget(withWindow(150_000, { hostAutoCompactTokens: 160_000 }))).toMatchObject({ autoCompactWindow: 150_000, ompCompactionThresholdTokens: 125_000 });
   });
   it.each(['400000', 400_000.5, true])('a window that is not a whole number is not used and the owner is told: %j', (tokens) => {
     expect(deriveHostBudget(withWindow(tokens))).toEqual(loadShippedCompactBudget());
@@ -55,7 +55,7 @@ describe('the numbers', () => {
     [{ contextWindowTokens: 250_000, hardCapTokens: 500_000, tokenThreshold: 150_000, autoCompactWindowRatio: 0.7 }],
     [{ contextWindowTokens: 250_000, hardCapTokens: 300_000 }],
   ])('a number an older version shipped is not an owner\'s choice: %j', (pins) => {
-    expect(deriveHostBudget({ ...shipped, ...pins })).toMatchObject({ contextWindowTokens: 200_000, autoCompactWindow: 180_000, ompCompactionThresholdTokens: 170_000 });
+    expect(deriveHostBudget({ ...shipped, ...pins })).toMatchObject({ contextWindowTokens: 240_000, autoCompactWindow: 220_000, ompCompactionThresholdTokens: 200_000 });
   });
   it('250,000 without the older keys is the owner\'s', () => {
     expect(deriveHostBudget(withWindow(250_000))).toMatchObject({ contextWindowTokens: 250_000 });
@@ -96,7 +96,7 @@ it.each([[250_000, { hardCapTokens: 235_000 }], [50_000, {}], [400_000, {}], ['4
     const { compact } = await loadRuntimeConfig(path.join(dir, 'project'), { homeDir: home });
     expect(deriveHostBudget(compact)).toEqual(loadShippedCompactBudget());
     expect(describeIgnoredWindow(compact, await readUserWindow(home))).toContain('in ~/.ukit/storage/config.json is not used');
-    expect(describeIgnoredWindow(shipped, 200_000)).toBeNull();
+    expect(describeIgnoredWindow(shipped, 240_000)).toBeNull();
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -113,7 +113,7 @@ describe('.codex/config.toml', () => {
       const { text, kept } = mergeCodexWindow(own, budget);
       expect(kept).toEqual([]);
       expect(text.indexOf('model_context_window = 400000')).toBeGreaterThan(0);
-      expect(text).toContain('model_auto_compact_token_limit = 340000');
+      expect(text).toContain('model_auto_compact_token_limit = 333333');
       if (own.includes('[a]')) expect(text.indexOf('model_context_window')).toBeLessThan(text.indexOf('[a]'));
       expect(text.startsWith('\uFEFF')).toBe(own.startsWith('\uFEFF'));
       if (own.includes('\r\n')) expect(text.replaceAll('\r\n', '')).not.toContain('\n');
@@ -125,7 +125,7 @@ describe('.codex/config.toml', () => {
     const { text, kept } = mergeCodexWindow(own, budget);
     expect(kept).toEqual(['model_context_window']);
     expect(text.match(/model_context_window/g)).toHaveLength(1);
-    expect(text).toContain('model_auto_compact_token_limit = 340000');
+    expect(text).toContain('model_auto_compact_token_limit = 333333');
   });
 
   let dir;
@@ -171,6 +171,7 @@ describe('settings that keep the window from working', () => {
     expect(found()).toEqual([]);
     put(home, 'settings.json', { CLAUDE_CODE_DISABLE_1M_CONTEXT: '1' });
     expect(found({ windowTokens: 200_000 })).toEqual([]);
+    expect(found({ windowTokens: 240_000 })).toHaveLength(1);
     expect(found({ env: { CLAUDE_CODE_DISABLE_1M_CONTEXT: '1' }, homeDir: '/nowhere' })).toHaveLength(1);
   });
   it('settings.local.json with another window is named', () => {

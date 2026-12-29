@@ -132,9 +132,9 @@ describe('compact-threshold hook prompt mode', () => {
   });
 
   it('fires the hard advisory from the UKit-owned tiers regardless of the negotiated model cap (C92-H-01)', async () => {
-    // Owner tiers are model-independent: shipped defaults (best 100k -> hard advisory at
-    // 160k) apply even with a negotiated capacity record present. A session already well
-    // past 160k est must surface the hard advisory.
+    // Owner tiers are model-independent: shipped defaults (best 150k -> hard advisory at
+    // 210k, the mandatory tier) apply even with a negotiated capacity record present. A session already
+    // past 210k est must surface the hard advisory.
     await seedConfig(tmpDir, { compact: {} });
     const cacheDir = path.join(tmpDir, '.ukit', 'storage', 'cache');
     await fs.mkdir(cacheDir, { recursive: true });
@@ -149,7 +149,7 @@ describe('compact-threshold hook prompt mode', () => {
         v: 2,
         sessions: {
           _sessionless: {
-            sessionTokens: 170_000,
+            sessionTokens: 215_000,
             phase: 'monitor',
             updatedAt: Date.now(),
           },

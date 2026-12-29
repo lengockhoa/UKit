@@ -10,7 +10,9 @@ const END = Date.parse('2026-01-02T12:00:00Z');
 let dir;
 beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-compact-rounds-')); });
 afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
-const report = async (lines, { windowTokens, overrides, ...read } = {}) => analyze(await readSession(writeSession(path.join(dir, 's.jsonl'), lines), read), { end: END, windowTokens, overrides });
+// These rounds figures model a session on a 200,000 window (trigger 160,000); the shipped default moved to 240,000, so the
+// window is passed explicitly and the numbers stay those of the algorithm.
+const report = async (lines, { windowTokens = 200_000, overrides, ...read } = {}) => analyze(await readSession(writeSession(path.join(dir, 's.jsonl'), lines), read), { end: END, windowTokens, overrides });
 
 describe('rounds between compactions', () => {
   const text = (r, lang = 'en') => formatReport(r, { lang }).join('\n');

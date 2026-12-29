@@ -1,4 +1,4 @@
-// context-hardcap core: PreToolUse context-tier gate (tiers 100k/150k/200k/250k; >=250k STOP blocks
+// context-hardcap core: PreToolUse context-tier gate (tiers 150k/180k/210k/240k; >=240k STOP blocks
 // Edit/Write/Bash except persist-to-disk writes). Shared by the in-proc chain step (hooks/context-hardcap-gate.mjs)
 // and the CLI entry used by context-hardcap-gate.sh. Returns {code, stdout, stderr}. Infra failures fail OPEN
 // but ANNOUNCED (systemMessage); only the deliberate STOP tier returns code 2.

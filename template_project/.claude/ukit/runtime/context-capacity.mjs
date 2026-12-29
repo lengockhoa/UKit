@@ -34,7 +34,7 @@ export const CAPACITY_ENV_VAR = 'UKIT_CONTEXT_WINDOW_TOKENS';
 export const DEFAULT_CAPACITY_TOKENS = 100_000;
 // The shipped operator ceiling (compact.hardCapTokens) — only ever an UPPER bound; negotiated
 // capacity can tighten it but never raise it.
-export const SHIPPED_HARD_CAP_TOKENS = 185_000;
+export const SHIPPED_HARD_CAP_TOKENS = 225_000;
 // A verified window is only ever usable as an estimate: the response itself plus the
 // char/token estimator's own undercount must fit too, so only half the window becomes
 // the advisory cap (500k cap from a 1M window — the original tuning, made explicit).
@@ -156,7 +156,7 @@ export function resolveContextCapTokens({ env, config, modelMetadata } = {}) {
 
 // ── UKit-owned context tiers ──
 // UKit owns these four numbers (compact.bestTokens / okTokens / mandatoryTokens / stopTokens)
-// and they do NOT depend on any model's context window. They are written for the shipped 200k
+// and they do NOT depend on any model's context window. They are written for the shipped 240k
 // window; an owner who sets another compact.contextWindowTokens gets them scaled with it:
 //   < best        green   silent
 //   best..ok      yellow  one-line advisory (delegate broad reads, short replies)
@@ -167,11 +167,14 @@ export function resolveContextCapTokens({ env, config, modelMetadata } = {}) {
 // Legacy keys keep working: compact.hardCapTokens maps to stopTokens and
 // compact.tokenThreshold maps to bestTokens WHEN SET (they win over the new keys, so an
 // install that pinned them behaves as before; delete them to adopt the shipped tiers).
+// Exception: the old SHIPPED values are UKit's, not the owner's, and are stripped first
+// (withoutShippedPins): hardCapTokens 500000/235000/185000, tokenThreshold 150000/115000,
+// autoCompactWindowRatio 0.7/0.8. Any other value is an owner pin and wins.
 export const DEFAULT_CONTEXT_TIERS = Object.freeze({
-  bestTokens: 100_000,
-  okTokens: 150_000,
-  mandatoryTokens: 200_000,
-  stopTokens: 250_000,
+  bestTokens: 150_000,
+  okTokens: 180_000,
+  mandatoryTokens: 210_000,
+  stopTokens: 240_000,
 });
 
 function positiveInt(value) {
@@ -186,10 +189,38 @@ const positiveNumber = (value) => typeof value === 'number' && value > 0;
 // (tests/core/bh24ContextWindow.test.js compares them).
 export const SHIPPED_WINDOW = Object.freeze({
   ...DEFAULT_CONTEXT_TIERS,
+  contextWindowTokens: 240_000,
+  hostAutoCompactTokens: 220_000,
+  ompCompactionThresholdTokens: 200_000,
+});
+// The set every config.json carried while the shipped window was 200,000 (versions up to this change). An update
+// leaves the project's config.json as it is, so such a file still holds these numbers although they were never the
+// owner's choice. The check runs on the block AFTER the window and pins older versions wrote were dropped (see
+// withoutShippedPins), so a 3.5.10-3.5.17 install (window 250,000 next to hardCapTokens/tokenThreshold/
+// autoCompactWindowRatio, plus the old tiers a later update filled in) lands here too: when all four tiers equal the
+// old ones and the window is the old 200,000 or already dropped, the block counts as UKit's and the new shipped
+// numbers apply. One different number (or a missing tier key) means the owner changed something: the block is kept.
+const OLD_SHIPPED_200K = Object.freeze({
+  bestTokens: 100_000,
+  okTokens: 150_000,
+  mandatoryTokens: 200_000,
+  stopTokens: 250_000,
   contextWindowTokens: 200_000,
   hostAutoCompactTokens: 180_000,
   ompCompactionThresholdTokens: 170_000,
 });
+const OLD_SHIPPED_200K_TIERS = ['bestTokens', 'okTokens', 'mandatoryTokens', 'stopTokens'];
+
+/** True when `compact` (window and old pins already dropped) still carries the numbers shipped with the 200k window and nothing else the owner chose. */
+export function isOldShippedSet(compact) {
+  if (!compact || typeof compact !== 'object') return false;
+  if (!OLD_SHIPPED_200K_TIERS.every((key) => compact[key] === OLD_SHIPPED_200K[key])) return false;
+  if (compact.contextWindowTokens !== undefined && compact.contextWindowTokens !== OLD_SHIPPED_200K.contextWindowTokens) return false;
+  // The two host numbers may also already be the new shipped ones: the runtime config merges the new defaults under a
+  // project file that lacks them, which must not make an otherwise untouched old block look like the owner's.
+  return ['hostAutoCompactTokens', 'ompCompactionThresholdTokens'].every((key) => [undefined, OLD_SHIPPED_200K[key], SHIPPED_WINDOW[key]].includes(compact[key]));
+}
+
 // Values older versions wrote into every config.json: they are not an owner's choice.
 const OLD_SHIPPED_PINS = { hardCapTokens: [500_000, 235_000, 185_000], tokenThreshold: [150_000, 115_000], autoCompactWindowRatio: [0.7, 0.8] };
 
@@ -212,22 +243,24 @@ export function withoutShippedPins(compact) {
   const own = compact && typeof compact === 'object' ? { ...compact } : {};
   if (ignoredWindow(own)) delete own.contextWindowTokens;
   for (const [key, values] of Object.entries(OLD_SHIPPED_PINS)) if (values.includes(own[key])) delete own[key];
+  if (isOldShippedSet(own)) for (const key of Object.keys(OLD_SHIPPED_200K)) delete own[key];
   return own;
 }
 
 // The largest window that has been seen to work through the hosts.
 export const MAX_WINDOW = 1_000_000;
 // Claude Code keeps a fixed buffer of about 33k below its number, so that one follows the window more closely than
-// in proportion: 180,000 at 200,000 and 960,000 at 1,000,000. omp and Codex compact at their number itself.
+// in proportion: 220,000 at 240,000 and 961,000 at 1,000,000. omp and Codex compact at their number itself.
 export const HOST_WINDOW_SLOPE = 0.975;
 
 // With another window than the shipped one, every number the owner did not change moves with it, so that a smaller
 // one is compacted before it is full too. Claude Code accepts no number under MIN_WINDOW and keeps its buffer below it.
 export function scaleCompactToWindow(compact) {
+  // The same stripping the host budget applies, so hooks and rendered host numbers never disagree about a pin.
   const own = withoutShippedPins(compact);
   const window = Math.min(positiveInt(own.contextWindowTokens) ?? 0, MAX_WINDOW);
   const more = window - SHIPPED_WINDOW.contextWindowTokens;
-  if (window === 0 || more === 0) return compact ?? {};
+  if (window === 0 || more === 0) return own;
   own.contextWindowTokens = window;
   for (const [key, shipped] of Object.entries(SHIPPED_WINDOW)) {
     if (key !== 'contextWindowTokens' && (positiveInt(own[key]) ?? shipped) === shipped) {
@@ -238,6 +271,10 @@ export function scaleCompactToWindow(compact) {
   }
   return own;
 }
+
+// With CLAUDE_CODE_DISABLE_1M_CONTEXT Claude Code holds the models it knows by name to this many tokens, which is
+// below the shipped 240,000 window, so the setting counts for the shipped window as well.
+const DISABLE_1M_CLAMP_TOKENS = 200_000;
 
 /**
  * Settings outside UKit's own that keep Claude Code from using the project's window: [{key, where}], names only.
@@ -253,7 +290,7 @@ export function windowOverrides({ projectRoot, homeDir = os.homedir(), env = pro
   const local = read(path.join(projectRoot, '.claude', 'settings.local.json'));
   const project = read(path.join(projectRoot, '.claude', 'settings.json'));
   const found = [];
-  if (windowTokens > SHIPPED_WINDOW.contextWindowTokens) {
+  if (windowTokens > DISABLE_1M_CLAMP_TOKENS) {
     const key = 'CLAUDE_CODE_DISABLE_1M_CONTEXT';
     const place = [['.claude/settings.local.json', local], ['.claude/settings.json', project], ['~/.claude/settings.json', read(user)], ['the shell environment', env]]
       .find(([, values]) => values[key] !== undefined);

@@ -129,7 +129,7 @@ memory:
 # Keys VERIFIED against omp v18.8.9 (`omp config get compaction.<key>`):
 # thresholdTokens is a fixed token limit that overrides thresholdPercent when > 0
 # (omp default -1).
-# thresholdTokens = compact.ompCompactionThresholdTokens (170000, inside the 150k-200k band
+# thresholdTokens = compact.ompCompactionThresholdTokens (200000, inside the 180k-240k band
 # and clamped to the host auto-compact window); compaction is always automatic. Starting default, not a hard limit:
 # edit any value here and `ukit update` keeps it. The legacy shipped 350000 is migrated
 # only when UKit's install ledger proves UKit wrote it, and UKit's own value follows

@@ -9,13 +9,13 @@ Switching to a model with a different context window is a **config-only edit in 
 
 | Key | Default | What it means |
 | --- | --- | --- |
-| `bestTokens` | `100000` | Green below this: silent. Legacy `tokenThreshold`, when still set, maps here. |
-| `okTokens` | `150000` | Yellow `100k-150k`: one-line advisory (delegate broad reads, short replies). |
-| `mandatoryTokens` | `200000` | Orange `150k-200k`: staying under 200k is required (land, defer to disk, delegate, nothing new inline). `200k-250k` is an escalating red warning. |
-| `stopTokens` | `250000` | STOP: `context-hardcap-gate` blocks new work (exit 2) except persist-to-disk writes (`docs/STATUS.md`, `docs/AI_HANDOFF/**`, `.ukit/**`). Legacy `hardCapTokens`, when still set, maps here and wins. |
-| `contextWindowTokens` | `200000` | Rendered as `CLAUDE_CODE_MAX_CONTEXT_TOKENS`; another value scales every number of this table the owner did not change, up or down. |
-| `hostAutoCompactTokens` | `180000` | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (Claude Code subtracts its summary buffer, so it fires around 150k-167k). Inside the 150k-200k band, always `< stopTokens`. |
-| `ompCompactionThresholdTokens` | `170000` | omp `compaction.thresholdTokens` (project `.omp/config.yml` overrides `~/.omp`). |
+| `bestTokens` | `150000` | Green below this: silent. Legacy `tokenThreshold`, when still set, maps here. |
+| `okTokens` | `180000` | Yellow `150k-180k`: one-line advisory (delegate broad reads, short replies). |
+| `mandatoryTokens` | `210000` | Orange `180k-210k`: staying under 210k is required (land, defer to disk, delegate, nothing new inline). `210k-240k` is an escalating red warning. |
+| `stopTokens` | `240000` | STOP: `context-hardcap-gate` blocks new work (exit 2) except persist-to-disk writes (`docs/STATUS.md`, `docs/AI_HANDOFF/**`, `.ukit/**`). Legacy `hardCapTokens`, when still set, maps here and wins, except the old shipped values (`500000`, `235000`, `185000`), which are stripped like `tokenThreshold` `150000`/`115000` and ratio `0.7`/`0.8`. |
+| `contextWindowTokens` | `240000` | Rendered as `CLAUDE_CODE_MAX_CONTEXT_TOKENS`; another value scales every number of this table the owner did not change, up or down. |
+| `hostAutoCompactTokens` | `220000` | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (Claude Code subtracts its summary buffer, so it fires around 187k-207k). Inside the 180k-240k band, `< stopTokens` (except at the smallest windows, where Claude Code's own 100k floor wins). |
+| `ompCompactionThresholdTokens` | `200000` | omp `compaction.thresholdTokens` and, with a window other than the shipped one, Codex `model_auto_compact_token_limit` (project `.omp/config.yml` overrides `~/.omp`). Always under `stopTokens` and the host window. |
 
 The tiers are UKit policy and do not depend on any model's context window. Compaction is
 always automatic: no tier asks the user to run `/compact`. At `>= stopTokens` the agent
@@ -35,9 +35,9 @@ the numbers and rerun **`ukit install`**.
 ### A Project's Own Window (owners)
 
 Set `compact.contextWindowTokens` in the project's `.ukit/storage/config.json` and run `ukit install`; updates keep
-it. From 100000 to 1000000 (the largest accepted) all other numbers move with it: 400000 gives 200k/300k/400k/500k,
-host 375000, omp and Codex 340000; 1000000 gives 500k/750k/1M/1.25M, host 960000, omp and Codex 850000; 150000 gives
-75k/112.5k/150k/187.5k, host 131250, omp and Codex 127500 (the host number is never under 100000, the least Claude
+it. From 100000 to 1000000 (the largest accepted) all other numbers move with it: 400000 gives 250k/300k/350k/400k,
+host 376000, omp and Codex 333333; 1000000 gives 625k/750k/875k/1M, host 961000, omp and Codex 833333; 150000 gives
+93.75k/112.5k/131.25k/150k, host 132250, omp and Codex 125000 (the host number is never under 100000, the least Claude
 Code takes; it compacts about 33,000 below that number, omp and Codex at theirs). A number the owner changed stays. It
 reaches Claude Code (`.claude/settings.json`), omp (`.omp/config.yml`, unless the owner edited the threshold there)
 and Codex: `model_context_window` and `model_auto_compact_token_limit` in a marked block at the top of
@@ -47,15 +47,20 @@ and Codex: `model_context_window` and `model_auto_compact_token_limit` in a mark
 key, UKit never edits that file. `SHIPPED_WINDOW` in `context-capacity.mjs` repeats the shipped numbers; change both
 together.
 
-Some values do not count as the owner's window; UKit then uses 200000 and install and doctor say so: anything that is
+Some values do not count as the owner's window; UKit then uses 240000 and install and doctor say so: anything that is
 not a whole number (`"400000"` in quotes), anything under 100000 (Claude Code's own minimum), and 250000 next to
 `hardCapTokens`, `tokenThreshold` or `autoCompactWindowRatio` (3.5.10-3.5.17 wrote it, and an update kept it). Codex
 gets its block only for the window, not for the other numbers. The old compact numbers in the user's
 `~/.ukit/storage/config.json` come from UKit's seed file and are ignored. A window there is not used either, because
 every project has its own; install and doctor say so when it differs.
 
+The shipped numbers used to be 100k/150k/200k/250k with a 200000 window (host 180000, omp 170000). A project whose
+`compact` block still holds exactly those tiers (the window either 200000 or one of the 3.5.10-3.5.17 values dropped as
+above) is treated as UKit's, not the owner's, and moves to the shipped 240k numbers on `ukit install`/`ukit update`; one
+different tier number keeps the whole block. The file on disk is not rewritten; the numbers are replaced when read.
+
 Ordering invariant: `bestTokens <= okTokens <= mandatoryTokens <= stopTokens` and
-`hostAutoCompact < stopTokens`, so the host compacts before the gate ever blocks.
+`hostAutoCompact < stopTokens`, so the host compacts before the gate ever blocks. Exception: Claude Code has its own 100k floor, so for windows or stops <= 100k the host number may equal or exceed `stopTokens`; the omp threshold is always clamped below `stopTokens`.
 
 Per engine: Claude Code and omp get the tier guard (UserPromptSubmit) and the STOP gate
 (PreToolUse, via the omp bridge exit-2 path); Codex has no hooks, so the tiers are rendered

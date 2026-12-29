@@ -154,7 +154,7 @@ describe('b28 lane A: baseline parity and earlier-data rechecks', () => {
     } else {
       expect(thresholds.capacitySource).toBe('env');
     }
-    expect(thresholds.softThreshold).toBe(100000); // shipped tier baseline unchanged by the record read
+    expect(thresholds.softThreshold).toBe(150000); // shipped tier baseline unchanged by the record read
   }, 60000);
 
   it('[V5-16:117] earlier stored data, a stored setting and generated copies are rechecked against the current parsing, indexing, discovery, validation and runner workloads', () => {

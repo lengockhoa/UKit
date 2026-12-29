@@ -14,16 +14,16 @@ const SHIPPED_CONFIG_URL = new URL('../../../template_project/ukit/storage/confi
 const EMERGENCY_BUDGET = SHIPPED_WINDOW;
 
 // Host auto-compaction numbers. Compaction must ALWAYS be automatic (the owner never runs
-// /compact), so the host has to fire inside the 150k-200k band, well before stopTokens.
+// /compact), so the host has to fire inside the 180k-240k band, well before stopTokens.
 //  - Claude Code: env CLAUDE_CODE_AUTO_COMPACT_WINDOW is the capacity used for auto-compact
 //    calculations (values above the model window are clamped; the documented floor is
 //    100000, matching the range test). Claude Code subtracts its own summary/output buffer
-//    from the window (a 200k window compacts around ~167k), so 180000 fires at roughly
-//    150k-167k: inside the band, and at least 80k tokens under stopTokens. settings.json
+//    from the window (a 240k window compacts around ~207k), so 220000 fires at roughly
+//    187k-207k: inside the band, and under stopTokens. settings.json
 //    `env` is applied at session start and wins over a user-level default; UKit never
 //    writes DISABLE_AUTO_COMPACT and keeps autoCompactEnabled:true.
 //  - omp: compaction.thresholdTokens is a fixed token limit that overrides thresholdPercent
-//    when > 0 (omp v18.8.9); project .omp/config.yml takes precedence over ~/.omp. 170000
+//    when > 0 (omp v18.8.9); project .omp/config.yml takes precedence over ~/.omp. 200000
 //    sits inside the band with headroom for omp's mid-turn compaction.
 // Both, like the tiers, move with an owner's own window and never pass it. Legacy autoCompactWindowRatio still applies
 // when no explicit hostAutoCompactTokens is set and the install pins hardCapTokens.
@@ -58,11 +58,21 @@ export function deriveCompactBudget(compact = {}) {
   // the host's documented minimum). UKit does not write CLAUDE_CODE_MAX_OUTPUT_TOKENS, so nothing else to cap.
   const gatewayLimit = positiveInteger(source.gatewayLimitTokens, 0);
   const gatewayCap = gatewayLimit > 0 ? Math.max(MIN_WINDOW, gatewayLimit - GATEWAY_HEADROOM_TOKENS) : Infinity;
-  const autoCompactWindow = Math.min(hostRaw, contextWindowTokens, stopTokens - 1, gatewayCap);
-  const ompCompactionThresholdTokens = Math.min(
+  // The host number stays under stopTokens (the host must compact before the gate blocks) and never over the window.
+  // Claude Code accepts nothing under MIN_WINDOW, so that floor wins when stopTokens - 1 is lower (a window of exactly
+  // 100k, whose stopTokens equals the window, or an owner stop under 100k); Claude Code still compacts about 33k
+  // below its number, far before stopTokens, so no deadlock follows there.
+  const autoCompactWindow = Math.max(
+    Math.min(MIN_WINDOW, contextWindowTokens),
+    Math.min(hostRaw, contextWindowTokens, stopTokens - 1, gatewayCap),
+  );
+  // omp and Codex compact at their number itself and have no floor: it always stays under stopTokens and under the
+  // host window, whatever the Claude floor did above.
+  const ompCompactionThresholdTokens = Math.max(1, Math.min(
     positiveInteger(source.ompCompactionThresholdTokens, EMERGENCY_BUDGET.ompCompactionThresholdTokens),
     autoCompactWindow,
-  );
+    stopTokens - 1,
+  ));
   return {
     bestTokens,
     okTokens,

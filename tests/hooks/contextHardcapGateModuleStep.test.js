@@ -25,7 +25,7 @@ const once = (tokens, input) => { setTokens(tokens); fs.rmSync(path.join(PROJ, '
 describe('context-hardcap-gate in-proc module step', () => {
   it.each([
     ['below threshold allows', 1000, mk('Bash'), 0],
-    ['orange advisory', 160_000, mk('Bash'), 0],
+    ['orange advisory', 195_000, mk('Bash'), 0],
     ['over the hard cap denies Bash', 300_000, mk('Bash'), 2],
     ['over the hard cap denies Edit outside persist paths', 300_000, mk('Edit', { file_path: 'src/a.js' }), 2],
     ['persist-to-disk write is exempt at the cap', 300_000, mk('Write', { file_path: 'docs/STATUS.md' }), 0],

@@ -9,12 +9,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_PATH = path.resolve(__dirname, '../../template_project/ukit/storage/config.json');
 const ACTIVE_PATH = path.resolve(__dirname, '../../.ukit/storage/config.json');
 
-describe('compact tier defaults are 100k / 150k / 200k / 250k', () => {
+describe('compact tier defaults are 150k / 180k / 210k / 240k', () => {
   it('runtimeConfig default compact.tokenThreshold matches the shipped template', async () => {
     const config = buildDefaultRuntimeConfig();
 
     expect(config.compact).toMatchObject({
-      bestTokens: 100_000, okTokens: 150_000, mandatoryTokens: 200_000, stopTokens: 250_000,
+      bestTokens: 150_000, okTokens: 180_000, mandatoryTokens: 210_000, stopTokens: 240_000,
     });
   });
 
@@ -30,7 +30,7 @@ describe('compact tier defaults are 100k / 150k / 200k / 250k', () => {
     const templateConfig = JSON.parse(raw);
 
     expect(templateConfig.compact).toMatchObject({
-      bestTokens: 100_000, okTokens: 150_000, mandatoryTokens: 200_000, stopTokens: 250_000,
+      bestTokens: 150_000, okTokens: 180_000, mandatoryTokens: 210_000, stopTokens: 240_000,
     });
   });
 
