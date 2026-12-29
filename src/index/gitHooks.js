@@ -214,7 +214,7 @@ function removeManagedBlocks(content) {
 }
 
 // Complete blocks, then what is left of a damaged one: a lone BEGIN takes only the lines
-// that look generated, so that the owner's script below it survives.
+// a UKit build wrote, so that the owner's script below it survives.
 function removeManagedBlockFragments(content) {
   let inFragment = false;
   return removeManagedBlocks(content)
@@ -225,13 +225,22 @@ function removeManagedBlockFragments(content) {
         inFragment = code === BEGIN;
         return false;
       }
-      inFragment = inFragment && GENERATED_LINE.test(code);
+      inFragment = inFragment && OUR_LINES.has(code);
       return !inFragment;
     })
     .join('');
 }
 
-const GENERATED_LINE = /^(?:\($|\)$|ROOT=|SCRIPT=|\[ -f "\$SCRIPT"|case "\$\{?UKIT|export UKIT|node "\$SCRIPT"|UKIT_|\( sleep |exit "\$UKIT)/;
+// Every line a UKit build has written inside the block: only these, to the byte, are removed from a damaged one.
+const OUR_LINES = new Set([
+  ...buildManagedBlock().split('\n'),
+  'ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0',
+  '[ -f "$SCRIPT" ] || exit 0',
+  'UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-30000}"',
+  'case "$UKIT_HOOK_DEADLINE_MS" in \'\'|*[!0-9]*) UKIT_HOOK_DEADLINE_MS=30000 ;; esac',
+  '( sleep $((UKIT_HOOK_DEADLINE_MS / 1000 + 1)) 2>/dev/null; kill -9 "$UKIT_REFRESH_PID" 2>/dev/null ) </dev/null >/dev/null 2>&1 &',
+  'node "$SCRIPT" >/dev/null 2>&1 || true',
+]);
 
 /**
  * C90-03: resolve the hooks dir through git, never from `.git` layout — linked

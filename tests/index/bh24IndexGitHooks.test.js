@@ -98,6 +98,16 @@ describe('index refresh git hooks next to the owner\'s own hook', () => {
     expect(await read()).toContain('echo mine\nexit 0\n');
   });
 
+  it.each(['\n', '\r\n'])('keeps the owner\'s assignments below a block that lost its end marker (%j)', async (eol) => {
+    await install();
+    const block = (await read()).slice((await read()).indexOf(BEGIN)).split('\n').slice(0, -2);
+    const own = ['ROOT=/srv/app', 'export UKIT_MINE=1', 'SCRIPT=deploy.sh', 'UKIT_OTHER=2'];
+    await fs.writeFile(hook, ['#!/bin/sh', ...block, ...own, ''].join(eol));
+
+    await remove();
+    expect((await read()).split(/\r?\n/).filter(Boolean)).toEqual(['#!/bin/sh', ...own]);
+  });
+
   // The hook gets a PATH without node: the refresh runs only if the owner's own PATH line is above the block.
   it.runIf(process.platform !== 'win32').each([
     ['a PATH line then exit 0', 'export PATH="NODE_DIR:$PATH"\nexit 0\n'],
