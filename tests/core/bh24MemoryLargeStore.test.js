@@ -30,6 +30,7 @@ describe('edit hints in a long-used project', () => {
       target: 'src/a.js',
       config: { memoryV2: { eligibility: { stage: 'default' } } },
       deps: { loadEditGraph: async () => null, neighboursOf: () => null },
+      memoryBudgetMs: 60000, // the edit hook's read limit, without depending on machine speed
     });
     expect(hint.memoryIds).toEqual(['record:mem_target000000']);
   });

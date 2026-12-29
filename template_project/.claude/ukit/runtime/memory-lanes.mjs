@@ -11,9 +11,11 @@ import { eligible, resolveProjectIdentityMirror } from './memory-policy.mjs';
 import { resolveMemoryStage } from './memory-flags.mjs';
 
 const MAX_CONFIG_BYTES = 2 * 1024 * 1024;
-// records.json has no write limit and a long-used project passes 2 MB; the other memory readers
-// take 8 MB, so an edit hint does not lose the file's notes before recall does.
+// records.json has no write limit and a long-used project passes 2 MB. A caller with no time budget
+// takes 8 MB like the other memory readers. The edit hook parses inside its deadline: measured in a
+// fresh process, the note arrived in most runs up to 3.6 MB and in 3 of 10 at 5.5 MB.
 const MAX_STORE_BYTES = 8 * 1024 * 1024;
+const MAX_BUDGETED_STORE_BYTES = 4 * 1024 * 1024;
 const MAX_STAT = 8;
 const LINE_CHARS = 160;
 const KNOWN_ROOTS = new Set(['src', 'tests', 'test', 'docs', 'scripts', 'lib', 'app', 'template_project', 'packages', 'bin']);
@@ -198,9 +200,9 @@ async function exists(root, rel) {
   try { await fsp.stat(path.resolve(root, rel)); return true; } catch { return false; }
 }
 
-async function loadRecordDocs(projectRoot, config) {
+async function loadRecordDocs(projectRoot, config, maxBytes) {
   if (resolveMemoryStage(config, 'eligibility') === 'off') return [];
-  const store = await readJsonBounded(path.join(projectRoot, '.ukit', 'storage', 'memory', 'v2', 'records.json'), MAX_STORE_BYTES);
+  const store = await readJsonBounded(path.join(projectRoot, '.ukit', 'storage', 'memory', 'v2', 'records.json'), maxBytes);
   const records = Array.isArray(store?.records) ? store.records : [];
   if (records.length === 0) return [];
   const identity = await resolveProjectIdentityMirror(projectRoot).catch(() => null);
@@ -268,7 +270,7 @@ export async function editHintFor({
     // Source validity rides inside the same budget; `capture` (passed only by
     // `resolve-context --target`) also anchors never-seen items; a hook never writes.
     const lookup = (deps.loadMemory ? deps.loadMemory() : Promise.all([
-      loadRecordDocs(projectRoot, cfg),
+      loadRecordDocs(projectRoot, cfg, Number.isFinite(memoryBudgetMs) ? MAX_BUDGETED_STORE_BYTES : MAX_STORE_BYTES),
       loadMarkdownDocs(projectRoot, normalizeMemorySources(cfg), { config: cfg }),
     ])).then(async ([recs, mds]) => {
       const all = await withValidity(projectRoot, [...recs, ...mds], { capture });
