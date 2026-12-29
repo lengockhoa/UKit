@@ -132,8 +132,8 @@ function extractRust(filePath, content) {
   }
   for (const m of text.matchAll(/^[ \t]*(?:pub(?:\([^)]*\))?[ \t]+)?use[ \t]+([^;]+);/gm)) {
     for (const full of expandUse(m[1])) {
-      const cleaned = full.replace(/\s+as\s+\w+$/, '').replace(/::\*$/, '').replace(/\s+/g, '');
-      if (/^(?:::)?\w+(?:::\w+)*$/.test(cleaned)) out.push({ from: filePath, to: cleaned, kind: 'rs-use', raw: cleaned });
+      const cleaned = full.replace(/\s+as\s+[\p{L}\p{N}_]+$/u, '').replace(/::\*$/, '').replace(/\s+/g, '');
+      if (/^(?:::)?[\p{L}\p{N}_]+(?:::[\p{L}\p{N}_]+)*$/u.test(cleaned)) out.push({ from: filePath, to: cleaned, kind: 'rs-use', raw: cleaned });
     }
   }
   return out;

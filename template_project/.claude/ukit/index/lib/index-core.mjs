@@ -930,6 +930,13 @@ async function resolveChangedHintUpdates(rootDir, changedPaths, previousRecordsB
     // New ignore rules add and drop files no hint names: only full discovery sees them.
     if (path.basename(relativePath) === '.gitignore') return null;
 
+    // An accented name in another Unicode spelling than the index has (see indexedSpelling) would become a second row
+    // beside the old one: discovery decides which spelling counts.
+    if (!/^[\x00-\x7f]*$/.test(relativePath) && !previousRecordsByPath.has(relativePath)) {
+      const composed = relativePath.normalize('NFC');
+      if (relativePath !== composed || [...previousRecordsByPath.keys()].some((known) => known.normalize('NFC') === composed)) return null;
+    }
+
     const absolutePath = path.join(rootDir, relativePath);
     let stat = null;
     try {
@@ -1463,7 +1470,7 @@ export async function getFileOutline({ rootDir = process.cwd(), filePath, limit 
   }
 
   // The index stores root-relative paths; callers also pass ./x and absolute ones.
-  const wanted = normalizeRelative(absoluteRoot, path.resolve(absoluteRoot, filePath));
+  const wanted = await indexedSpelling(absoluteRoot, normalizeRelative(absoluteRoot, path.resolve(absoluteRoot, filePath)));
   const rows = safeItems(safeSymbolsArtifact)
     .filter((item) => item?.filePath === wanted && item?.line !== null && item?.line !== undefined)
     .filter((item) => item?.type !== 'callable' || isFunctionLikeSignature(item?.signature))
@@ -2014,6 +2021,16 @@ function containsSignalWord(lower, signals) {
 
 // `./a/b.js`, an absolute path or Windows backslashes name the same file as the indexed repo-relative `a/b.js`; left as
 // typed, the target matched no relations (no related tests) and could be listed twice. Outside the repo: unchanged.
+// macOS opens `Đơn.ts` under both Unicode spellings, and git lists the composed one whatever the disk holds: a path
+// the index does not know as written is looked up under its other spelling.
+async function indexedSpelling(absoluteRoot, filePath) {
+  if (/^[\x00-\x7f]*$/.test(filePath)) return filePath;
+  const paths = safeItems(ensureArtifact(await readArtifact(absoluteRoot, INDEX_ARTIFACTS.files))).map((item) => item?.filePath);
+  if (paths.includes(filePath)) return filePath;
+  const composed = filePath.normalize('NFC');
+  return paths.find((known) => known?.normalize('NFC') === composed) ?? filePath;
+}
+
 function toRepoTargetPath(rootDir, targetFile) {
   const inside = (root, file) => {
     const relative = path.relative(root, file);
@@ -2039,7 +2056,7 @@ export async function resolveContext({
   targetFile = null,
   taskType = null,
 } = {}) {
-  if (targetFile) targetFile = toRepoTargetPath(rootDir, targetFile);
+  if (targetFile) targetFile = await indexedSpelling(path.resolve(rootDir), toRepoTargetPath(rootDir, targetFile));
   const classifiedType = taskType ?? classifyTask(intent);
   const budget = TASK_TYPE_BUDGETS[classifiedType] ?? TASK_TYPE_BUDGETS.simple;
   const queryWasUsed = shouldQueryIndex({ intent, targetFile, taskType: classifiedType });
