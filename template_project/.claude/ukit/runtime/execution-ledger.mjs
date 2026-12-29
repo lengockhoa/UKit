@@ -14,6 +14,7 @@ import { withAsyncLock, LOCK_MAX_SLICE_MS } from './async-lock.mjs';
 import { cronOperationReceipt, bashOperationReceipt, releaseOperationReceipt, preservesNativeOperationExit } from './cron-operation-adapter.mjs';
 import * as playbookExecution from './playbook-execution.mjs';
 import { executedTests } from './mission/test-selection.mjs';
+import { failureLineTest } from './failure-lines.mjs';
 import { operationCompletionPolicy, foldOperationEvidence, compactOperation, conditionalAbsenceGoal, contractOperationGoals, operationAttempted } from './operation-evidence.mjs';
 // Optional sibling: a missing/broken sol-review.mjs (partial install, staged sandbox) must never make the
 // completion evaluator fail to load — the Sol gate is simply inactive then (activation needs that module anyway).
@@ -488,7 +489,7 @@ export function hasUnfinishedCompletion(state = {}, ledger = {}, { cwd } = {}) {
   if (unfinished) return true;
   // TASK-009 (BL-011): a bug-fix route is also unfinished while its floor is
   // missing — the generic evidence alone never releases a bug fix.
-  if (state?.routeSummary?.playbookId === BUGFIX_PLAYBOOK_ID && state.routeSummary.executionContract?.taskKind !== 'READ_ONLY') {
+  if (state?.routeSummary?.playbookId === BUGFIX_PLAYBOOK_ID && state.routeSummary.executionContract?.taskKind !== 'READ_ONLY' && !sourceEditDone(ledger)) {
     return bugFixFloorMissing(bugFixFloorStatus(ledger, BUGFIX_PLAYBOOK_ID, cwd)).length > 0;
   }
   return false;
@@ -1112,6 +1113,69 @@ function countsAsVerification(command, failed, output) {
 // Some runners print their summary on stderr (unittest).
 function bashAllText(response) {
   return [bashStdoutText(response), typeof response?.stderr === 'string' ? response.stderr : ''].filter(Boolean).join('\n');
+}
+
+// A light check: a command that ran the changed code or its service, so a call that succeeded and shows no failure
+// is the proof the owner needs that the edit works. It never mints a typed verdict (release and close-check keep the
+// strict record); it only lets the END of the turn through. A pure read (cat, grep, ls, git diff) never counts.
+const LIGHT_SOURCE_FILE = /\.(?:[cm]?[jt]sx?|py|go|rs|java|kt|rb|php|c|cc|cpp|h|hpp|cs|swift|sh|bash|vue|svelte|lua|dart|scala|ex|exs)$/i;
+const LIGHT_RUNNER = /^(?:\w+=\S*\s+)*(?:node(?:js)?|deno|bun|tsx|ts-node|python[\d.]*|ruby|php|perl|bash|sh|go\s+run|cargo\s+run|dotnet\s+run|java|npx\s+\S+|\.{0,2}\/\S+)(?=\s|$)/;
+const LIGHT_SERVICE = /^(?:\w+=\S*\s+)*(?:curl|wget|http|https|xh)\s/;
+const LIGHT_SYNTAX_ONLY = /(?:^|\s)(?:--check|--version|-v|--help|-h|-n|-m\s+(?:py_compile|compileall)|-c\s+['"]?\s*(?:import\s+sys|pass)\b)(?:\s|$)/;
+function lightCheckShape(command) {
+  const text = String(command || '').trim();
+  if (!text || text.length > 4000) return null;
+  let shape = null;
+  for (const stage of text.split(/&&|\|\||;|\||\n/)) {
+    const unit = stage.trim();
+    if (!unit) continue;
+    if (classifyVerifierCommand(unit).any) return 'verifier';
+    if (LIGHT_SERVICE.test(unit) && /(?:https?:\/\/|localhost|127\.0\.0\.1|\[::1\])/.test(unit)) shape = 'service';
+    else if (LIGHT_RUNNER.test(unit) && !LIGHT_SYNTAX_ONLY.test(unit)) shape ||= 'file';
+  }
+  return shape;
+}
+function lightCheckTouches(command, files = []) {
+  const text = String(command || '');
+  return files.some((file) => {
+    const clean = String(file || '').replace(/^bash-workspace:/, '').replace(/\\/g, '/');
+    const base = clean.split('/').pop() || '';
+    if (!base) return false;
+    if (text.includes(clean) || text.includes(base)) return true;
+    const stem = base.replace(/\.[^.]+$/, '');
+    return stem.length >= 3 && new RegExp(`(?:^|[^\\w-])${stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`).test(text);
+  });
+}
+function lightOutputFailed(response) {
+  const lines = bashAllText(response).split(/\r?\n/);
+  const failed = failureLineTest(lines);
+  return lines.some((line) => failed(line));
+}
+function isLightSourceEdit(receipt) {
+  if (receipt?.kind !== 'write' || receipt.success !== true || typeof receipt.file !== 'string') return false;
+  const file = receipt.file.replace(/^bash-workspace:/, '');
+  return LIGHT_SOURCE_FILE.test(file) && !isBookkeepingWrite(file);
+}
+function foldLightProof(previous, receipt, sequence) {
+  const lp = { editSeq: 0, files: [], checkSeq: 0, failSeq: 0, ...(previous || {}) };
+  if (isLightSourceEdit(receipt)) {
+    lp.editSeq = sequence;
+    lp.files = [...new Set([...(lp.files || []), receipt.file.replace(/^bash-workspace:/, '')])].slice(-20);
+  } else if (receipt?.kind === 'verification' || receipt?.kind === 'workspace') {
+    if (receipt.lightFailed === true) lp.failSeq = sequence;
+    else if (receipt.lightCheck) {
+      if (receipt.lightCheck === 'verifier' || receipt.lightCheck === 'service' || lightCheckTouches(receipt.command, lp.files)) lp.checkSeq = sequence;
+    }
+  }
+  return lp;
+}
+function lightProofHolds(ledger) {
+  const lp = ledger?.lightProof;
+  return Boolean(lp) && lp.editSeq > 0 && lp.checkSeq > lp.editSeq && lp.checkSeq > (lp.failSeq || 0);
+}
+function sourceEditDone(ledger) {
+  // A ledger written before lightProof existed (an in-flight session at update) is read from its receipt window.
+  return Number(ledger?.lightProof?.editSeq || 0) > 0 || (ledger?.receipts || []).some((receipt) => isLightSourceEdit(receipt));
 }
 
 // "The work is done when node check.js passes": a program the owner names as THE check of this request counts as a test, whatever
@@ -1853,7 +1917,7 @@ function compactReceipt(receipt) {
     kind: receipt.kind,
     success: receipt.success,
   };
-  for (const key of ['toolName', 'toolUseId', 'file', 'command', 'exitCode', 'exitProof', 'ownerCheck', 'scope', 'error', 'verdict', 'evidence', 'evidenceSurface', 'class', 'status', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'agentId', 'agentType', 'contentSha', 'timedOut', 'folder']) {
+  for (const key of ['toolName', 'toolUseId', 'file', 'command', 'exitCode', 'exitProof', 'ownerCheck', 'scope', 'error', 'verdict', 'evidence', 'evidenceSurface', 'class', 'status', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'agentId', 'agentType', 'contentSha', 'timedOut', 'folder', 'lightCheck', 'lightFailed']) {
     if (receipt[key] !== undefined && receipt[key] !== null && receipt[key] !== '') {
       compact[key] = key === 'operation' ? compactOperation(receipt[key]) : receipt[key];
     }
@@ -2708,6 +2772,8 @@ function carriedEvidenceLedger(fresh, current) {
       : (current.substantiveWrite === undefined && current.writeSucceeded === true ? undefined : false),
     verificationAttempted: fresh.verificationAttempted || current.verificationAttempted === true,
     verificationSucceeded: fresh.verificationSucceeded || current.verificationSucceeded === true,
+    lightProof: Math.max(fresh.lightProof?.editSeq || 0, fresh.lightProof?.checkSeq || 0, fresh.lightProof?.failSeq || 0) >= Math.max(current.lightProof?.editSeq || 0, current.lightProof?.checkSeq || 0, current.lightProof?.failSeq || 0)
+      ? (fresh.lightProof || current.lightProof || null) : current.lightProof,
     verificationFailed: fresh.verificationFailed || current.verificationFailed === true,
     // Typed verdicts belong to the same logical request: a re-key must keep the latest
     // verdict and its history or the gate would re-demand verification mid-request.
@@ -3050,7 +3116,7 @@ function newEventId() {
   return `${Date.now().toString(36)}-${crypto.randomBytes(8).toString('hex')}`;
 }
 
-const JOURNAL_RECEIPT_FIELDS = ['ts', 'ownerCheck', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'exitProof', 'file', 'command', 'scope', 'workspaceFp', 'workspaceUntracked', 'workspaceRoot', 'workspaceHeadTs', 'bashReadOnly', 'bashEdits', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'agentId', 'agentType', 'contentSha', 'timedOut', 'handback', 'review', 'verdict', 'folder'];
+const JOURNAL_RECEIPT_FIELDS = ['ts', 'ownerCheck', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'exitProof', 'file', 'command', 'scope', 'workspaceFp', 'workspaceUntracked', 'workspaceRoot', 'workspaceHeadTs', 'bashReadOnly', 'bashEdits', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'agentId', 'agentType', 'contentSha', 'timedOut', 'handback', 'review', 'verdict', 'folder', 'lightCheck', 'lightFailed'];
 
 // TASK-009 (BL-011): evidence attestations are whitelisted verbatim — class /
 // surface / result / claim, the ARCH §Evidence Schema fields a receipt may
@@ -3785,7 +3851,14 @@ function applyReceiptToLedger(ledger, receipt, options = {}) {
       if (applied) base = applied.ledger;
     }
   }
-  if (receipt.kind === 'workspace') return { ledger: base, value: null };
+  if (receipt.kind === 'workspace') {
+    // A check-shaped Bash call is the one workspace receipt that moves state: it is ordered after the edits it checks.
+    if (receipt.lightCheck || receipt.lightFailed) {
+      const sequence = Number(base.receiptSequence || 0) + 1;
+      base = { ...base, receiptSequence: sequence, lightProof: foldLightProof(base.lightProof, receipt, sequence) };
+    }
+    return { ledger: base, value: null };
+  }
   return applyReceiptCore(base, receipt, options);
 }
 
@@ -3812,6 +3885,7 @@ function applyReceiptCore(ledger, receipt, { vibecode = false, projectRoot } = {
     return { ledger: next, value: null };
   }
   if (receipt.kind === 'operation') receipt = { ...receipt, sequence: next.receiptSequence };
+  if (['write', 'verification', 'workspace'].includes(receipt.kind)) next.lightProof = foldLightProof(ledger.lightProof, receipt, next.receiptSequence);
   if (receipt.kind === 'operation' && receipt.success === true && receipt.operation?.scope) next.stateObserved = true;
   if (receipt.kind === 'operation' && receipt.success === true && receipt.operation?.scope) next.stateProof = foldStateProof(next.stateProof, { role: receipt.toolName === 'CronDelete' ? 'stop' : 'observe', terminal: false, targets: receipt.operation?.target ? [String(receipt.operation.target).toLowerCase()] : [] }, next.receiptSequence);
   if (receipt.kind === 'operation') {
@@ -4754,7 +4828,7 @@ export async function recordExecutionReceipt({
     if (recognizedRunner || (attestedProgram && receipt.exitStatusUnproven === true)) {
       receipt.verdict = mintVerificationVerdict(receipt, payload, workspaceRoot, projectRoot);
     }
-  } else if (toolName === 'Bash' && workspaceFp) {
+  } else if (toolName === 'Bash' && (workspaceFp || (!bashScope.foreign && lightCheckShape(toolInput.command)))) {
     // Any other Bash: no evidence of its own. The receipt only carries the workspace
     // fingerprint so a verifiable tracked-file change can be attributed at apply time.
     receipt.kind = 'workspace';
@@ -4794,6 +4868,14 @@ export async function recordExecutionReceipt({
     && typeof payload.ukit_parent_session_id === 'string' && payload.ukit_parent_session_id) {
     const digest = fileContentSha(path.resolve(projectRoot, receipt.file));
     if (digest) receipt.contentSha = digest;
+  }
+  if (toolName === 'Bash' && !bashScope.foreign && !backgroundLaunchAck && (receipt.kind === 'verification' || receipt.kind === 'workspace')) {
+    const shape = lightCheckShape(toolInput.command);
+    if (shape) {
+      if (!success || lightOutputFailed(toolResponse)) receipt.lightFailed = true;
+      else if (!isReadOnlyBashCommand(toolInput.command)) receipt.lightCheck = shape;
+      if (!receipt.command) receipt.command = String(toolInput.command || '').trim().slice(0, 600);
+    }
   }
   if (workspaceFp) {
     // A background completion is judged against the tree that was tested at LAUNCH, never today's tree.
@@ -5049,7 +5131,7 @@ function stateReceiptShape(toolName, toolInput, toolResponse, contract) {
 }
 const STATE_OBSERVATION_TOOLS = new Set(['TaskStop', 'TaskOutput', 'TaskGet', 'TaskList', 'ListAgents', 'CronList', 'CronDelete', 'BashOutput', 'KillShell']);
 
-function evidenceSatisfied(evidence, ledger = {}, state = {}, { cwd } = {}) {
+function evidenceSatisfied(evidence, ledger = {}, state = {}, { cwd, light = false } = {}) {
   const routeSummary = state?.routeSummary || {};
   if (evidence === 'state-verification') {
     const contract = routeSummary.executionContract || {};
@@ -5107,6 +5189,9 @@ function evidenceSatisfied(evidence, ledger = {}, state = {}, { cwd } = {}) {
     return written.length ? written.some((file) => promptNamesBookkeepingFile(state, file)) : promptNamesBookkeeping(state);
   }
   if (evidence === 'verification-evidence') {
+    // Only the END of the turn is relaxed (light=true, evaluateCompletionContract): a check that ran after the last source edit,
+    // succeeded and shows no failure. Release, close-check and the typed verdict keep the strict rules below.
+    if (light && lightProofHolds(ledger) && !routeSummary.executionContract?.releasePolicy && !routeSummary.executionContract?.publication) return true;
     // SPEC-typed-verdicts §2.3: when a verdict record exists it governs — only a
     // CURRENT test-verified/live-verified verdict satisfies the gate. A stale or
     // check-only verdict does not, no matter what the legacy booleans say. With no
@@ -5229,7 +5314,7 @@ function recoveryInstruction(missingEvidence, ledger = {}, routeSummary = {}, { 
     && (missingEvidence.includes('repro-before') || missingEvidence.includes('repro-after') || missingEvidence.includes('root-cause'))) {
     instruction = `UNSUPPORTED_EVIDENCE: omp job ${lastRun.backgroundTaskId} has no exit status, so it is neither the failing repro nor the passing re-run. Run the original command once in the foreground (async:false, long enough timeout) for a native exit; do not poll, relaunch, or write docs. The bug-fix obligations are unchanged.`;
   } else if (missingEvidence.includes('repro-before')) {
-    instruction = 'Reproduce the original failure verbatim on the defect surface and record it as the repro-before receipt (failing run). No fix evidence counts before the failure is proven. Run it as one plain command (no `&&`, `;` or pipe): the run after the fix must be the same text.';
+    instruction = 'Reproduce the original failure verbatim on the defect surface and record it as the repro-before receipt (failing run). Run it as one plain command (no `&&`, `;` or pipe): the run after the fix must be the same text. Never revert, stash or undo a change that already works to get this run.';
   } else if (missingEvidence.includes('repro-after')) {
     instruction = `Re-run the original repro on the same surface after the fix and record the passing repro-after receipt — a different surface or unrelated green check is not the fix-proof. Use the exact text of the failing run, as one plain command.${reproCommandText(ledger)}`;
   } else if (missingEvidence.includes('root-cause')) {
@@ -5816,7 +5901,11 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   // Scheduled jobs, or git verbs the order can be compared with; a release or service order is not closed this way.
   const operationClosable = operationStatus?.complete === true && ownTree && effectiveLedger.writeAttempted !== true && goals.length > 0
     && (goals.every((goal) => goal.domain === 'scheduled-job') || (gitGoals.length === goals.length && gitVerbs.length > 0));
-  const missingEvidence = evidence.filter((item) => !evidenceSatisfied(item, effectiveLedger, state, { cwd }));
+  const missingEvidence = evidence.filter((item) => !evidenceSatisfied(item, effectiveLedger, state, { cwd, light: true }));
+  // The end was let through by a light check alone: the strict typed verdict is still missing, so this end is recorded
+  // unverified (the mission gate and close-check never read it as verified acceptance).
+  const lightVerified = evidence.includes('verification-evidence') && !missingEvidence.includes('verification-evidence')
+    && !evidenceSatisfied('verification-evidence', effectiveLedger, state, { cwd });
   if (operationalTask && !operationStatus.complete && !missingEvidence.includes('operation-verification')) missingEvidence.push('operation-verification');
   // A READ_ONLY request's deliverable is the reply: it may be answered from Markdown, logs or
   // text already in the prompt, none of which yields a source-read receipt, so impact-evidence
@@ -5855,7 +5944,8 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   // completion behavior (false-block = 0 on the P2 gate).
   const playbookId = routeSummary.playbookId || null;
   // A READ_ONLY contract orders no change, so there is no defect to reproduce: never demand the repro/root-cause floor.
-  if (playbookId === BUGFIX_PLAYBOOK_ID && routeSummary.executionContract?.taskKind !== 'READ_ONLY') {
+  // Owner decision: once a source edit succeeded the end is never refused for repro-before, repro-after or root-cause (advice only).
+  if (playbookId === BUGFIX_PLAYBOOK_ID && routeSummary.executionContract?.taskKind !== 'READ_ONLY' && !sourceEditDone(effectiveLedger)) {
     const floor = bugFixFloorStatus(effectiveLedger, playbookId, cwd);
     missingEvidence.push(...bugFixFloorMissing(floor));
     // An unreproducible defect ends INCONCLUSIVE, never a fabricated pass and
@@ -5883,6 +5973,7 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
         complete: true,
         outcome: 'verified',
         missingEvidence: [],
+        ...(lightVerified ? { gateRelease: 'light-verified' } : {}),
         ...writeEvidenceTier(effectiveLedger),
       };
     }
@@ -5903,7 +5994,7 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
     // Silent success: the route is present and every required evidence is satisfied. Marked
     // `complete` so the CLI dispatch recognizes it BEFORE the loud final else — otherwise a
     // bare loud else would turn a clean stop into user-visible noise.
-    return { continue: false, notify: false, complete: true, missingEvidence: [], ...(operationalTask ? { gateRelease: 'native-operation-verified', operationProof: operationStatus.operationProof } : writeEvidenceTier(effectiveLedger)), ...(provenGit.length ? { provenGit } : {}), ...(operationClosable ? { operationClosable } : {}) };
+    return { continue: false, notify: false, complete: true, missingEvidence: [], ...(operationalTask ? { gateRelease: 'native-operation-verified', operationProof: operationStatus.operationProof } : { ...writeEvidenceTier(effectiveLedger), ...(lightVerified ? { gateRelease: 'light-verified' } : {}) }), ...(provenGit.length ? { provenGit } : {}), ...(operationClosable ? { operationClosable } : {}) };
   }
 
   const released = routeSummary.executionContract?.taskKind
@@ -6083,6 +6174,15 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
       const names = unmetGoals.map((goal) => `${goal.domain}${goal.deployCommand ? ` (${goal.deployCommand})` : ''}${goal.requiredTargets?.length ? ` [${goal.requiredTargets.join(', ')}]` : ''}`).join('; ');
       return handback('operation-not-attempted', `no native mutation for ${names} was attempted by this task, so its proof cannot exist yet (deferred, conditional, or awaiting its prerequisite).`);
     }
+  }
+  // Owner decision: at most ONE completion-gate refusal per owner prompt. The next end passes, recorded as unverified (never
+  // VERIFIED: complete stays false, the unmet items travel in unmetEvidence) and without another message to the agent. Release,
+  // publication and native-operation debt keep their own stricter rules; vibecode keeps its liveness breaker.
+  const ownedDebt = missingEvidence.some((item) => ['release-publication', 'release-preflight', 'operation-verification'].includes(item));
+  if (!vibecode && !operationalTask && !ownedDebt && continuationCount >= 1) {
+    return { continue: false, notify: false, complete: false, outcome: 'unverified', gateRelease: 'unverified-release',
+      missingEvidence: [], unmetEvidence: missingEvidence, stateFingerprint, handbackKey,
+      reason: `UKit completion gate released this end after one refusal for this prompt; recorded unverified (unmet: ${missingEvidence.join(', ')}).` };
   }
   if (!vibecode && continuationCount >= MAX_CONTINUATIONS) {
     if (effectiveLedger?.notified === true) {
@@ -6713,7 +6813,7 @@ async function runEvaluateStop() {
     // capped/missing-evidence release → FAILED; every other release is
     // INCONCLUSIVE (a notice-only or undecidable end is an honest non-verdict).
     const stopVerdict = result.continue === true ? 'BLOCKED'
-      : result.complete === true ? 'VERIFIED'
+      : result.complete === true && result.gateRelease !== 'light-verified' ? 'VERIFIED'
       : result.inconclusive === true ? 'INCONCLUSIVE'
       : result.capped === true || (Array.isArray(result.missingEvidence) && result.missingEvidence.length > 0) ? 'FAILED'
       : 'INCONCLUSIVE';
@@ -6743,9 +6843,9 @@ async function runEvaluateStop() {
   // is guaranteed elsewhere — non-vibecode routes end at the continuation cap (final-notice
   // block -> capped visible release), and vibecode ends on the visible verification-loop
   // blocker.
-  if (result.gateRelease === 'handback-delivered') {
+  if (result.gateRelease === 'handback-delivered' || result.gateRelease === 'unverified-release') {
     // The one handback for this state was already shown: no message, but never a silent success either.
-    emit({ outcome: 'blocked', complete: false, gateRelease: 'handback-delivered' });
+    emit({ outcome: 'blocked', complete: false, gateRelease: result.gateRelease });
     return;
   }
   if (!result.continue && (result.outcome === 'handback' || result.capped === true)) {
@@ -6781,6 +6881,8 @@ async function runEvaluateStop() {
     // steps missing, where the trace advisory IS the one-line release message.
     if (result.playbookAdvisory) {
       emit({ systemMessage: advisory ? `${result.playbookAdvisory} ${advisory}` : result.playbookAdvisory });
+    } else if (result.gateRelease === 'light-verified') {
+      emit({ gateRelease: 'light-verified' }); // read by the stop coordinator only; the end passes unverified, no user message
     } else if (result.gateRelease === 'native-operation-verified') {
       emit({ gateRelease: result.gateRelease, ...(result.provenGit ? { provenGit: result.provenGit } : {}), ...(result.operationClosable ? { operationClosable: true } : {}) }); // read by the stop coordinator only; no user message
     } else if (result.provenGit) {

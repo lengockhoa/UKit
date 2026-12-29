@@ -366,7 +366,7 @@ describe('playbook trace on the real (locked) ledger', () => {
       verificationAttempted: true,
       verificationSucceeded: true,
       receipts: [
-        srcReceipt({ kind: 'write', toolName: 'Edit', file: 'src/pay.ts', ts: 1 }),
+        srcReceipt({ kind: 'write', toolName: 'Edit', file: 'docs/pay.md', ts: 1 }), // a docs-only edit: the floor is only waived after a successful SOURCE edit
         srcReceipt({ kind: 'verification', toolName: 'Bash', success: true, command: 'yarn test', ts: 2 }),
       ],
     };

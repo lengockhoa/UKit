@@ -41,7 +41,7 @@ describe('installed governed run', () => {
   it('V5-10:345 the reproduction the bug-fix Playbook asks for is really run: it fails before the edit, passes after it, and the hooks count exactly those runs', () => {
     expect(playbook.playbook).toBe('bug-fix'); expect(playbook.steps[0]).toMatch(/^1\. Reproduce it yourself/); expect(playbook.steps[3]).toMatch(/^4\. Verify on the same surface: the original repro now passes/);
     expect([playbook.before, playbook.after]).toEqual([1, 0]); expect(playbook.ledgerBefore.map((r) => r.success)).toEqual([false]); expect(playbook.ledgerAfter.map((r) => r.success)).toEqual([false, true]);
-    expect(playbook.stopUnchecked).toContain('missing verification-evidence, repro-after, root-cause'); expect(playbook.stopChecked).toContain('missing root-cause'); expect(playbook.stopChecked).not.toContain('repro-after');
+    expect(playbook.stopUnchecked).toContain('missing verification-evidence.'); expect(playbook.stopUnchecked).not.toMatch(/repro-before|repro-after|root-cause/); expect(playbook.stopChecked).not.toMatch(/missing|repro-after|root-cause/);
   });
 
   it('V5-10:310 a changed source file, setting or dependency lock reopens its own requirement and nothing else, exactly as on 5.2.83', () => {

@@ -19,23 +19,29 @@ const receipts = [
   { ts: 1, kind: 'write', success: true, toolName: 'Edit', file: 'src/a.js' },
   { ts: 2, kind: 'verification', success: true, toolName: 'Bash', command: 'yarn test' },
 ];
-const stop = (playbookId) => evaluateCompletion({
+const stop = (playbookId, ledgerReceipts = receipts) => evaluateCompletion({
   state: {
     requestKey: 'r1', routingContext: { lastExplicitUserPromptText: 'fix the pay bug' },
     routeSummary: { executionMode: 'local-fix', playbookId, executionContract: { completionEvidence: ['write-evidence', 'verification-evidence'] } },
   },
-  ledger: { requestKey: 'r1', playbookId, writeAttempted: true, writeSucceeded: true, verificationAttempted: true, verificationSucceeded: true, receipts },
+  ledger: { requestKey: 'r1', playbookId, writeAttempted: true, writeSucceeded: true, verificationAttempted: true, verificationSucceeded: true, receipts: ledgerReceipts },
 });
 
 describe('the selected rule changes the check and is traced', () => {
   // V5-03 #321 #323 #345
-  it('the same edit plus green test is complete without a Playbook but blocked on repro and root cause under bug-fix', () => {
-    const none = stop(null);
+  it('the same docs-only edit plus green test is complete without a Playbook but blocked on repro and root cause under bug-fix', () => {
+    // A successful SOURCE edit waives the floor (owner decision); only a docs/config-only change still owes it.
+    const docsOnly = receipts.map((r) => (r.kind === 'write' ? { ...r, file: 'docs/a.md' } : r));
+    const none = stop(null, docsOnly);
     expect([none.continue, none.missingEvidence]).toEqual([false, []]);
-    const rule = stop('bug-fix');
+    const rule = stop('bug-fix', docsOnly);
     expect(rule.continue).toBe(true);
     expect(rule.outcome).toBe('blocked');
     expect(rule.missingEvidence).toEqual(['repro-before', 'repro-after', 'root-cause']);
+  });
+  it('after a successful source edit the same green test completes under bug-fix too: repro and root cause are advice only', () => {
+    const rule = stop('bug-fix');
+    expect([rule.continue, rule.missingEvidence]).toEqual([false, []]);
   });
   // V5-03 #323 #36
   it('the trace compares executed operations to the rule: required steps listed, done steps backed by the receipts, the rest missing', () => {

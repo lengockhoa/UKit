@@ -22,7 +22,7 @@
       "doctor": "repro command/surface reachable",
       "drive": "repro → hypothesis bisect → minimal fix → re-verify",
       "expected": "original repro passes same-surface",
-      "evidence": ["repro-before + repro-after verbatim, root cause named"],
+      "evidence": ["a check after the last edit shows no failure; repro result and root cause quoted when known"],
       "cleanup": "rejected-hypothesis notes kept"
     },
     "investigation": {

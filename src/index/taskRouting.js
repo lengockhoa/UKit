@@ -138,6 +138,8 @@ If the user says "new task", re-route — do not treat the message as the next s
    "might help" is a hypothesis, not a fix; it does not ship.
 4. Verify on the same surface: the original repro now passes. "Inconclusive" or
    wrong-surface is not a pass. A unit test shows branch behavior, not bug absence.
+   Repro-before/after and the root cause are advice, never a reason to undo or
+   re-do a fix that already works; one passing check after the last edit is enough.
 5. Work the lead list until it is empty: name the root cause as a searchable
    pattern; search callers, sibling paths and the shared helper/contract in one
    parallel read-only batch — each match is a lead. Same cause → fix it
@@ -158,7 +160,7 @@ If the user says "new task", re-route — do not treat the message as the next s
 Tests: the regression test joins a focused file with budget left (or a new
 one), reuses its fixtures, and tears down anything it builds.
 Reply: what was broken, root cause, fix, every same-cause path fixed, how verified —
-paste failing-then-passing repro output verbatim; open decisions with evidence.
+quote the repro result when you have one; open decisions with evidence.
 Ask the human only for: irreversible writes, a genuine preference call no experiment settles, or a real dead end. Everything else: do it, report it.`,
   'feature-implementation': `You own this task. Normalize the goal, build, verify.
 If the user says "new task", re-route — do not treat the message as the next step.
