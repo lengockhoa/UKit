@@ -784,6 +784,15 @@ async function evaluate({ rawInput, projectRoot, env }) {
   // `REV:path`, `:path`, `:0:path`; not `:(magic)`, `:!x`, `:/message`
   const REV_PATH_RE = /^(?:[^-:][^:]*:|:(?![(!^/])(?:[0-3]:)?)(.+)$/;
   const JQ_SECRET_FIELD_RE = /(token|secret|password|passwd|api[_-]?key|auth|credential|private)/i;
+  // `.env.X`, `.env["X"]`, `.env | .X` naming a credential field
+  const jqPullsSecret = (filter) => /^\(?\s*\.env\b/.test(filter) && JQ_SECRET_FIELD_RE.test(filter);
+  // Literal paths a `python -c` / `node -e` one-liner opens for reading
+  const CODE_READS = [
+    /\bopen(?:Sync)?\(\s*(['"])([^'"\n]{1,300})\1(?!\s{0,20},\s{0,20}(?:mode\s{0,20}=\s{0,20})?['"][wax])/g,
+    /\b(?:readFile(?:Sync)?|createReadStream)\(\s*(['"`])([^'"`\n]{1,300})\1/g,
+    /\bPath\(\s*(['"])([^'"\n]{1,300})\1\s*\)\s*\.(?:read_text|read_bytes|open\((?!\s*['"][wax]))/g,
+    /\brequire\(\s*(['"])([^'"\n]{1,300}\.json)\1/g,
+  ];
   // The words of a `git <sub>` call whose file content it prints. A summary
   // (--stat and friends) hides it only when no patch is asked for as well.
   const gitPrintedWords = (sub, rest) => {
@@ -934,7 +943,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
               // a jq/yq filter is not a file, but it can pull a credential out
               // of a JSON document (`.env.API_TOKEN` in a settings file)
               const filter = segHead === 'jq' || segHead === 'yq' ? cleanPathToken(rawTok) : '';
-              if (/^\.env\./.test(filter) && JQ_SECRET_FIELD_RE.test(filter)) {
+              if (jqPullsSecret(filter)) {
                 found.push({ label: 'jq path reads a credential field of a JSON document referenced in command substitution', value: filter, isPath: true });
               }
               return;
@@ -1155,6 +1164,23 @@ async function evaluate({ rawInput, projectRoot, env }) {
           const cleaned = cleanPathToken(token ?? '');
           const kind = classifySecretFile(cleaned);
           if (kind && !pathAllowed(cleaned)) found.push({ label: `${effectiveHead} reads ${kind}`, value: cleaned, isPath: true });
+        }
+        // the env block of a settings file holds tokens
+        const settings = [...named, ...redirects.inputs].map((t) => cleanPathToken(t ?? ''))
+          .find((f) => /(^|\/)settings(\.local)?\.json$/.test(f) && !pathAllowed(f));
+        const filter = settings && args.map(stripQuotes).find(jqPullsSecret);
+        if (filter) found.push({ label: 'jq path reads a credential field of a settings file', value: filter, isPath: true });
+      }
+      const codeFlag = /^(python[\d.]*|py)$/.test(headBase) ? /^-[A-Za-z]*c$/
+        : /^(node|nodejs)$/.test(headBase) ? /^(-[ep]{1,2}|--eval|--print)$/ : null;
+      if (codeFlag) {
+        const at = args.findIndex((t) => codeFlag.test(unquote(t)));
+        const code = at === -1 ? '' : unquote(args[at + 1] ?? '').replace(/\\(['"])/g, '$1');
+        for (const read of CODE_READS) {
+          for (const m of code.matchAll(read)) {
+            const kind = classifySecretFile(m[2]);
+            if (kind && !pathAllowed(m[2])) found.push({ label: `${headBase} code reads ${kind}`, value: m[2], isPath: true });
+          }
         }
       }
       // `git show REV:path` / `git cat-file -p REV:path` print the committed file.
