@@ -278,7 +278,8 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     // V5-20: the language path (binding, per-prompt direct/normalized/pending, call count) is derived from disk, so a
     // reconnect or a post-compaction session keeps the same selection and never re-translates a normalized prompt.
     try { const ll = renderLanguageLine(languageState({ projectRoot, missionId, prompts })); if (ll) L.push(ll); } catch { /* advisory */ }
-    if (!plan) L.push(`NEXT: ${openElsewhere || `${clip(working?.nextAction, 200)}${held ? ` (${held}; wait for the owner)` : ''}`}`);
+    const halt = held || (standingStop ? `owner STOP in ${standingStop.promptId}` : '');
+    if (!plan) L.push(`NEXT: ${openElsewhere || `${clip(working?.nextAction, 200)}${halt ? ` (${halt}; wait for the owner)` : ''}`}`);
     L.push(`Recall: ukit mission recall "<query>" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt ${prompts[0]?.promptId || 'P-1'} stays recoverable)`);
 
     let text = redactText(L.join('\n')).text;

@@ -179,6 +179,39 @@ export function isTurnLimit(text) {
   return c.length > 0 && c.every((x) => TURN_LIMIT.test(x));
 }
 
+// Restrictions said in the same message as an owner STOP ("stop. do not touch the docs"). Only what outlives the STOP counts:
+// the stop words, total bans, holds on going on, and holds that end at the owner's word are the STOP itself. Quoted and
+// pasted text after a STOP is evidence, not an order.
+const PASTED_BLOCK = /(```|~~~)[\s\S]*?(?:\1|$)|<([A-Za-z_][\w-]*)(?:\s[^>\n]*)?>[\s\S]*?(?:<\/\2>|$)/g;
+const PASTED_LINE = /^[^\S\n]*(?:>|(?:error|warn(?:ing)?|info|debug|fatal|log)\s*:).*$/gim;
+const REPORTED = /(?<![\p{L}])(?:says?|said|ghi|viết)\s*:[^\n]*/giu;
+const ASKED = /[^.!?\n]*\?+/g;
+const QUOTED = /"[^"\n]*"|“[^”\n]*”|«[^»\n]*»|`[^`\n]*`/g;
+const STOP_PREFIX = /^\s*(?:(?:ok(?:ay)?|please)[ ,]+)*(?:stop(?: (?:now|here|everything))?|halt|pause|(?:tạm )?(?:dừng|ngừng|ngưng)(?: (?:lại|ngay))?|dung lai(?: ngay)?)(?: (?:đi|nhé|nha))?(?:\s*[,:;!—–]\s*(?:(?:and|và|va)\s+)?|\s+[-–—]\s+|\s+(?:and|và|va)\s+)/iu;
+// The patterns below read folded text (no accents, "don't" -> "don t").
+const BAN_LEAD = String.raw`^(?:please )?(?:do not|don t|never|must not|dung|khong duoc|khong|chua|cam)`;
+// A ban whose object is only generic words ("do not take any further action", "đừng sửa gì nữa") stops all work.
+const BARE_WORK = new RegExp(String.raw`${BAN_LEAD}(?: (?:do|make|take|work|run|touch|change|edit|modify|continue|proceed|go|start|begin|resume|carry|keep|launch|spawn|reply|lam|sua|dung|dong|chay|tiep|tuc|bat|dau))+(?: (?:on|with|anything|any|more|further|new|other|else|it|that|this|the|a|work|working|task|tasks|action|actions|changes?|edits?|commands?|agents?|today|yet|for|now|please|at|all|going|gi|nua|them|ca|het|vao|viec|moi|khac|voi|tiep|nhe|nha|nay|do|han|di|luon))*$|^(?:please )?no (?:more|further|new) (?:changes?|edits?|work|commands?|actions?)(?: (?:please|for now|now|today))*$`);
+const HOLD_ON_GOING = new RegExp(String.raw`${BAN_LEAD} (?:continue|proceed|go on|resume|carry on|keep going|tiep tuc|lam tiep|chay tiep)(?: (?:on|with|working|the|this|that|any|anything|more|task|tasks|work|job|yet|now|for|please|viec|nay|nua|them|gi))*$`);
+const HOLD_ENDS = /(?<![\w./-])(?:until|till|unless|before) (?:(?:i|we)(?![a-z])|you hear|my (?:ok|okay|approval|go|word)|further)|without (?:my|owner|the owner|explicit|further) (?:ok|okay|approval|permission|go ahead|say|word|consent|notice)|(?:cho (?:den|toi) khi|truoc khi|cho (?:den|toi) luc) (?:anh|toi|minh|chi)(?![a-z])|(?<![a-z])khi (?:anh|toi|minh|chi) chua(?![a-z])/;
+const unmarked = (t) => String(t).replace(/^\s*(?:[-*+•#]+|\d+[.)])\s+/, '').replace(/[\s.!]+$/, '');
+const plain = (t) => foldIntent(t).replace(/[^a-z0-9./¤-]+/g, ' ').replace(/\.+(?= |$)/g, '').trim();
+export function stopLimits(text, isStop = () => false) {
+  const quoted = [];
+  const src = String(text ?? '').normalize('NFC').replace(PASTED_BLOCK, '\n').replace(PASTED_LINE, '')
+    .replace(QUOTED, (m) => `¤${quoted.push(m) - 1}¤`).replace(REPORTED, '').replace(ASKED, ' ');
+  const out = [];
+  for (const q of extractRequirements(src).requirements) {
+    const said = unmarked(q.text).replace(STOP_PREFIX, '');
+    const folded = plain(said);
+    // What is left after the stop words is judged as a ban of its own.
+    if ((q.kind !== 'prohibition' && said === unmarked(q.text)) || !isRestrictionReq('prohibition', said) || isStop(said) || bansAllWork(said) || isTurnLimit(said)
+      || BARE_WORK.test(folded) || HOLD_ON_GOING.test(folded) || HOLD_ENDS.test(folded)) continue;
+    out.push({ ...q, kind: 'prohibition', text: said.replace(/¤(\d+)¤/g, (m, i) => quoted[i] ?? m) });
+  }
+  return out;
+}
+
 /** Current classifier verdict for one requirement text (used to re-check requirements stored by an older version). */
 export function classifyKind(text) {
   try { return kindOf(String(text ?? '')); } catch { return 'feature'; }
