@@ -445,8 +445,22 @@ function firstWord(text) {
   while (i < words.length && (/^[A-Za-z_]\w*=/.test(words[i]) || /^(?:sudo|time|nohup|command|exec|do|then|else|elif|if|while|until|!|\{|\()$/.test(words[i]))) i += 1;
   return (words[i] || '').replace(/^.*\//, '');
 }
-function splitShellSegments(command) {
+// Text up to a # may leave a bracket or backtick open, where # can be plain text (${x%% #*}). Simple closed pairs are
+// taken out first; whatever else is left (also a bracket in a quote, a nested quote, a case) counts as open.
+function leavesOpen(text) {
+  let prev;
+  let s = text;
+  for (let n = 0; n < 8 && s !== prev; n += 1) {
+    prev = s;
+    s = s.replace(/(?<!\\)(?:\$?\((?![^()]*\bcase\b)[^(){}'"`\\#\n]*\)|\$\{[^(){}'"`\\#\n]*\}|`[^(){}'"`\\#\n]*`)/g, 'x');
+  }
+  return /[`(]|\$[{[]|\w\[[^\][\n]*$/.test(s);
+}
+// comments: 'likely' = a # is a comment until one could be plain text, 'all' = every one that can be, 'none' = never.
+// segs.unsure: some # could be either, so the caller has to check the other readings too.
+function splitShellSegments(command, comments) {
   const segs = [];
+  let checked = 0; // leavesOpen has seen the text before this index
   let cur = { text: '', sep: '', heredoc: '' };
   const pending = [];
   let q = null;
@@ -455,17 +469,23 @@ function splitShellSegments(command) {
   for (let i = 0; i < command.length; i += 1) {
     const ch = command[i];
     if (ch === '\n') comment = false;
-    else if (!q && ch === '#' && (i === 0 || (/[\s;&|()]/.test(command[i - 1]) && escaped !== i - 1))) comment = true;
+    else if (comments !== 'none' && !q && !comment && ch === '#' && (i === 0 || (/[ \t\n;&|()]/.test(command[i - 1]) && escaped !== i - 1))) {
+      // zsh reads (# and )# as pattern flags
+      if (!segs.unsure && (/[()]/.test(command[i - 1] ?? '') || leavesOpen(command.slice(checked, i)))) segs.unsure = true;
+      checked = i;
+      comment = comments === 'all' || !segs.unsure;
+    }
     if (q) {
       cur.text += ch;
       if (q === '"' && ch === '\\' && i + 1 < command.length) { cur.text += command[i + 1]; i += 1; } else if (ch === q) q = null;
       continue;
     }
-    if (!comment && (ch === "'" || ch === '"')) { q = ch; cur.text += ch; continue; }
+    if (!comment && (ch === "'" || ch === '"')) { if (command[i - 1] === '$') segs.unsure = true; q = ch; cur.text += ch; continue; }
     if (!comment && ch === '\\' && i + 1 < command.length) { cur.text += ch + command[i + 1]; i += 1; escaped = i; continue; }
     if (!comment && ch === '<' && command[i + 1] === '<' && command[i + 2] !== '<') {
       const m = /^<<-?[ \t]*(['"]?)([A-Za-z_]\w*)\1/.exec(command.slice(i));
       if (m) { if (!m[1]) cur.expands = true; pending.push({ tag: m[2], seg: cur }); cur.text += m[0]; i += m[0].length - 1; continue; }
+      segs.unsure = true; // a tag this reader does not know: the body would be read as commands
     }
     if (ch === '\n' && pending.length) {
       let pos = i + 1;
@@ -476,7 +496,7 @@ function splitShellSegments(command) {
           if (end === -1) end = command.length;
           const line = command.slice(pos, end);
           pos = Math.min(end + 1, command.length);
-          if (line.trim() === tag) break;
+          if (line.trim() === tag) { if (line !== tag) segs.unsure = true; break; }
         }
         seg.heredoc += command.slice(start, pos);
       }
@@ -541,10 +561,11 @@ function maskQuoted(text, onBody) {
   return out;
 }
 // -> { command: string with read-only interpreter script bodies removed, writes: boolean }
-function maskReadOnlyScripts(command) {
+function maskReadOnlyScripts(command, comments) {
   let writes = false;
   let out = '';
-  for (const seg of splitShellSegments(command)) {
+  const segs = splitShellSegments(command, comments);
+  for (const seg of segs) {
     let text = seg.text;
     let heredoc = seg.heredoc;
     if (INTERPRETERS.test(firstWord(text))) {
@@ -554,13 +575,14 @@ function maskReadOnlyScripts(command) {
     }
     out += text + seg.sep + heredoc;
   }
-  return { command: out, writes };
+  return { command: out, writes, unsure: segs.unsure };
 }
-function shellWriteHit(rawCommand) {
+function shellWriteHit(rawCommand, comments = 'likely') {
   let command = rawCommand;
   try {
-    const masked = maskReadOnlyScripts(rawCommand);
+    const masked = maskReadOnlyScripts(rawCommand, comments);
     if (masked.writes) return true;
+    if (comments === 'likely' && masked.unsure && ['all', 'none'].some((other) => shellWriteHit(rawCommand, other))) return true;
     command = masked.command;
   } catch { /* fall back to the unmasked scan (fail closed) */ }
   // Redirect (optionally fd-numbered: `1>f`, `3>f`, `&>f`, `>&f`) to anything but /dev/null.

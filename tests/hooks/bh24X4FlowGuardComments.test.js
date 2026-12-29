@@ -29,6 +29,17 @@ it.each([
   "python3 - <<EOF # don't\nprint(1)\nEOF\necho 1 > src/x",
   'node -p 1 \\# <<E\n1\nE\necho 1 > src/x',
   'node -p 1 a#b; echo 1 > src/x',
+  // a # that is not a comment: read as one, the quotes after it pair up wrongly and hide the write
+  'x=${l%% #*}; echo "\nnode a.js" > f; echo "done"',
+  'l="a #b"; v=${l%% #*}; echo "run:\npython3 x.py" >> f && echo "ok"',
+  'v=${a:-${b# #}}; echo "\nnode a.js" > f; echo "done"',
+  'v=${l// #/ }; echo "\nnode a.js" > f; echo "done"',
+  'v="${a:-"x # y"}"; echo "\nnode a.js" > f; echo "done"',
+  'v=$(echo ${l%% #*}); echo "\nnode a.js" > f; echo "done"',
+  "v=$'a\\' # b'; echo \"\nnode a.js\" > f; echo \"done\"",
+  // both kinds in one command
+  '# it\'s\nv=${l%% #*}; echo "\nnode a.js" > f; echo "done"',
+  'v="${l%% #*}"; # "\necho "\nnode a.js" > f; # "\necho done',
 ])('blocks the write after a comment: %j', (command) => {
   expect(guard(command)).toBe(2);
 });
@@ -40,6 +51,7 @@ it.each([
   "ls # a <<E note\nnode -p '3 > 2'",
   'echo "a # b"; node -p "3 > 2"',
   'echo $#; node -p "3 > 2"',
+  'v=${l%% #*}; node -p "3 > 2"',
 ])('lets a read with a comment run: %j', (command) => {
   expect(guard(command)).toBe(0);
 });
