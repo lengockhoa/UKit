@@ -2557,6 +2557,14 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     return /\b(?:chay|tao|cai)\b/.test(softenAmbiguousVerbs(folded));
   }
   function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
+    // Drops a closing question ("… được không?") with the 80 characters before it. Looks for the ending first: tried
+    // from every position of a pasted log, the whole pattern alone costs a second.
+    function withoutAskedTail(text) {
+      const tail = /\b(?:chua|duoc khong|dung khong|khong nhi|nhi|roi|a)\s*(?:\?\s*)?$/.exec(text);
+      if (!tail) return text;
+      const from = Math.max(0, tail.index - 80);
+      return text.slice(0, from) + text.slice(from).replace(/[^\n.,;?]{0,80}\b(?:chua|duoc khong|dung khong|khong nhi|nhi|roi|a)\s*(?:\?\s*)?$/, ' ');
+    }
     const folded = `${publicationScope(maskTonedNonVerbs(repairAsFix(promptText))).text}\n${commandText ?? ''}`
       .toLowerCase()
       .normalize('NFD')
@@ -2618,7 +2626,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       // English: "<modal> I/we <verb>" (should I fix). Vietnamese: S-V-order
       // status questions — "<verb> … (chưa|được không|rồi|nhỉ)?" means "has
       .replace(/\b(?<!\b(?:which|what|how)\s[^.,;?]{0,30})(?:should|shall)\s+(?:i|we)\s+[^\n?]*[?]?/g, ' ')
-      .replace(/[^\n.,;?]{0,80}\b(?:chua|duoc khong|dung khong|khong nhi|nhi|roi|a)\s*[?]?\s*$/g, ' ')
+      .replace(/^[\s\S]*$/, withoutAskedTail)
       .replace(/^(?!.*\b(?:giup|giuong|cho|ho|dum)\b)[^\n.,;?]{0,80}\b(?:khong|không)\s*[?]?\s*$/g, ' ')
       .replace(/\b(?:co|có)\s+(?:nen|can|phai)\s+[^\n?]*[?]?/g, ' ');
     return /(?<![A-Za-z0-9_])(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\s+the|cap\s+nhat|viet|chay|cai|chinh|trien\s+khai|cau\s+hinh)(?![A-Za-z0-9_])/.test(residue)
