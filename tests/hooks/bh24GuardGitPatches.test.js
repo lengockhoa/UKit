@@ -28,6 +28,9 @@ describe('sensitive-data-guard: other git commands that print a secret file', ()
     'git log -L 1,5:.env',
     'git log -L:fn:.env',
     'git diff --stat -p .env',
+    'git diff -s -p .env',
+    'git diff --stat --binary .env',
+    'git diff -S -s -- .env',
     'git grep API_KEY -- .env',
     'git grep -e TOKEN .env',
     'git whatchanged -p .env',
@@ -39,6 +42,7 @@ describe('sensitive-data-guard: other git commands that print a secret file', ()
   it.each([
     'git show --stat .env',
     'git show -s HEAD .env',
+    'git diff -s -- .env',
     'git show --name-only HEAD',
     'git blame .env.example',
     'git grep .env',
