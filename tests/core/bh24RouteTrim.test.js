@@ -6,6 +6,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { resolveRefs } from '../../template_project/.claude/ukit/index/extract-image.mjs';
 import { publicationScope } from '../../template_project/.claude/ukit/index/publication-intent.mjs';
+import { asksToHold, bansShipping, extractRequirements } from '../../template_project/.claude/ukit/runtime/mission/classify.mjs';
 
 let dir;
 let image;
@@ -38,6 +39,18 @@ describe('a long filler run behind a stop', () => {
     const prompt = `stop. ${'ok then '.repeat(25000)}`;
     const started = Date.now();
     publicationScope(prompt);
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+});
+
+describe('long punctuation in a mission prompt', () => {
+  it('is trimmed in one pass by the requirement and ship-ban readers', () => {
+    const run = '.'.repeat(60000);
+    const started = Date.now();
+    const { files } = extractRequirements(`fix a/${run}x and src/app.js.`);
+    bansShipping(`please fix a/${run}x now`);
+    asksToHold(`please fix a/${run}x now`);
+    expect(files).toContain('src/app.js');
     expect(Date.now() - started).toBeLessThan(2000);
   });
 });
