@@ -86,7 +86,7 @@ async function warnKeptCopies(memoryRoots, records) {
     }
   }
   if (holding.length > 0) {
-    console.log(`[UKit] The text is still in ${holding.length} recovery copies under the memory folder (backups, quarantined or damaged files). Deleting a copy removes it for good, together with everything else that copy holds:`);
+    console.log(`[UKit] The text is still in ${holding.length} recovery ${holding.length === 1 ? 'copy' : 'copies'} under the memory folder (backups, quarantined or damaged files). Deleting a copy removes it for good, together with everything else that copy holds:`);
     for (const file of holding) console.log(`  ${file}`);
   }
 }
