@@ -68,6 +68,10 @@ describe('cut-off imported reports', () => {
     expect(importReport(text, { format }).warnings.join(' ')).toContain('cut off');
   });
 
+  it.each(['Old Open,Low', 'Old Open', 'Old Open,High,b'])('does not warn for a CSV ending %j without a newline', (row) => {
+    expect(importReport(`Title,Severity,Host\nWeak TLS,High,a\n${row}`, { format: 'csv' }).warnings.join(' ')).not.toContain('cut off');
+  });
+
   it('does not warn for a complete report', () => {
     expect(importReport(nessus).warnings).toEqual([]);
     const burp = '<html><head><title>Burp Scanner Report</title></head><body><span class="BODH0" id="1">1. X</span></body>';

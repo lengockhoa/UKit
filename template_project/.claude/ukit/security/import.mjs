@@ -95,6 +95,7 @@ export function parseCsv(text) {
   return rows;
 }
 const CUT_OFF = 'report is cut off; findings after the cut are missing (compare results are incomplete)';
+const SEVERITY_WORDS = ['critical', 'high', 'medium', 'moderate', 'low', 'informational', 'information', 'info', 'none'];
 const ALIAS = {
   title: ['title', 'name', 'pluginname', 'vulnerability', 'summary', 'issue', 'vulntitle', 'vulnerabilitytitle'], severity: ['severity', 'risk', 'risklevel', 'riskfactor', 'severitylevel', 'vulnerabilityseverity'],
   cve: ['cve', 'cveid', 'cves', 'cveids'], asset: ['host', 'ip', 'hostname', 'asset', 'url', 'path', 'location', 'ipaddress', 'dns', 'assetip', 'assetipaddress'], file: ['file', 'filename'],
@@ -107,8 +108,14 @@ function fromCsv(text, fmt, w) {
   const hi = rows.findIndex((r) => r.length > 1 && r.filter((h) => Object.values(ALIAS).some((a) => a.includes(key(h)))).length >= 2);
   if (hi < 0) { w.push('csv: no recognizable header'); return []; }
   const head = rows[hi].map(key);
-  // a last row with missing columns and no newline after it was cut mid-row (a cut between rows cannot be told apart)
-  if (!rows.truncated && rows.length > hi + 1 && rows.at(-1).length < head.length && !/[\r\n]$/.test(text)) w.push(CUT_OFF);
+  // A writer may leave trailing columns off, so a short last row is no proof by
+  // itself. It is when the file stops after a comma or inside a severity word.
+  const last = rows.at(-1);
+  if (!rows.truncated && rows.length > hi + 1 && last.length < head.length && !/[\r\n]$/.test(text)) {
+    const cell = last.at(-1).trim().toLowerCase();
+    const cutWord = ALIAS.severity.includes(head[last.length - 1]) && !SEVERITY_WORDS.includes(cell) && SEVERITY_WORDS.some((word) => word.startsWith(cell));
+    if (cell === '' || cutWord) w.push(CUT_OFF);
+  }
   const col = (r, f) => { for (const a of ALIAS[f]) { const i = head.indexOf(a); if (i >= 0 && r[i]) return r[i]; } return ''; };
   return rows.slice(hi + 1).map((r) => {
     const title = col(r, 'title'); const all = r.join(' ');
