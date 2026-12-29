@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { classifyTaskSemantics } from '../../template_project/.claude/ukit/index/publication-intent.mjs';
 import { beyondProvenGit, restsOnOneOrder } from '../../template_project/.claude/ukit/runtime/mission/classify.mjs';
 
 describe('order parts already proven by git', () => {
@@ -15,5 +16,15 @@ describe('order parts already proven by git', () => {
 
   it.each(['commit, push', 'commit and push please', 'commit the current changes and push', 'commit rồi đẩy lên origin'])('leaves nothing of "%s"', (order) => {
     expect(beyondProvenGit(order, ['commit', 'push'])).toBe('');
+  });
+});
+
+describe('a push ordered in Vietnamese', () => {
+  const verbs = (promptText) => [...(classifyTaskSemantics({ promptText }).operationGoal?.requiredTargets ?? [])].sort();
+  it('is required when it directly follows the commit', () => {
+    expect(verbs('commit rồi đẩy lên origin')).toEqual(['commit', 'push']);
+  });
+  it.each(['commit, đẩy lên github sau', 'commit nếu đã đẩy lên origin', 'commit thôi, chưa đẩy lên origin'])('is not read out of "%s"', (order) => {
+    expect(verbs(order)).toEqual(['commit']);
   });
 });

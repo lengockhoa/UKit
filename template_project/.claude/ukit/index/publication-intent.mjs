@@ -496,7 +496,8 @@ function nativeOperationGoal(domain, actionable, text, rawPrompt = '') {
   const clauses = actionable.join(' . ');
   if (domain === 'git-integrity') {
     const verbs = [...clauses.matchAll(/\bgit\s+(push|clean|commit|reset|rebase|merge|tag|stash|checkout|restore|cherry-pick)\b/g)].map((m) => m[1]);
-    if (/\bpush\s+(?:to\s+)?origin\b/.test(clauses)) verbs.push('push');
+    // "commit rồi đẩy lên origin" orders a push. Only right after the commit and at the end: "… sau", "nếu đã …" do not.
+    if (/\bcommit(?:\s*,)?(?:\s+(?:roi|va))?(?:\s+\.)?\s+day len (?:origin|remote|github)(?: (?:nhe|nha|di))?[.!\s]*$/.test(clauses)) verbs.push('push');
     for (const clause of actionable) {
       const bare = clause.match(GIT_ORDER_LEAD);
       if (bare) verbs.push(bare[1]);
