@@ -515,6 +515,7 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
     console.log(
       `[UKit] Index auto-refresh hooks: installed=${hookResult.installed}, unchanged=${hookResult.unchanged}`,
     );
+    if (hookResult.skipped) console.log(`[UKit] skipped=${hookResult.skipped}: an existing hook is not a shell script, so it was left alone.`);
   } catch (error) {
     console.log(
       `[UKit] Index auto-refresh hooks skipped: ${error?.message ?? String(error)}`,
