@@ -53,7 +53,7 @@ const CREATE_VERB_RE = /\b(create|add|write|build|implement|scaffold|tạo|thêm
 // Vietnamese words never match `\b` (JS word chars are ASCII-only — 'sửa' ends
 // in a non-word char, 'đổi' starts with one), so the diacritic alternates use
 // explicit lookarounds instead. Same word list as the original literal.
-const CHANGE_VERB_RE = /(?:\b(?:fix|update|modify|change|rename|refactor|restructure|remove|delete|move|migrate|improve|patch|rework)\b|(?<![A-Za-z0-9_])(?:sửa|sua|đổi|doi|cập\s+nhật|cap\s+nhat|thay\s+thế|thay\s+the|thay|chỉnh(?:\s+sửa|\s+sua)?|chinh(?:\s+sua)?|xóa|xoa)(?![A-Za-z0-9_]))/i;
+const CHANGE_VERB_RE = /(?:\b(?:fix|update|modify|change|rename|refactor|restructure|remove|delete|move|migrate|improve|patch|rework)\b|(?<![A-Za-z0-9_])(?:tái\s+cấu\s+trúc|tai\s+cau\s+truc|cấu\s+trúc\s+lại|cau\s+truc\s+lai|sửa|sua|đổi|doi|cập\s+nhật|cap\s+nhat|thay\s+thế|thay\s+the|thay|chỉnh(?:\s+sửa|\s+sua)?|chinh(?:\s+sua)?|xóa|xoa)(?![A-Za-z0-9_]))/i;
 const INVESTIGATION_TRIGGER_RE = /\b(how does|how do|why does|why do|why is|why are|explain|what happens|investigate|understand how|validate the assumption|tại sao|như thế nào|thế nào)\b/i;
 const DEFECT_TRIGGER_RE = /\b(fix|bug|defect|broken|crash(?:es|ed)?|regression|not working|doesn['’]?t work|won['’]?t work|fails?|failing|không hoạt động|lỗi|(?:sua|bi)\s+loi)\b/i;
 // A standing/conditional instruction ("fix bug trong quá trình code và test", "fix bugs during development")
@@ -84,6 +84,14 @@ const LEAN_ORDER_VERB_RE = /\b(?:consolidate|de-?duplicate|dedupe|merge|remove|d
 // A read-only ask about dead/duplicated code ("list it, do not change anything") never takes a mutating playbook.
 const READ_ONLY_ASK_RE = /\b(?:do\s+not|don['’]?t|dont|without)\s+(?:change|chang(?:e|ing)|modify|modifying|edit|editing|touch|touching|delete|deleting|remove|removing)\b|\bread[- ]only\b|(?<![\p{L}\p{N}_])(?:đừng|không\s+được)\s+(?:sửa|xóa|xoá|thay\s+đổi)(?![\p{L}\p{N}_])/iu;
 const REFACTOR_TRIGGER_RE = /\b(extract|rename|restructure|refactor|split|move (?:this|the) (?:function|module|file|class|logic))\b/i;
+// Vietnamese pairs of "refactor/restructure", "move the data", "optimize … slow". A button or feature that
+// carries the word is a feature, "khi chuyển dữ liệu …" reports when something happens, and unaccented
+// "cham cong/diem" is attendance or scoring, not "chậm".
+const VI_REFACTOR_RE = /(?<![\p{L}\p{N}_])(?<!(?:nút|nut|tính năng|tinh nang|chức năng|chuc nang)\s)(?:tái\s+cấu\s+trúc|tai\s+cau\s+truc|cấu\s+trúc\s+lại|cau\s+truc\s+lai)(?![\p{L}\p{N}_])/iu;
+const VI_DATA_MOVE_RE = /(?<![\p{L}\p{N}_])(?<!(?:khi|lúc|luc|nút|nut)\s)(?:di\s+)?(?:chuyển|chuyen)\s+(?:(?:toàn\s+bộ|toan\s+bo|tất\s+cả|tat\s+ca|hết|het|các|cac)\s+){0,2}(?:dữ\s+liệu|du\s+lieu|data)(?![\p{L}\p{N}_])[^.;,!?\n]{0,60}?(?<![\p{L}\p{N}_])(?:từ|tu|sang|qua)(?![\p{L}\p{N}_])/iu;
+const VI_SLOW = '(?<![\\p{L}\\p{N}_])(?:chậm|cham(?!\\s+(?:công|cong|điểm|diem|sóc|soc|vào|vao)))(?![\\p{L}\\p{N}_])';
+const VI_OPTIMIZE = '(?<![\\p{L}\\p{N}_])(?:tối\\s+ưu|toi\\s+uu)(?![\\p{L}\\p{N}_])';
+const VI_OPTIMIZE_SLOW_RE = new RegExp(`${VI_OPTIMIZE}[^.;!?\\n]{0,60}?${VI_SLOW}|${VI_SLOW}[^.;!?\\n]{0,40}?${VI_OPTIMIZE}`, 'iu');
 const DATA_MOVE_RE = /\b(schema|tables?|columns?|database|db|migration|data(?:base)? move|move (?:the |this )?(?:data|rows?|records?|sessions?)|migrat(?:e|ing) (?:[\w./-]*\bdata\/[\w./-]+|(?:(?!to\b|from\b|for\b)[\w-]+ ){0,3}(?:data|rows|records)(?= (?:to|from|into)\b)|[\w./-]+\.(?:json|jsonl|ndjson|csv|tsv|sqlite|db) from (?:[\w.-]+ ){1,4}to\b))\b/i;
 const PERFORMANCE_TRIGGER_RE = /\b(slow|perf(?:ormance)?|takes? ~?\d|\d+ ?(?:ms|s|seconds?|minutes?)\b|latency|optimi[sz]e|speed up|baseline)\b/i;
 // G22: an ORDER to make something faster ("giảm thời gian test … apply", "làm test chạy nhanh hơn", "make the build
@@ -171,7 +179,7 @@ const REFERENCE_TARGET_RE = /(?:\b(?:like|same\s+as|similar\s+to|based\s+on|mode
 // Clone ask: duplicate a named surface ("clone the Customer page", "nhân bản
 // trang này", "copy the login screen"). A bare "clone the repo" (git) and a
 // bare "copy" without a surface noun stay unmatched.
-const CLONE_INTENT_RE = /(?:\b(?:clone|duplicate|copy)\s+(?:the\s+|this\s+|that\s+|our\s+|my\s+)?(?:existing\s+)?[\w-]{0,32}\s?(?:page|screen|module|component|feature|view|flow|form)\b)|(?<![A-Za-z0-9_])(?<!(?:nút|nut|button|icon|lệnh|lenh|chức\s+năng|chuc\s+nang|tính\s+năng|tinh\s+nang)\s+)(?:nhân\s+bản|nhan\s+ban|sao\s+chép|sao\s+chep)(?![A-Za-z0-9_])/i;
+const CLONE_INTENT_RE = /(?:\b(?:clone|duplicate|copy)\s+(?:the\s+|this\s+|that\s+|our\s+|my\s+)?(?:existing\s+)?[\w-]{0,32}\s?(?:page|screen|module|component|feature|view|flow|form)\b)|(?<![\p{L}\p{N}_])(?<!(?:nút|nut|button|icon|chức\s+năng|chuc\s+nang)\s+)(?:nhân\s+bản|nhan\s+ban|sao\s+chép|sao\s+chep)(?=\s+(?:[\p{L}\p{N}_-]+\s+){0,3}?(?:tính\s+năng|tinh\s+nang|chức\s+năng|chuc\s+nang|trang|page|screen|module|component|view|form|dashboard|màn|man\s+hinh|giao\s+diện|giao\s+dien|luồng|luong)(?![\p{L}\p{N}_]))/iu;
 // Exact-copy / parity ask (owner 2026-12-11: "y chang QAS", "giống hệt", "identical", QAS->PRD):
 // the target must equal the source with nothing missed, so the route asks for a full source
 // inventory up front. Counts as a clone ask; a plain "làm giống trang X" stays a reference ask.
@@ -327,7 +335,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     workGroup: 'investigation',
     playbookId: 'investigation',
     lanes: ['find-cause', 'map-impact'],
-    triggers: [/how does|how do|why does|why do|why is|why are|explain|what happens|investigate|understand how|validate the assumption|find out why|figure out (?:why|what)|where (?:does|do)\b|which (?:callers|modules|files)|who (?:calls|uses)|tại sao|như thế nào|thế nào/i],
+    triggers: [/how does|how do|why does|why do|why is|why are|explain|what happens|investigate|understand how|validate the assumption|find out why|figure out (?:why|what)|where (?:does|do)\b|which (?:callers|modules|files)|who (?:calls|uses)|tại sao|tai sao|vì sao|như thế nào|thế nào/i],
     // confusable pair 4: explanation asked, no change requested.
     discriminator: (s) => !s.instructionAudit && !s.changeRequested && !s.forensicsSignal && !(s.measurable && PERFORMANCE_TRIGGER_RE.test(s.signalText)) && !s.perfImproveOrder,
   },
@@ -345,18 +353,18 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     playbookId: 'refactor',
     lanes: ['shared-edit', 'map-impact'],
     // V5-13 Lean Code: consolidating duplicated code or deleting dead code is a structure-only change.
-    triggers: [/extract|rename|restructure|refactor|split|migrate all callers/i, LEAN_CODE_TRIGGER_RE],
+    triggers: [/extract|rename|restructure|refactor|split|migrate all callers/i, LEAN_CODE_TRIGGER_RE, VI_REFACTOR_RE],
     // confusable pair 7: behavior must not change — no data/contract move. A Lean-only hit claims the row
     // only as a Lean order (no defect/create/question/perf/read-only ask) so it never collides with the
     // bug-fix, small-feature, investigation or performance rows.
     discriminator: (s) => !s.instructionAudit && !s.dataMove
-      && (/extract|rename|restructure|refactor|split|migrate all callers/i.test(s.signalText) || s.leanCodeOrder),
+      && (/extract|rename|restructure|refactor|split|migrate all callers/i.test(s.signalText) || VI_REFACTOR_RE.test(s.signalText) || s.leanCodeOrder),
   },
   {
     workGroup: 'performance',
     playbookId: 'performance',
     lanes: ['local-build', 'find-cause'],
-    triggers: [/slow|perf|takes? ~?\d|latency|optimi[sz]e|speed up|\d+ ?(?:ms|s|seconds?|minutes?)\b|baseline/i, PERF_IMPROVE_RE],
+    triggers: [/slow|perf|takes? ~?\d|latency|optimi[sz]e|speed up|\d+ ?(?:ms|s|seconds?|minutes?)\b|baseline/i, PERF_IMPROVE_RE, VI_OPTIMIZE_SLOW_RE],
     // confusable pair: measured baseline exists or is step 1 — a live/
     // intermittent symptom is runtime-forensics, not performance. BL-022:
     // unmeasured slowness (trigger hit, !measurable, no other row claim)
@@ -389,6 +397,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     lanes: ['shared-edit', 'map-impact'],
     triggers: [
       /migrat|move (?:the |this |all )?[\w-]*|new schema|port (?:the|to)/i,
+      VI_DATA_MOVE_RE,
       // SQL schema work pairs a change verb with a shape noun even without a
       // "migrate" verb — "sửa cột so_created_date trong view", "alter the
       // users table". A bare noun ("fix the users table") is not enough —
@@ -588,6 +597,8 @@ async function buildRouteSignals({
   // "fix the build": there `build` is the thing that is broken, not a create order.
   const createIdx = stripAdverbialThem(verbScanText)
     .replace(/\b(the|a|this|our|my|ci|broken|failing)(\s+(?:(?:ci|broken|failing)\s+)?)build\b/gi, '$1$2     ')
+    // "tại sao build bị lỗi", "build fail": the build is what broke.
+    .replace(/\bbuild(?=\s+(?:(?:bị|bi)\s+(?:lỗi|loi|fail)|fails?\b|failed\b|failing\b)(?!\s+(?:tests?|cases?)\b))/gi, '     ')
     .search(CREATE_VERB_RE);
   const explainIdx = signalText.search(EXPLAIN_ASK_RE);
   const defectIdx = signalText.search(DEFECT_TRIGGER_RE);
@@ -654,7 +665,7 @@ async function buildRouteSignals({
     testHarness: TEST_HARNESS_RE.test(signalText),
     measurable: /\d/.test(signalText) || MEASURABLE_RE.test(signalText),
     perfImproveOrder: PERF_IMPROVE_RE.test(signalText) && !SPEED_FEATURE_RE.test(signalText) && defectIdx === -1 && !questionAsk && !explanationAsk,
-    dataMove: DATA_MOVE_RE.test(signalText) && !isUiTableAsk(signalText),
+    dataMove: (DATA_MOVE_RE.test(signalText) || VI_DATA_MOVE_RE.test(signalText)) && !isUiTableAsk(signalText),
     leanCodeOrder: leanCodeOrder(signalText, verbScanText, { defectIdx, createIdx, explainIdx, consultLead, questionAsk, changeRequested, explanationAsk }),
     hasResumableRecord: await hasResumableRecord(projectRoot),
     // BL-026 review fix: ask to convert/author a skill — beats defect verbs in
