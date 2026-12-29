@@ -54,6 +54,14 @@ describe('doctor and status on state that parses but holds nothing usable', () =
     expect(doctor.stdout + doctor.stderr).toContain('not a JSON object');
   });
 
+  it.each(['{"rec', '{"schemaVersion":99,"records":[]}'])('status says it cannot read a memory store holding %s', async (text) => {
+    const w = await world();
+    expect(w.ukit('install')).toBe(0);
+    expect(w.run('status').stdout).not.toContain('NOT counted');
+    await write(w.root, '.ukit/storage/memory/v2/records.json', text);
+    expect(w.run('status').stdout).toContain('NOT counted');
+  });
+
   it('an install record whose file list is not a list is reported, not passed', async () => {
     const w = await world();
     expect(w.ukit('install')).toBe(0);

@@ -6,6 +6,7 @@ import { loadRuntimeConfig, inspectRuntimeConfig, resolveDirector } from './runt
 import { summarizeOutputHistory } from './output/index.js';
 import { buildPromptCacheStats } from './token/index.js';
 import { countMemoryItems } from './memory/store.js';
+import { readRecordStore } from './memory/recordStore.js';
 import { buildCompactPressureState } from './compact/threshold.js';
 import { detectProjectContext } from '../context/detectProjectContext.js';
 import { inspectProjectImportant, inspectProjectImportantWiring } from './projectImportant.js';
@@ -225,6 +226,10 @@ export async function buildStatusReport(projectRoot) {
   const promptCacheStats = buildPromptCacheStats(await readStatusJson(runtimePaths.promptCachePath));
   const outputCompressionStats = summarizeOutputHistory(await readStatusJson(runtimePaths.outputHistoryPath));
   const memoryCounts = await countMemoryItems(projectRoot);
+  // A store that cannot be read counts as zero items: say so instead of showing an empty memory.
+  const memoryState = (await readRecordStore(runtimePaths.memoryV2RecordsPath)).state;
+  const memoryUnreadable = memoryState === 'corrupt' || memoryState === 'unsupported-schema'
+    ? runtimePaths.memoryV2RecordsPath : null;
   const adapters = await detectAdapterLabels(projectRoot, config.agent);
 
   // TASK-044 — typed projectImportant state + conditional adapter wiring (spec §13).
@@ -265,6 +270,7 @@ export async function buildStatusReport(projectRoot) {
     installRecord,
     adapters,
     memoryCounts,
+    memoryUnreadable,
     lastCompact: compactSummary.lastCompact,
     tokenSavings: compactSummary.savingsLabel,
     compactLanes: formatBreakdown(
@@ -338,7 +344,7 @@ export function formatStatusReport(report) {
     `${padLabel('Rule wiring')} ${formatProjectImportantWiring(report.projectImportant)}`,
     ...(report.projectImportant.opencodeSteer ? [report.projectImportant.opencodeSteer] : []),
     `${padLabel('Adapters')} ${report.adapters.join(', ')}`,
-    `${padLabel('Memory items')} ${report.memoryCounts.projectCount} project / ${report.memoryCounts.sessionCount} session / ${report.memoryCounts.userCount} user`,
+    `${padLabel('Memory items')} ${report.memoryCounts.projectCount} project / ${report.memoryCounts.sessionCount} session / ${report.memoryCounts.userCount} user${report.memoryUnreadable ? ` (NOT counted: cannot read ${report.memoryUnreadable} - damaged or from a newer UKit)` : ''}`,
     `${padLabel('Last compact')} ${report.lastCompact}`,
     `${padLabel('Token savings')} ${report.tokenSavings}`,
     `${padLabel('Compact lanes')} ${report.compactLanes}`,
