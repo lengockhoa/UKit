@@ -68,6 +68,12 @@ describe('a project with a number of its own keeps what it wrote', () => {
     expect(deriveHostBudget(compact)).toMatchObject({ contextWindowTokens: 400_000, stopTokens: 240_000, autoCompactWindow: 180_000, ompCompactionThresholdTokens: 170_000 });
   });
 
+  it('an older file known only by an old pin gives the same stop to the hooks and to the host numbers', () => {
+    const compact = { contextWindowTokens: 400_000, bestTokens: 120_000, okTokens: 160_000, mandatoryTokens: 190_000, stopTokens: 240_000, hostAutoCompactTokens: 300_000, ompCompactionThresholdTokens: 270_000, autoCompactWindowRatio: 0.8 };
+    expect(resolveContextTiers({ compact }).stopTokens).toBe(240_000);
+    expect(deriveHostBudget(compact)).toMatchObject({ stopTokens: 240_000, autoCompactWindow: 239_999, ompCompactionThresholdTokens: 239_999 });
+  });
+
   it('a new file with only the window changed still scales every shipped tier', () => {
     const compact = { ...shipped, contextWindowTokens: 400_000 };
     expect(resolveContextTiers({ compact })).toEqual({ bestTokens: 250_000, okTokens: 300_000, mandatoryTokens: 350_000, stopTokens: 400_000 });

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { MIN_WINDOW, SHIPPED_WINDOW, ignoredWindow, scaleCompactToWindow, withoutShippedPins } from '../../../template_project/.claude/ukit/runtime/context-capacity.mjs';
+import { MIN_WINDOW, SHIPPED_WINDOW, ignoredWindow, scaleCompactToWindow } from '../../../template_project/.claude/ukit/runtime/context-capacity.mjs';
 
 // The shipped compact.* numbers are the ONLY place the context budget is written down.
 // UKit-owned tiers (bestTokens/okTokens/mandatoryTokens/stopTokens) are policy and do not
@@ -88,9 +88,10 @@ export function deriveCompactBudget(compact = {}) {
 }
 
 // What install renders for the hosts from the project's own config.json. Numbers that an older
-// version shipped and an update kept do not count as the owner's.
+// version shipped and an update kept do not count as the owner's: scaleCompactToWindow strips them itself, after it
+// has read them as a sign of an older file, so the block goes in whole and both readers agree.
 export function deriveHostBudget(compact) {
-  return deriveCompactBudget(withoutShippedPins(compact));
+  return deriveCompactBudget(compact);
 }
 
 // One line for install and doctor when a window the owner wrote is not used, else null. `userWindow` is the one in the
