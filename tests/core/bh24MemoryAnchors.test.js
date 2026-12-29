@@ -33,10 +33,11 @@ describe('source anchors', () => {
     const files = [0, 1, 2].map((i) => `${dir}/notification-dispatcher-${i}.service.ts`);
     const root = await project(files);
     const docs = Array.from({ length: 1900 }, (_, i) => doc(i, `note ${i} ${files.join(' ')}`));
-    await captureAnchors(root, docs);
+    const stored = await captureAnchors(root, docs);
     const stat = await fs.stat(path.join(root, '.ukit/storage/memory/v2/anchors.json'));
     expect(stat.size).toBeLessThanOrEqual(1024 * 1024);
-    expect(Object.keys((await loadAnchors(root)).anchors).length).toBeGreaterThan(1000);
+    expect(stored).toBeGreaterThan(1000);
+    expect(Object.keys((await loadAnchors(root)).anchors)).toHaveLength(stored);
     await fs.writeFile(path.join(root, files[0]), 'changed content\n');
     const [last] = await withValidity(root, [docs.at(-1)]);
     expect(last.validity).toBe('changed');
