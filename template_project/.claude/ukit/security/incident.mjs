@@ -55,7 +55,8 @@ export async function assessIncident(root, { findings = [], logs = [], allowedLo
       let head = '';
       for (const l of lg.stdout.split('\n')) { if (l.startsWith('\u0001')) { head = l.slice(1); continue; } if (l && SENSITIVE_HIST.test(l)) { ev('history-sensitive-file', 'low', l, 1, `commit ${head} touched ${l}`); } }
     }
-    const st = git(root, ['status', '--porcelain', '-z']);
+    // -uall: a new folder is otherwise one "?? dir/" entry that hides the workflow or script inside it
+    const st = git(root, ['status', '--porcelain', '-z', '-uall']);
     const ents = (st.stdout || '').split('\0'); // rename/copy entries are followed by a second NUL-separated path (the origin)
     for (let k = 0; k < ents.length; k++) {
       const l = ents[k]; if (!l) continue;

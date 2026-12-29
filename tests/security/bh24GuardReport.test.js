@@ -1,8 +1,10 @@
 import { describe, it, expect, afterEach } from 'vitest';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { main } from '../../template_project/.claude/ukit/security/security.mjs';
+import { assessIncident } from '../../template_project/.claude/ukit/security/incident.mjs';
 import { importReport } from '../../template_project/.claude/ukit/security/import.mjs';
 import { PROVIDERS, runProvider } from '../../template_project/.claude/ukit/security/providers.mjs';
 
@@ -56,5 +58,20 @@ describe('cut-off imported reports', () => {
 
   it('does not warn for a complete report', () => {
     expect(importReport(nessus).warnings).toEqual([]);
+  });
+});
+
+describe('incident assessment of new folders', () => {
+  it('names a new CI workflow and script even when their whole folder is untracked', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bh24-incident-'));
+    dirs.push(root);
+    spawnSync('git', ['init', '-q'], { cwd: root });
+    for (const f of ['.github/workflows/x.yml', 'public/up/s.php']) {
+      fs.mkdirSync(path.join(root, path.dirname(f)), { recursive: true });
+      fs.writeFileSync(path.join(root, f), 'x\n');
+    }
+    const r = await assessIncident(root, { write: false });
+    expect(r.evidence.filter((e) => e.kind === 'uncommitted-sensitive-change').map((e) => e.file).sort())
+      .toEqual(['.github/workflows/x.yml', 'public/up/s.php']);
   });
 });
