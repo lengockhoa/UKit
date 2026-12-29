@@ -37,4 +37,14 @@ describe('support folder import reads only what the manifest lists', () => {
     expect(res.bundle.digests).toEqual([]);
     expect(res.bundle.contents['digest-0000000000000000.md']).toBeUndefined();
   });
+
+  it('is not refused over a big file that is not part of the view', async () => {
+    const dir = supportDir();
+    const big = path.join(dir, 'video.mov');
+    fs.writeFileSync(big, '');
+    fs.truncateSync(big, 17 * 1024 * 1024);
+    const res = await validateSupportBundle({ path: dir });
+    expect(res.ok).toBe(true);
+    expect(res.bundle.report.files).toBe(2);
+  });
 });
