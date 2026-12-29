@@ -603,10 +603,16 @@ function escapeRe(s) {
 }
 
 async function writeTextAtomic(filePath, text) {
-  await fs.mkdir(path.dirname(filePath), { recursive: true });
-  const tmp = `${filePath}.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`;
+  // A linked file (a shared MEMORY.md) is written where it lives: renaming over the link would
+  // leave the old text in the target and turn the link into a separate copy.
+  const target = await fs.realpath(filePath).catch(async () => {
+    const link = await fs.readlink(filePath).catch(() => null);
+    return link ? path.resolve(path.dirname(filePath), link) : filePath;
+  });
+  await fs.mkdir(path.dirname(target), { recursive: true });
+  const tmp = `${target}.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`;
   await fs.writeFile(tmp, text);
-  await fs.rename(tmp, filePath);
+  await fs.rename(tmp, target);
 }
 
 async function runMemoryPromote(projectRoot, homeDir, args) {

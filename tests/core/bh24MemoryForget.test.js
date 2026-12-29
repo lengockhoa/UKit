@@ -82,4 +82,18 @@ describe('forgotten and purged rules', () => {
     await run(['purge', proposed.id]);
     expect(await read('docs', 'MEMORY.md')).not.toContain('run the checks');
   });
+
+  it.skipIf(process.platform === 'win32')('promote and forget write through a linked docs/MEMORY.md', async () => {
+    const target = path.join(root, 'shared-memory.md');
+    const link = path.join(root, 'docs', 'MEMORY.md');
+    await fs.mkdir(path.dirname(link), { recursive: true });
+    await fs.writeFile(target, '# Shared\n');
+    await fs.symlink(target, link);
+    const { recordId } = await approvedRule();
+    expect((await fs.lstat(link)).isSymbolicLink()).toBe(true);
+    expect(await fs.readFile(target, 'utf8')).toContain(TEXT);
+    await run(['forget', recordId]);
+    expect((await fs.lstat(link)).isSymbolicLink()).toBe(true);
+    expect(await fs.readFile(target, 'utf8')).not.toContain(TEXT);
+  });
 });
