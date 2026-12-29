@@ -13,6 +13,7 @@ import {
   writeFileAtomic,
 } from './fileOps.js';
 import { readInstallMetadata } from './metadata.js';
+import { describeInterruption, readJournal } from './installJournal.js';
 import { OWNER_BACKUP_SUFFIX } from './applyPlan.js';
 import { cleanupOmpProjectConfig } from './ompProjectConfig.js';
 import { ownerSettingsRemainder } from './diffPlan.js';
@@ -443,7 +444,9 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
   // alone still maps to null → wasInstalled:false.
   const installData = await readInstallMetadata(installMetaPath);
   if (!installData || installData.tool !== 'ukit') {
-    return { removed: 0, attempted: 0, wasInstalled: false };
+    // A first install stopped before its ledger was written leaves files that only its journal remembers.
+    const interrupted = describeInterruption(await readJournal(installMetaPath));
+    return { removed: 0, attempted: 0, wasInstalled: false, ...(interrupted ? { interrupted } : {}) };
   }
 
   // Build the deletion list. When install.json contains a 'files' manifest (written
