@@ -185,6 +185,12 @@ function finishJsSweeps(ctx, mainExports) {
 }
 
 // ---------- entry sources (directory / asar share one sweep) ----------
+// A capped listing cannot prove that a file is absent: diffInventory reads this flag.
+function listingCapped(c, max = LIM.maxFiles) {
+  c.inventory.filesCapped = true;
+  c.unknown(`listing capped at ${max} files; the rest was not read`);
+}
+
 async function walkDir(root, ctx) {
   const entries = [];
   const walk = async (dir, rel, depth) => {
@@ -193,7 +199,7 @@ async function walkDir(root, ctx) {
     try { items = await fs.readdir(dir, { withFileTypes: true }); } catch { return; }
     items.sort((a, b) => (a.name < b.name ? -1 : 1));
     for (const d of items) {
-      if (entries.length >= LIM.maxFiles) return;
+      if (entries.length >= LIM.maxFiles) { listingCapped(ctx.c); return; }
       const r = rel ? `${rel}/${d.name}` : d.name;
       if (d.isSymbolicLink()) continue;
       if (d.isDirectory()) { if (!SKIP_DIRS.has(d.name)) await walk(path.join(dir, d.name), r, depth + 1); continue; }
@@ -204,7 +210,6 @@ async function walkDir(root, ctx) {
     }
   };
   await walk(root, '', 0);
-  void ctx;
   return entries;
 }
 
@@ -239,6 +244,7 @@ async function parseAsar(real, fileSize) {
       if (!safeAsarName(name) || !child || typeof child !== 'object') { rejected += 1; continue; }
       const r = rel ? `${rel}/${name}` : name;
       if (child.files) { walk(child, r, depth + 1); continue; }
+      if (typeof child.link === 'string') continue; // a symlink entry has no data of its own, like one on disk
       const size = Number(child.size);
       if (!Number.isInteger(size) || size < 0) { rejected += 1; continue; }
       if (child.unpacked === true) {
@@ -262,7 +268,8 @@ async function parseAsar(real, fileSize) {
 async function reconEntries(ctx, entries, label) {
   const { c } = ctx;
   const js = entries.filter((e) => JS_EXT.test(e.path));
-  c.inventory.files = entries.map((e) => e.path).slice(0, 500);
+  // whole listing: a cut one makes compare report present files as added/removed
+  c.inventory.files = entries.map((e) => e.path);
   c.obs('observation', 'inventory', `${label}: ${entries.length} files, ${js.length} JS`, 'listing');
   c.line('files', `${entries.length} files, ${js.length} JS (listing capped)`);
   for (const e of entries.slice(0, 40)) c.line('files', `${e.path} (${e.size})`);
@@ -531,7 +538,8 @@ async function reconZip(ctx, real, st) {
     names.push(cd.toString('utf8', p + 46, p + 46 + n));
     p += 46 + n + x + k;
   }
-  c.inventory.files = names.slice(0, 500);
+  c.inventory.files = names;
+  if (names.length >= LIM.zipEntries && count > names.length) listingCapped(c, LIM.zipEntries);
   c.obs('observation', 'format', `zip archive, ${count} entries (${names.length} listed)`, 'central directory');
   for (const n of names.slice(0, 50)) c.line('entries', n);
   if (names.includes('classes.dex') || names.some((n) => /^classes\d*\.dex$/.test(n))) c.obs('inference', 'platform', 'classes.dex present: Android app (apk)', 'zip entries');

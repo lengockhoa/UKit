@@ -110,7 +110,12 @@ export async function runTechIntel(opts) {
       }
       let combined = results[0];
       let diff = null;
-      if (op === 'compare') { diff = diffInventory(results[0], results[1]); combined = { ...results[0], diffObservations: diff.observations }; }
+      if (op === 'compare') {
+        diff = diffInventory(results[0], results[1]);
+        // what could not be read in the second target limits the diff just as much
+        const unknowns = [...results[0].unknowns, ...results[1].unknowns.map((u) => `compare target: ${u}`)];
+        combined = { ...results[0], unknowns, diffObservations: diff.observations };
+      }
       const partial = results.some((r) => r.partial);
       if (!partial) await writeResult(projectRoot, key, combined); // never cache a deadline/read-error partial
       const envelope = buildEnvelope({ ...base, runId: runRec.runId, target: target(0), result: combined, hypotheses: opts.hypotheses, resources: { elapsedMs: Date.now() - Date.parse(runRec.startedAt), bytesRead: results.reduce((s, r) => s + r.bytesRead, 0) } });

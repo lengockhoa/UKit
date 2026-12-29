@@ -115,8 +115,10 @@ export function diffInventory(a, b) {
     return set;
   };
   const A = sig(a); const B = sig(b);
-  const added = [...B].filter((x) => !A.has(x)).sort();
-  const removed = [...A].filter((x) => !B.has(x)).sort();
+  // absence from a capped listing proves nothing about a file
+  const known = (other, x) => !(other?.inventory?.filesCapped && x.startsWith('file:'));
+  const added = [...B].filter((x) => !A.has(x) && known(a, x)).sort();
+  const removed = [...A].filter((x) => !B.has(x) && known(b, x)).sort();
   const cap = (arr) => arr.slice(0, 60);
   return { added, removed, observations: [...cap(added).map((x) => ({ type: 'inference', kind: 'diff', change: 'added', item: x })), ...cap(removed).map((x) => ({ type: 'inference', kind: 'diff', change: 'removed', item: x }))] };
 }
