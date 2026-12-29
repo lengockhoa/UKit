@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installIndexRefreshHooks, removeIndexRefreshHooks } from '../../src/index/gitHooks.js';
 
@@ -143,7 +143,8 @@ describe('index refresh git hooks next to the owner\'s own hook', () => {
     const env = { ...process.env, PATH: `${name === 'husky 8' ? `${nodeDir}:` : ''}/usr/bin:/bin` };
     delete env.UKIT_HOOK_DEADLINE_MS;
     spawnSync(hook, [], { cwd: root, env });
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await vi.waitFor(() => fs.access(path.join(root, 'ran')), { timeout: 15_000, interval: 50 });
+    await new Promise((resolve) => setTimeout(resolve, 300)); // a second start would have come right behind it
 
     expect(await fs.readFile(path.join(root, 'ran'), 'utf8')).toBe('x');
   });

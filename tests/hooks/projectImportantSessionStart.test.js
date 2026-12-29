@@ -66,7 +66,7 @@ describe('SessionStart without bash', () => {
   // The runner kills a step that runs past its limit and drops its output, so the warning proves it answered first.
   it('answers with the warning before its limit when the renderer is slow', () => {
     fs.writeFileSync(path.join(root, '.claude', 'ukit', 'runtime', 'project-important.mjs'),
-      `export async function renderProjectImportantForProject() {\n  await new Promise((resolve) => setTimeout(resolve, 60_000));\n  return { rendered: '${MARK}' };\n}\n`, 'utf8');
+      `export async function renderProjectImportantForProject() {\n  await new Promise(() => setInterval(() => {}, 1000));\n  return { rendered: '${MARK}' };\n}\n`, 'utf8');
     const run = sessionStart('s1', { noBash: false, limit: 3 });
     expect(run.status, run.stderr).toBe(0);
     expect(run.stdout).toContain('PROJECT_IMPORTANT.md was not injected');

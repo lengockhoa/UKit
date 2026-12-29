@@ -27,11 +27,9 @@ describe('shipped hook command form', () => {
     }
   });
 
-  it.skipIf(process.platform === 'win32')('keeps the exit code in sh when LASTEXITCODE comes in from the environment', () => {
-    for (const code of [0, 1, 2]) {
-      const run = spawnSync('/bin/sh', ['-c', `(exit ${code})${TAIL}`], { env: { ...process.env, LASTEXITCODE: '0' } });
-      expect(run.status).toBe(code);
-    }
+  it.skipIf(process.platform === 'win32').each([0, 1, 2])('keeps exit code %i in sh when LASTEXITCODE comes in from the environment', (code) => {
+    const run = spawnSync('/bin/sh', ['-c', `(exit ${code})${TAIL}`], { env: { ...process.env, LASTEXITCODE: '0' } });
+    expect(run.status).toBe(code);
   });
 
   it('replaces the former spelling on update, once, and keeps the owner hook', () => {
