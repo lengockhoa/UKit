@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { restsOnOneOrder } from '../../template_project/.claude/ukit/runtime/mission/classify.mjs';
+import { joinsSeveralOrders, restsOnOneOrder } from '../../template_project/.claude/ukit/runtime/mission/classify.mjs';
 
 describe('one order with its own check', () => {
   it.each([
@@ -11,5 +11,9 @@ describe('one order with its own check', () => {
     'Fix the bug and verify the fix, then add a button', 'Fix a and verify the fix of b',
   ])('"%s" is still several', (order) => {
     expect(restsOnOneOrder([order])).toBe(false);
+  });
+  it('a file-naming "must" clause is a second order beside the first', () => {
+    expect(joinsSeveralOrders(['Fix src/a.js'])).toBe(false);
+    expect(joinsSeveralOrders(['Fix src/a.js', 'src/b.js must export c'])).toBe(true);
   });
 });
