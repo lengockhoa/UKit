@@ -35,6 +35,7 @@ All notable changes to UKit are documented here.
 - **Uninstall kept UKit instructions**: `ukit uninstall` in a project whose CLAUDE.md or AGENTS.md also held the owner's own text kept the whole file, about 24 KB of instructions pointing at removed hooks and scripts. It now removes the unchanged UKit sections and keeps the owner's text, byte-order mark and line endings.
 - **Memory update flags**: `ukit memory --user update <id> --text "new"` saved the note as "--text new" (also on `add`). It now saves "new".
 - **Memory update values**: `update <id> --status bogus` or `--scope bogus` printed "Updated" while the note was archived or moved to repo scope. Unknown values are now refused, as `add` already did.
+- **Credential stores readable**: the secret-read guard let `Read` and `cat` print `~/.kube/config`, `~/.docker/config.json`, `_netrc` and `.pypirc`, which the write guard already protects. Reading them is now refused too.
 - **Status memory count**: `ukit status` showed 0 user memory items after `ukit memory --user add`. It now counts them.
 
 Entries for 1.0.0 through 5.3.1 are archived in `docs/archive/CHANGELOG-*.md` (GitHub repository).
