@@ -608,6 +608,15 @@ async function loadFreshRouteState(projectRoot, sessionId) {
     return {};
   }
   if (ownerId !== (sessionId ?? null)) {
+    // The shared file is single-slot: a concurrent session that routed later owns it. This session's own route
+    // is still in its per-session record — use that instead of dropping the routed context (same rule as
+    // execution-ledger readRouteState).
+    if (sessionId) {
+      const safe = String(sessionId).trim().replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default';
+      const own = await readJson(path.join(projectRoot, '.ukit', 'storage', 'cache', 'route-state', `${safe}.json`), null);
+      if (own && typeof own === 'object' && String(own.sessionId ?? '').trim() === String(sessionId).trim()
+        && own.routePublicationIncomplete !== true) return own;
+    }
     try {
       process.stderr.write(
         `[UKit] reinject-context: skipped shared route state owned by a different session (owner=${ownerId ?? 'none'}).\n`,

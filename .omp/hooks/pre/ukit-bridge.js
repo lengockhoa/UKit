@@ -1412,6 +1412,21 @@ export async function runBeforeAgentStart(pi, event, { projectRoot, context: ext
   return content ? { message: hookContextMessage(content) } : undefined;
 }
 
+// omp's before_agent_start cannot stop a prompt (its result only adds messages or a system prompt), so a prompt
+// refused by the secret guard there still reached the model. `input` is the one event that can stop it
+// (`{ handled: true }`), so the prompt guard runs here first; a refused prompt is never observed or sent.
+export async function runInputGuard(pi, event, { projectRoot, context: extensionContext = {} } = {}) {
+  const text = typeof event?.text === 'string' ? event.text : '';
+  if (!text.trim()) return undefined;
+  const payload = buildHookPayload('UserPromptSubmit', { prompt: text, ...runtimeMetadata(event, extensionContext) });
+  const result = await runScriptChain(pi, ['sensitive-data-guard.mjs'], payload, { projectRoot });
+  if (!result.block) return undefined;
+  const notice = `[UKit] Your message was not sent to the AI. ${result.reason || 'UKit blocked this prompt.'}`;
+  if (typeof extensionContext?.ui?.notify === 'function') extensionContext.ui.notify(notice, 'error');
+  else sendContext(pi, [notice], 'nextTurn', { display: true });
+  return { handled: true };
+}
+
 export async function runSessionCompacting(pi, event, { projectRoot, context: extensionContext = {} }) {
   const metadata = runtimeMetadata(event, extensionContext);
   const payload = buildHookPayload('PreCompact', metadata);
@@ -2572,7 +2587,17 @@ export default function hook(pi) {
     });
   });
   pi.on('tool_result', (event, context) => runToolResult(pi, event, { projectRoot, context }));
-  pi.on('input', (event, context) => { observeOwnerInput(event, context); });
+  pi.on('input', async (event, context) => {
+    let refused;
+    try {
+      refused = await runInputGuard(pi, event, { projectRoot, context });
+    } catch (error) {
+      pi.logger?.warn?.(`[UKit] prompt guard failed open: ${error?.message || error}`);
+    }
+    if (refused) return refused;
+    observeOwnerInput(event, context);
+    return undefined;
+  });
   pi.on('before_agent_start', (event, context) => runBeforeAgentStart(pi, event, { projectRoot, context }));
   pi.on('session.compacting', (event, context) => runSessionCompacting(pi, event, { projectRoot, context }));
   pi.on('session_start', (event, context) => runSessionStart(pi, event, { projectRoot, context }));
