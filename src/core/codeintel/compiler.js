@@ -125,6 +125,22 @@ function normalizeTask(task) {
  * `next_actions` — `{kind:'stale'}` for the dirty set + `{kind:'diagnostic'}`
  * per `runDiagnostics` result.
  */
+// Changed paths from the freshness guard: in git the overlay lists only files `git status`
+// reports; without git it covers the whole manifest, so only entries that differ from the
+// snapshot count (no snapshot there → nothing, never a check of every file).
+function changedSinceSnapshot(guard) {
+  const entries = guard?.identity?.overlayEntries;
+  if (!entries || typeof entries !== 'object') return [];
+  const previous = guard?.snapshot?.overlayEntries && typeof guard.snapshot.overlayEntries === 'object'
+    ? guard.snapshot.overlayEntries
+    : null;
+  const git = guard?.identity?.headSha && guard.identity.headSha !== 'nogit';
+  if (!git && !previous) return [];
+  return Object.keys(entries)
+    .filter((rel) => entries[rel] !== 'deleted:0' && (previous ? previous[rel] !== entries[rel] : true))
+    .sort();
+}
+
 export async function compileContext(projectRoot, task, options = {}) {
   const rootDir = path.resolve(projectRoot ?? process.cwd());
   const input = normalizeTask(task);
@@ -418,7 +434,11 @@ export async function compileContext(projectRoot, task, options = {}) {
     : config?.codeIntel?.diagnostics?.enabled === true;
   if (diagnosticsEnabled) {
     try {
-      const dirty = await readDirty(rootDir);
+      // No shipped hook writes dirty.json (Codex has no hooks, and the Claude/omp edit hooks run
+      // without this module), so an empty set used to mean --diagnostics never checked anything.
+      // Fall back to the files the freshness identity already sees as changed.
+      let dirty = await readDirty(rootDir);
+      if (dirty.length === 0) dirty = changedSinceSnapshot(guard);
       if (dirty.length > 0) {
         packet.next_actions.push({ kind: 'stale', files: dirty.slice(0, 10), why: 'dirty-since-index' });
         const timeoutMs = typeof config?.codeIntel?.diagnostics?.timeoutMs === 'number'
