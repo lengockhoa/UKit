@@ -19,6 +19,6 @@ Instruction audit (AGENTS.md/CLAUDE.md/skills/playbooks):
 - Classify each claim: restates-code | enforceable | judgment.
 - Land the check first: it catches a violation, accepts legit use.
 - Pre-register A/B/C, 3 isolated reps per task x arm, blind judge + mandatory probes.
-- Apply the rule: `yarn audit:instructions scorecard <results.json>`; details `docs/INSTRUCTION_AUDIT.md`.
+- Apply the rule: `yarn audit:instructions scorecard <results.json>` (UKit repo: `docs/INSTRUCTION_AUDIT.md`).
 Reply: authoring: skill path, audit status, trigger-accuracy. Measurement: fixture IDs, per-arm scores, arm assignment, verdict + promotion eligibility. Audit: inventory totals, enforced rules + proving checks, scorecard + winning arm, removed/retained guidance.
 Ask the human only for: shipping a skill that failed its audit, promoting an experiment, a preference no fixture settles, or a dead end. Else do it.
