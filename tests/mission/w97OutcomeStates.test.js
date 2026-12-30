@@ -63,7 +63,7 @@ describe('active, failed, waiting, blocked and verified stay distinct', () => {
     const st = await json(c);
     expect(st.jobs[0]).toMatchObject({ status: 'timeout', derived: 'deadline-passed' });
     expect(st.nextStep).toEqual({ kind: 'reconcile-job', job: { jobId: 'j1', kind: 'review', key: '', status: 'timeout', hostId: 'task-77' } });
-    expect((await cli(c, 'plan', 'job', 'start', 'j2', 'review')).out).toContain('plan job j2 started (attempt ?) failed (unreconciled-timeout).');
+    expect((await cli(c, 'plan', 'job', 'start', 'j2', 'review')).out).toContain('plan job j2 start failed (unreconciled-timeout).');
   });
 
   // V5-10 #229
