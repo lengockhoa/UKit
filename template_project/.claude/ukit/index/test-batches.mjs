@@ -1769,7 +1769,7 @@ export function timeFindings(file, category, entry, { config = {} } = {}) {
   const runs = Array.isArray(entry.msRuns) ? entry.msRuns : [];
   const base = runs.slice(0, -1); // the latest run is the one being judged
   const cur = runs.length ? median(runs.slice(-3)) : entry.ms; // median of newest <=3 runs damps load spikes
-  if (cur > budget) out.push({ file, line: 1, code: 'file-over-time-budget', message: `${Math.round(cur)} ms > ${category} time budget ${budget} ms/file — hoist setup, drop real waits, go in-process (docs/design/FAST-TESTS-GUIDE.md)` });
+  if (cur > budget) out.push({ file, line: 1, code: 'file-over-time-budget', message: `${Math.round(cur)} ms > ${category} time budget ${budget} ms/file — hoist setup, drop real waits, go in-process (.claude/skills/testing-quality/references/fast-tests.md)` });
   if (base.length >= TIME_TOLERANCE.minRuns) {
     const ref = median(base);
     if (cur > ref * (1 + TIME_TOLERANCE.ratio) + TIME_TOLERANCE.absMs) out.push({ file, line: 1, code: 'file-time-regression', message: `${Math.round(cur)} ms vs history median ${Math.round(ref)} ms (+${Math.round(TIME_TOLERANCE.ratio * 100)}% +${TIME_TOLERANCE.absMs} ms tolerance) — the file got slower` });

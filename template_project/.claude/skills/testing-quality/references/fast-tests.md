@@ -1,6 +1,6 @@
 # Fast tests by design
 
-Slow suites are mostly a writing problem: the suite is wait-bound (spawns, installs, sleeps), not CPU-bound. These rules apply to every new or changed test file. Never delete tests or weaken assertions to gain speed. Design guide for the slowest-file conversions: `docs/design/FAST-TESTS-GUIDE.md`; per-file time-budget ratchet: `test-batches.mjs audit`. Review plan for legacy files: `docs/plans/TEST-SUITE-REVIEW-PLAN.md`.
+Slow suites are mostly a writing problem: the suite is wait-bound (spawns, installs, sleeps), not CPU-bound. These rules apply to every new or changed test file. Never delete tests or weaken assertions to gain speed. Per-file time-budget ratchet: `node .claude/ukit/index/test-batches.mjs audit`.
 
 ## Mandatory rules
 
