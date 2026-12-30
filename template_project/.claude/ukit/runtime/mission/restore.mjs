@@ -17,7 +17,7 @@ import { latestCheckpoint, buildBuckets } from './checkpoint.mjs';
 import { redactText } from './redact.mjs';
 import { maintainMissionLocked, missionDir, readActive, reservedSafe, updateActive } from './store.mjs';
 import { activeTaskOf, buildWorkingMemory, readMemoryItems } from './working.mjs';
-import { publishDecision, readPlan, renderPlan, standingOwnerStop, stopHolding } from './plan.mjs';
+import { nextStep, publishDecision, readPlan, renderPlan, standingOwnerStop, stopHolding } from './plan.mjs';
 import { goalStatus, jobLiveness, predecessorGoals, renderGoal, staleDispatches } from './goal.mjs';
 import { controllerStatus } from './controller.mjs';
 import { languageState, renderLanguageLine } from './language.mjs';
@@ -210,6 +210,9 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     // Durable plan (only when one was set): derived from plan events; precedes task detail so it survives the cap.
     const plan = readPlan(projectRoot, missionId);
     if (plan) L.push(renderPlan(plan, 900));
+    // A plan replaces NEXT only when it names a next step: an implicit plan (opened by a side-effect intent, no
+    // milestones) with its side effects reconciled has none, and the mission's own next action still applies.
+    const planLeads = Boolean(plan) && nextStep(plan).kind !== 'none';
     // V5-09 #225: only a GENUINE outstanding approval is listed - a release-grant still missing for the current candidate's version.
     // A granted one is consumed, one bound to a superseded candidate is re-asked once for the new candidate, a stopped or already
     // published version needs none. The grant is never inferred or self-issued here.
@@ -257,7 +260,7 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     const pb = activePlaybook(projectRoot, missionId);
     if (pb) L.push(pb);
 
-    if (openElsewhere && plan) L.push(openElsewhere); // a plan replaces NEXT
+    if (openElsewhere && planLeads) L.push(openElsewhere); // a plan replaces NEXT
     if (task) {
       L.push(`ACTIVE TASK ${task.id} [${task.status}]${held ? ` (${held})` : ''}: ${clip(task.title, 160)}${task.paths?.length ? ` (paths: ${task.paths.slice(0, 5).join(', ')})` : ''}`);
       for (const ac of working?.ac || []) L.push(`- ${ac.id} ${ac.status}: ${clip(ac.text, 140)}`);
@@ -303,12 +306,12 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     // reconnect or a post-compaction session keeps the same selection and never re-translates a normalized prompt.
     try { const ll = renderLanguageLine(languageState({ projectRoot, missionId, prompts })); if (ll) L.push(ll); } catch { /* advisory */ }
     const halt = held || (standingStop ? `owner STOP in ${standingStop.promptId}` : '');
-    if (!plan) L.push(`NEXT: ${openElsewhere || `${clip(working?.nextAction, 200)}${halt ? ` (${halt}; wait for the owner)` : ''}`}`);
+    if (!planLeads) L.push(`NEXT: ${openElsewhere || `${clip(working?.nextAction, 200)}${halt ? ` (${halt}; wait for the owner)` : ''}`}`);
     L.push(`Recall: ukit mission recall "<query>" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt ${prompts[0]?.promptId || 'P-1'} stays recoverable)`);
 
     let text = redactText(L.join('\n')).text;
     if (text.length > maxChars) {
-      text = fitRestore({ L, maxChars, block, tail: !plan ? 2 : 1, reqs, total: b.activeReqCount ?? b.activeReqIds.length, restrictionIds });
+      text = fitRestore({ L, maxChars, block, tail: !planLeads ? 2 : 1, reqs, total: b.activeReqCount ?? b.activeReqIds.length, restrictionIds });
     }
     const hash = crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
     const sess = active.sessions?.[reservedSafe(sessionKey)];

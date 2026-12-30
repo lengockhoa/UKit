@@ -797,6 +797,9 @@ export function nextStep(st) {
   const m = open.find((x) => x.status === 'in_progress') || open.find((x) => x.status !== 'done');
   if (!m && st.milestones.some((x) => x.status !== 'done')) return { kind: 'blocked', blockers: st.blockers };
   if (m) return { kind: 'milestone', milestone: m.id, action: `${m.status === 'in_progress' ? 'Continue' : 'Start'} ${m.id}: ${m.title}` };
+  // An implicit plan (opened only by a side-effect intent) has no milestones of its own: with its side effects
+  // reconciled it has no next step, so the mission's own next action applies; it is never "complete".
+  if (st.implicit && !st.milestones.length) return { kind: 'none' };
   return { kind: 'complete' };
 }
 
@@ -1145,7 +1148,7 @@ export function renderPlan(st, maxChars = 900) {
   const L = [];
   const done = st.milestones.filter((m) => m.status === 'done').length;
   L.push(`PLAN r${st.revision ?? '?'}: ${st.objective.slice(0, 160)} — milestones ${done}/${st.milestones.length} done${st.complete ? ' (complete)' : ' (parent active)'}`);
-  L.push(`- ${st.milestones.map((m) => `${m.id}:${m.status}`).join(' ')}`.slice(0, 260));
+  if (st.milestones.length) L.push(`- ${st.milestones.map((m) => `${m.id}:${m.status}`).join(' ')}`.slice(0, 260));
   const rfl = renderRoleFlow(st.roleFlow);
   if (rfl) L.push(rfl);
   if (st.exclusions?.length || st.effects) L.push(`- scope: excluded ${st.exclusions?.join(', ') || 'none'}; authorized effects ${st.effects ? st.effects.join(', ') || 'none' : 'undeclared'}`.slice(0, 260));
@@ -1181,7 +1184,7 @@ export function renderPlan(st, maxChars = 900) {
         : n.kind === 'reconcile-mutation' ? `reconcile ${n.mutations.map((m) => `${m.id} (${m.action})`).join(', ')} against the real target; never replay`
         : n.kind === 'blocked' ? `blocked: ${n.blockers.map((b) => `${b.id} needs ${b.prerequisite || b.cause}`).join('; ') || st.milestones.filter((m) => m.status !== 'done').map((m) => (m.status === 'blocked' ? `${m.id} is marked blocked${m.note ? ` (${m.note})` : ''}` : `${m.id} waits on ${(m.after || []).join(', ')}`)).join('; ')}`
           : n.kind === 'stopped' ? n.reason : n.kind;
-  L.push(`- next (${n.kind}): ${String(nx).slice(0, 200)}`);
+  if (n.kind !== 'none') L.push(`- next (${n.kind}): ${String(nx).slice(0, 200)}`);
   const text = redactText(L.join('\n')).text;
   return text.length > maxChars ? `${text.slice(0, maxChars - 1)}…` : text;
 }
