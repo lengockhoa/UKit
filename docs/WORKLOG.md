@@ -358,3 +358,4 @@ this file's order) as contiguous blocks — entries are moved, never copied. Ove
 after each move, stated concretely: every moved entry title is grepped verbatim
 (`grep -Fc "<entry title>"`) and must show exactly 1 hit in the archive and 0 in this file,
 so no non-header line of a moved entry exists in both files.
+- 2026-12-30 · 5.3.1 candidate: default-config bug hunt (3 lanes): omp context warning never fired, mkfs /dev/sdX passed the guard, stop gate misread 'verify the fix'/'verify it works' and dropped file 'must' clauses, npm installs got a 4-line .gitignore, Vietnamese compaction report wording.
