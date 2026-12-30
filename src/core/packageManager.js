@@ -28,5 +28,25 @@ export async function detectPackageManager(projectRoot, packageJson = null) {
     }
   }
 
+  // No Node manifest at all: the rendered rules ("Use `<pm>`.") must not send a Python, Rust or Go project to npm.
+  if (!packageJson && !(await pathExists(path.join(projectRoot, 'package.json')))) {
+    for (const [marker, tool] of NON_NODE_MARKERS) {
+      if (await pathExists(path.join(projectRoot, marker))) return tool;
+    }
+  }
+
   return 'npm';
 }
+
+// First match wins: a lockfile names the tool more precisely than a manifest.
+export const NON_NODE_MARKERS = [
+  ['uv.lock', 'uv'],
+  ['poetry.lock', 'poetry'],
+  ['pdm.lock', 'pdm'],
+  ['Pipfile', 'pipenv'],
+  ['pyproject.toml', 'pip'],
+  ['requirements.txt', 'pip'],
+  ['setup.py', 'pip'],
+  ['Cargo.toml', 'cargo'],
+  ['go.mod', 'go'],
+];
