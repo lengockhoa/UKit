@@ -1422,8 +1422,13 @@ export async function runInputGuard(pi, event, { projectRoot, context: extension
   const result = await runScriptChain(pi, ['sensitive-data-guard.mjs'], payload, { projectRoot });
   if (!result.block) return undefined;
   const notice = `[UKit] Your message was not sent to the AI. ${result.reason || 'UKit blocked this prompt.'}`;
-  if (typeof extensionContext?.ui?.notify === 'function') extensionContext.ui.notify(notice, 'error');
-  else sendContext(pi, [notice], 'nextTurn', { display: true });
+  // The refusal stands even when telling the user fails: the notice is best-effort, never a reason to send the prompt.
+  try {
+    if (typeof extensionContext?.ui?.notify === 'function') extensionContext.ui.notify(notice, 'error');
+    else sendContext(pi, [notice], 'nextTurn', { display: true });
+  } catch (error) {
+    pi?.logger?.warn?.(`[UKit] could not show the prompt-guard notice: ${error?.message || error}`);
+  }
   return { handled: true };
 }
 

@@ -71,6 +71,18 @@ describe('omp input guard (bh5322)', () => {
     expect(takeOwnerInputOrder('s-handler', 'refused prompt')).not.toBe('after-stop');
   });
 
+  it('a notice that cannot be shown does not undo the refusal', async () => {
+    const { pi, handlers } = fakePi(REFUSAL);
+    hook(pi);
+    const broken = { ...ctx('s-notify-throws', []), ui: { notify: () => { throw new Error('ui gone'); } } };
+    const out = await handlers.input({ type: 'input', text: 'refused, notice fails', source: 'interactive' }, broken);
+    expect(out).toEqual({ handled: true });
+    expect(takeOwnerInputOrder('s-notify-throws', 'refused, notice fails')).not.toBe('after-stop');
+    const fallback = fakePi(REFUSAL);
+    fallback.pi.sendMessage = () => { throw new Error('send failed'); };
+    expect(await runInputGuard(fallback.pi, { type: 'input', text: 'x secret', source: 'interactive' }, { projectRoot: '/proj', context: { cwd: '/proj' } })).toEqual({ handled: true });
+  });
+
   it('the registered input handler still records an allowed prompt', async () => {
     const { pi, handlers } = fakePi();
     hook(pi);
