@@ -58,7 +58,9 @@
   "tests/mission/w94SolIntakeJourney.test.js",
   "tests/mission/missionGateCurrentPrompt.test.js",
   "tests/hooks/bh531OneOrderVerifyFix.test.js",
-  "tests/mission/restoreFullFlag.test.js"
+  "tests/mission/restoreFullFlag.test.js",
+  "tests/cli/missionDetailUnknownId.test.js",
+  "tests/cli/missionJsonNoMission.test.js"
  ],
  "platform": "darwin-arm64",
  "node": "v22.22.1",
