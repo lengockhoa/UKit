@@ -380,10 +380,13 @@ const WITH_ANOTHER = /\b(?:while|along with|together with|trong khi|cung voi|kem
 // Where a defect shows is no second thing to build: "crash when the user saves with an empty title", "fails with an error",
 // "lỗi khi lưu với tiêu đề rỗng". Only WITH_ANOTHER reads it; "Create a CLI with a web page" keeps its second deliverable.
 const SYMPTOM_TAIL = /\s(?:when(?:ever)?|if|khi|neu|luc)\s.*$|\b(?:crash\w*|fail\w*|errors?|break\w*|stops?|exits?|throws?|hangs?|freez\w*|loi|treo)\s+(?:with|voi)\s.*$/;
+const EXAMPLE_LEAD = /^(?:eg|ie|viz|for example|for instance|vd|vi du|chang han)\s+/;
 function severalChanges(text) {
   const t = text.replace(/\b(?:don't|do not|dung) (?:forget to|forget|quen) /g, '').replace(/"[^"]*"|'[^'\n]*'(?!\w)|`[^`]*`/g, (q) => (/\s/.test(q) ? 'x' : q.slice(1, -1)))
     // Code named in the order is one thing, not a list: the arguments of `sum(a, b)` and the expression of "returns a + b".
     .replace(/\b([a-z_$][\w$.]*)\([^()\n]*\)/g, '$1()')
+    // An abbreviation's dot ends no sentence here either (as ABBREVIATION_END for the requirement split): "e.g. for slow networks".
+    .replace(/(^|[\s(,;:])(e\.g|i\.e|vs|cf|viz|approx|incl|excl|vd|v\.d)\.(?=\s)/g, (m, lead, word) => `${lead}${word.replace(/\./g, '')}`)
     .replace(/(\b(?:returns?|equals?(?: to)?|computes?|evaluates? to)\s+|=\s*)[\w$.()]+(?:\s*[-+*/%]\s*[\w$.()]+)+/g, '$1x');
   const cut = t.replace(AND_ITS_TEST, '').split(/(\s*,(?!\d)\s*(?:(?:and then|and|then|va|roi)\s+)?|:\s+|\s*[&+]\s+|\s+(?:and then|and|then|plus|va|roi)\s+|[.!?]\s+)/);
   let head = -1; for (let i = 0; i < cut.length; i += 2) if (ORDER_HEAD.test(cut[i])) { head = i; break; }
@@ -396,6 +399,8 @@ function severalChanges(text) {
     if (i > head && ((told && /^(?!(?:its|this)\b)\w+[^s\W]s (?!(?:and|or|for|in|on|of|to|at|with|from|by)\b)/.test(piece)) || piece.replace(ITS_TEST, '') === '')) continue;
     if (i < head ? (SYMPTOM.test(piece) || PLACE.test(piece)) : (COMPANION.test(piece) || (/^(?:it|no)\b/.test(piece) && SYMPTOM.test(piece)))) continue;
     if (i === head + 2 && cut[i - 1].startsWith(':') && i === cut.length - 1 && SYMPTOM.test(piece)) continue; // "Fix this: a.js returns 3"
+    // "..., e.g. when the password is empty" / "ví dụ khi ..." illustrates the same order; a change verb in it was already read by ordersMore.
+    if (i > head && EXAMPLE_LEAD.test(piece) && !ORDER_HEAD.test(piece.replace(EXAMPLE_LEAD, ''))) continue;
     return true;
   }
   return false;
