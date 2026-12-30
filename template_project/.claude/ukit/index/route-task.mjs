@@ -85,7 +85,7 @@ import {
 import { applyMeasuredTier, loadTierMap } from './tier-selection.mjs';
 import { resolvePlaybookRoute, projectPlaybookNote, loadRegistry, deriveRouteOrchestrationSignals, readPlaybookBody as readRegistryPlaybookBody } from './playbook-registry.mjs';
 import { extractHistorySignalsAsync } from './session-history-extractor.mjs';
-import { foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasImpactAnalysisCue, hasReleaseOrderCue, repairAsFix } from './lane-signals.mjs';
+import { foldLaneText, hasDefectReportCue, hasMechanicalEditCue, hasUnknownCauseCue, hasImpactAnalysisCue, hasReleaseOrderCue, repairAsFix } from './lane-signals.mjs';
 import { carryProgress, buildDecompositionPlan, estimateContextWindow, MIN_AUTO_SPLIT_CONFIDENCE } from '../runtime/context-budget-policy.mjs';
 import {
   applyFixLoopEscalation,
@@ -5970,7 +5970,9 @@ function inferTaskType({ promptText, commandText, selectedIds, targetFile = null
   }
 
   let inferred = 'simple';
-  if (/\b(typo|label|text|rename|color|spacing|toggle|comment)\b/.test(lower)) {
+  // A defect report that mentions text/label/comment is a bug to reproduce, not a one-word edit (a typo stays trivial).
+  if (/\b(typo|label|text|rename|color|spacing|toggle|comment)\b/.test(lower)
+    && !(hasDefectReportCue(promptText) && !hasMechanicalEditCue(promptText))) {
     inferred = 'trivial';
   }
 

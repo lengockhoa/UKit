@@ -114,6 +114,8 @@ const cleanFiles = (a) => [...new Set((a || []).map((x) => x.replace(/(?<![.,;:]
 // STARTS with an imperative verb ("sua login", "them nut export") — "da sua" (past marker)
 // reports status, so "da sua va chay test chua" stays a question.
 const CLAUSE_SPLIT = /\s*[,;]\s*|\s+(?:va|roi|and|then|thi|sau do)\s+/;
+const VI_ASK_LAM = /\blam (?:gi|sao|the nao|cach nao)\b/g;
+const VI_ASKS = /\b(?:lam (?:gi|sao|the nao|cach nao)|tai sao|vi sao|nhu the nao|the nao|la gi|o dau|bao nhieu|cai gi|ra sao)\b/;
 const IMPERATIVE_START = new RegExp(`^(?:(?:please|hay|giup|lam on|ok|oke|cu|tiep tuc)\\s+)*${RE.imperative.source}`);
 function isStatusQuestion(f) {
   if (!RE.statusQuestion.test(f)) return false;
@@ -129,6 +131,10 @@ function kindOf(segment) {
   const f = foldIntent(segment);
   if (isStatusQuestion(f)) return 'question';
   if (RE.asks.test(f) && !f.split(CLAUSE_SPLIT).some((c) => IMPERATIVE_START.test(c.trim()))) return 'question';
+  // The Vietnamese of RE.asks: "Hàm này làm gì?", "Làm sao để chạy test?", "Tại sao sum lại làm tròn sai?". The "làm" of
+  // "làm gì / làm sao / làm thế nào" asks how or what; it is no order.
+  if (/\?\s*$/.test(f) && VI_ASKS.test(f)
+    && !f.replace(VI_ASK_LAM, 'x').split(CLAUSE_SPLIT).some((c) => IMPERATIVE_START.test(c.trim()))) return 'question';
   const raw = String(segment).normalize('NFC').toLowerCase();
   if ((RE.question.test(f) || RE.viQuestionTail.test(f)) && !RE.imperative.test(f)) return 'question';
   // R8-4: an accented tail particle ("... đã fix rồi chứ") is a question unless some clause STARTS with an order.
@@ -371,19 +377,30 @@ const ITS_TEST = /\b(?:with|kem|cung|voi) (?:(?:an?|its|one|unit|mot|mot bai|bai
 // "and add a test for it", "và thêm test": the check of the same order.
 const AND_ITS_TEST = /(?:\s*,)?\s+(?:(?:and|then|va|roi|and then) )?(?:add|write|them|viet) (?:(?:an?|its|one|unit|mot|bai) )*tests?(?: (?:for (?:it|this|that)|cho no))?(?=\s*$|\s*[.,])/;
 const WITH_ANOTHER = /\b(?:while|along with|together with|trong khi|cung voi|kem|with an?)\b|\s(?:voi|cung)\s/;
+// Where a defect shows is no second thing to build: "crash when the user saves with an empty title", "fails with an error",
+// "lỗi khi lưu với tiêu đề rỗng". Only WITH_ANOTHER reads it; "Create a CLI with a web page" keeps its second deliverable.
+const SYMPTOM_TAIL = /\s(?:when(?:ever)?|if|khi|neu|luc)\s.*$|\b(?:crash\w*|fail\w*|errors?|break\w*|stops?|exits?|throws?|hangs?|freez\w*|loi|treo)\s+(?:with|voi)\s.*$/;
+const EXAMPLE_LEAD = /^(?:eg|ie|viz|for example|for instance|vd|vi du|chang han)\s+/;
 function severalChanges(text) {
-  const t = text.replace(/\b(?:don't|do not|dung) (?:forget to|forget|quen) /g, '').replace(/"[^"]*"|'[^'\n]*'(?!\w)|`[^`]*`/g, (q) => (/\s/.test(q) ? 'x' : q.slice(1, -1)));
+  const t = text.replace(/\b(?:don't|do not|dung) (?:forget to|forget|quen) /g, '').replace(/"[^"]*"|'[^'\n]*'(?!\w)|`[^`]*`/g, (q) => (/\s/.test(q) ? 'x' : q.slice(1, -1)))
+    // Code named in the order is one thing, not a list: the arguments of `sum(a, b)` and the expression of "returns a + b".
+    .replace(/\b([a-z_$][\w$.]*)\([^()\n]*\)/g, '$1()')
+    // An abbreviation's dot ends no sentence here either (as ABBREVIATION_END for the requirement split): "e.g. for slow networks".
+    .replace(/(^|[\s(,;:])(e\.g|i\.e|vs|cf|viz|approx|incl|excl|vd|v\.d)\.(?=\s)/g, (m, lead, word) => `${lead}${word.replace(/\./g, '')}`)
+    .replace(/(\b(?:returns?|equals?(?: to)?|computes?|evaluates? to)\s+|=\s*)[\w$.()]+(?:\s*[-+*/%]\s*[\w$.()]+)+/g, '$1x');
   const cut = t.replace(AND_ITS_TEST, '').split(/(\s*,(?!\d)\s*(?:(?:and then|and|then|va|roi)\s+)?|:\s+|\s*[&+]\s+|\s+(?:and then|and|then|plus|va|roi)\s+|[.!?]\s+)/);
   let head = -1; for (let i = 0; i < cut.length; i += 2) if (ORDER_HEAD.test(cut[i])) { head = i; break; }
   if (head < 0) return cut.length > 1;
   const order = cut[head].replace(/^(?:(?:please|also|now|then|to|giup|hay|gio|nho|em|ban|can you|could you)\s+)*/, '');
-  if (ordersMore(cut.slice(head).join('').replace(cut[head], () => order)) || MANY.test(order.replace(/^\S+\s+/, '')) || MANY.test(order) || WITH_ANOTHER.test(order.replace(ITS_TEST, ''))) return true;
+  if (ordersMore(cut.slice(head).join('').replace(cut[head], () => order)) || MANY.test(order.replace(/^\S+\s+/, '')) || MANY.test(order) || WITH_ANOTHER.test(order.replace(ITS_TEST, '').replace(SYMPTOM_TAIL, ''))) return true;
   const told = /\b(?:that|which) \w+s\b/.test(order); // "a function that splits a line and skips empty fields" goes on describing the same thing
   for (let i = 0; i < cut.length; i += 2) {
     const piece = cut[i].trim(); if (i === head || !piece) continue;
     if (i > head && ((told && /^(?!(?:its|this)\b)\w+[^s\W]s (?!(?:and|or|for|in|on|of|to|at|with|from|by)\b)/.test(piece)) || piece.replace(ITS_TEST, '') === '')) continue;
     if (i < head ? (SYMPTOM.test(piece) || PLACE.test(piece)) : (COMPANION.test(piece) || (/^(?:it|no)\b/.test(piece) && SYMPTOM.test(piece)))) continue;
     if (i === head + 2 && cut[i - 1].startsWith(':') && i === cut.length - 1 && SYMPTOM.test(piece)) continue; // "Fix this: a.js returns 3"
+    // "..., e.g. when the password is empty" / "ví dụ khi ..." illustrates the same order; a change verb in it was already read by ordersMore.
+    if (i > head && EXAMPLE_LEAD.test(piece) && !ORDER_HEAD.test(piece.replace(EXAMPLE_LEAD, ''))) continue;
     return true;
   }
   return false;

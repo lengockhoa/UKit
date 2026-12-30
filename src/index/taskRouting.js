@@ -1,4 +1,4 @@
-import { foldLaneText, hasImpactAnalysisCue, hasReleaseOrderCue, repairAsFix } from '../../template_project/.claude/ukit/index/lane-signals.mjs';
+import { foldLaneText, hasDefectReportCue, hasImpactAnalysisCue, hasMechanicalEditCue, hasReleaseOrderCue, repairAsFix } from '../../template_project/.claude/ukit/index/lane-signals.mjs';
 // Pure duplicates collapsed in v4: the shipped route-task.mjs is the single source for these helpers.
 import {
   ambiguousVerbOrder,
@@ -1714,7 +1714,9 @@ function inferTaskType({ promptText, commandText, selectedIds, targetFile = null
   }
 
   let inferred = 'simple';
-  if (/\b(typo|label|text|rename|color|spacing|toggle|comment)\b/.test(lower)) {
+  // A defect report that mentions text/label/comment is a bug to reproduce, not a one-word edit (a typo stays trivial).
+  if (/\b(typo|label|text|rename|color|spacing|toggle|comment)\b/.test(lower)
+    && !(hasDefectReportCue(promptText) && !hasMechanicalEditCue(promptText))) {
     inferred = 'trivial';
   }
 
