@@ -226,7 +226,7 @@ export function printMissionHelp(log = console.log) {
   log('  raw <P-n>   print the exact journaled original of one prompt (the restore Recall line names it)');
   log('  results [--json]  every test run, reused result, review and release of the task, grouped by the exact candidate it is about');
   log('  maintain    re-chunk oversized journal/event segments (order and bytes preserved; also runs on restore)');
-  log('  restore     print the verified restoration text');
+  log('  restore [--full]  print the verified restoration text (--full after a context reset: never the short "unchanged" pointer)');
   log('  checkpoint  write a semantic checkpoint now');
   log('  capture "<prompt>" | --master <file>  journal a prompt or master file (Codex has no hooks)');
   log('  handoff-context <file>  keep a textual handoff (a summary from another session/tool, file inside the project) as an unverified hypothesis with its source; never evidence');
@@ -1252,7 +1252,9 @@ async function runMissionCommand({ projectRoot: cwd = process.cwd(), argv: rawAr
       if (!missionId) { log('[UKit] mission: nothing to restore.'); return; }
       // A new Codex conversation has not seen what an earlier one was shown, though both use the session key "codex".
       const thread = sessionKey === SESSION_KEY ? String(process.env.CODEX_THREAD_ID || '').slice(0, 80) || null : null;
-      const render = { projectRoot, missionId, sessionKey, git: await git(), maxChars: hooks?.COMBINED_RESTORE_CAP ?? 6000, thread };
+      // `--full`: after a context reset inside the same conversation the earlier restore is gone from view, so the "unchanged" pointer would lose the state.
+      const full = toggle(argv, '--full');
+      const render = { projectRoot, missionId, sessionKey, git: await git(), maxChars: hooks?.COMBINED_RESTORE_CAP ?? 6000, thread, full };
       let out = await store.withMissionLock(projectRoot, missionId, async () => rs.renderRestore(render), { deadlineMs: 800 }).catch(() => null);
       // Another process holds the mission: its files are replaced atomically, so the task can still be read and told.
       if (!out?.ok) out = { ok: true, value: await rs.renderRestore({ ...render, readOnly: true }).catch(() => null) };
