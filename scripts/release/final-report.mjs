@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readPart } from '../../.github/ci/full-suite/suite.mjs';
+import { readParts } from '../../.github/ci/full-suite/suite.mjs';
 import { makeResolver } from './trace-master.mjs';
 
 export const RECORD = 'docs/release/evidence/v5-final-report.json';
@@ -184,7 +184,11 @@ export function storeRun(root, dir, state = load(root)) {
   const files = citedFiles(state);
   if (!files.length) throw new Error('the record cites no test file');
   const summary = JSON.parse(readFileSync(path.join(dir, 'summary.json'), 'utf8'));
-  const parts = summary.parts.map((name) => ({ ...readPart(dir, name), machine: JSON.parse(readFileSync(path.join(dir, name, 'machine.json'), 'utf8')) }));
+  // A part the first run never gave a machine is read from the rescue run, the way suite.mjs reads it (runs.json).
+  let runs = []; try { runs = JSON.parse(readFileSync(path.join(dir, 'runs.json'), 'utf8')); } catch { /* one run */ }
+  const from = (name) => (runs[0]?.never?.includes(name) ? runs.slice(1).filter((r) => r.done?.includes(name)).map((r) => path.join(dir, String(r.dir))).at(-1) : null) ?? dir;
+  const picked = readParts(dir, summary.parts);
+  const parts = summary.parts.map((name, i) => ({ ...picked[i], machine: JSON.parse(readFileSync(path.join(from(name), name, 'machine.json'), 'utf8')) }));
   const other = parts.filter((p) => p.head !== summary.head || !p.report);
   if (other.length) throw new Error(`no result for ${summary.head} from ${other.map((p) => p.part).join(' ')}`);
   const results = parts.flatMap((p) => p.report.testResults);
