@@ -1097,7 +1097,14 @@ export async function runMemory({ projectRoot, cwd = projectRoot, homeDir = os.h
       for (const entry of result.proposed) {
         console.log(`  [${entry.status}] ${entry.signature} — ${entry.text}`);
       }
-      console.log('[UKit] Run `ukit memory learn --apply` to write pending candidates.');
+      // Repeat the scope the preview used: without --git, --min or --project the apply run
+      // proposes a different set (the --git candidates shown above were never written).
+      const quoteArg = (value) => (/^[\w.:/@-]+$/.test(value) ? value : `"${value.replace(/(["\\$`])/g, '\\$1')}"`);
+      const applyArgs = ['--apply'];
+      if (gitFlag) applyArgs.push('--git');
+      if (minFlag.value != null) applyArgs.push('--min', quoteArg(minFlag.value));
+      if (projectFlag.value != null) applyArgs.push('--project', quoteArg(projectFlag.value));
+      console.log(`[UKit] Run \`ukit memory learn ${applyArgs.join(' ')}\` to write pending candidates.`);
       return;
     }
 
