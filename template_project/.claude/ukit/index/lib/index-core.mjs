@@ -4552,6 +4552,25 @@ function buildTestsMap(fileRecords, imports = []) {
   const owned = new Set(sources.map((source, i) => `${languageFamily(source.filePath)}:${allSourceParts[i].stem}`));
 
   const imported = importedByTest(imports);
+  // The project sources each test imports by path (relative or resolved, not an alias tail). A test that imports a
+  // namesake of this source from another folder (packages/b/src/format.js) and not this one tests that file, not this.
+  const bareOf = (p) => p.slice(0, -path.extname(p).length || undefined);
+  const sourceByBare = new Map();
+  sources.forEach((source, i) => {
+    const bare = bareOf(source.filePath);
+    sourceByBare.set(bare, i);
+    if (/\/(?:index|__init__)$/.test(bare)) sourceByBare.set(bare.replace(/\/(?:index|__init__)$/, ''), i);
+  });
+  const importedSources = tests.map((test) => new Set((imported.get(test.filePath) ?? [])
+    .filter((target) => !target.tail && sourceByBare.has(target.path))
+    .map((target) => sourceByBare.get(target.path))));
+  const testsANamesake = (testIndex, sourceIndex) => {
+    const own = importedSources[testIndex];
+    if (!own.size || own.has(sourceIndex)) return false;
+    const stem = allSourceParts[sourceIndex].stem;
+    for (const other of own) if (allSourceParts[other].stem === stem) return true;
+    return false;
+  };
 
   return sources.map((source, sourceIndex) => {
     const sourceParts = allSourceParts[sourceIndex];
@@ -4564,7 +4583,7 @@ function buildTestsMap(fileRecords, imports = []) {
         native: testParts[i].family === family,
         score: scoreTestMatch(sourceParts, testParts[i], () => importsSource(imported.get(test.filePath), source.filePath)),
       }))
-      .filter((match, i) => match.score > 0 && (keepsForeignTests
+      .filter((match, i) => match.score > 0 && !testsANamesake(i, sourceIndex) && (keepsForeignTests
         || testParts[i].family === family || !owned.has(`${testParts[i].family}:${testParts[i].stem}`)))
       .sort((a, b) => b.native - a.native || b.score - a.score || a.filePath.localeCompare(b.filePath))
       .map((match) => match.filePath)

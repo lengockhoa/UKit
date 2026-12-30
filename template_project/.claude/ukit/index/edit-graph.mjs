@@ -336,13 +336,23 @@ export async function buildEditGraph({
   if (signal?.aborted) throw new Error('edit-graph build aborted');
   const model = createCoChange();
   for (const files of mined?.commits ?? []) model.add(files);
+  // A test that imports a namesake of a source from another folder (packages/b/src/format.js) and not the source
+  // itself names that namesake, not this source: its name and mentions are no edge to this one.
+  const testsANamesake = (t, src) => {
+    const d = acc.get(t)?.d;
+    if (!d?.size || d.has(src)) return false;
+    const stem = stemOf(src);
+    for (const p of d) if (!isTestPath(p) && stemOf(p) === stem) return true;
+    return false;
+  };
   for (const src of sources) {
     const co = coChangeFor(model, src, { exists: (p) => sizes.has(p) });
+    const mentioned = mentions.get(stemOf(src)) ?? {};
     const ranked = rankTestsForSource({
       source: src,
-      stemMatches: byStem.get(stemOf(src)) ?? [],
+      stemMatches: (byStem.get(stemOf(src)) ?? []).filter((t) => !testsANamesake(t, src)),
       importingTests: [...(acc.get(src)?.i ?? [])].filter(isTestPath),
-      mentionCounts: mentions.get(stemOf(src)) ?? {},
+      mentionCounts: Object.fromEntries((mentioned instanceof Map ? [...mentioned] : Object.entries(mentioned)).filter(([t]) => !testsANamesake(t, src))),
       coTests: co.tests,
     }).slice(0, CAP);
     if (ranked.length) slot(src).t = ranked;
