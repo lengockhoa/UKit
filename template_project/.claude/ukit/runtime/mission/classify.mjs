@@ -114,6 +114,8 @@ const cleanFiles = (a) => [...new Set((a || []).map((x) => x.replace(/(?<![.,;:]
 // STARTS with an imperative verb ("sua login", "them nut export") — "da sua" (past marker)
 // reports status, so "da sua va chay test chua" stays a question.
 const CLAUSE_SPLIT = /\s*[,;]\s*|\s+(?:va|roi|and|then|thi|sau do)\s+/;
+const VI_ASK_LAM = /\blam (?:gi|sao|the nao|cach nao)\b/g;
+const VI_ASKS = /\b(?:lam (?:gi|sao|the nao|cach nao)|tai sao|vi sao|nhu the nao|the nao|la gi|o dau|bao nhieu|cai gi|ra sao)\b/;
 const IMPERATIVE_START = new RegExp(`^(?:(?:please|hay|giup|lam on|ok|oke|cu|tiep tuc)\\s+)*${RE.imperative.source}`);
 function isStatusQuestion(f) {
   if (!RE.statusQuestion.test(f)) return false;
@@ -129,6 +131,10 @@ function kindOf(segment) {
   const f = foldIntent(segment);
   if (isStatusQuestion(f)) return 'question';
   if (RE.asks.test(f) && !f.split(CLAUSE_SPLIT).some((c) => IMPERATIVE_START.test(c.trim()))) return 'question';
+  // The Vietnamese of RE.asks: "Hàm này làm gì?", "Làm sao để chạy test?", "Tại sao sum lại làm tròn sai?". The "làm" of
+  // "làm gì / làm sao / làm thế nào" asks how or what; it is no order.
+  if (/\?\s*$/.test(f) && VI_ASKS.test(f)
+    && !f.replace(VI_ASK_LAM, 'x').split(CLAUSE_SPLIT).some((c) => IMPERATIVE_START.test(c.trim()))) return 'question';
   const raw = String(segment).normalize('NFC').toLowerCase();
   if ((RE.question.test(f) || RE.viQuestionTail.test(f)) && !RE.imperative.test(f)) return 'question';
   // R8-4: an accented tail particle ("... đã fix rồi chứ") is a question unless some clause STARTS with an order.
