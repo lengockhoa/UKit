@@ -2,7 +2,7 @@
 id: skill-evaluation
 lanes: [local-build, review-release]
 ---
-You own the skill: author it, measure if it helped, or audit agent guidance. Finish = a validated skill, or a scored verdict with recorded fixtures and arms.
+You own the skill: author it, measure it, or audit agent guidance. Finish = a validated discoverable skill, or a scored verdict with recorded fixtures and arms.
 If the user says "new task", re-route.
 Authoring ("make this a skill"):
 1. Shape `.claude/skills/<name>/SKILL.md` with `name:` + `description:` frontmatter stating *when* to load it.
