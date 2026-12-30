@@ -33,6 +33,29 @@ function write(root, d) {
   fs.writeFileSync(tmp, `${JSON.stringify(d)}\n`);
   fs.renameSync(tmp, f);
 }
+// One file for every session: each session's first prompt records its base and `git worktree add` records a claim, so
+// parallel sessions rewrite it at the same moment. Unserialized, the last writer dropped the others' bases and claims.
+// Same protocol as active.json: mkdir lock, a holder that died is taken over after 10s, a lock that cannot be had in 2s
+// does not block the caller.
+function update(root, change) {
+  const lock = `${file(root)}.lock`;
+  const nap = new Int32Array(new SharedArrayBuffer(4));
+  let held = false;
+  try { fs.mkdirSync(path.dirname(lock), { recursive: true }); } catch { /* the write reports it */ }
+  for (const until = Date.now() + 2000; !held && Date.now() < until;) {
+    try { fs.mkdirSync(lock); held = true; } catch (e) {
+      if (e?.code !== 'EEXIST' && !(process.platform === 'win32' && /^(?:EPERM|EACCES|EBUSY)$/.test(e?.code))) break;
+      try { if (Date.now() - fs.statSync(lock).mtimeMs > 10_000) fs.rmdirSync(lock); } catch { /* just released */ }
+      Atomics.wait(nap, 0, 0, 5);
+    }
+  }
+  try {
+    const d = read(root);
+    const out = change(d);
+    if (out !== false) write(root, d);
+    return out;
+  } finally { if (held) { try { fs.rmdirSync(lock); } catch { /* taken over */ } } }
+}
 
 export function listedWorktrees(root) {
   const out = git(root, ['worktree', 'list', '--porcelain']);
@@ -45,13 +68,17 @@ export function listedWorktrees(root) {
 export function recordSessionBase(projectRoot, sessionKey) {
   try {
     const root = real(projectRoot);
-    const d = read(root);
-    if (d.bases[sessionKey]) return d.bases[sessionKey];
+    const known = read(root).bases[sessionKey];
+    if (known) return known;
     const head = git(root, ['rev-parse', 'HEAD']);
     if (!head) return null;
-    d.bases[sessionKey] = head;
-    write(root, d);
-    return head;
+    let kept = head;
+    update(root, (d) => {
+      if (d.bases[sessionKey]) { kept = d.bases[sessionKey]; return false; }
+      d.bases[sessionKey] = head;
+      return true;
+    });
+    return kept;
   } catch { return null; }
 }
 
@@ -62,14 +89,17 @@ export function claimWorktree({ projectRoot, sessionKey, missionId = null, workt
     const wt = real(worktree);
     if (!root || !wt) return { claimed: false, reason: 'worktree-missing' };
     if (!listedWorktrees(root).includes(wt)) return { claimed: false, reason: 'not-listed-by-git' };
-    const d = read(root);
-    const prior = d.claims[wt];
-    if (prior && prior.sessionKey !== sessionKey) return { claimed: false, reason: 'foreign-session', owner: prior.sessionKey };
-    const base = d.bases[sessionKey];
-    if (!base) return { claimed: false, reason: 'no-session-base' };
-    d.claims[wt] = { sessionKey, missionId, base, ts: Date.now() };
-    write(root, d);
-    return { claimed: true, worktree: wt, base };
+    let result = null;
+    update(root, (d) => {
+      const prior = d.claims[wt];
+      if (prior && prior.sessionKey !== sessionKey) { result = { claimed: false, reason: 'foreign-session', owner: prior.sessionKey }; return false; }
+      const base = d.bases[sessionKey];
+      if (!base) { result = { claimed: false, reason: 'no-session-base' }; return false; }
+      d.claims[wt] = { sessionKey, missionId, base, ts: Date.now() };
+      result = { claimed: true, worktree: wt, base };
+      return true;
+    });
+    return result;
   } catch { return { claimed: false, reason: 'error' }; }
 }
 
