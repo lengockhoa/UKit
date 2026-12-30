@@ -377,6 +377,9 @@ const ITS_TEST = /\b(?:with|kem|cung|voi) (?:(?:an?|its|one|unit|mot|mot bai|bai
 // "and add a test for it", "và thêm test": the check of the same order.
 const AND_ITS_TEST = /(?:\s*,)?\s+(?:(?:and|then|va|roi|and then) )?(?:add|write|them|viet) (?:(?:an?|its|one|unit|mot|bai) )*tests?(?: (?:for (?:it|this|that)|cho no))?(?=\s*$|\s*[.,])/;
 const WITH_ANOTHER = /\b(?:while|along with|together with|trong khi|cung voi|kem|with an?)\b|\s(?:voi|cung)\s/;
+// Where a defect shows is no second thing to build: "crash when the user saves with an empty title", "fails with an error",
+// "lỗi khi lưu với tiêu đề rỗng". Only WITH_ANOTHER reads it; "Create a CLI with a web page" keeps its second deliverable.
+const SYMPTOM_TAIL = /\s(?:when(?:ever)?|if|khi|neu|luc)\s.*$|\b(?:crash\w*|fail\w*|errors?|break\w*|stops?|exits?|throws?|hangs?|freez\w*|loi|treo)\s+(?:with|voi)\s.*$/;
 function severalChanges(text) {
   const t = text.replace(/\b(?:don't|do not|dung) (?:forget to|forget|quen) /g, '').replace(/"[^"]*"|'[^'\n]*'(?!\w)|`[^`]*`/g, (q) => (/\s/.test(q) ? 'x' : q.slice(1, -1)))
     // Code named in the order is one thing, not a list: the arguments of `sum(a, b)` and the expression of "returns a + b".
@@ -386,7 +389,7 @@ function severalChanges(text) {
   let head = -1; for (let i = 0; i < cut.length; i += 2) if (ORDER_HEAD.test(cut[i])) { head = i; break; }
   if (head < 0) return cut.length > 1;
   const order = cut[head].replace(/^(?:(?:please|also|now|then|to|giup|hay|gio|nho|em|ban|can you|could you)\s+)*/, '');
-  if (ordersMore(cut.slice(head).join('').replace(cut[head], () => order)) || MANY.test(order.replace(/^\S+\s+/, '')) || MANY.test(order) || WITH_ANOTHER.test(order.replace(ITS_TEST, ''))) return true;
+  if (ordersMore(cut.slice(head).join('').replace(cut[head], () => order)) || MANY.test(order.replace(/^\S+\s+/, '')) || MANY.test(order) || WITH_ANOTHER.test(order.replace(ITS_TEST, '').replace(SYMPTOM_TAIL, ''))) return true;
   const told = /\b(?:that|which) \w+s\b/.test(order); // "a function that splits a line and skips empty fields" goes on describing the same thing
   for (let i = 0; i < cut.length; i += 2) {
     const piece = cut[i].trim(); if (i === head || !piece) continue;
