@@ -435,6 +435,11 @@ const RUN_POINTER = String.raw`(?:(?:do not|don'?t|not to) (?:run|execute)\s+(?:
 const DO_NOT_RUN = new RegExp(RUN_POINTER, 'iu');
 const DO_NOT_RUN_ONLY = new RegExp(String.raw`^\s*(?:[-*>#]+\s*)?(?:please\s+|vui lòng\s+)?${RUN_POINTER}[^\p{L}\d]*$`, 'iu');
 const isExampleCue = (line) => EXAMPLE_LABEL.test(line) || DO_NOT_RUN.test(line);
+// A pasted stack trace is evidence of the failure, not a list of orders: its frames ("at render (src/List.tsx:42:18)",
+// `File "app.py", line 3`) could never be verified, and in an untagged fence (how errors are usually pasted) they would
+// each stay open as a requirement. Two frame lines (a Python header counts as one) make the whole fence a trace.
+const TRACE_LINE = /^\s*(?:at\s+\S.*(?::\d+(?::\d+)?\)?|\(native\)|\(<anonymous>\))|File "[^"]+", line \d+.*|Traceback \(most recent call last\):)\s*$/;
+const isErrorTrace = (body) => body.reduce((n, line) => n + (TRACE_LINE.test(line) ? 1 : 0), 0) >= 2;
 const isBareCue = (line) => EXAMPLE_LABEL.test(line) || DO_NOT_RUN_ONLY.test(line);
 /** Line indexes that are not requirement content: fence markers, and the whole body of closed example fences. */
 export function fenceSkipLines(lines) {
@@ -455,7 +460,7 @@ export function fenceSkipLines(lines) {
     let k = i - 1;
     while (k >= 0 && !lines[k].trim()) k -= 1;
     const tag = open[2].toLowerCase();
-    const example = !PROSE_FENCE_TAGS.has(tag) || (k >= 0 && isExampleCue(lines[k]));
+    const example = !PROSE_FENCE_TAGS.has(tag) || (k >= 0 && isExampleCue(lines[k])) || isErrorTrace(lines.slice(i + 1, close));
     if (example) {
       for (let j = i; j <= close; j += 1) skip.add(j);
       if (k >= 0 && isBareCue(lines[k])) skip.add(k); // "Example:" / "Do not run this:" is not a requirement either
@@ -475,6 +480,14 @@ function headingIsOrder(title) {
   const k = kindOf(title);
   return k === 'prohibition' || k === 'constraint' || IMPERATIVE_START.test(f.replace(/^[\d.)\s]+/, ''));
 }
+const ABBREVIATION_END = /(?:^|[\s(,;:])(?:e\.g|i\.e|vs|cf|viz|approx|incl|excl|vd|v\.d)\.$/i;
+// "Thanks!", "That worked." and "Perfect, thank you" orient the owner's next order and ask for nothing: as requirements they
+// could never be proven and would keep the mission open (the same reason a bare "go on" is no requirement). Whole segments only.
+const ACKNOWLEDGEMENT_PART = /^(?:(?:thanks?|thank you|thx|ty|many thanks|great|good|nice|perfect|awesome|excellent|cool|lgtm|cam on|tuyet(?: voi)?|hay qua|tot lam|ok|okay|oke)(?: (?:you|so much|a lot|a million|very much|job|work|nhieu|ban|nhe|nha|qua))*|(?:that|it|this) (?:has |had )?(?:worked|works|fixed it|did it|is fixed)(?: (?:now|great|perfectly|fine|well|for me))*|(?:it )?(?:looks|sounds) (?:good|great|fine)(?: to me)?|works (?:now|great|fine)|(?:da )?(?:chay|hoat dong) duoc(?: roi)?|duoc roi|xong roi|ok roi)$/;
+export function isAcknowledgement(segment) {
+  const parts = foldText(segment).trim().replace(/[.!\s]+$/, '').split(/\s*,\s*|\s+(?:and|va)\s+/);
+  return parts.length > 0 && parts.every((p) => ACKNOWLEDGEMENT_PART.test(p.trim().replace(/[.!]+$/, '')));
+}
 function splitSegments(text) {
   const out = [];
   const lines = String(text ?? '').split(/\r?\n/);
@@ -491,10 +504,11 @@ function splitSegments(text) {
     if (!clean) continue;
     // A command quoted in backticks is one unit: `tool . --flag` or `a; b` must not become two requirements.
     const spans = [...clean.matchAll(/`[^`]*`/g)].map((m) => [m.index, m.index + m[0].length]);
-    const cuts = [...clean.matchAll(/(?<=[.!?;])\s+/g)].filter((m) => !spans.some(([from, to]) => m.index > from && m.index < to));
+    // "Fix the login, e.g. when the password is empty" is one order: an abbreviation's full stop does not end the sentence.
+    const cuts = [...clean.matchAll(/(?<=[.!?;])\s+/g)].filter((m) => !spans.some(([from, to]) => m.index > from && m.index < to) && !ABBREVIATION_END.test(clean.slice(0, m.index)));
     for (const s of [...cuts, { index: clean.length }].map((m, i) => clean.slice(i ? cuts[i - 1].index : 0, m.index))) {
       const t = s.trim().replace(/(?<![.;])[.;]+$/, '').trim();
-      if (t.length >= 3) out.push(t);
+      if (t.length >= 3 && !isAcknowledgement(t)) out.push(t);
     }
   }
   return out;
