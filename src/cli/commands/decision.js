@@ -79,7 +79,12 @@ async function ensureOnce(homeDir, beforeWrite) {
     for (const k of Object.keys(TEMPLATE_BLOCK)) ordered[k] = out[k];
     for (const k of Object.keys(out)) if (!(k in ordered)) ordered[k] = out[k];
     const next = hostJsonText(raw, ordered);
-    if (next === raw) return { changed: false, added };
+    if (next === raw) {
+      // The file holds the decision API key. The user-layer seed copies it with the default mode
+      // (0644), and earlier writers kept that mode: make it owner-only even when no key is missing.
+      if (raw !== null) await ownerOnly(filePath);
+      return { changed: false, added };
+    }
     // Concurrent writer guard: skip this fill rather than overwrite a parallel edit.
     const res = await guardedWrite(filePath, raw, ordered, { beforeWrite });
     if (res !== 'written') return { changed: false, reason: res };
@@ -141,7 +146,18 @@ async function readGatewayFile(filePath) {
   }
 }
 
-// fsynced tmp file (never left behind on failure). mode: the existing file's mode, else 0600.
+// gatewayDecision.json carries UKIT_DECISION_API_KEY: never group/world readable. A linked file
+// (dotfiles folder) is tightened at its target. Best-effort (Windows ignores POSIX bits).
+const OWNER_ONLY = (mode) => mode & 0o700;
+async function ownerOnly(filePath) {
+  try {
+    const target = await fs.realpath(filePath);
+    const mode = (await fs.stat(target)).mode & 0o777;
+    if (mode & 0o077) await fs.chmod(target, OWNER_ONLY(mode));
+  } catch { /* advisory */ }
+}
+
+// fsynced tmp file (never left behind on failure). mode: the existing file's owner bits, else 0600.
 async function writeTmp(filePath, json, mode = 0o600, original = '') {
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   const tmp = `${filePath}.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`;
@@ -226,7 +242,7 @@ async function guardedWrite(filePath, raw, out, { beforeWrite = null, lockWaitMs
     if (raw === null) return (await createGatewayFile(filePath, out)) ? 'written' : 'changed-concurrently';
     let current = null;
     let mode = 0o600;
-    try { current = await fs.readFile(filePath, 'utf8'); mode = (await fs.stat(filePath)).mode & 0o777; } catch (err) {
+    try { current = await fs.readFile(filePath, 'utf8'); mode = OWNER_ONLY((await fs.stat(filePath)).mode & 0o777); } catch (err) {
       return err?.code === 'ENOENT' ? 'changed-concurrently' : 'unreadable';
     }
     if (current !== raw) return 'changed-concurrently';
