@@ -857,7 +857,10 @@ function dangerousCommand(seg) {
   // writing a block device, however spelled
   return / of=\/dev\/(?:sd|hd|vd|nvme|r?disk|mmcblk)/.test(after(seg, /\bdd\b/))
     || />[ \t]*\/dev\/(?:sd[a-z]|nvme\d|r?disk\d)/.test(seg)
-    || /\bmkfs[ \t]+(?:-(?!-(?:help|version)[ \t]*$)|(?:\S+[ \t]+)*\/dev\/)/.test(seg);
+    || /\bmkfs[ \t]+(?:-(?!-(?:help|version)[ \t]*$)|(?:\S+[ \t]+)*\/dev\/)/.test(seg)
+    // macOS: the diskutil verbs that erase or repartition a disk/volume, and newfs_* (its mkfs)
+    || /\bdiskutil[ \t]+(?:(?:apfs|cs|appleRAID|ar)[ \t]+)?(?:erase\w*|zeroDisk|randomDisk|secureErase|partitionDisk|reformat|splitPartition|mergePartitions|delete\w*)(?=[ \t;&|)]|$)/i.test(seg)
+    || /\bnewfs_\w+[ \t]+(?:\S+[ \t]+)*\/dev\//.test(seg);
 }
 
 // rm segment analysis — byte-identical port of the .sh per-segment allowlist.
