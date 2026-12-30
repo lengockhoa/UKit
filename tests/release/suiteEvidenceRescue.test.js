@@ -85,6 +85,19 @@ describe('checkSuiteEvidence with a rescue run', () => {
     refused(check(stored({ rescueHead: 'd'.repeat(40) })), /mac2 tested another commit/);
     refused(check(stored({ summary: { rescueRun: 99 } })), /runs\.json does not match/);
   });
+  it('refuses a never part whose rescue result is missing, also when a top-level copy of it is stored', () => {
+    refused(check(stored({ rescueDirs: [] })), /no readable passing result for mac2/);
+    const dir = stored({ rescueDirs: [] });
+    fs.mkdirSync(path.join(dir, 'mac2'));
+    for (const f of ['plan.json', 'exit.json', 'report.json']) fs.copyFileSync(path.join(dir, 'mac1', f), path.join(dir, 'mac2', f));
+    const r = check(dir);
+    refused(r, /no readable passing result for mac2/);
+    expect(r.problems.join('\n')).toMatch(/mac2 never had a machine in GitHub run 7, yet a result of its own is stored/);
+  });
+  it('refuses a rescue result without a report or with a non-zero exit', () => {
+    const dir = stored(); fs.writeFileSync(path.join(dir, 'rescue/mac2/exit.json'), '1');
+    refused(check(dir), /no readable passing result for mac2/);
+  });
 });
 
 describe('checkSuiteEvidence without a rescue', () => {
