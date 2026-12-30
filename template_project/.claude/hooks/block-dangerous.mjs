@@ -736,7 +736,8 @@ const DANGEROUS_LITERALS = [
   'git push --force',
   'git push -f',
   'git reset --hard',
-  'git clean -fd',
+  // `-fdn` is a dry run in a combined flag: the segment checks decide it (preview or not).
+  /git clean -fd(?![a-zA-Z]*n)/,
   '> /dev/sda',
   'mkfs.',
   ':(){ :|:& };:',
@@ -749,7 +750,7 @@ const WORD_ENDS = '(?:[\\s;&|)`]|$)'; // `$(… -f)` and `… -f; ls` end the sw
 const CODE_WORD_ENDS = '(?:[\\s;&|)`"\'<>]|$)'; // where text is blanked, so does the quote of `sh -c '… -f'`
 // `clean -n -ffdx` and `push --dry-run` only list. The switch comes first and plain words follow, so it is no other option's value
 // and nothing else can run in the segment.
-const PREVIEW_RE = /^ (?:-n|--dry-run)(?= |$|[;&|\n])(?!.* --no-d)(?: [\w@%+:.,~/=-]+)* ?[;&|\n]?$/;
+const PREVIEW_RE = /^ (?:-[a-zA-Z]*n[a-zA-Z]*|--dry-run)(?= |$|[;&|\n])(?!.* --no-d)(?: [\w@%+:.,~/=-]+)* ?[;&|\n]?$/;
 const acts = (rest) => (PREVIEW_RE.test(rest) ? '' : rest);
 // Checked everywhere, also inside quoted text. Input: one segment with its separator, blank runs collapsed.
 function dangerousAnywhere(seg, ends = WORD_ENDS) {
@@ -793,8 +794,41 @@ function discardsTree(rest, restore) {
   // --staged alone only unstages; with --worktree (or without --staged) the files are overwritten
   return whole && !(restore && staged && !worktree);
 }
+// Disk / root / home wipers beyond `rm -rf /`: find -delete, chown/chmod -R, shred/truncate on a device, and the
+// cmd.exe / PowerShell delete forms. Only a target that is the root, a home or a drive counts; `find . -delete`
+// and `rd /s /q build` stay allowed.
+const CMD_WORD = '(?:^|[\\s(`{"\'])'; // a quote too: `bash -c "find / -delete"`
+const argWords = (seg, re) => { const rest = after(seg, re); return rest ? (rest.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map((w) => w.replace(/^["']|["']$/g, '')) : []; };
+const UNIX_ROOTISH_RE = /^(?:\/+\*?|~\/*\*?|\$\{?HOME\}?\/*\*?|\/(?:home|Users|etc|usr|bin|sbin|lib|lib64|boot|var|System|Library|opt|root)\/*\*?)$/;
+const WIN_ROOTISH_RE = /^(?:[a-z]:[\\/]*\*?(?:\.\*)?|[a-z]:[\\/]+(?:Users|Windows|Program Files(?: \(x86\))?|ProgramData)(?:[\\/]+[^\\/*\s]+)?[\\/]*\*?(?:\.\*)?|%(?:USERPROFILE|HOMEPATH|HOMEDRIVE|SystemDrive|SystemRoot|windir)%[\\/]*\*?|\$env:(?:USERPROFILE|HOMEPATH|SystemDrive|SystemRoot|windir)[\\/]*\*?|~[\\/]*\*?|\$HOME[\\/]*\*?)$/i;
+const unixRoot = (w) => UNIX_ROOTISH_RE.test(w);
+const winRoot = (w) => WIN_ROOTISH_RE.test(w);
+const DEVICE_RE = /^\/dev\/(?:sd|hd|vd|xvd|nvme|r?disk|mmcblk)/;
+const cmdAt = (name, flags = '') => new RegExp(`${CMD_WORD}(?:${name})(?=\\s)`, flags);
+function wipesDiskOrHome(seg) {
+  // find <root|home> ... -delete | -exec rm
+  const find = argWords(seg, cmdAt('find'));
+  if (find.length) {
+    let n = 0;
+    while (n < find.length && !/^[-!(]/.test(find[n])) n += 1;
+    if (find.slice(0, n).some(unixRoot) && find.some((w, i) => w === '-delete' || (/^-exec(?:dir)?$/.test(w) && /(?:^|\/)rm$/.test(find[i + 1] ?? '')))) return true;
+  }
+  // shred / truncate / wipefs / blkdiscard on a block device
+  if (argWords(seg, cmdAt('shred|truncate|wipefs|blkdiscard')).some((w) => DEVICE_RE.test(w))) return true;
+  // chown / chmod / chgrp -R on the root, a home or a top-level system folder
+  const own = argWords(seg, cmdAt('chown|chmod|chgrp'));
+  if (own.some((w) => /^--recursive$|^-[a-zA-Z]*R[a-zA-Z]*$/.test(w)) && own.some(unixRoot)) return true;
+  // cmd.exe: rd / rmdir / del / erase with /s
+  const cmdDel = argWords(seg, cmdAt('rd|rmdir|del|erase', 'i'));
+  if (cmdDel.some((w) => /^\/s$/i.test(w)) && cmdDel.some(winRoot)) return true;
+  // PowerShell: Remove-Item / ri / del / rd -Recurse
+  const ps = argWords(seg, cmdAt('Remove-Item|ri|del|erase|rd|rmdir', 'i'));
+  if (ps.some((w) => /^-r(?:e(?:c(?:u(?:r(?:se?)?)?)?)?)?:?(?:\$true)?$/i.test(w)) && ps.some((w) => winRoot(w.replace(/^-(?:Literal)?Path:?/i, '')) || unixRoot(w))) return true;
+  return false;
+}
 // Checked where the text can run: quoted data of a text command and comments are already blanked.
 function dangerousCommand(seg) {
+  if (wipesDiskOrHome(seg)) return true;
   for (const part of /[()`]/.test(seg) ? [seg, ...seg.split(/[()`]/)] : [seg]) {
     const checkout = after(part, /git checkout(?=\s)/);
     if (checkout && discardsTree(checkout, false)) return true;
@@ -1055,7 +1089,7 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   // command (whole-tree discards, global git options, devices) skip text that nothing runs.
   const scan = (text, segmentCheck) => {
     for (const literal of DANGEROUS_LITERALS) {
-      if (text.includes(literal)) return REASON_DANGEROUS + (literal.startsWith('rm ') ? hint : '');
+      if (typeof literal === 'string' ? text.includes(literal) : literal.test(text)) return REASON_DANGEROUS + (typeof literal === 'string' && literal.startsWith('rm ') ? hint : '');
     }
     return text.match(/[^;&|\n]*(?:[;&|\n]|$)/g).some(segmentCheck) ? REASON_DANGEROUS : '';
   };

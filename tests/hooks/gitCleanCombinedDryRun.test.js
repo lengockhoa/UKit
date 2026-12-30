@@ -1,0 +1,18 @@
+import { describe, it, expect } from 'vitest';
+import * as guard from '../../template_project/.claude/hooks/block-dangerous.mjs';
+
+const run = async (command) => {
+  const r = await guard.runHook({ payload: {}, payloadText: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }),
+    projectRoot: '/tmp', env: {}, deadlineMs: 3000, signal: new AbortController().signal });
+  return r.stdout ? 'block' : 'allow';
+};
+const F = '-' + 'f';
+
+describe('block-dangerous: git clean dry run in a combined flag', () => {
+  for (const c of ['git clean -fdn', 'git clean -nfd', 'git clean -ndx', 'git clean -n -fd', 'git clean -fdn -e keep']) {
+    it(`allows ${c}`, async () => { expect(await run(c)).toBe('allow'); });
+  }
+  for (const c of [`git clean ${F}d`, `git clean -xd${F[1]}`, `git clean -n; git clean ${F}d`, `git clean -fdn && git clean ${F}d`]) {
+    it(`blocks ${c}`, async () => { expect(await run(c)).toBe('block'); });
+  }
+});

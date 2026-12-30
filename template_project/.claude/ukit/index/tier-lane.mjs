@@ -24,8 +24,14 @@ export const SMART_DIRECTION_AGENT = 'ukit-deep-reasoner';
 // @decision-point orchestration.tier-lane-dispatch — deterministic choice of who performs the edit
 // (worker hand-off vs inline) from tier, main tier, delegation policy and risk; regression:
 // tests/orchestration/tierRiskIndependence.test.js, mainTierLane.test.js.
-export function buildTierLane({ modelTier = null, escalatedTier = null, mainTier = null, mainTierSource = null, delegationPolicy = null, executionMode = null, complexityHigh = false, riskHigh = false, playbookId = null, subagentSession = false } = {}) {
+export function buildTierLane({ modelTier = null, escalatedTier = null, mainTier = null, mainTierSource = null, delegationPolicy = null, executionMode = null, complexityHigh = false, riskHigh = false, playbookId = null, subagentSession = false, escalationReason = null } = {}) {
   const tier = escalatedTier ?? modelTier;
+  // Word the escalation per its real cause: only repeat-count is failure evidence; risk-floor and
+  // stuck-risk come from the risk signals of the prompt/target.
+  const reasonKind = typeof escalationReason === 'string' ? escalationReason.split(':')[0].replace(/\s.*$/, '') : '';
+  const escalationCause = reasonKind === 'risk-floor' ? 'Risk signals in this task escalated it'
+    : reasonKind === 'stuck-risk' ? 'Stuck-state risk signals escalated this task'
+      : 'Repeated failure evidence escalated this task';
   if (!tier || tier === 'vision') {
     return null;
   }
@@ -57,7 +63,7 @@ export function buildTierLane({ modelTier = null, escalatedTier = null, mainTier
       const escalated = modelTier === 'code';
       const advisor = escalated || executionMode !== 'review-release' ? SMART_DIRECTION_AGENT : 'code-reviewer';
       const why = escalated
-        ? 'Repeated failure evidence escalated this task: give'
+        ? `${escalationCause}: give`
         : 'This task needs Tier 3 judgment: give';
       return {
         tier, mainTier, mainTierSource, defaultLane: false, directionTier: 'smart', executorTier: mainTier, ...effortFields,
@@ -103,7 +109,7 @@ export function buildTierLane({ modelTier = null, escalatedTier = null, mainTier
       defaultLane: false,
       executorTier: 'code',
       delegationRequired: true,
-      instruction: withEffort(`Repeated failure evidence escalated this task: do the root-cause analysis yourself, then hand the implementation to a code-tier worker (${worker}) with your diagnosis instead of editing inline. ${brief}`),
+      instruction: withEffort(`${escalationCause}: do the root-cause analysis yourself, then hand the implementation to a code-tier worker (${worker}) with your diagnosis instead of editing inline. ${brief}`),
     };
   }
   if (tier === 'smart' || policy === 'disallow') {
@@ -208,6 +214,7 @@ export function applyTierLaneToRouteSummary(routeSummary, { rootDir = null, conf
   routeSummary.tierLane = buildTierLane({
     modelTier: routeSummary.executionContract?.modelTier ?? routeSummary.execution?.modelTier ?? null,
     escalatedTier: routeSummary.escalatedTier ?? null,
+    escalationReason: routeSummary.escalationReason ?? null,
     mainTier: mainTier.tier,
     mainTierSource: mainTier.source,
     delegationPolicy: routeSummary.executionContract?.delegationPolicy ?? null,

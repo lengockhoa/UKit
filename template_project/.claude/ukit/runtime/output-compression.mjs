@@ -1874,6 +1874,14 @@ export function isPassThroughOutput(text) {
   });
 }
 
+// Structured output (`curl … | jq .`, `gh api`, `kubectl get -o json`) is data whose structure IS the content: the line
+// picker would keep `"id": 0` next to another record's `"name"`. A whole stdout that parses as one JSON object/array stays verbatim.
+export function isJsonDocument(text) {
+  const t = stripAnsi(String(text ?? '')).trim();
+  if (t.length < 2 || !/^[[{][^]*[\]}]$/.test(t)) return false;
+  try { return typeof JSON.parse(t) === 'object'; } catch { return false; }
+}
+
 function mergeDeep(base, override) {
   if (!override || typeof override !== 'object' || Array.isArray(override)) {
     return override === undefined ? base : override;
@@ -1991,7 +1999,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
   // 3.5.11: content reads, bounded pipelines and chained commands pass through raw.
   // 3.5.14 (#11): count-ranked tables pass through raw (their order is the content).
   // A patch is exact text whatever printed it (`gh pr diff`, `git stash show -p`).
-  if (isVerbatimOutputCommand(command) || isPassThroughOutput(stdout) || stripAnsi(stdout).startsWith('diff --git ')) {
+  if (isVerbatimOutputCommand(command) || isPassThroughOutput(stdout) || isJsonDocument(stdout) || stripAnsi(stdout).startsWith('diff --git ')) {
     return boundVerbatimResult(payload, { command, stdout, exitCode, config, projectRoot });
   }
 
