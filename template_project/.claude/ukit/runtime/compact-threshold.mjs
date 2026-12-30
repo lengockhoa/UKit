@@ -193,9 +193,15 @@ function normalizeOutputEntry(entry) {
 
   const tokensBefore = Math.max(1, finiteNumber(entry.tokensBefore, estimateTokenCount(summary)));
   const tokensAfter = Math.max(1, finiteNumber(entry.tokensAfter, estimateTokenCount(summary)));
+  // What this output actually added to the live context: the summary when the host showed
+  // it in place of the raw output, the raw output otherwise. Rows written before this field
+  // existed fall back to tokensBefore.
+  const rawContext = Number(entry.contextTokens);
+  const contextTokens = Number.isFinite(rawContext) && rawContext > 0 ? rawContext : tokensBefore;
 
   return {
     kind: 'output',
+    contextTokens,
     timestamp: finiteNumber(entry.timestamp, Date.now()),
     command: entry.command ? String(entry.command).trim() : '',
     profile: entry.profile ? String(entry.profile).trim() : 'generic',
@@ -432,7 +438,7 @@ function computeEstimatedTotalTokens({
   sessionTokens = 0,
 }) {
   const promptTokens = recentPrompts.reduce((sum, entry) => sum + finiteNumber(entry.tokens, 0), 0);
-  const outputTokens = recentOutputs.reduce((sum, entry) => sum + finiteNumber(entry.tokensBefore ?? entry.tokens, 0), 0);
+  const outputTokens = recentOutputs.reduce((sum, entry) => sum + finiteNumber(entry.contextTokens ?? entry.tokensBefore ?? entry.tokens, 0), 0);
   const windowTokens = promptTokens + outputTokens;
   // sessionTokens accumulates across all prompts/outputs (beyond the recent window)
   // include only the excess over the recent window to avoid double-counting
@@ -1064,6 +1070,7 @@ export async function registerOutputPressure(state, {
   tokensBefore,
   tokensAfter,
   savedTokens = 0,
+  contextTokens,
   exitCode = null,
   timestamp = Date.now(),
 } = {}, config = {}) {
@@ -1074,11 +1081,18 @@ export async function registerOutputPressure(state, {
   }
 
   const normalizedTokensBefore = Math.max(1, finiteNumber(tokensBefore, estimateTokenCount(summary || normalizedSummary)));
+  // Charge what reached the live context: when the host replaced the raw output with the
+  // summary (Claude Code updatedToolOutput, omp), only the summary is in the window.
+  // Charging the raw size made a few long test runs read as a full window and the
+  // hard-cap gate block Edit/Write/Bash in a nearly empty session.
+  const rawContext = Number(contextTokens);
+  const chargedTokens = Number.isFinite(rawContext) && rawContext > 0 ? rawContext : normalizedTokensBefore;
   const entry = normalizeOutputEntry({
     timestamp,
     command,
     profile,
     exitCode,
+    contextTokens: chargedTokens,
     tokensBefore: normalizedTokensBefore,
     tokensAfter: Math.max(1, finiteNumber(tokensAfter, estimateTokenCount(normalizedSummary))),
     savedTokens: Math.max(0, finiteNumber(savedTokens, 0)),
@@ -1093,7 +1107,7 @@ export async function registerOutputPressure(state, {
     ...current,
     updatedAt: timestamp,
     recentOutputs,
-    sessionTokens: current.sessionTokens + normalizedTokensBefore,
+    sessionTokens: current.sessionTokens + chargedTokens,
     estimatedTotalTokens: undefined,
     taskMode: deriveTaskMode({
       routingContext: current.routingContext ?? {},
@@ -1167,7 +1181,7 @@ export async function registerThresholdCompactPlan(state, plan, config = {}) {
   // Decay sessionTokens on hard compact plan: cap at COMPACT_RELEASE_TARGET for large sessions,
   // or fall back to recent-window tokens when already below the release target
   const windowTokens = current.recentPrompts.reduce((sum, entry) => sum + finiteNumber(entry.tokens, 0), 0)
-    + current.recentOutputs.reduce((sum, entry) => sum + finiteNumber(entry.tokensBefore ?? entry.tokens, 0), 0);
+    + current.recentOutputs.reduce((sum, entry) => sum + finiteNumber(entry.contextTokens ?? entry.tokensBefore ?? entry.tokens, 0), 0);
   const decayTarget = current.sessionTokens > COMPACT_RELEASE_TARGET ? COMPACT_RELEASE_TARGET : windowTokens;
   const decayedSessionTokens = normalizePhase(plan.phase) === 'hard'
     ? Math.min(current.sessionTokens, decayTarget)

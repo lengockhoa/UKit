@@ -96,6 +96,12 @@ async function readParent(root, sessionId = PARENT_SESSION) {
   };
 }
 
+// bh5323: a summary that replaced the output (it names its tee log) charges its own size;
+// otherwise the raw output stayed in context and its size is charged.
+function chargedTokens(entry) {
+  return entry.summary.includes(`Tee log: ${entry.rawPath}`) && entry.rawPath ? entry.tokensAfter : entry.tokensBefore;
+}
+
 async function readHistory(root) {
   const raw = await fs.readFile(historyPath(root), 'utf8').catch(() => null);
   return raw ? JSON.parse(raw) : { entries: [] };
@@ -179,7 +185,7 @@ describe('c97 subagent raw-output compact pressure isolation (FR-M5-004)', () =>
     const parent = await readParent(root);
     expect(parent.present).toBe(true);
     const history = await readHistory(root);
-    expect(parent.sessionTokens).toBe(history.entries[0].tokensBefore);
+    expect(parent.sessionTokens).toBe(chargedTokens(history.entries[0]));
     expect(parent.sessionTokens).toBeGreaterThan(0);
   });
 
@@ -208,17 +214,17 @@ describe('c97 subagent raw-output compact pressure isolation (FR-M5-004)', () =>
     expect(await fileExists(pressurePath(root))).toBe(false);
   });
 
-  it('control: main fresh then prompt-cache-hit each add its recorded tokensBefore to the parent', async () => {
+  it('control: main fresh then prompt-cache-hit each add their charged tokens to the parent', async () => {
     const first = runCli(root, payloadFor({}));
     expect(first.status).toBe(0);
     const history = await readHistory(root);
-    const perCall = history.entries[0].tokensBefore;
+    const perCall = chargedTokens(history.entries[0]);
     expect((await readParent(root)).sessionTokens).toBe(perCall);
 
     await new Promise((resolve) => setTimeout(resolve, 25));
     const second = runCli(root, payloadFor({}));
     expect(second.status).toBe(0);
-    // Two accounted main calls: 2 x tokensBefore (history-reuse must not zero the counter).
+    // Two accounted main calls: 2 x the charge (history-reuse must not zero the counter).
     expect((await readParent(root)).sessionTokens).toBe(perCall * 2);
   });
 
