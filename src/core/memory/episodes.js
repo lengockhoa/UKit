@@ -16,6 +16,8 @@ import path from 'node:path';
 import { loadRecords } from './storeV2.js';
 import { mutateMemory } from './mutateMemory.js';
 import { redactWritePayload } from './writeGuard.js';
+import { isSensitiveDataGateEnabled, loadSensitiveAllowlist } from '../sensitiveValueScanner.js';
+import { redactText as redactStoredCopy } from '../../../template_project/.claude/ukit/runtime/sensitive-value-scanner.mjs';
 import { detectProjectContext } from '../../context/detectProjectContext.js';
 import { listLedgerFiles, LEDGER_DIR_REL } from '../../diagnostics/ledgerFiles.js';
 
@@ -173,7 +175,10 @@ export function buildEpisode(ledger, { routeState = null, projectRoot = '', conf
   const verifications = receipts.filter((r) => r.kind === 'verification');
   const lastVerification = verifications.length > 0 ? verifications[verifications.length - 1] : null;
   // Redact before cutting: a cut secret no longer matches its pattern and would be stored.
-  const scrub = (value) => redactWritePayload({ text: String(value ?? '') }, { config }).payload.text;
+  // The episode is a stored copy of owner prompt and command text: it also gets the stored-copy
+  // shapes (password in a URL, `X_TOKEN=` values, npm tokens, ...), as the hooks' disk copies do.
+  const storedOpts = { storedCopy: true, gateEnabled: isSensitiveDataGateEnabled(config), allowlistHashes: loadSensitiveAllowlist(config) };
+  const scrub = (value) => redactStoredCopy(redactWritePayload({ text: String(value ?? '') }, { config }).payload.text, storedOpts).text;
   const command = oneLine(scrub(normalizeCommand(lastVerification?.command, projectRoot)), LINE_MAX) || null;
   let verify = 'not-run';
   if (ledger.verificationAttempted === true || lastVerification) {
