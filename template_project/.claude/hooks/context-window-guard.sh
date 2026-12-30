@@ -365,6 +365,27 @@ async function writeGuardState(state) {
 const guardState = await readGuardState();
 let persistedState = { ...guardState };
 
+// The tier-directive debounce belongs to ONE conversation. The state file is per project, so
+// a single top-level lastPhase meant session B's first red-tier prompt only got the short
+// "already issued" reminder because session A had been alerted minutes earlier. Key it by
+// the hook's session_id (bounded map, newest kept); payloads without one keep the legacy
+// top-level fields.
+const SESSION_ID = typeof payload.session_id === 'string' ? payload.session_id.trim().slice(0, 200) : '';
+const MAX_PHASE_SESSIONS = 20;
+const phaseState = SESSION_ID
+  ? ((guardState.sessions && typeof guardState.sessions === 'object' && guardState.sessions[SESSION_ID]) || {})
+  : guardState;
+function withPhase(state, phaseValue, at) {
+  if (!SESSION_ID) return { ...state, lastPhase: phaseValue, lastActionAt: at };
+  const sessions = { ...((state.sessions && typeof state.sessions === 'object') ? state.sessions : {}) };
+  delete sessions[SESSION_ID];
+  sessions[SESSION_ID] = { lastPhase: phaseValue, lastActionAt: at };
+  const ids = Object.keys(sessions)
+    .sort((a, b) => Number(sessions[a]?.lastActionAt || 0) - Number(sessions[b]?.lastActionAt || 0));
+  while (ids.length > MAX_PHASE_SESSIONS) delete sessions[ids.shift()];
+  return { ...state, sessions };
+}
+
 // ── Gateway model-swap note ──
 // Assistant entries carry the REAL model that served them, so a swapping gateway
 // (the backend alias resolves to a different vendor model, e.g. on limit) is directly
@@ -451,12 +472,12 @@ const phase = tier;
 const COOLDOWN_MS = (tier === 'stop' || tier === 'red') ? 3 * 60 * 1000 : 8 * 60 * 1000;
 
 const now = Date.now();
-const withinCooldown = guardState.lastPhase === phase
-  && (now - Number(guardState.lastActionAt || 0)) < COOLDOWN_MS;
+const withinCooldown = phaseState.lastPhase === phase
+  && (now - Number(phaseState.lastActionAt || 0)) < COOLDOWN_MS;
 
 if (tier === 'yellow') {
   if (!withinCooldown) {
-    await writeGuardState({ ...persistedState, lastPhase: phase, lastActionAt: now });
+    await writeGuardState(withPhase(persistedState, phase, now));
     process.stdout.write(`${tierMessage(tier)}\n`);
   }
   process.exit(0);
@@ -509,7 +530,7 @@ if (withinCooldown) {
   if (sidechainEntries > 0) {
     lines_out.push(`Note: ${sidechainEntries} subagent entries in this stretch. Keep concurrency at or below handoff.maxParallelAgents and keep returns short; do not widen the batch while this warning stands.`);
   }
-  await writeGuardState({ ...persistedState, lastPhase: phase, lastActionAt: now });
+  await writeGuardState(withPhase(persistedState, phase, now));
 } else {
   lines_out.push('ACTION THIS TURN, before starting new investigation/subagents/pipeline phases:');
   lines_out.push('1) LAND ONE THING: pick the smallest in-flight item you can finish end-to-end in ≤3 tool calls (edit + verify), complete exactly that one, and report it done. Do not open anything new.');
@@ -519,7 +540,7 @@ if (withinCooldown) {
   if (sidechainEntries > 0) {
     lines_out.push(`Note: ${sidechainEntries} subagent entries in this stretch — each teammate carries its own context window, and every finished report is injected back here, so running many at once is the fastest way to overflow this session. Avoid spawning more until context drops back under the cap.`);
   }
-  await writeGuardState({ ...persistedState, lastPhase: phase, lastActionAt: now });
+  await writeGuardState(withPhase(persistedState, phase, now));
 }
 
 process.stdout.write(`${lines_out.join('\n')}\n`);
