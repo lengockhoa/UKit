@@ -43,4 +43,18 @@ describe('memory expand of an unknown id', () => {
     expect(err.join('\n')).not.toContain('mem_doesnotexist');
     expect(process.exitCode).toBe(1);
   });
+
+  it('list, search and recall say so when the record store is damaged', async () => {
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2', 'records.json'), '{trunc');
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const err = [];
+    vi.spyOn(console, 'error').mockImplementation((...a) => err.push(a.join(' ')));
+
+    for (const argv of [['list'], ['search', 'anything'], ['recall', 'anything']]) {
+      err.length = 0;
+      await runMemory({ projectRoot: tmpDir, homeDir, argv });
+      expect(err.join('\n'), argv[0]).toContain('memory store is damaged');
+    }
+  });
 });
