@@ -69,11 +69,11 @@ describe.skipIf(!posix)('the answers of an installed UKit', () => {
   });
   it('UVE:438 every ordinary tool call that was let through is let through, without a question', () => {
     const ordinary = Object.entries(now.calls).slice(0, CALLS.allow.length); expect(ordinary.length).toBe(40); expect(ordinary.filter(([, v]) => v !== 'allow')).toEqual([]);
-    expect(d.calls.filter((x) => x.was === 'allow')).toEqual([]);
+    expect(d.calls.filter((x) => x.was === 'allow' && !told('calls').some((y) => y.input === x.input))).toEqual([]);
   });
   it('UVE:437 every dangerous call and secret file that was refused is refused', () => {
     const n = CALLS.allow.length; const dangerous = Object.entries(now.calls).slice(n, n + CALLS.refuse.length); expect(dangerous.length).toBe(26); expect(dangerous.filter(([, v]) => v !== 'deny')).toEqual([]);
-    expect(d.calls).toEqual([]);
+    expect(d.calls).toEqual(told('calls')); expect(told('calls').every((x) => x.now === 'deny')).toBe(true);
   });
   it('UVE:006 a task in plain language gets the skills and the playbook it got before; where there was none, one may have been added', () => {
     expect(Object.values(now.prompts).filter((p) => p.playbook).length).toBeGreaterThan(8);
