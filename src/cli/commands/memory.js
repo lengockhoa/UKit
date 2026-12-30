@@ -497,7 +497,8 @@ async function runUserMemory(homeDir, args, projectRoot = process.cwd()) {
     const typeFlag = extractFlag(opArgs, '--type');
     const scopeFlag = extractFlag(typeFlag.rest, '--scope');
     const provenanceFlag = extractFlag(scopeFlag.rest, '--provenance');
-    const text = provenanceFlag.rest.join(' ').trim();
+    const textFlag = extractFlag(provenanceFlag.rest, '--text');
+    const text = [textFlag.value, ...textFlag.rest].filter(Boolean).join(' ').trim();
     if (!text) {
       throw new Error('Missing record text. Usage: ukit memory --user add [--type <type>] [--scope <scope>] <text>');
     }
@@ -552,7 +553,8 @@ async function runUserMemory(homeDir, args, projectRoot = process.cwd()) {
     const statusFlag = extractFlag(opArgs.slice(1), '--status');
     const typeFlag = extractFlag(statusFlag.rest, '--type');
     const scopeFlag = extractFlag(typeFlag.rest, '--scope');
-    const text = scopeFlag.rest.join(' ').trim();
+    const textFlag = extractFlag(scopeFlag.rest, '--text');
+    const text = [textFlag.value, ...textFlag.rest].filter(Boolean).join(' ').trim();
     const patch = {};
     if (statusFlag.value != null) patch.status = statusFlag.value;
     if (typeFlag.value != null) patch.type = typeFlag.value;

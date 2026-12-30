@@ -23,7 +23,7 @@ import {
   isRawRecord,
   StoreCorruptError,
 } from './recordStore.js';
-import { createRecord, normalizeRecord, recordIdFor } from './records.js';
+import { createRecord, normalizeRecord, recordIdFor, RECORD_TYPES, RECORD_SCOPES, RECORD_STATUSES } from './records.js';
 import { guardWritePayload, redactWritePayload } from './writeGuard.js';
 import { classifyWrite, mergeEvidence, REVIEW_QUEUE_MAX } from './writeClassification.js';
 import { checkRecordWrite } from './writeGate.js';
@@ -352,6 +352,13 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard, 
       if (op === 'update' || op === 'archive') {
         const patch = op === 'update' ? { ...(payload?.patch ?? payload) } : { status: 'archived' };
         delete patch.id;
+        // normalizeRecord coerces an unknown scope to 'repo' and archives an unknown status, so a typo in
+        // `--scope`/`--status` was reported as "Updated" while silently changing something else.
+        if ((patch.status != null && !RECORD_STATUSES.includes(patch.status))
+          || (patch.type != null && !RECORD_TYPES.includes(patch.type))
+          || (patch.scope != null && !RECORD_SCOPES.includes(patch.scope))) {
+          return { result: { status: 'rejected', reason: 'invalid-record' } };
+        }
         const guarded = op === 'update' ? guardFn(patch) : { ok: true };
         if (guarded && guarded.ok === false) {
           return { result: { status: 'rejected', reason: guarded.reason ?? 'secret-detected', labels: guarded.labels } };
