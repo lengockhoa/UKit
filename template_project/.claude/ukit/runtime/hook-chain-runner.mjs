@@ -96,7 +96,8 @@ async function readStdinBounded() {
       clearTimeout(timer);
       process.stdin.removeAllListeners();
       process.stdin.unref?.();
-      resolve({ text: Buffer.concat(chunks).toString('utf8'), truncated });
+      // A UTF-8 BOM (some Windows pipes prepend one) is not part of the JSON document.
+      resolve({ text: Buffer.concat(chunks).toString('utf8').replace(/^\uFEFF/, ''), truncated });
     };
     const timer = setTimeout(() => finish(true), STDIN_STAGE_MS);
     process.stdin.on('data', (chunk) => {
@@ -953,6 +954,22 @@ try {
       // TASK-006: flush before exit — a bare process.exit can truncate a
       // verdict still queued on the pipe.
       await flushAndExit(emitVerdict ? 0 : 2);
+    }
+  }
+  // An advisory chain (no fail-closed gate: PostToolUse, Stop, SessionStart, PreCompact...) that was
+  // handed a cut-off or unparseable payload used to throw out of run() into the outer catch and exit 1
+  // with a `{"results":[],"wrapperError":...}` document — a host-visible hook error on every large
+  // Edit/Write result (the PostToolUse payload carries the whole original file) or BOM-prefixed
+  // input. Nothing here can block, so degrade: announce it once and exit 0.
+  if (!scriptPaths.some((p) => FAIL_CLOSED_SCRIPTS.has(failClosedName(p)))) {
+    let readable = !stdinTruncated;
+    if (readable) { try { JSON.parse(payloadText || '{}'); } catch { readable = false; } }
+    if (!readable) {
+      const notice = 'UKit hook chain: the hook payload was cut off or not valid JSON, so the advisory hooks for this event were skipped (nothing was blocked).';
+      process.stdout.write(emitVerdict
+        ? JSON.stringify({ systemMessage: notice })
+        : JSON.stringify({ results: [], stdinTruncated: stdinTruncated || undefined, degraded: true }));
+      await flushAndExit(0);
     }
   }
   // An unparseable payload under --emit-verdict used to throw into the outer catch, which exits 1:
