@@ -297,7 +297,9 @@ function repairLevel(snapshot, current) {
 // The index builder's own freshness check (source fingerprint, schema, age); never throws.
 async function indexBuildCurrent(rootDir) {
   try {
-    const { isIndexStale } = await import('../../index/buildIndex.js');
+    const { isIndexStale, getIndexArtifactGeneratedAt } = await import('../../index/buildIndex.js');
+    // No built index at all is never current (isIndexStale alone reads an empty tree as fresh).
+    if (await getIndexArtifactGeneratedAt({ rootDir }) === null) return false;
     return (await isIndexStale({ rootDir })) === false;
   } catch {
     return false;

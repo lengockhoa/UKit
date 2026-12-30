@@ -118,7 +118,7 @@ function normalizeTargets(pattern) {
   return files.map((f) => path.posix.normalize(f.replace(/\\/g, '/')));
 }
 
-async function loadPatterns(projectRoot) {
+async function loadPatterns(projectRoot, { write = true } = {}) {
   try {
     const raw = await fs.readFile(path.join(projectRoot, ARTIFACT_REL), 'utf8');
     const parsed = JSON.parse(raw);
@@ -129,7 +129,7 @@ async function loadPatterns(projectRoot) {
   try {
     const mod = await import('../diagnostics/failurePatterns.js');
     if (typeof mod?.mineFailurePatterns !== 'function') return [];
-    const mined = await mod.mineFailurePatterns(projectRoot, { minCount: 1 });
+    const mined = await mod.mineFailurePatterns(projectRoot, { minCount: 1, write });
     return Array.isArray(mined?.patterns) ? mined.patterns : [];
   } catch {
     return [];
@@ -333,7 +333,7 @@ export async function proposeCodeFixTasks(projectRoot, {
   // lose queue entries nor double-create AUTO tasks. Fail-closed: expired
   // wait skips the whole pass (journaled by fileOps) and surfaces an error.
   const runPass = async () => {
-    const live = await loadPatterns(projectRoot);
+    const live = await loadPatterns(projectRoot, { write: !dryRun });
     result.patternsScanned = live.length;
     const known = await scanHandoffDirs(projectRoot);
     const queueRead = await loadDeferredQueue(projectRoot);

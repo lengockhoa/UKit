@@ -96,7 +96,7 @@ async function writeArtifact(filePath, result) {
  *   patterns: Array<{signature: string, count: number, sessions: number,
  *     commands: string[], files: string[], exitCodes: number[], timedOut?: true}>}>} never throws.
  */
-export async function mineFailurePatterns(projectRoot, { limitLedgers = 500, minCount = 2 } = {}) {
+export async function mineFailurePatterns(projectRoot, { limitLedgers = 500, minCount = 2, write = true } = {}) {
   const result = {
     generatedAt: new Date().toISOString(),
     ledgersScanned: 0,
@@ -162,6 +162,7 @@ export async function mineFailurePatterns(projectRoot, { limitLedgers = 500, min
     // Any unexpected failure → return whatever was computed so far.
   }
 
-  await writeArtifact(path.join(projectRoot, ARTIFACT_REL), result);
+  // write:false — read-only callers (e.g. a dry-run proposal listing) must not leave the artifact behind.
+  if (write) await writeArtifact(path.join(projectRoot, ARTIFACT_REL), result);
   return result;
 }
