@@ -35,4 +35,10 @@ describe('index helpers run from a sub-folder of the project', () => {
     expect(r.stdout).toContain('primaryTargets: src/a.js');
     expect(r.stdout).toContain('export function foo()');
   });
+
+  it('query-index takes a query that begins with -- as text, not as a flag', () => {
+    const r = run('query-index.mjs', ['--max-old-space-size foo']);
+    expect(r.stderr).not.toContain('Usage:');
+    expect(r.stdout).toContain('src/a.js');
+  });
 });

@@ -313,9 +313,14 @@ function isFlagOrValue(argv, index, booleanFlags = []) {
     // A bare token following a `--flag` is that flag's value — the previous
     // parser let unknown flags (e.g. `--foo bar`) leak `bar` into the query.
     // Boolean flags (`--no-outline`) and `--flag=value` forms consume nothing.
-    if (!prev || !prev.startsWith('--')) return false;
+    if (!prev || !isFlagToken(prev)) return false;
     if (booleanFlags.includes(prev) || prev.includes('=')) return false;
     return true;
   }
-  return true;
+  // A sentence may itself start with `--` (e.g. "--max-old-space-size exceeded"); a real flag is `--name` or `--name=value`.
+  return isFlagToken(arg);
+}
+
+function isFlagToken(arg) {
+  return /^--[\w-]*(=|$)/.test(arg);
 }
