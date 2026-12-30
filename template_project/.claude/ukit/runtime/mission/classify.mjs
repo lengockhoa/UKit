@@ -372,7 +372,10 @@ const ITS_TEST = /\b(?:with|kem|cung|voi) (?:(?:an?|its|one|unit|mot|mot bai|bai
 const AND_ITS_TEST = /(?:\s*,)?\s+(?:(?:and|then|va|roi|and then) )?(?:add|write|them|viet) (?:(?:an?|its|one|unit|mot|bai) )*tests?(?: (?:for (?:it|this|that)|cho no))?(?=\s*$|\s*[.,])/;
 const WITH_ANOTHER = /\b(?:while|along with|together with|trong khi|cung voi|kem|with an?)\b|\s(?:voi|cung)\s/;
 function severalChanges(text) {
-  const t = text.replace(/\b(?:don't|do not|dung) (?:forget to|forget|quen) /g, '').replace(/"[^"]*"|'[^'\n]*'(?!\w)|`[^`]*`/g, (q) => (/\s/.test(q) ? 'x' : q.slice(1, -1)));
+  const t = text.replace(/\b(?:don't|do not|dung) (?:forget to|forget|quen) /g, '').replace(/"[^"]*"|'[^'\n]*'(?!\w)|`[^`]*`/g, (q) => (/\s/.test(q) ? 'x' : q.slice(1, -1)))
+    // Code named in the order is one thing, not a list: the arguments of `sum(a, b)` and the expression of "returns a + b".
+    .replace(/\b([a-z_$][\w$.]*)\([^()\n]*\)/g, '$1()')
+    .replace(/(\b(?:returns?|equals?(?: to)?|computes?|evaluates? to)\s+|=\s*)[\w$.()]+(?:\s*[-+*/%]\s*[\w$.()]+)+/g, '$1x');
   const cut = t.replace(AND_ITS_TEST, '').split(/(\s*,(?!\d)\s*(?:(?:and then|and|then|va|roi)\s+)?|:\s+|\s*[&+]\s+|\s+(?:and then|and|then|plus|va|roi)\s+|[.!?]\s+)/);
   let head = -1; for (let i = 0; i < cut.length; i += 2) if (ORDER_HEAD.test(cut[i])) { head = i; break; }
   if (head < 0) return cut.length > 1;
