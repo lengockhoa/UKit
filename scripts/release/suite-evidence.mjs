@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { NOTES, partNames, readPart, summarize, WORKFLOW_FILE, workflowText } from '../../.github/ci/full-suite/suite.mjs';
+import { NOTES, partNames, readParts, readPart, summarize, WORKFLOW_FILE, workflowText } from '../../.github/ci/full-suite/suite.mjs';
 
 const tell = (root) => (cmd, args) => {
   const r = spawnSync(cmd, args, { cwd: root, encoding: 'utf8', timeout: 60_000, maxBuffer: 16 * 1024 * 1024 });
@@ -16,10 +16,13 @@ const tell = (root) => (cmd, args) => {
 };
 
 // What the throwaway commit must hold: the suite's own workflow for exactly these parts, as git names its content.
-export const workflowBlob = (parts, template = fs.readFileSync(new URL('../../.github/ci/full-suite/workflow.yml', import.meta.url), 'utf8')) => {
-  const text = Buffer.from(workflowText(template, parts.filter((p) => p.startsWith('linux')).length, parts.filter((p) => p.startsWith('mac')).length));
+// `all` = the parts of the whole suite (they fix the machine counts); a rescue run holds only some of them.
+export const workflowBlob = (parts, template = fs.readFileSync(new URL('../../.github/ci/full-suite/workflow.yml', import.meta.url), 'utf8'), all = parts) => {
+  const text = Buffer.from(workflowText(template, all.filter((p) => p.startsWith('linux')).length, all.filter((p) => p.startsWith('mac')).length, parts));
   return crypto.createHash('sha1').update(`blob ${text.length}\0`).update(text).digest('hex');
 };
+// A job that is over and provably never had a machine (same rule as suite.mjs).
+const unstarted = (j) => j.status === 'completed' && (j.conclusion === 'cancelled' || j.conclusion === 'skipped') && !(j.steps ?? []).length;
 const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 
 /** files = the test files that must have run (null: only the run as a whole is asked about). Returns { ok, run, passed, problems }: any doubt is a problem, never a pass. */
@@ -29,11 +32,20 @@ export function checkSuiteEvidence({ root, dir, files, ask = tell(root) }) {
   try { summary = JSON.parse(fs.readFileSync(path.join(dir, 'summary.json'), 'utf8')); } catch { return { ok: false, run: null, passed: 0, problems: [`no readable summary.json in ${dir}`] }; }
   const { head, run } = summary; const parts = Array.isArray(summary.parts) ? summary.parts.map(String) : [];
   const stored = fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && /^(?:linux\d+|mac\d+|tools|handoff)$/.test(d.name)).map((d) => d.name);
+  // A rescue run (runs.json, written by suite.mjs) may stand in only for the parts the first run provably never gave a machine.
+  let runs = []; try { runs = JSON.parse(fs.readFileSync(path.join(dir, 'runs.json'), 'utf8')); } catch { /* one run */ }
+  const never = Array.isArray(runs[0]?.never) ? runs[0].never.map(String) : [];
+  const rescued = never.length > 0 && runs.length > 1;
   if (summary.verdict !== 'PASS') problems.push(`its own verdict is ${summary.verdict}`);
-  if (!parts.length || !same(parts, stored)) problems.push(`the run had the parts ${parts.join(' ') || '(not said)'}, stored are ${stored.join(' ') || 'none'}`);
+  if (rescued) {
+    if (!never.every((n) => parts.includes(n))) problems.push(`the rescue names parts that the run did not have: ${never.filter((n) => !parts.includes(n)).join(' ')}`);
+    if (runs[0].id !== run || runs[1].id !== summary.rescueRun || runs.length !== 2 || runs[1].dir !== 'rescue') problems.push('runs.json does not match the runs named in summary.json');
+    const lacking = parts.filter((p) => !stored.includes(p) && !never.includes(p));
+    if (!parts.length || lacking.length || stored.some((p) => !parts.includes(p))) problems.push(`the run had the parts ${parts.join(' ') || '(not said)'}, stored are ${stored.join(' ') || 'none'}`);
+  } else if (!parts.length || !same(parts, stored)) problems.push(`the run had the parts ${parts.join(' ') || '(not said)'}, stored are ${stored.join(' ') || 'none'}`);
   const count = (kind) => parts.filter((p) => p.startsWith(kind)).length;
   if (!same(parts, partNames(count('linux'), count('mac')))) problems.push('the run lacks one of its fixed parts');
-  const read = parts.map((name) => readPart(dir, name));
+  const read = readParts(dir, parts);
   const again = summarize(parts, read);
   if (again.verdict !== 'PASS') problems.push(`the stored parts say ${again.verdict}: ${[...again.problems, ...again.failed.map((f) => `${f.file} # ${f.title}`)].slice(0, 3).join('; ')}`);
   const node = read.find((p) => p.part === 'handoff')?.report?.nodeTest;
@@ -52,12 +64,39 @@ export function checkSuiteEvidence({ root, dir, files, ask = tell(root) }) {
     if (changed) problems.push(`this checkout has changes that the run did not see: ${changed.split('\n')[0].trim()}`);
     if (!Number.isInteger(run)) problems.push('it names no GitHub run');
     else {
-      const seen = JSON.parse(ask('gh', ['run', 'view', String(run), '--json', 'status,conclusion,headSha,jobs']));
-      if (seen.status !== 'completed' || seen.conclusion !== 'success') problems.push(`GitHub run ${run} ended as ${seen.conclusion || seen.status}`);
-      const commit = JSON.parse(ask('gh', ['api', `repos/{owner}/{repo}/commits/${seen.headSha}`]));
-      const only = commit.files?.length === 1 && commit.files[0].filename === WORKFLOW_FILE && commit.files[0].sha === workflowBlob(parts);
-      if (commit.parents?.length !== 1 || commit.parents[0].sha !== head || !only) problems.push(`GitHub run ${run} did not test the files of ${String(head).slice(0, 9)}`);
+      const view = (id) => JSON.parse(ask('gh', ['run', 'view', String(id), '--json', 'status,conclusion,headSha,jobs']));
+      // The throwaway commit of a run: one child of head that changes only the suite's workflow, built for exactly `names`.
+      // The matrix order of a rescue run is the job order GitHub gave the first run (not fixed): read the order from the stored workflow itself;
+      // the sha check below still demands that it is exactly the suite's own workflow for those parts.
+      const built = (r, id, names, listed = false) => {
+        const commit = JSON.parse(ask('gh', ['api', `repos/{owner}/{repo}/commits/${r.headSha}`]));
+        let orders = [names];
+        if (listed && commit.files?.length === 1) {
+          const text = Buffer.from(JSON.parse(ask('gh', ['api', `repos/{owner}/{repo}/git/blobs/${commit.files[0].sha}`])).content ?? '', 'base64').toString('utf8');
+          const order = text.match(/^\s*part: \[([^\]]*)\]/m)?.[1].split(',').map((x) => x.trim());
+          if (order && same(order, names)) orders = [order];
+        }
+        const only = commit.files?.length === 1 && commit.files[0].filename === WORKFLOW_FILE && orders.some((o) => commit.files[0].sha === workflowBlob(o, undefined, parts));
+        if (commit.parents?.length !== 1 || commit.parents[0].sha !== head || !only) problems.push(`GitHub run ${id} did not test the files of ${String(head).slice(0, 9)}`);
+      };
+      const seen = view(run);
+      const lost = seen.jobs.filter((j) => j.conclusion !== 'success');
+      // The main run may fail only for jobs that never had a machine and whose parts the rescue run gave a result.
+      const excused = rescued && seen.status === 'completed' && lost.every((j) => unstarted(j) && never.includes(j.name));
+      if (rescued && !never.every((n) => seen.jobs.some((j) => j.name === n && unstarted(j)))) problems.push(`GitHub run ${run} gave a machine to a part that the rescue run replaced: ${never.join(' ')}`);
+      if (seen.status !== 'completed' || (seen.conclusion !== 'success' && !excused)) problems.push(`GitHub run ${run} ended as ${seen.conclusion || seen.status}`);
+      built(seen, run, parts);
       if (!same(seen.jobs.map((j) => j.name), parts)) problems.push(`GitHub run ${run} had the parts ${seen.jobs.map((j) => j.name).join(' ')}, not those stored here`);
+      if (rescued) {
+        const second = view(runs[1].id);
+        const names = second.jobs.map((j) => j.name);
+        if (second.status !== 'completed') problems.push(`GitHub rescue run ${runs[1].id} ended as ${second.status}`);
+        // Its other jobs are the ones the first run served meanwhile: they were cancelled unserved (or ran fine), never failed.
+        else if (second.jobs.some((j) => j.conclusion !== 'success' && !unstarted(j))) problems.push(`GitHub rescue run ${runs[1].id} had a failed job: ${second.jobs.filter((j) => j.conclusion !== 'success' && !unstarted(j)).map((j) => j.name).join(' ')}`);
+        if (!never.every((n) => second.jobs.some((j) => j.name === n && j.conclusion === 'success'))) problems.push(`GitHub rescue run ${runs[1].id} did not finish ${never.join(' ')}`);
+        if (!names.length || !names.every((n) => parts.includes(n)) || new Set(names).size !== names.length) problems.push(`GitHub rescue run ${runs[1].id} had the parts ${names.join(' ')}, not parts of this run`);
+        else built(second, runs[1].id, names, true);
+      }
     }
   } catch (e) { problems.push(`cannot be checked: ${e.message}`); }
   return { ok: problems.length === 0, run: run ?? null, passed: again.passed, skipped: again.skippedEverywhere.length, handoff: node?.pass ?? 0, problems };
