@@ -163,7 +163,7 @@ Trong 10000 điều kiện có 9990 điều kiện đạt và 10 điều kiện 
 - Cài gói bằng npm thật thì đúng chương trình dựng sẵn cho hệ máy được đặt vào chỗ.
 - Hệ máy không có chương trình phù hợp nhận được lý do rõ ràng, không lặng lẽ dùng nhầm bản của hệ khác.
 - Tối ưu bộ test được so với kỳ vọng ghi trước, kết quả bắt buộc giữ nguyên.
-- Phần native nằm trong gói npm; bản 5.3.0 tải từ npm đã cài mới hoặc cập nhật và chạy đúng trên sáu hệ máy macOS, Windows và Linux.
+- Phần native nằm trong gói npm; bản 5.3.1 tải từ npm đã cài mới hoặc cập nhật và chạy đúng trên sáu hệ máy macOS, Windows và Linux.
 
 ### V5-17 Ghi nhớ
 
