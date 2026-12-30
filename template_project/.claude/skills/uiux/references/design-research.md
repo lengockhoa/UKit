@@ -1,6 +1,6 @@
 # Design research (adaptive)
 
-Research exists to make one decision better, not to collect inspiration. Scale it to the decision. Catalogued directions: `design-references.md`. Sources: `docs/research/UIUX_PHASE3_SOURCES.md`.
+Research exists to make one decision better, not to collect inspiration. Scale it to the decision. Catalogued directions: `design-references.md`. Sources (UKit repo only): `docs/research/UIUX_PHASE3_SOURCES.md`.
 
 ## When
 | Work | Research |

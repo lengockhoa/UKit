@@ -1,6 +1,6 @@
 # Color
 
-Colour is a role system, not a set of favourite swatches. Token mechanics (tiers, theme selectors, DTCG) live in `tokens-theming.md`; contrast floors in `accessibility.md`. Sources: `docs/research/UIUX_PHASE3_SOURCES.md`.
+Colour is a role system, not a set of favourite swatches. Token mechanics (tiers, theme selectors, DTCG) live in `tokens-theming.md`; contrast floors in `accessibility.md`. Sources (UKit repo only): `docs/research/UIUX_PHASE3_SOURCES.md`.
 
 ## Palette shape
 - **Neutrals carry the UI.** Text, surfaces, borders and most icons come from one gray ramp. Tint that gray toward the brand hue (cool brand → cool gray, warm brand → warm gray) or keep it pure; do not mix a warm and a cool gray in one view.

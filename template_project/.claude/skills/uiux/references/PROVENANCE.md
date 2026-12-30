@@ -27,7 +27,7 @@ The `uiux` skill and its references are UKit's own text, written from distilled,
 
 ## Phase 2 sources (Design Engineering modules, accessed 2026-12-05)
 
-Facts and conventions only, rewritten in UKit's words; **no file, token value set, image or font copied**. Full per-source record: `docs/research/UIUX_UPSTREAM_MATRIX.md` § Phase 2 sources.
+Facts and conventions only, rewritten in UKit's words; **no file, token value set, image or font copied**. Full per-source record (UKit repo only): `docs/research/UIUX_UPSTREAM_MATRIX.md` § Phase 2 sources.
 
 | Source | Read | Licence / pin | Learned |
 |---|---|---|---|
