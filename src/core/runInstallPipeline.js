@@ -651,7 +651,11 @@ async function runPipeline({
       }
     }
   }
-  const diffResults = await diffInstallPlan(plan, { ompOwnership, settingsMigration, recordedManagedHashes, recordedManagedSections });
+  // Paths an earlier install wrote (a first install, finished or not, has none of the owner's root files among them).
+  const trackedPaths = new Set((Array.isArray(installMetaData?.files) ? installMetaData.files : [])
+    .map((e) => (typeof e === 'string' ? e : e?.p)).filter((p) => typeof p === 'string')
+    .map((p) => path.join(pathConfig.projectRoot, p)));
+  const diffResults = await diffInstallPlan(plan, { ompOwnership, settingsMigration, recordedManagedHashes, recordedManagedSections, trackedPaths });
   const plannedSummary = summarizeDiff(diffResults);
 
   let journal = null;
