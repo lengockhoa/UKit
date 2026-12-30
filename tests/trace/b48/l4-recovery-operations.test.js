@@ -10,7 +10,7 @@ const m = (id) => at.final.find((x) => x.id === id);
 
 describe('V5-08 operations on the installed package', () => {
   it('V5-08:081 V5-08:088 V5-08:091 V5-08:294 V5-08:295 every kind of input to intent and receipt has one answer, and only the accepted ones change the record', () => {
-    expect(at.table.map(([n, exit, out]) => [n, exit, out.match(/\(([^)]*)\)\.$/)?.[1] ?? 'recorded'])).toEqual([
+    expect(at.table.map(([n, exit, out]) => [n, exit, out.match(/\(([^)]*)\)\.(?: [^\n]*)?\s*$/)?.[1] ?? 'recorded'])).toEqual([
       ['no id', 1, 'invalid'], ['no action', 1, 'invalid'], ['receipt without intent', 1, 'unknown-mutation'], ['intent', 0, 'recorded'], ['intent again', 1, 'unreconciled-intent'], ['unknown outcome', 1, 'invalid'],
       ['failure', 0, 'recorded'], ['success after failure', 1, 'already-failure'], ['new attempt', 0, 'recorded'], ['success', 0, 'recorded'], ['done already', 1, 'already-done']]);
     // reserved: open, with nothing at the remote yet; settled: the result and who confirmed it; the failure in between cost one attempt
