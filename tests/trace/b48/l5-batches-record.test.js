@@ -98,12 +98,13 @@ describe('b48 l5: installed batch runner, observed', () => {
 
   it('V5-13:152 a resource control records what triggered it, on which input, its return value and its side effects', () => {
     write(root, 'tests/s/a.test.js', testFile('a', { ms: 30_000 }));
-    const r = batches(root, ['run', '--json', '--batch-files', '3', '--timeout-ms', '3000'], env);
+    // 10 s (was 3 s): on a loaded CI runner the healthy d/e/f batch's vitest start-up alone passed 3 s and timed out too.
+    const r = batches(root, ['run', '--json', '--batch-files', '3', '--timeout-ms', '10000'], env);
     write(root, 'tests/s/a.test.js', testFile('a', SUITE.a));
-    // trigger and input: the 3000 ms limit on the batch that holds a.test.js
+    // trigger and input: the 10000 ms limit on the batch that holds a.test.js (which sleeps 30 s)
     const hit = r.json.infraFailures;
     expect(hit).toHaveLength(1);
-    expect(hit[0]).toMatchObject({ kind: 'timeout', error: 'timed out after 3000 ms' });
+    expect(hit[0]).toMatchObject({ kind: 'timeout', error: 'timed out after 10000 ms' });
     expect(hit[0].files).toContain('tests/s/a.test.js');
     // return value: never green
     expect([r.code, r.json.verdict]).toEqual([2, 'INCOMPLETE']);

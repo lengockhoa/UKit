@@ -53,7 +53,8 @@ describe('b29 B3: the final result verification keeps the preserved scope/owner/
     expect(job(root, mid, 't4')).toMatchObject({ status: 'success', executedScope: 'unknown' });
     // a replayed result never ends a job twice; a replay that DISAGREES is kept as provenance
     const replay = await cli('plan', 'job', 'end', 't4', 'failure', 'later-report');
-    expect(replay.out).toContain('plan: job t4 failure.');
+    // 54f441c65: a replay on an ended job reports the stored outcome, not the new one.
+    expect(replay.out).toContain('plan: job t4 already ended as success; the later "failure" result was kept as a conflict');
     expect(job(root, mid, 't4').status).toBe('success');
     const conflict = events(root, 'job.conflict').pop();
     expect(conflict).toMatchObject({ data: { jobId: 't4', recorded: 'success', received: 'failure' } });

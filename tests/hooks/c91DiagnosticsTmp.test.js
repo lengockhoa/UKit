@@ -34,6 +34,8 @@ let tmpDir;
 
 beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-c91-tmp-'));
+  // bh534 (c8d85fdbd): writers skip folders without .ukit/storage, so model an installed project.
+  await fs.mkdir(path.join(tmpDir, '.ukit', 'storage'), { recursive: true });
 });
 
 afterEach(async () => {
