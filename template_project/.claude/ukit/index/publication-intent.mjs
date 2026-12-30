@@ -1224,6 +1224,11 @@ function actionableClausesPass(promptText) {
 // read-only, and the Stop gate released a turn that never made the change. Only the clause lead counts, so
 // "how would you optimize it?" or "don't move anything" stay non-orders.
 const CHANGE_ORDER_LEAD = /^(?:[-*+\u2022>\d.)\s]*)(?:(?:please|pls|hay|vui long|now|also|first|then|giup (?:minh|toi|em))\s+)*(?:optimi[sz]e|improve|extract|split|move|convert|port|upgrade|downgrade|bump|migrate|rewrite|replace|swap|enable|disable|increase|decrease|reduce|raise|lower|revert|rework|restructure|consolidate|simplify|speed\s+up|clean\s+up|toi uu|nang cap|ha cap|cai thien|tach|gop|chuyen|bo sung|viet lai|don dep|tang toc)\s+(?!(?:on|forward|ahead|along|nhe|nha|di|thoi|roi|duoc khong|khong)\b)(?=\S)/;
+// A Vietnamese change verb leading a clause or following "rồi / sau đó / xong / thì / và" is an order, even in a clause led by
+// "kiểm tra" (which actionableClauses drops) or next to a read word such as "debug": "Tắt cờ debug trong src/a.js",
+// "Kiểm tra src/a.js rồi sửa lỗi". A banned or asked clause ("không sửa gì", "có nên tắt ... không?") orders nothing.
+const VI_ORDER_IN_CLAUSE = /(?:^[\s*+•>\d.)-]*|\b(?:roi|sau do|xong|thi|va)\s+)(?:(?:hay|giup(?: (?:minh|toi|em|anh))?|vui long|nho)\s+)*(?:sua|them|xoa|bo sung|(?<!\btom )tat(?! ca\b)|bat(?! (?:dau|buoc|ky|ki)\b)|thay(?! vi\b)|tao|chinh|cap nhat|chuyen|tach|gop|khac phuc|toi uu|nang cap|ha cap|go bo|loai bo|cai dat|viet lai)(?:\s+(?=\S)|\s*$)/;
+const VI_ORDER_BAN = /\b(?:khong|dung|chua|do not|don't|never|co nen|nen khong)\b|\?/;
 // Any change or run word in the whole prompt keeps a Vietnamese "xem/đọc/giải thích" lead from making it read-only.
 const VI_READ_CHANGE_WORD = /\b(?:implement|fix|refactor|modify|edit|write|update|add|create|build|make|install|remove|delete|rename|replace|change|sua|viet|chinh|them|tao|xoa|doi|cai|cap nhat|thay|bo sung|lam|bat|(?<!\btom )tat|chuyen|gop|tach|dat|khac phuc|nang cap|ha cap|go bo|loai bo|don dep|toi uu|commit|push|deploy|publish|release|chay|run)\b/;
 export function ordersAdditiveChange(promptText = '') {
@@ -1462,6 +1467,7 @@ function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
     // when a sibling clause only reviews or checks, provided its object is a code/test/check artifact (a report such as
     // "create a timeline" stays read-only); descriptive mentions never lead a clause.
     && !sourceOrder && !codeChangeVerb && !setOrder && !operation && !config && !ordersChangeAcrossClauses(actionable)
+    && !clauses.some((clause) => !VI_ORDER_BAN.test(clause) && VI_ORDER_IN_CLAUSE.test(clause.trim()))
     && !actionable.some((clause) => ADDITIVE_ORDER_LEAD.test(clause));
   const taskKind = operation ? (sourceOrder || codeChangeVerb ? 'MIXED' : 'OPERATIONAL')
     : config ? 'CONFIGURATION' : documentation ? 'DOCUMENTATION_OUTPUT' : readOnly ? 'READ_ONLY' : 'CODE_IMPLEMENTATION';
