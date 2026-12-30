@@ -15,7 +15,7 @@ describe('the proof of a normal install and update, read through the installed e
 
   it('V5-05:229 a result recorded for candidate c1 is reported as a mismatch for c2, cannot release c2 and counts again only after it is recorded for c2', () => {
     for (const d of both) {
-      expect(step(d, 'guard on c1').exit).toBe(0); expect(step(d, 'reconcile other candidate').out).toMatch(/mismatch: candidate changed \(c1 -> c2\) -> ukit mission plan candidate <id> [version]: evidence and jobs bound to the old candidate become stale/);
+      expect(step(d, 'guard on c1').exit).toBe(0); expect(step(d, 'reconcile other candidate').out).toMatch(d === C ? /mismatch: candidate changed \(c1 -> c2\) -> setCandidate: evidence and jobs bound to the old candidate become stale/ : /mismatch: candidate changed \(c1 -> c2\) -> ukit mission plan candidate <id> \[version\]: evidence and jobs bound to the old candidate become stale/);
       expect(step(d, 'reconcile c1 results on c2').out).toContain('publish: not-eligible'); expect(step(d, 'guard with c1 results on c2')).toMatchObject({ exit: 1, out: expect.stringContaining('REFUSED - release gate unmet (not-eligible; missing: release-verify, review)') });
       expect([step(d, 'reconcile c2').out, step(d, 'guard on c2').exit]).toEqual([expect.stringMatching(/no mismatch\.[\s\S]*publish: eligible/), 0]);
     }

@@ -96,7 +96,8 @@ describe('V5-02 requirement changes and closure', () => {
     expect([D.intent, D.receipt, D.registry].map((x) => x.verdict)).toEqual(['not-closable', 'not-closable', 'not-closable']);
     // Live: the controller died after the registry took the package; the named recovery was carried out and only then the task was closable.
     expect(at('crash: close-check').out).toMatch(/publish intent publish-1\.0\.1 is unreceipted \(outcome unknown\); reconcile the registry/);
-    expect(at('reconcile: registry up').out).toContain('run ukit mission plan receipt publish-1.0.1 success; never replay blindly');
+    // the recorded live run predates the advice naming the ukit mission plan command: its output is read as it was written
+    expect(at('reconcile: registry up').out).toContain('confirmMutation publish-1.0.1 success; never replay blindly');
     expect(at('recovered: close-check').exit).toBe(0);
   });
   it('V5-02:210 unknown, missing, negated and historic input keep their meaning and the exit codes keep theirs', async () => {
