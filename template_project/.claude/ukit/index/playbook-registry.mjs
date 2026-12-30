@@ -66,6 +66,10 @@ function isStandingConditionalDefect(text) {
   return STANDING_CONDITIONAL_RE.test(raw) && !DEFECT_TRIGGER_RE.test(raw.replace(STANDING_CONDITIONAL_RE, ' '));
 }
 const CHECK_VERB_RE = /\b(verify|check|confirm|prove|validate|assert)\b|kiểm tra|rà soát/iu;
+// A check verb under a negation ("the form doesn't validate email", "không validate email", "never check
+// stock") names the defect, not a request to run a check: it must not make the ask a verification order.
+const NEGATED_CHECK_RE = /((?:\b(?:doesn['’]?t|does\s+not|don['’]?t|do\s+not|didn['’]?t|did\s+not|never|isn['’]?t|aren['’]?t|not|without|fails?\s+to|failed\s+to|no\s+longer)|(?<![\p{L}\p{N}_])(?:không|khong|chưa|chua|chẳng)(?![\p{L}\p{N}_]))\s+(?:(?:even|ever|properly|correctly|hề|bao\s+giờ|đúng)\s+)?)(verify|check|confirm|prove|validate|assert|kiểm tra)(?![\p{L}\p{N}_])/giu;
+const withoutNegatedChecks = (text) => text.replace(NEGATED_CHECK_RE, (_m, lead, word) => lead + ' '.repeat(word.length));
 const EXPLAIN_ASK_RE = /\b(how|why|explain|understand)\b/i;
 const INTERMITTENT_RE = /(?:\b(?:sometimes|intermittent|flaky|occasionally|random|sporadic|hangs?|hang|leak|in 5|one in \d+|about \d+ in \d+)\b|(?<![\p{L}\p{N}_])(?:thỉnh thoảng|đôi khi|treo|bị treo|không trả về)(?![\p{L}\p{N}_]))/iu;
 const TEST_HARNESS_RE = /\b(spec|test|tests|assertion)\b/i;
@@ -427,7 +431,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     // the ask IS a check — a check verb leads, or no defect verb exists at all.
     // A build/create verb that leads the ask makes the check its closing step ("implement X … then run the
     // tests and confirm"), not the ask itself — the build row owns it instead of tying into ambiguity.
-    discriminator: (s) => !s.instructionAudit && (s.checkFirst || s.defectIdx === -1) && !s.buildLeadsCheck,
+    discriminator: (s) => !s.instructionAudit && s.checkIdx !== -1 && (s.checkFirst || s.defectIdx === -1) && !s.buildLeadsCheck,
   },
   {
     workGroup: 'skill-evaluation',
@@ -531,7 +535,7 @@ const IMPACT_MIGRATION_RE = /\b(?:upgrade|migrat\w*|drop|convert|switch|move)\b|
 const FAULT_SYMPTOM_RE = /\b(?:error|exception|throws?|crash\w*|fail\w*|timeouts?|broken)\b|lỗi|báo lỗi|\b(?:sua|bi)\s+loi\b/iu;
 // Symptom wording of a misbehaving feature ("returns 500", "never responds", "doesn't save",
 // "wrong total", "không lưu được", "hiển thị sai"); also vetoes the standing-policy early return.
-const SYMPTOM_RE = /\b(?:returns?\s+(?:null|undefined|nothing|empty|[45]\d\d)\b|(?:never|not|n't|fails?\s+to)\s+(?:responds?|save[sd]?|work(?:s|ing)?|load(?:s|ed|ing)?|show(?:s|n)?|updates?)|doesn't\s+\w+|does\s+not\s+\w+|wrong|incorrect|empty|null|undefined|blank\s+(?:page|screen)|white\s+(?:page|screen)|produces?\s+(?:an?\s+)?(?:empty|blank|wrong))\b|(?<![\p{L}\p{N}_])(?:sai|trắng trang|không\s+(?:lưu|hoạt động|chạy|hiển thị|load|phản hồi|hiện)|hiển thị sai)(?![\p{L}\p{N}_])/iu;
+const SYMPTOM_RE = /\b(?:returns?\s+(?:null|undefined|nothing|empty|[45]\d\d)\b|(?:never|not|n't|fails?\s+to)\s+(?:responds?|save[sd]?|work(?:s|ing)?|load(?:s|ed|ing)?|show(?:s|n)?|updates?)|doesn't\s+\w+|does\s+not\s+\w+|wrong|incorrect|empty|null|undefined|blank\s+(?:page|screen)|white\s+(?:page|screen)|produces?\s+(?:an?\s+)?(?:empty|blank|wrong))\b|(?<![\p{L}\p{N}_])(?:sai|trắng trang|không\s+(?:hề\s+)?(?:lưu|hoạt động|chạy|hiển thị|load|phản hồi|hiện|validate|kiểm tra|check|verify)|hiển thị sai)(?![\p{L}\p{N}_])/iu;
 // Local-fix defect signal from expected-behavior wording: drops the policy/preference words
 // (instead, only, when, if, after) that also appear in plain change orders.
 const LOCAL_FIX_BEHAVIOR_RE = /\b(?:should|must|before|restrict|empty|null|undefined)\b|(?<![\p{L}\p{N}_])(?:nên|khi|chưa|bị|chặn|lại|trước khi|sau khi)(?![\p{L}\p{N}_])/iu;
@@ -602,7 +606,7 @@ async function buildRouteSignals({
     .search(CREATE_VERB_RE);
   const explainIdx = signalText.search(EXPLAIN_ASK_RE);
   const defectIdx = signalText.search(DEFECT_TRIGGER_RE);
-  const checkIdx = signalText.search(CHECK_VERB_RE);
+  const checkIdx = withoutNegatedChecks(signalText).search(CHECK_VERB_RE);
   const investigationIdx = signalText.search(INVESTIGATION_TRIGGER_RE);
   const consultLead = /(?:^|[.!;\n][^\S\n]*)(?:should|shall|do|does|did|can|could|would|will|is|are|am)\s+(?:i|we|you)\s+/
     .test(signalText)
