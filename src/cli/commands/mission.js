@@ -296,6 +296,12 @@ function gitTagsAt(cwd, head) {
   try { return execFileSync('git', ['tag', '--points-at', head], { cwd, encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').map((t) => t.trim()).filter(Boolean); } catch { return []; }
 }
 
+// No active mission: a machine reader (`--json`, `plan json`) gets a JSON document it can parse, like close-check's
+// `no-mission` report; a person gets the sentence.
+const noMissionText = (argv) => (argv.includes('--json') || (String(argv[0]).toLowerCase() === 'plan' && String(argv[1]).toLowerCase() === 'json')
+  ? JSON.stringify({ active: false, status: 'no-mission', missionId: null }, null, 2)
+  : '[UKit] mission: none active (nothing captured yet).');
+
 /** V5-09: a refusal by the controller lease names the holder and its generation. */
 const heldBy = (r) => (r?.holder ? `; held by session ${r.holder.owner}, generation ${r.holder.generation}` : '');
 
@@ -318,7 +324,7 @@ async function runPlan({ projectRoot, inProject = (file) => file, missionId, arg
   };
   if (sub === 'show' || sub === 'json') {
     const st = plan.readPlan(projectRoot, missionId);
-    if (!st) { log('[UKit] mission plan: none (set one for substantial multi-step work).'); return; }
+    if (!st) { log(sub === 'json' ? JSON.stringify({ active: true, status: 'no-plan', missionId }, null, 2) : '[UKit] mission plan: none (set one for substantial multi-step work).'); return; }
     log(sub === 'json' ? safe(JSON.stringify({ ...st, nextStep: plan.nextStep(st) }, null, 2)) : safe(plan.renderPlan(st, 4000)));
     return;
   }
@@ -874,7 +880,7 @@ async function runMissionCommand({ projectRoot: cwd = process.cwd(), argv: rawAr
       // V5-04 section 22: scheduling/resource evidence derived only from recorded dispatch events.
       const sm = await load(projectRoot, 'schedule.mjs');
       if (!sm?.scheduleReport) { fail('schedule runtime unavailable (run `ukit install`).'); return; }
-      if (!missionId) { log('[UKit] mission: none active (nothing captured yet).'); return; }
+      if (!missionId) { log(noMissionText(argv)); return; }
       if (argv.includes('--evidence') && sm.scheduleEvidence) {
         const ev = sm.scheduleEvidence({ projectRoot, missionId });
         if (argv.includes('--json')) { log(safe(JSON.stringify(ev, null, 2))); return; }
@@ -936,7 +942,7 @@ async function runMissionCommand({ projectRoot: cwd = process.cwd(), argv: rawAr
       }
       let ids = missionId ? [missionId] : [];
       if (argv.includes('--all')) { try { ids = (await fsp.readdir(store.missionRoot(projectRoot), { withFileTypes: true })).filter((d) => d.isDirectory() && /^M-/.test(d.name)).map((d) => d.name).sort(); } catch { ids = []; } }
-      if (!ids.length) { log('[UKit] mission: none active (nothing captured yet).'); return; }
+      if (!ids.length) { log(argv.includes('--json') && argv.includes('--all') ? '[]' : noMissionText(argv)); return; }
       const rows = ids.map((id) => ({ ...mm.continuationEfficiency({ projectRoot, missionId: id }), ...here }));
       if (argv.includes('--json')) { log(safe(JSON.stringify(argv.includes('--all') ? rows : rows[0], null, 2))); return; }
       for (const r of rows) {
@@ -1150,7 +1156,7 @@ async function runMissionCommand({ projectRoot: cwd = process.cwd(), argv: rawAr
       return;
     }
     if (sub === 'restore') await printUpdateNotice(projectRoot, log);
-    if (!missionId) { log('[UKit] mission: none active (nothing captured yet).'); return; }
+    if (!missionId) { log(noMissionText(argv)); return; }
 
     if (sub === 'status') {
       const g = await graphMod.loadGraph({ projectRoot, missionId });
