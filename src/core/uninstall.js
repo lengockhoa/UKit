@@ -15,7 +15,7 @@ import {
   writeFileAtomic,
 } from './fileOps.js';
 import { readInstallMetadata } from './metadata.js';
-import { removeCodexWindow } from './codexWindowConfig.js';
+import { removeCodexDocLimit, removeCodexWindow } from './codexWindowConfig.js';
 import { describeInterruption, readJournal } from './installJournal.js';
 import { OWNER_BACKUP_SUFFIX } from './applyPlan.js';
 import { cleanupOmpProjectConfig } from './ompProjectConfig.js';
@@ -785,6 +785,9 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
 
   await removeCodexWindow(projectRoot).catch((error) => {
     console.warn(`[UKit] Could not take UKit's context window out of .codex/config.toml: ${error.message}`);
+  });
+  await removeCodexDocLimit(projectRoot).catch((error) => {
+    console.warn(`[UKit] Could not take UKit's AGENTS.md size limit out of .codex/config.toml: ${error.message}`);
   });
 
   // The rewrite is not part of safeEntries, so it needs its own symlinked-parent guard:

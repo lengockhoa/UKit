@@ -3,7 +3,7 @@ import { runInstallPipeline } from '../../core/runInstallPipeline.js';
 import { formatRepairReport } from '../../core/repairBrokenHooks.js';
 import { formatStopRetirementReport } from '../../core/retireLegacyStopHooks.js';
 import { formatGatewayResilienceReport } from '../../core/gatewayResilienceEnv.js';
-import { formatContextWindowReport } from '../../core/codexWindowConfig.js';
+import { formatCodexDocLimitReport, formatContextWindowReport } from '../../core/codexWindowConfig.js';
 import { formatCodexPluginReport } from '../../core/codexPlugin.js';
 import { resolveDecisionApiKey, resolveDecisionBaseUrl } from '../../core/gatewayProbe.js';
 import { buildCodeIndex, buildDerivedIndexArtifacts } from '../../index/buildIndex.js';
@@ -423,6 +423,9 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
   }
 
   for (const line of formatContextWindowReport(result.contextWindow)) {
+    console.log(`[UKit] ${line}`);
+  }
+  for (const line of formatCodexDocLimitReport(result.contextWindow?.codexDoc)) {
     console.log(`[UKit] ${line}`);
   }
 

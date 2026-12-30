@@ -23,7 +23,7 @@ import { applyGatewayResilienceEnv } from './gatewayResilienceEnv.js';
 import { cleanupEmptyParents, contentHashes, copyFileSafe, hasSymlinkedParent, removeFileOrLinkOnly, resolveProjectRelativePath, writeJson } from './fileOps.js';
 import { findOpencodeArtifacts, opencodeSteerMessage } from './opencodeSteer.js';
 import { loadRuntimeConfig, readUserWindow } from './runtimeConfig.js';
-import { applyCodexWindow } from './codexWindowConfig.js';
+import { applyCodexDocLimit, applyCodexWindow } from './codexWindowConfig.js';
 import { deriveHostBudget, describeIgnoredWindow } from './compact/contextBudget.js';
 import { windowOverrides } from '../../template_project/.claude/ukit/runtime/context-capacity.mjs';
 import { installCodexPlugin } from './codexPlugin.js';
@@ -863,6 +863,9 @@ async function runPipeline({
       codex: await applyCodexWindow({ projectRoot: pathConfig.projectRoot, budget })
         .catch((error) => ({ status: 'failed', reason: error?.message ?? String(error), kept: [] })),
       overrides: windowOverrides({ projectRoot: pathConfig.projectRoot, homeDir, windowTokens: budget.contextWindowTokens }),
+      // Codex reads only 32 KiB of AGENTS.md by default; an owner's text plus UKit's rules can be longer.
+      codexDoc: await applyCodexDocLimit({ projectRoot: pathConfig.projectRoot })
+        .catch((error) => ({ status: 'failed', reason: error?.message ?? String(error), kept: [], bytes: 0, maxBytes: null })),
     };
 
     // C92-C-02: the obsolete-path prune is the only deletion lane for
