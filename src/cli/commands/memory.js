@@ -210,12 +210,17 @@ function printGuardRejection(res) {
     process.exitCode = 1;
     return;
   }
-  const labels = Array.isArray(res.labels) && res.labels.length > 0
-    ? res.labels.join(', ')
-    : 'unknown';
-  console.log(`[UKit] rejected: ${res.reason ?? 'secret-detected'} (${labels})`);
-  // Secret rejections are failures too: a non-zero exit on every CLI write path.
-  if ((res.reason ?? 'secret-detected') === 'secret-detected') process.exitCode = 1;
+  const reason = res.reason ?? 'secret-detected';
+  if (reason === 'invalid-record') {
+    console.log('[UKit] rejected: invalid-record (a field value is not allowed: check --type, --scope and --status)');
+  } else {
+    const labels = Array.isArray(res.labels) && res.labels.length > 0
+      ? res.labels.join(', ')
+      : 'unknown';
+    console.log(`[UKit] rejected: ${reason} (${labels})`);
+  }
+  // Every rejected write is a failure: a non-zero exit on every CLI write path.
+  process.exitCode = 1;
 }
 
 // Shared mutateMemory error mapping for CLI write ops: conflict/not-found/
