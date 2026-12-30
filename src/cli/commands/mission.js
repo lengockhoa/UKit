@@ -302,7 +302,7 @@ const heldBy = (r) => (r?.holder ? `; held by session ${r.holder.owner}, generat
 async function runPlan({ projectRoot, inProject = (file) => file, missionId, args, log, fail, plan, safe, sessionKey = null, actor = null }) {
   const sub = (args.shift() || 'show').toLowerCase();
   const ctx = { projectRoot, missionId, sessionKey, actor };
-  const done = (r, what, { needsPlan = true } = {}) => {
+  const done = (r, what, { needsPlan = true, invalidHint = '' } = {}) => {
     if (r?.ok) {
       // Without a plan the write stays in the mission journal (close-check and evidence readers use it there) but the plan view skips it: say so.
       const unlisted = needsPlan && !plan.readPlan(projectRoot, missionId);
@@ -314,7 +314,7 @@ async function runPlan({ projectRoot, inProject = (file) => file, missionId, arg
     if (r?.reason === 'excluded' || r?.reason === 'effect-not-authorized') { fail(`refused (${r.reason}): this plan ${r.reason === 'excluded' ? `excludes ${r.detail}` : `authorizes only ${r.detail}`}; "${r.effect}" was not started. The owner widens it by updating the plan.`); return; }
     if (r?.reason === 'owner-prohibited') { fail(`refused (${r.reason}): the owner said ${r.detail}; "${r.effect}" was not started. It waits for a later owner message that asks for it.`); return; }
     if (r?.controllerHeld) { fail(`refused (${r.reason}): another session holds the controller lease for this mission (or this session's generation is stale)${heldBy(r)}; only the controller may write plan state.`); return; }
-    fail(`plan ${what} failed (${r?.reason || 'error'}).`);
+    fail(`plan ${what} failed (${r?.reason || 'error'}).${r?.reason === 'invalid' && invalidHint ? ` ${invalidHint}` : ''}`);
   };
   if (sub === 'show' || sub === 'json') {
     const st = plan.readPlan(projectRoot, missionId);
@@ -327,10 +327,10 @@ async function runPlan({ projectRoot, inProject = (file) => file, missionId, arg
     if (!file) { fail('plan set needs a JSON file {objective, scope?, revision?, milestones:[{id,title,acceptance?,status?,after?}], exclusions?, effects?}'); return; }
     let body;
     try { body = JSON.parse(await fsp.readFile(path.resolve(projectRoot, inProject(file)), 'utf8')); } catch (e) { fail(`plan set: cannot read ${file} (${String(e?.message || e).slice(0, 80)})`); return; }
-    done(await plan.setPlan({ ...ctx, ...body }), 'set');
+    done(await plan.setPlan({ ...ctx, ...body }), 'set', { invalidHint: 'The file needs "objective" (text) and "milestones" (a list).' });
     return;
   }
-  if (sub === 'milestone') { done(await plan.updateMilestone({ ...ctx, id: args[0], status: args[1], note: args.slice(2).join(' ') }), `milestone ${args[0]} -> ${args[1]}`); return; }
+  if (sub === 'milestone') { done(await plan.updateMilestone({ ...ctx, id: args[0], status: args[1], note: args.slice(2).join(' ') }), `milestone ${args[0]} -> ${args[1]}`, { invalidHint: 'Status is one of pending, in_progress, partial, done, unknown, blocked.' }); return; }
   if (sub === 'candidate') { done(await plan.setCandidate({ ...ctx, id: args[0], version: args[1] || '' }), `candidate ${String(args[0] || '').slice(0, 12)}`); return; }
   if (sub === 'evidence') {
     const failed = toggle(args, '--fail');
@@ -350,7 +350,7 @@ async function runPlan({ projectRoot, inProject = (file) => file, missionId, arg
       const str = (v) => (typeof v === 'string' ? v : '');
       const key = str(flag(args, '--key')); const hostId = str(flag(args, '--host-id')); const blocks = str(flag(args, '--blocks')); const scope = str(flag(args, '--scope')); const owner = str(flag(args, '--owner')); const command = str(flag(args, '--command'));
       const r = await plan.startJob({ ...ctx, jobId: args[0], kind: args[1], key, hostId, blocks, scope, owner, command, deadlineMs: Number.isFinite(min) && min > 0 ? min * 60000 : undefined });
-      done(r, `job ${args[0]} started (attempt ${r.attempt ?? '?'})`, { needsPlan: false });
+      done(r, r?.ok ? `job ${args[0]} started (attempt ${r.attempt ?? '?'})` : `job ${args[0]} start`, { needsPlan: false });
       return;
     }
     if (op === 'end') {
@@ -362,7 +362,7 @@ async function runPlan({ projectRoot, inProject = (file) => file, missionId, arg
       const known = plan.readPlan(projectRoot, missionId);
       if (known && args[0] && !known.jobs.some((j) => j.jobId === String(args[0]).slice(0, 80))) { fail(safe(`no job ${args[0]} is recorded in this plan; nothing ended.`)); return; }
       const r = await plan.endJob({ ...ctx, jobId: args[0], outcome: args[1], ref: args.slice(2).join(' '), reported: typeof rep === 'string' ? rep : '', scope: typeof sc === 'string' ? sc : '', candidate: typeof cand === 'string' ? cand : '', owner: typeof own === 'string' ? own : '', command: typeof cmd === 'string' ? cmd : '' });
-      done(r, r?.ownerMismatch ? `job ${args[0]} recorded as failure: result came from owner "${r.ownerMismatch.executed}", not the job owner "${r.ownerMismatch.requested}"` : r?.commandMismatch ? `job ${args[0]} recorded as failure: result is for command "${r.commandMismatch.executed}", not the job command "${r.commandMismatch.requested}"` : r?.candidateMismatch ? `job ${args[0]} recorded as failure: result ran on candidate "${r.candidateMismatch.executed}", not the job candidate "${r.candidateMismatch.requested}"` : r?.scopeMismatch ? `job ${args[0]} recorded as failure: executed scope "${r.scopeMismatch.executed}" is not the requested "${r.scopeMismatch.requested}"` : `job ${args[0]} ${args[1]}`, { needsPlan: false });
+      done(r, r?.ownerMismatch ? `job ${args[0]} recorded as failure: result came from owner "${r.ownerMismatch.executed}", not the job owner "${r.ownerMismatch.requested}"` : r?.commandMismatch ? `job ${args[0]} recorded as failure: result is for command "${r.commandMismatch.executed}", not the job command "${r.commandMismatch.requested}"` : r?.candidateMismatch ? `job ${args[0]} recorded as failure: result ran on candidate "${r.candidateMismatch.executed}", not the job candidate "${r.candidateMismatch.requested}"` : r?.scopeMismatch ? `job ${args[0]} recorded as failure: executed scope "${r.scopeMismatch.executed}" is not the requested "${r.scopeMismatch.requested}"` : `job ${args[0]} ${args[1]}`, { needsPlan: false, invalidHint: 'Outcome is one of success, failure, timeout, cancelled.' });
       return;
     }
     fail('plan job start|end');
@@ -411,7 +411,7 @@ async function runPlan({ projectRoot, inProject = (file) => file, missionId, arg
     return;
   }
   if (sub === 'intent') { done(await plan.intendMutation({ ...ctx, id: args[0], action: args[1], target: args[2] || '', head: gitHead(projectRoot) }), `intent ${args[0]} recorded`); return; }
-  if (sub === 'receipt') { done(await plan.confirmMutation({ ...ctx, id: args[0], outcome: args[1], ref: args.slice(2).join(' ') }), `receipt ${args[0]} ${args[1]}`); return; }
+  if (sub === 'receipt') { done(await plan.confirmMutation({ ...ctx, id: args[0], outcome: args[1], ref: args.slice(2).join(' ') }), `receipt ${args[0]} ${args[1]}`, { invalidHint: 'Outcome is one of success, failure, absent.' }); return; }
   if (sub === 'decision') {
     const rejected = toggle(args, '--rejected'); const scope = flag(args, '--scope');
     const str = (v) => (typeof v === 'string' ? v : '');
