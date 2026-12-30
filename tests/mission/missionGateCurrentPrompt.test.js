@@ -55,6 +55,12 @@ describe('the end verified by the completion gate is not asked for again', () =>
       expect(joinsSeveralOrders(['Fix a in src/a.js', tail])).toBe(true);
     }
   });
+  it('a file-naming "must" clause is a second order; a standing rule like "only touch src/" is not', async () => {
+    const c = await setup('s1'); await feed(c, 'Fix src/a.js. src/b.js must export c.');
+    expect((await gate(c, { decision: null, completeVerified: true })).decision).toBe('block');
+    const d = await setup('s1'); await feed(d, 'Fix src/a.js. Only touch src/.');
+    expect((await gate(d, { decision: null, completeVerified: true })).decision).not.toBe('block');
+  });
   it('a light-verified release does not close several orders either', async () => {
     const c = await setup('s1'); await feed(c, 'Sửa giá trị a trong src/a.js thành 2 và thêm nút xuất trong src/b.js');
     expect((await gate(c, { decision: null, gateRelease: 'light-verified' })).decision).toBe('block');
