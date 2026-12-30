@@ -21,5 +21,12 @@ All notable changes to UKit are documented here.
 - **Mission JSON output**: `ukit mission plan json`, `schedule-report --json`, `metrics --json` and `results --json` printed a sentence when no mission was active. They now print a JSON document.
 - **Mission advice**: reconcile and closure advice named internal functions (`confirmMutation`, `recordRelease`, `endJob`, `setCandidate`). It now names the `ukit mission plan` commands to run.
 - **Mission detail and recall**: `ukit mission detail` of an unknown id printed `null` and exited 0, and `--json` was read as part of the id or query. An unknown id now fails with exit 1 and `--json` is a switch.
+- **New task read as a failure loop**: a new, unrelated request inherited the previous task's repeat count, so the second one was escalated to the most expensive tier and put in rescue mode. Each task now starts its own count, on the hook and the CLI/Codex path.
+- **Protected files, redirects and wrappers**: `echo x >& .env` and `timeout 5 rm .env` (also `doas`, `setsid`, `stdbuf`, `ionice`, `caffeinate`) passed the protected-file guard. They are now refused; `2>&1` and `make build >& build.log` still run.
+- **Diagnostics in a folder without UKit**: `ukit metrics` and `ukit feedback --list` created a `.ukit/` folder in a project UKit was never installed into. They no longer write there.
+- **Memory restore from a wrong folder**: `ukit memory restore` of a folder that is not a backup reported an empty restore. It now fails and says nothing was restored.
+- **Self-improve dry run**: `ukit self-improve --dry-run` still ran its writing steps. A dry run now writes nothing.
+- **Small-task agent**: it told installed projects to follow a repo-only document that is not installed. The rules are now in the agent itself.
+- **Rejected memory writes**: a rejected `ukit memory add` (for example an unknown `--type`) printed "(unknown)" and exited 0. It now names the field problem and exits 1, for add, update, forget, restore and promote.
 
 Entries for 1.0.0 through 5.3.1 are archived in `docs/archive/CHANGELOG-*.md` (GitHub repository).
