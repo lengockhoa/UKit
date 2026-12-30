@@ -1,3 +1,4 @@
+import os from 'node:os';
 import path from 'node:path';
 
 import { listPlaybooks, resolvePlaybook } from '../../core/userPlaybooks.js';
@@ -61,7 +62,8 @@ export async function runPlaybook({ projectRoot, homeDir, argv = [], builtins, b
 
 async function routingLines(id, { projectRoot, homeDir, builtinDir }) {
   try {
-    const records = await loadRegistry({ projectRoot: projectRoot || null, homeDir: homeDir ?? undefined, builtinDir: builtinDir ?? null });
+    // loadRegistry reads an undefined homeDir as null (no user tier); routing passes os.homedir(), so does this.
+    const records = await loadRegistry({ projectRoot: projectRoot || null, homeDir: homeDir ?? os.homedir(), builtinDir: builtinDir ?? null });
     const used = records.find((r) => r.frontmatterValid && r.playbookId === id);
     const lines = [used ? `routing: ${used.source} (${used.file})` : `routing: none (no ${id}.md with id and lanes frontmatter; prompts are not routed to it)`];
     for (const r of records) {

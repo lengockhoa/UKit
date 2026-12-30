@@ -764,7 +764,8 @@ async function runMissionCommand({ projectRoot: cwd = process.cwd(), argv: rawAr
       let playbookFile = null;
       if (pbId) {
         const { loadRegistry } = await import('../../index/playbookRegistry.js');
-        playbookFile = (await loadRegistry({ projectRoot })).find((r) => r.playbookId === pbId)?.file || null;
+        // the same user tier (~/.ukit/playbooks) routing reads; loadRegistry without homeDir skips it.
+        playbookFile = (await loadRegistry({ projectRoot, homeDir: (await import('node:os')).homedir() })).find((r) => r.playbookId === pbId)?.file || null;
         if (!playbookFile) { fail(`unknown playbook ${pbId}.`); return; }
       }
       const hooks = await load(projectRoot, 'hooks.mjs');
