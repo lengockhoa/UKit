@@ -302,6 +302,9 @@ const noMissionText = (argv) => (argv.includes('--json') || (String(argv[0]).toL
   ? JSON.stringify({ active: false, status: 'no-mission', missionId: null }, null, 2)
   : '[UKit] mission: none active (nothing captured yet).');
 
+// A JSON file saved by a Windows editor or PowerShell 5 starts with a byte order mark, which JSON.parse rejects.
+const stripBom = (text) => String(text).replace(/^\uFEFF/, '');
+
 // `mission plan` subcommands that only read: without a mission they report "none active" and exit 0.
 const PLAN_READS = new Set(['show', 'json', 'trace', 'reconcile']);
 
@@ -335,7 +338,7 @@ async function runPlan({ projectRoot, inProject = (file) => file, missionId, arg
     const file = args[0];
     if (!file) { fail('plan set needs a JSON file {objective, scope?, revision?, milestones:[{id,title,acceptance?,status?,after?}], exclusions?, effects?}'); return; }
     let body;
-    try { body = JSON.parse(await fsp.readFile(path.resolve(projectRoot, inProject(file)), 'utf8')); } catch (e) { fail(`plan set: cannot read ${file} (${String(e?.message || e).slice(0, 80)})`); return; }
+    try { body = JSON.parse(stripBom(await fsp.readFile(path.resolve(projectRoot, inProject(file)), 'utf8'))); } catch (e) { fail(`plan set: cannot read ${file} (${String(e?.message || e).slice(0, 80)})`); return; }
     done(await plan.setPlan({ ...ctx, ...body }), 'set', { invalidHint: 'The file needs "objective" (text) and "milestones" (a list).' });
     return;
   }
@@ -932,7 +935,7 @@ async function runMissionCommand({ projectRoot: cwd = process.cwd(), argv: rawAr
         if (refs.length !== 2 || refs.some((r) => r.startsWith('--'))) { fail('metrics --compare <baseline> <candidate> (mission ids or saved `metrics --json` files)'); return; }
         const load1 = async (r) => {
           if (/^M-/.test(r)) return { ...mm.continuationEfficiency({ projectRoot, missionId: r }), ...here };
-          try { return JSON.parse(await fsp.readFile(path.resolve(projectRoot, inProject(r)), 'utf8')); } catch { return null; }
+          try { return JSON.parse(stripBom(await fsp.readFile(path.resolve(projectRoot, inProject(r)), 'utf8'))); } catch { return null; }
         };
         const [a, b] = await Promise.all(refs.map(load1));
         if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) || Array.isArray(b)) { fail('metrics --compare: cannot read both runs'); return; }
