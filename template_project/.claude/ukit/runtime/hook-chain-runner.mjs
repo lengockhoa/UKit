@@ -484,7 +484,7 @@ function denyDocument(printed, told, step) {
 function refusalVerdict(payloadText, scriptPaths, reason) {
   const named = /"hook_event_name"\s*:\s*"([A-Za-z]+)"/.exec(String(payloadText || '').slice(0, 65536))?.[1];
   const prompt = named ? named === 'UserPromptSubmit'
-    : scriptPaths.some((p) => /(?:skill-router|mission-capture|vision-router)\.(?:sh|mjs)/.test(String(p)));
+    : scriptPaths.some((p) => /(?:skill-router|vision-router)\.(?:sh|mjs)/.test(String(p)));
   return JSON.stringify(prompt ? { decision: 'block', reason }
     : { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } });
 }
