@@ -476,11 +476,13 @@ export async function resolveContext({ targetFile, taskType }) {
       await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
     );
     expect(state).not.toHaveProperty('indexGeneratedAtMs');
+    // ae0f4f9b9 (repeat count per task): the same words asked again after another request are a new task — the
+    // cached route is reused, but its repeat count starts at one instead of escalating as a failure loop.
     expect(state.routeSummary.continuationState).toMatchObject({
       required: true,
-      repeatCount: 2,
-      stuckRisk: 'elevated',
-      rescueMode: 'finish-current-milestone-before-more-reading',
+      repeatCount: 1,
+      stuckRisk: null,
+      rescueMode: null,
     });
   });
 });

@@ -1203,6 +1203,10 @@ export async function getIndexArtifactGeneratedAt() {
         'src/pages/AdminHome.js',
         '--adapter',
         'codex',
+        // ae0f4f9b9 (repeat count per task): only a return of the SAME task is a repeat; the same words as a new
+        // request start at one, so both calls name one task instance.
+        '--task-instance-id',
+        'task-admin-loading-message',
       ],
       { cwd: tmpDir },
     );
@@ -1227,6 +1231,10 @@ export async function getIndexArtifactGeneratedAt() {
         'src/pages/AdminHome.js',
         '--adapter',
         'codex',
+        // ae0f4f9b9 (repeat count per task): only a return of the SAME task is a repeat; the same words as a new
+        // request start at one, so both calls name one task instance.
+        '--task-instance-id',
+        'task-admin-loading-message',
       ],
       { cwd: tmpDir },
     );
