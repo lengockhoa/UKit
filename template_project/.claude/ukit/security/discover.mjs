@@ -5,6 +5,12 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'out', 'coverage', 'vendor', '.next', '.nuxt', 'target', '__pycache__', '.venv', 'venv', '.ukit', '.cache', '.turbo', 'bower_components']);
+// UKit's own runtime installed into the project (helpers, scanners, the omp bridge): it is not the project's code, and
+// scanning it reported dozens of UKit lines as the project's vulnerabilities and gave a Python app JS/http signals.
+// Owner files beside it (.claude/settings.json, own agents/hooks/skills) are still scanned.
+const UKIT_RUNTIME = new Set(['.claude/ukit', '.omp/hooks/pre/ukit-bridge.js']);
+/** True for a repo-relative path inside UKit's installed runtime (see UKIT_RUNTIME). */
+export const isUkitRuntime = (rel) => typeof rel === 'string' && [...UKIT_RUNTIME].some((p) => rel === p || rel.startsWith(`${p}/`));
 const LANG = { js: 'js', mjs: 'js', cjs: 'js', jsx: 'js', ts: 'ts', tsx: 'ts', py: 'py', go: 'go', java: 'java', kt: 'kotlin', php: 'php', rb: 'rb', cs: 'cs', rs: 'rust', swift: 'swift', scala: 'scala', vue: 'vue', svelte: 'svelte' };
 const MANIFEST = [
   [/^package\.json$/, 'node'], [/^(pyproject\.toml|Pipfile|setup\.py|requirements[\w.-]*\.txt)$/, 'python'], [/^go\.mod$/, 'go'],
@@ -65,6 +71,7 @@ export function discoverProject(root, { maxFiles = 20000, maxDepth = 12, deadlin
     for (const e of ents) {
       if (e.isSymbolicLink()) continue;
       const r = rel ? `${rel}/${e.name}` : e.name;
+      if (UKIT_RUNTIME.has(r)) continue;
       if (e.isDirectory()) {
         if (SKIP_DIRS.has(e.name) || depth + 1 > maxDepth) continue;
         queue.push([r, depth + 1]);

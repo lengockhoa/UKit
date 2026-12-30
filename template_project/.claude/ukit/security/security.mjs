@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { withAsyncLock } from '../runtime/async-lock.mjs';
 import { ownerStopGovernsStart } from '../runtime/execution-ledger.mjs';
 import { REGISTRY_VERSION, planCoverage } from './registry.mjs';
-import { discoverProject, changedFiles as gitChanged } from './discover.mjs';
+import { discoverProject, changedFiles as gitChanged, isUkitRuntime } from './discover.mjs';
 import { PROVIDERS, selectProviders, runProvider } from './providers.mjs';
 import { PINS, NOT_ACQUIRABLE, acquireTool, findTool, defaultToolsDir } from './acquire.mjs';
 import { buildInventory, toCycloneDX } from './inventory.mjs';
@@ -215,8 +215,11 @@ async function scan(ctx, { depth, files = null, mode = 'scan', settle = null } =
 
   const providerVersions = Object.fromEntries(results.map((r) => [r.id, r.version ?? null]));
   const now = new Date().toISOString();
-  const cur = F.dedupe(F.normalize([...raws, ...arr(intel.matches)], { now, providerVersions }));
-  const st = stateOf(root);
+  // UKit's own runtime is not project code: an external scanner's hit there, and any finding an older scan stored there, is dropped
+  const ownCode = (f) => !isUkitRuntime(f?.location?.file);
+  const cur = F.dedupe(F.normalize([...raws, ...arr(intel.matches)], { now, providerVersions })).filter(ownCode);
+  const st0 = stateOf(root);
+  const st = { ...st0, findings: arr(st0.findings).filter(ownCode) };
   const scanScope = changed ? 'changed' : 'full';
   ctx.covered = coveredIds(results, intel);
   // a deleted file is never in the scan list; its findings are gone with it (a URL or other non-path is not a deleted file)
