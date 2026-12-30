@@ -21,6 +21,14 @@ describe('what is measured', () => {
     const r = await report(session({ end: END, every: 10, cycles: 6 }));
     expect(r).toMatchObject({ host: 'claude', count: 6, autoKnown: true, atLeast: false, gapMs: 10 * MIN, compactingMs: 12 * MIN, compactingShare: 0.2, trigger: 160_000, baseline: 60_000, baselineShare: 0.375, often: true, highBaseline: false });
   });
+  it('the Vietnamese report names a window set in the shell environment in Vietnamese', async () => {
+    const r = { ...(await report(session({ end: END, every: 10, cycles: 6 }))), overrides: [{ key: 'CLAUDE_CODE_AUTO_COMPACT_WINDOW', where: 'the shell environment' }] };
+    expect(r.proposed).not.toBeNull();
+    const vi = formatReport(r, { lang: 'vi' }).join('\n');
+    expect(vi).toContain('đặt trong biến môi trường của shell');
+    expect(vi).not.toContain('the shell environment');
+    expect(formatReport(r, { lang: 'en' }).join('\n')).toContain('is set in the shell environment');
+  });
   it('leaves out manual compactions and those older than an hour', async () => {
     expect((await report(session({ end: END, mark: { trigger: 'manual' } }))).count).toBe(0);
     expect((await report(session({ end: END, every: 25, cycles: 6 }))).count).toBe(2);

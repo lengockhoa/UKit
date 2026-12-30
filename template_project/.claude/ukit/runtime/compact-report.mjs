@@ -375,7 +375,7 @@ const TEXT = {
     expectedAtMost: (x, enough) => ` Dự kiến nhiều nhất khoảng ${x} vòng mỗi lần nén, nếu lần nào cũng giao${enough ? '' : `; riêng cách này chưa đạt ${GOAL_MIN}`}.`,
     needed: (least, goal) => `Nếu chỉ nới cửa sổ: ${least ? `muốn ${GOAL_MIN} vòng cần khoảng ${least} token` : `không cửa sổ nào tới 1.000.000 token đạt được ${GOAL_MIN} vòng`}${goal ? `, ${GOAL} vòng cần khoảng ${goal}` : (least ? `, ${GOAL} vòng thì tới 1.000.000 cũng chưa đủ` : '')}.`,
     neededDelegated: (least, goal) => `Nếu làm cả cách 2 và lần nào cũng giao: ${least ? `${GOAL_MIN} vòng cần khoảng ${least} token` : `${GOAL_MIN} vòng thì tới 1.000.000 token cũng chưa đủ`}${goal ? `, ${GOAL} vòng cần khoảng ${goal}` : (least ? `, ${GOAL} vòng thì tới 1.000.000 cũng chưa đủ` : '')}.`,
-    overridden: (key, where) => `Lưu ý: ${key} đang được đặt trong ${where}, nên cửa sổ đặt ở cách 4 có thể không có tác dụng. UKit không sửa chỗ đó.`,
+    overridden: (key, where) => `Lưu ý: ${key} đang được đặt trong ${where === 'the shell environment' ? 'biến môi trường của shell' : where}, nên cửa sổ đặt ở cách 4 có thể không có tác dụng. UKit không sửa chỗ đó.`,
     time: (m, p) => `- Thời gian: riêng việc nén mất ${m} phút, bằng ${p}% thời gian đó.`,
     noTime: '- Thời gian nén: chưa đo được (công cụ này không ghi lại).',
     size: (t, b) => `- Mỗi lần nén: model đọc lại khoảng ${t} token để viết tóm tắt, rồi làm tiếp từ ${b}.`,
