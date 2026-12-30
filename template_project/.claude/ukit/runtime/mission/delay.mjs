@@ -63,17 +63,18 @@ export async function autoDelayEnd({ projectRoot, missionId, kind = 'quota', too
 const UNKNOWN = 'UNKNOWN';
 export function summarizeDelays(events = []) {
   const first = (m, id, ts) => { if (!m.has(id)) m.set(id, ts); };
-  const starts = new Map(); const ends = new Map(); const fails = new Map(); const causes = new Map(); const reasonOf = new Map();
+  // An id can be used again once its interval ended (the automatic approval wait is one id per session, opened at every
+  // permission prompt): each start pairs with the next end of that id. A start while one is open keeps the earlier start.
+  const openStart = new Map(); const pairs = []; const fails = new Map(); const causes = new Map();
   for (const e of [...events].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0))) {
     const id = e?.data?.id; if (!id || !Number.isFinite(e.ts)) continue;
-    if (e.kind === 'delay.start') { first(starts, id, e.ts); if (!reasonOf.has(id)) reasonOf.set(id, e.data.reason || 'other'); }
-    else if (e.kind === 'delay.end') first(ends, id, e.ts);
+    if (e.kind === 'delay.start') { if (!openStart.has(id)) { const p = { id, s: e.ts, reason: e.data.reason || 'other' }; openStart.set(id, p); pairs.push(p); } }
+    else if (e.kind === 'delay.end') { const p = openStart.get(id); if (p) { p.en = e.ts; openStart.delete(id); } }
     else if (e.kind === 'diagnosis.failure') first(fails, id, e.ts);
     else if (e.kind === 'diagnosis.cause') first(causes, id, e.ts);
   }
   const byReason = {}; const counts = {}; const intervals = []; let open = 0;
-  for (const [id, s] of starts) {
-    const reason = reasonOf.get(id); const en = ends.get(id);
+  for (const { id, s, reason, en } of pairs) {
     const ms = en !== undefined && en >= s ? en - s : null;
     if (ms === null) open += 1;
     intervals.push({ id, reason, startedAt: new Date(s).toISOString(), endedAt: en !== undefined ? new Date(en).toISOString() : null, ms });
