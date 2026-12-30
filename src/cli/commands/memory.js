@@ -756,11 +756,15 @@ async function runMemoryPromote(projectRoot, homeDir, args) {
     return;
   }
 
+  // A CRLF file stays CRLF: the block and its separators take the file's own line ending.
+  const crlfCount = (existing.match(/\r\n/g) ?? []).length;
+  const eol = crlfCount > 0 && crlfCount >= (existing.match(/\n/g) ?? []).length - crlfCount ? '\r\n' : '\n';
+  const fileBlock = block.replace(/\n/g, eol);
   let next;
   if (learnedBlockRe('').test(existing)) {
-    next = existing.replace(learnedBlockRe(''), () => block);
+    next = existing.replace(learnedBlockRe(''), () => fileBlock);
   } else if (existing.length > 0) {
-    next = `${existing.replace(/\s*$/, '')}\n\n${block}\n`;
+    next = `${existing.replace(/\s*$/, '')}${eol}${eol}${fileBlock}${eol}`;
   } else {
     next = `${block}\n`;
   }
