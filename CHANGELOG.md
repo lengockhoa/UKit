@@ -31,5 +31,7 @@ All notable changes to UKit are documented here.
 - **Stop gate, thanks and acknowledgements**: "Thanks! That worked. Now add X" made "Thanks!" and "That worked" into requirements that could never be verified, so the Stop gate kept blocking. Acknowledgements are no longer orders.
 - **Stop gate, abbreviations**: "Fix the login bug, e.g. when the password is empty" was cut in two at `e.g.`. Abbreviations (`e.g.`, `i.e.`, `vs.`, `cf.`, `incl.` and others) no longer end a sentence.
 - **Stop gate, pasted stack traces**: a stack trace pasted in a code fence without a language became several requirements. JavaScript and Python traces are now read as evidence, not orders.
+- **Bug reports routed to verification**: a bug report that mentions checking ("the signup form doesn't validate email, please fix it", also in Vietnamese) got the verification playbook instead of bug-fix. A negated check is now read as a symptom.
+- **Uninstall kept UKit instructions**: `ukit uninstall` in a project whose CLAUDE.md or AGENTS.md also held the owner's own text kept the whole file, about 24 KB of instructions pointing at removed hooks and scripts. It now removes the unchanged UKit sections and keeps the owner's text, byte-order mark and line endings.
 
 Entries for 1.0.0 through 5.3.1 are archived in `docs/archive/CHANGELOG-*.md` (GitHub repository).
