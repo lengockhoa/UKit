@@ -503,7 +503,8 @@ const ABBREVIATION_END = /(?:^|[\s(,;:])(?:e\.g|i\.e|vs|cf|viz|approx|incl|excl|
 const ACKNOWLEDGEMENT_PART = /^(?:(?:thanks?|thank you|thx|ty|many thanks|great|good|nice|perfect|awesome|excellent|cool|lgtm|cam on|tuyet(?: voi)?|hay qua|tot lam|ok|okay|oke)(?: (?:you|so much|a lot|a million|very much|job|work|nhieu|ban|nhe|nha|qua))*|(?:that|it|this) (?:has |had )?(?:worked|works|fixed it|did it|is fixed)(?: (?:now|great|perfectly|fine|well|for me))*|(?:it )?(?:looks|sounds) (?:good|great|fine)(?: to me)?|works (?:now|great|fine)|(?:da )?(?:chay|hoat dong) duoc(?: roi)?|duoc roi|xong roi|ok roi)$/;
 export function isAcknowledgement(segment) {
   // The lookbehind anchors each trailing run at its start, so a long punctuation run is trimmed in one pass.
-  const parts = foldText(segment).trim().replace(/(?<![.!\s])[.!\s]+$/, '').split(/\s*,\s*|\s+(?:and|va)\s+/);
+  // Whitespace runs become one space first: splitting a long run with \s* / \s+ on both sides would retry it from every position.
+  const parts = foldText(segment).replace(/\s+/g, ' ').trim().replace(/(?<![.! ])[.! ]+$/, '').split(/ ?, ?| (?:and|va) /);
   return parts.length > 0 && parts.every((p) => ACKNOWLEDGEMENT_PART.test(p.trim().replace(/(?<![.!])[.!]+$/, '')));
 }
 function splitSegments(text) {
