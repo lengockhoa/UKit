@@ -796,6 +796,18 @@ function discardsTree(rest, restore) {
   // --staged alone only unstages; with --worktree (or without --staged) the files are overwritten
   return whole && !(restore && staged && !worktree);
 }
+// `git checkout -f [branch]` / `git switch --discard-changes|-f <branch>` throw away every uncommitted change, like
+// `git reset --hard`. Named files after `--` are only those files (`git checkout -f -- a.js` = `git checkout -- a.js`).
+function forcedSwitch(rest) {
+  let forced = false;
+  for (const word of rest.trim().split(/\s+/)) {
+    if (word === '--') return false;
+    if (word.startsWith('#') || /^[;&|]/.test(word)) break;
+    const w = word.replace(/[;&|)]+$/, '');
+    if (w === '--force' || w === '--discard-changes' || /^-[a-zA-Z]*f[a-zA-Z]*$/.test(w)) forced = true;
+  }
+  return forced;
+}
 // Disk / root / home wipers beyond `rm -rf /`: find -delete, chown/chmod -R, shred/truncate on a device, and the
 // cmd.exe / PowerShell delete forms. Only a target that is the root, a home or a drive counts; `find . -delete`
 // and `rd /s /q build` stay allowed.
@@ -840,6 +852,7 @@ function dangerousCommand(seg) {
     if (checkout && discardsTree(checkout, false)) return true;
     const restore = after(part, /git restore(?=\s)/);
     if (restore && discardsTree(restore, true)) return true;
+    if (forcedSwitch(checkout) || forcedSwitch(after(part, /git switch(?=\s)/))) return true;
   }
   // writing a block device, however spelled
   return / of=\/dev\/(?:sd|hd|vd|nvme|r?disk|mmcblk)/.test(after(seg, /\bdd\b/))
