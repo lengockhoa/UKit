@@ -6,7 +6,7 @@ import {
   readRecentCacheEntry,
   writeRecentCacheEntry,
 } from './cache-utils.mjs';
-import { buildResolveContextRequestKey as buildRequestKey, collectPositionalArgs, getRootDir, readFlagValue, unique } from './lib/kit.mjs';
+import { buildResolveContextRequestKey as buildRequestKey, collectPositionalArgs, getRootDir, readFlagValue, targetFromCwd, unique } from './lib/kit.mjs';
 import { deriveHelperIntent, ensureFreshIndex, expandHelperContext } from './lib/context-cli.mjs';
 
 const {
@@ -26,7 +26,7 @@ process.stdout.on('error', (error) => {
 
 const args = process.argv.slice(2);
 const rootDir = getRootDir(args);
-const targetFile = readFlagValue(args, '--target');
+const targetFile = targetFromCwd(rootDir, readFlagValue(args, '--target'));
 const taskType = readFlagValue(args, '--type');
 const showOutline = !args.includes('--no-outline');
 const intent = collectPositionalArgs(args, ['--root', '--target', '--type']);

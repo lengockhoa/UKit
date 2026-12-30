@@ -91,7 +91,7 @@ import {
   applyFixLoopEscalation,
   isFixLoopEscalationDue,
 } from './fix-loop-escalation.mjs';
-import { buildCompactMachineKey, buildResolveContextRequestKey, buildVerifyContextRequestKey, getDeclaredPackageManager, getRootDir, isPlainObject, isTestLikeFile, stableMachineDigest, unique } from './lib/kit.mjs';
+import { buildCompactMachineKey, buildResolveContextRequestKey, buildVerifyContextRequestKey, getDeclaredPackageManager, getRootDir, targetFromCwd, isPlainObject, isTestLikeFile, stableMachineDigest, unique } from './lib/kit.mjs';
 export { isTestLikeFile, unique };
 
 // TASK-004 (BL-006): the derivation primitives this file used to carry inline now
@@ -1506,7 +1506,7 @@ async function main() {
       return committed?.routePersistenceRevision === candidatePreviousState.routePersistenceRevision ? candidatePreviousState : {};
     })();
   const escalationConfig = await readMergedConfig(rootDir);
-  const targetFile = readFlagValue(args, '--target');
+  const targetFile = targetFromCwd(rootDir, readFlagValue(args, '--target'));
   const taskType = readFlagValue(args, '--type');
   const commandText = readFlagValue(args, '--tool-command') ?? '';
   const visionFlag = args.includes('--vision');

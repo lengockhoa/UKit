@@ -126,7 +126,22 @@ export function splitPathList(value, rootDir = process.cwd()) {
 }
 export function getRootDir(argv, read = readFlagValue) {
   const value = read(argv, '--root');
-  return value ? path.resolve(value) : process.cwd();
+  if (value) return path.resolve(value);
+  // Run from a sub-folder (agents `cd` into packages), the helper still belongs to the project that
+  // holds it: <root>/.claude/ukit/index/lib/kit.mjs. Without this it indexed the sub-folder as a new
+  // project (stray .cache/.claude, "no matches").
+  const cwd = process.cwd();
+  const own = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
+  const rel = path.relative(own, cwd);
+  return rel && !rel.startsWith('..') && !path.isAbsolute(rel) && fs.existsSync(path.join(own, '.ukit')) ? own : cwd;
+}
+/** A `--target` typed relative to the folder the agent stands in, as a project-relative path (unchanged at the project root or when it does not exist there). */
+export function targetFromCwd(rootDir, target) {
+  if (!target || typeof target !== 'string') return target;
+  const abs = path.resolve(process.cwd(), target);
+  if (abs === path.resolve(rootDir, target) || !fs.existsSync(abs)) return target;
+  const rel = path.relative(rootDir, abs);
+  return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel.split(path.sep).join('/') : target;
 }
 function isFlagOrValue(argv, index, flagsWithValues) {
   const arg = argv[index];

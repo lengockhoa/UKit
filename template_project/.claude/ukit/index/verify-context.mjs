@@ -8,7 +8,7 @@ import {
   writeRecentCacheEntry,
 } from './cache-utils.mjs';
 import { deriveVerificationPlan, nestedCargoFingerprintEntries } from './verification-plan.mjs';
-import { buildResolveContextRequestKey, buildVerifyContextRequestKey, collectPositionalArgs, getDeclaredPackageManager, getRootDir, readFlagValue, unique } from './lib/kit.mjs';
+import { buildResolveContextRequestKey, buildVerifyContextRequestKey, collectPositionalArgs, getDeclaredPackageManager, getRootDir, readFlagValue, targetFromCwd, unique } from './lib/kit.mjs';
 import { deriveHelperIntent, ensureFreshIndex, expandHelperContext } from './lib/context-cli.mjs';
 
 const {
@@ -20,7 +20,7 @@ const VERIFY_NOTE_DISPLAY_LIMIT = 1;
 
 const args = process.argv.slice(2);
 const rootDir = getRootDir(args);
-const targetFile = readFlagValue(args, '--target');
+const targetFile = targetFromCwd(rootDir, readFlagValue(args, '--target'));
 const taskType = readFlagValue(args, '--type');
 const autonomyLevel = readFlagValue(args, '--autonomy') ?? 'balanced';
 const intent = collectPositionalArgs(args, ['--root', '--target', '--type', '--autonomy']);
