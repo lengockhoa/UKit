@@ -55,6 +55,14 @@ function resolveHookHarness(payload) {
 
 const holdsLog = (text, rawPath) => typeof rawPath === 'string' && rawPath !== '' && text.includes(`Tee log: ${rawPath}`);
 
+// Tokens this output adds to the live context, for compact pressure: the summary when
+// buildCompressedHookOutput puts it in place of the output (omp, Claude Code, recoverable),
+// the raw output otherwise.
+export function outputContextTokens(payload, summary, rawPath, { tokensBefore, tokensAfter } = {}) {
+  const replaced = /^(?:omp|claude|claude-code)$/.test(resolveHookHarness(payload)) && holdsLog(String(summary ?? ''), rawPath);
+  return replaced ? tokensAfter : tokensBefore;
+}
+
 export function buildCompressedHookOutput(payload, summary, { rawPath = '' } = {}) {
   const text = String(summary ?? '');
   const harness = resolveHookHarness(payload);
@@ -2067,6 +2075,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
           tokensBefore: cached.tokensBefore ?? 0,
           tokensAfter: cached.tokensAfter ?? 0,
           savedTokens: cached.savedTokens ?? 0,
+          contextTokens: outputContextTokens(payload, String(cached.content), cached.metadata?.rawPath ?? '', cached),
           exitCode,
         }, sessionConfig);
       }
@@ -2108,7 +2117,12 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
       truncated: historyMatch.truncated,
     });
     if (!isChildOutput) {
-      await updateCompactPressureFromOutput(projectRoot, { ...historyMatch, timestamp: Date.now(), exitCode }, sessionConfig);
+      await updateCompactPressureFromOutput(projectRoot, {
+        ...historyMatch,
+        timestamp: Date.now(),
+        exitCode,
+        contextTokens: outputContextTokens(payload, String(historyMatch.summary), historyMatch.rawPath, historyMatch),
+      }, sessionConfig);
     }
     return buildCompressedHookOutput(payload, String(historyMatch.summary), {
       rawPath: historyMatch.rawPath,
@@ -2191,6 +2205,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
       tokensBefore: result.tokensBefore,
       tokensAfter: result.tokensAfter,
       savedTokens: result.savedTokens,
+      contextTokens: outputContextTokens(payload, result.summary, rawOutputMetadata.rawPath, result),
       exitCode,
     }, sessionConfig);
   }
