@@ -5784,7 +5784,9 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     routeSummary,
   });
 
-  if (previous?.fingerprint === fingerprint && now - previousTs < debounceMs) {
+  // The silent debounce is for the same task only: since repeat counts are per task (ae0f4f9b9), a new request with
+  // the same route shape no longer differs by its repeat count and would otherwise get no route at all.
+  if (previous?.fingerprint === fingerprint && previous?.taskInstanceId && previous.taskInstanceId === taskInstanceId && now - previousTs < debounceMs) {
     await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
       routingContext,
       routeSummary,
