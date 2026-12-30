@@ -815,9 +815,10 @@ function wipesDiskOrHome(seg) {
   }
   // shred / truncate / wipefs / blkdiscard on a block device
   if (argWords(seg, cmdAt('shred|truncate|blkdiscard')).some((w) => DEVICE_RE.test(w))) return true;
-  // wipefs only lists signatures unless it erases: -a/--all, -o/--offset or a cluster containing a/o
+  // wipefs only lists signatures unless it erases: -a/--all, -o/--offset (also with the offset attached, -o0x200)
+  // or a cluster containing a/o
   const wipe = argWords(seg, cmdAt('wipefs'));
-  if (wipe.some((w) => /^(?:--all|--offset(?:=.*)?|-[a-zA-Z]*[ao][a-zA-Z]*)$/.test(w)) && wipe.some((w) => DEVICE_RE.test(w))) return true;
+  if (wipe.some((w) => /^(?:--all|--offset(?:=.*)?|-[a-zA-Z]*a[a-zA-Z]*|-[a-zA-Z]*o.*)$/.test(w)) && wipe.some((w) => DEVICE_RE.test(w))) return true;
   // chown / chmod / chgrp -R on the root, a home or a top-level system folder
   const own = argWords(seg, cmdAt('chown|chmod|chgrp'));
   if (own.some((w) => /^--recursive$|^-[a-zA-Z]*R[a-zA-Z]*$/.test(w)) && own.some(unixRoot)) return true;
