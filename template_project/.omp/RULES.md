@@ -74,5 +74,5 @@ last line you emit names what is unfinished and what you need. Silence is never 
 
 > Maintainer note, not a per-turn rule: `modelRoles` ships UNIC gateway names; on a non-UNIC
 > provider edit only cost tiers `smol`/`default`/`slow` — never `vision` (`unic-vision`) or
-> `decision` (`unic-decision`, LOCAL JEV/Lava typed-decision — `docs/pstack/UNIC_DECISION_GUIDE.md`);
+> `decision` (`unic-decision`, gateway-backed typed-decision service — `ukit decision`);
 > both capability lanes. Aliases lite/code/smart = smol/default/slow — edit alongside its tier.
