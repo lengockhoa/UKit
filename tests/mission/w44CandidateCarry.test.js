@@ -164,7 +164,7 @@ describe('ready condition, change between decision and execution, and recovery',
     await planned(ctx);
     const st = plan(ctx);
     const r = reconcile(st, { version: '5.0.0', registryVersion: '5.0.0' });
-    expect(r.actions).toContain('recordRelease 5.0.0 after post-publish verification; never republish');
+    expect(r.actions).toContain('ukit mission plan release 5.0.0 --verified-ref <post-publish evidence> after post-publish verification; never republish');
     await recordRelease({ ...ctx, version: '5.0.0', gitHead: 'abc' });
     expect(publishDecision(plan(ctx), { version: '5.0.0' })).toEqual({ decision: 'published-unverified', missing: ['post-publish-verify'] });
     await recordRelease({ ...ctx, version: '5.0.0', verifiedRef: 'verify-release --post-publish' });

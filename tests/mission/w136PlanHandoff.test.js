@@ -63,7 +63,7 @@ describe('V5-15 exact recovery or fallback for a material failure', () => {
     expect(plan.nextStep(st)).toMatchObject({ kind: 'reconcile-job', job: { jobId: 'j1', hostId: 'host-9' } });
     const rec = plan.reconcile(st, { liveJobIds: [] });
     expect(rec.mismatches[0]).toContain('job j1 (audit) recorded running but not live in this host');
-    expect(rec.actions[0]).toContain('endJob j1 failure');
+    expect(rec.actions[0]).toContain('ukit mission plan job end j1 failure');
   });
 
   // V5-15 #240
@@ -71,7 +71,7 @@ describe('V5-15 exact recovery or fallback for a material failure', () => {
     const c = await planned();
     await plan.intendMutation({ ...A(c), id: 'mut1', action: 'apply patch', target: 'src/a.js' });
     expect(plan.nextStep(read(c))).toMatchObject({ kind: 'reconcile-mutation', mutations: [{ id: 'mut1', action: 'apply patch', target: 'src/a.js' }] });
-    expect(plan.reconcile(read(c)).actions[0]).toContain('check src/a.js for apply patch; confirmMutation mut1 success|absent');
+    expect(plan.reconcile(read(c)).actions[0]).toContain('check src/a.js for apply patch; run ukit mission plan receipt mut1 success|absent');
     await plan.confirmMutation({ ...A(c), id: 'mut1', outcome: 'success', ref: 'sha-after' });
     expect(plan.nextStep(read(c)).kind).not.toBe('reconcile-mutation');
   });

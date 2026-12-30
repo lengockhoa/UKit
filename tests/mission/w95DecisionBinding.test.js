@@ -111,7 +111,7 @@ describe('where validation happens before a downstream effect', () => {
     await addEvidence({ ...A(c), kind: 'release-verify', ref: 'PASS' });
     const r = reconcile(st(c), { candidate: 'cand-B' });
     expect(r.mismatches).toEqual(['candidate changed (cand-A -> cand-B)']);
-    expect(r.actions).toEqual(['setCandidate: evidence and jobs bound to the old candidate become stale; rerun required verification/review']);
+    expect(r.actions).toEqual(['ukit mission plan candidate <id> [version]: evidence and jobs bound to the old candidate become stale; rerun required verification/review']);
     await setCandidate({ ...A(c), id: 'cand-B', version: '2.0.0' });
     expect(publishDecision(st(c), { version: '2.0.0' }).missing).toContain('release-verify');
     await addEvidence({ ...A(c), kind: 'release-verify', ref: 'PASS on B' });

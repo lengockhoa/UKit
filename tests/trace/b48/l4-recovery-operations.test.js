@@ -28,7 +28,7 @@ describe('V5-08 operations on the installed package', () => {
   });
 
   it('V5-08:095 V5-08:293 what this machine cannot look at is said to be unknown, with the place to look and the answer to give', () => {
-    for (const text of [at.unobservable, at.seen]) { const l = text.split('\n').find((x) => x.includes('mutation T2')); expect(l).toContain('check staging for deploy the site to staging; confirmMutation T2 success|absent'); expect(l).not.toMatch(/SHOWS|does NOT show/); }
+    for (const text of [at.unobservable, at.seen]) { const l = text.split('\n').find((x) => x.includes('mutation T2')); expect(l).toContain('check staging for deploy the site to staging; run ukit mission plan receipt T2 success|absent'); expect(l).not.toMatch(/SHOWS|does NOT show/); }
     expect(at.seen).toMatch(/T3 .*destination consulted: it SHOWS the effect \(origin has refs\/tags\/v1\.0\.2/);
     const t3 = at.unreachable.split('\n').find((x) => x.includes('mutation T3')); expect(t3).toContain('check origin'); expect(t3).not.toMatch(/SHOWS|does NOT show/); // the same tag, now with the remote out of reach
   });

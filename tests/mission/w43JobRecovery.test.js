@@ -150,7 +150,7 @@ describe('open effects and hand-off', () => {
     await startJob({ ...lib(c), jobId: 'rv', kind: 'review', hostId: 'host-77', deadlineMs: 1000, now: T0 });
     const st = readPlan(c.projectRoot, c.missionId, { now: T0 + 5000 });
     expect(st.jobs[0]).toMatchObject({ status: 'timeout', derived: 'deadline-passed' });
-    expect(renderPlan(st)).toMatch(/check host task host-77 \(review\) before any retry; endJob with its real outcome/);
+    expect(renderPlan(st)).toMatch(/check host task host-77 \(review\) before any retry; then ukit mission plan job end <id> <its real outcome>/);
     expect(publishDecision(st, { version: '1.0.0' }).missing).toContain('review');
   });
 

@@ -52,7 +52,7 @@ describe('registry destination state', () => {
     const run = (url) => withRegistry(url, () => reconcile(st, { version: '1.0.0', destination: { packageName: PKG, registry: probeRegistryDestination } }));
     const offline = run(`http://127.0.0.1:${await closedPort()}/`);
     expect(offline.mismatches).toHaveLength(1);
-    expect(offline.actions).toEqual([expect.stringContaining('confirmMutation m1 success|absent')]);
+    expect(offline.actions).toEqual([expect.stringContaining('run ukit mission plan receipt m1 success|absent')]);
     const absent = run(`${base}/none/`);
     expect(absent.mismatches).toHaveLength(2);
     expect(absent.actions.join(' ')).toContain('the destination lacks the effect');

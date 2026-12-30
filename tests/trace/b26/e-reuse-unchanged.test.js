@@ -62,7 +62,7 @@ describe('findings from unchanged evidence are reused; changed evidence forces r
     // Changed input (host liveness): the owned job is re-evaluated as not live, with the bounded recovery action.
     const dead = await cli(c, 'plan', 'reconcile', '--live-jobs', 'other');
     expect(dead).toContain('job w1 (worker) recorded running but not live in this host');
-    expect(dead).toContain('endJob w1 failure (suspended)');
+    expect(dead).toContain('ukit mission plan job end w1 failure (suspended)');
     // Changed input (new journal event): the fold is re-evaluated and rewritten to the new sequence.
     expect((await endJob({ ...lib(c), jobId: 'w1', outcome: 'success', owner: c.sessionKey, sessionKey: c.sessionKey })).ok).toBe(true);
     expect(await cli(c, 'plan', 'reconcile', '--live-jobs', 'other')).toContain('reconciled, no mismatch');

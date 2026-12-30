@@ -89,7 +89,7 @@ describe('obligations by task kind', () => {
     expect((await intendMutation({ ...P(c), id: 'pub-1', action: 'npm publish', target: 'registry' })).ok).toBe(true);
     const r = await check(c);
     expect(r.release.unreceipted).toBe('pub-1');
-    expect(r.items.join(' ')).toMatch(/reconcile the registry.*confirmMutation pub-1/);
+    expect(r.items.join(' ')).toMatch(/reconcile the registry.*ukit mission plan receipt pub-1/);
     const rc = reconcile(readPlan(c.projectRoot, c.missionId));
     expect(rc.mismatches.join(' ')).toMatch(/pub-1/);
     expect(rc.actions.join(' ')).toMatch(/never replay blindly/);

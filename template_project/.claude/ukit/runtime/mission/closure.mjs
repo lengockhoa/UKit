@@ -290,14 +290,14 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
         const un = pubs.find((m) => m.status === 'unknown');
         rep.release = { code: 'release-receipt-missing', requirement: pubReq.id, unreceipted: un?.id || null };
         rep.items.push(un
-          ? `release-receipt-missing: publish intent ${un.id} is unreceipted (outcome unknown); reconcile the registry (npm view), then confirmMutation ${un.id} success|absent before any retry`
+          ? `release-receipt-missing: publish intent ${un.id} is unreceipted (outcome unknown); reconcile the registry (npm view), then run ukit mission plan receipt ${un.id} success|absent before any retry`
           : `release-receipt-missing: ${pubReq.id} asks to publish; no publish receipt recorded`);
       } else if (!rels.some((r) => r.verifiedRef)) {
         rep.release = { code: 'release-registry-proof-missing', requirement: pubReq.id, missing: ['registry'] };
-        rep.items.push(`release-registry-proof-missing: ${pubReq.id}: publish receipt is package proof only; record registry proof (post-publish verify ref) via recordRelease`);
+        rep.items.push(`release-registry-proof-missing: ${pubReq.id}: publish receipt is package proof only; record registry proof (post-publish verify ref) via ukit mission plan release <version> --verified-ref <ref>`);
       } else if (needsConsumerProof(pubReq.text, plan) && !rels.some((r) => r.verifiedRef && r.consumerRef)) {
         rep.release = { code: 'release-consumer-proof-missing', requirement: pubReq.id, missing: ['consumer'] };
-        rep.items.push(`release-consumer-proof-missing: ${pubReq.id}: registry proof recorded but no consumer install/update proof; record consumerRef via recordRelease`);
+        rep.items.push(`release-consumer-proof-missing: ${pubReq.id}: registry proof recorded but no consumer install/update proof; record consumerRef via ukit mission plan release <version> --consumer-ref <ref>`);
       }
     }
     // V5-10: a side effect (push/tag/publish/commit) with an intent but no receipt may or may not have happened, so the

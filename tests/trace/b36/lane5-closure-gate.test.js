@@ -248,7 +248,7 @@ describe('b36 lane 5 — obligation/closure closure-gate rows (V5-10:002/061/068
     expect(st.mutations.find((m) => m.id === 'tag-1')?.status, 'V5-10:099 the unreceipted intent stays unknown in canonical state').toBe('unknown');
     const rec = reconcile(st, { head: git(['rev-parse', 'HEAD']) });
     expect(rec.mismatches.join('\n'), 'V5-10:099 reconcile names the uncertain mutation').toContain('mutation tag-1 (git tag v9.9.9) has an intent but no receipt');
-    expect(rec.actions.join('\n'), 'V5-10:099 reconcile advises confirmMutation with never-replay-blind').toContain('confirmMutation tag-1 success|absent — never replay blindly');
+    expect(rec.actions.join('\n'), 'V5-10:099 reconcile advises confirmMutation with never-replay-blind').toContain('run ukit mission plan receipt tag-1 success|absent — never replay blindly');
     const s2Write = await intendMutation({ projectRoot: ctx.projectRoot, missionId: ctx.missionId, id: 'tag-2', action: 'git tag v9.9.9', target: 'v9.9.9', sessionKey: 's2' });
     expect(s2Write.ok, 'V5-10:099 a non-owner session cannot touch the uncertain mutation state').toBe(false);
     expect(s2Write.controllerHeld, 'V5-10:099 the uncertainty stays with the owner session').toBe(true);

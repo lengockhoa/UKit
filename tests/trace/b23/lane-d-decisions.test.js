@@ -83,7 +83,7 @@ describe('b23 D: candidate drift and owner steering decisions', () => {
     expect(reconcile(st, { candidate: 'cand-1' })).toEqual({ mismatches: [], actions: [] });
     expect((await check(c)).recovery).toBeUndefined();
     // candidate drift
-    expect(reconcile(st, { candidate: 'cand-9' }).actions).toEqual(['setCandidate: evidence and jobs bound to the old candidate become stale; rerun required verification/review']);
+    expect(reconcile(st, { candidate: 'cand-9' }).actions).toEqual(['ukit mission plan candidate <id> [version]: evidence and jobs bound to the old candidate become stale; rerun required verification/review']);
     // owner steering whose proof no longer holds
     await send(c, STEER_CSV);
     expect((await check(c)).unverified.map((u) => u.id)).toContain('R-1'); // steering alone reopens the requirement

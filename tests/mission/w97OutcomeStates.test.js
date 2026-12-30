@@ -96,7 +96,7 @@ describe('replay uncertainty on the installed path', () => {
     expect((await cli(c, 'plan', 'intent', 'pub-1', 'npm publish', 'registry@1.0.0')).out).toContain('[UKit] mission plan: intent pub-1 recorded.');
     expect((await json(c)).nextStep).toEqual({ kind: 'reconcile-mutation', mutations: [{ id: 'pub-1', action: 'npm publish', target: 'registry@1.0.0' }] });
     const rec = await cli(c, 'plan', 'reconcile');
-    expect(rec.out).toContain('[UKit] mission plan mismatch: mutation pub-1 (npm publish) has an intent but no receipt -> check registry@1.0.0 for npm publish; confirmMutation pub-1 success|absent');
+    expect(rec.out).toContain('[UKit] mission plan mismatch: mutation pub-1 (npm publish) has an intent but no receipt -> check registry@1.0.0 for npm publish; run ukit mission plan receipt pub-1 success|absent');
     const again = await cli(c, 'plan', 'intent', 'pub-1', 'npm publish', 'registry@1.0.0');
     expect(again).toMatchObject({ exit: 1 });
     expect(again.out).toContain('plan intent pub-1 recorded failed (unreconciled-intent).');
@@ -114,7 +114,7 @@ describe('replay uncertainty on the installed path', () => {
     await planned(c);
     await cli(c, 'plan', 'job', 'start', 'j1', 'test', '--host-id', 'bg-9');
     expect((await cli(c, 'plan', 'reconcile', '--live-jobs', 'bg-9')).out).toContain('reconciled, no mismatch.');
-    expect((await cli(c, 'plan', 'reconcile', '--live-jobs', 'bg-1')).out).toContain('mismatch: job j1 (test) recorded running but not live in this host -> endJob j1 failure (suspended) or read its output');
+    expect((await cli(c, 'plan', 'reconcile', '--live-jobs', 'bg-1')).out).toContain('mismatch: job j1 (test) recorded running but not live in this host -> ukit mission plan job end j1 failure (suspended) or read its output');
   });
 });
 
@@ -145,7 +145,7 @@ describe('artifact verification, publish and consumer hand-off', () => {
     const c = await setup('s1');
     await planned(c);
     const reg = await cli(c, 'plan', 'reconcile', '--version', '1.0.0', '--registry-version', '1.0.0');
-    expect(reg.out).toContain('mismatch: registry already serves 1.0.0 but the plan has no release record -> recordRelease 1.0.0 after post-publish verification; never republish');
+    expect(reg.out).toContain('mismatch: registry already serves 1.0.0 but the plan has no release record -> ukit mission plan release 1.0.0 --verified-ref <post-publish evidence> after post-publish verification; never republish');
     expect(reg.out).toContain('publish: published-unverified');
     expect((await cli(c, 'plan', 'release', '1.0.0', 'latest', 'abc1234')).out).toContain('release 1.0.0 recorded.');
     expect((await cli(c, 'plan', 'show')).out).toContain('last release 1.0.0@latest abc1234 (post-publish UNVERIFIED)');

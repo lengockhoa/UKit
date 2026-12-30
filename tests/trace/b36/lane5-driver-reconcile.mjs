@@ -93,12 +93,12 @@ try {
     neverReplayBlindly: joinedActions.includes('never replay blindly'),
   };
   if (side === 'baseline') {
-    facts.legacyAdvice = joinedActions.includes('confirmMutation mut-present success|absent — never replay blindly') && joinedActions.includes('confirmMutation mut-absent success|absent — never replay blindly');
+    facts.legacyAdvice = joinedActions.includes('run ukit mission plan receipt mut-present success|absent — never replay blindly') && joinedActions.includes('run ukit mission plan receipt mut-absent success|absent — never replay blindly');
     facts.noConsult = !joinedMismatches.includes('destination consulted');
     facts.noEffectClaim = !joinedActions.includes('the destination already carries the effect') && !joinedActions.includes('the destination lacks the effect');
   } else {
-    facts.showsEffect = joinedMismatches.includes('destination consulted: it SHOWS the effect') && joinedActions.includes('the destination already carries the effect — confirmMutation mut-present success; never replay blindly');
-    facts.lacksEffect = joinedMismatches.includes('destination consulted: it does NOT show the effect') && joinedActions.includes('the destination lacks the effect — confirmMutation mut-absent absent, then a retry may run after this reconcile; never replay blindly');
+    facts.showsEffect = joinedMismatches.includes('destination consulted: it SHOWS the effect') && joinedActions.includes('the destination already carries the effect — run ukit mission plan receipt mut-present success; never replay blindly');
+    facts.lacksEffect = joinedMismatches.includes('destination consulted: it does NOT show the effect') && joinedActions.includes('the destination lacks the effect — run ukit mission plan receipt mut-absent absent, then a retry may run after this reconcile; never replay blindly');
     facts.probeCountMatches = probes === 2 * R; // two tag intents consulted per reconcile
   }
   const parityOk = Object.values(facts).every(Boolean);

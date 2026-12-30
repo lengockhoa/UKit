@@ -75,14 +75,14 @@ describe('b35 lane 4 — family 452: the cured reconcile consults the actual des
     const withTag = reconcile(baseState(), { destination: dest });
     expect(withTag.mismatches[0], '452 the mismatch consults the actual destination state').toContain('destination consulted: it SHOWS the effect');
     expect(withTag.mismatches[0], '452 the consult names the real tag ref it resolved').toContain('refs/tags/v1.2.3 ->');
-    expect(withTag.actions[0], '452 the action follows the destination: confirm success, never replay').toContain('the destination already carries the effect — confirmMutation m1 success; never replay blindly');
+    expect(withTag.actions[0], '452 the action follows the destination: confirm success, never replay').toContain('the destination already carries the effect — run ukit mission plan receipt m1 success; never replay blindly');
 
     // AFTER: the destination state changed (tag deleted) — the SAME plan state now reconciles
     // to the OTHER outcome. This is the audit's distinguishing behavior, driven live.
     git(repo, ['tag', '-d', 'v1.2.3']);
     const withoutTag = reconcile(baseState(), { destination: dest });
     expect(withoutTag.mismatches[0], '452 the consult reports the destination no longer shows the effect').toContain('destination consulted: it does NOT show the effect');
-    expect(withoutTag.actions[0], '452 the action follows the destination: confirm absent, a retry may run after this reconcile').toContain('the destination lacks the effect — confirmMutation m1 absent');
+    expect(withoutTag.actions[0], '452 the action follows the destination: confirm absent, a retry may run after this reconcile').toContain('the destination lacks the effect — run ukit mission plan receipt m1 absent');
     expect(withoutTag.mismatches[0], '452 the two outcomes differ on the same plan state').not.toEqual(withTag.mismatches[0]);
 
     // The registry destination direction through the REAL npm registry (a real consult, no
@@ -105,13 +105,13 @@ describe('b35 lane 4 — family 452: the cured reconcile consults the actual des
       ]) {
         const r = legacyish(st, opts);
         expect(r.mismatches[0], `${label}: the destination consult must appear`).toContain('destination consulted');
-        expect(r.actions[0], `${label}: the action must follow the destination`).toContain('confirmMutation m1 success');
+        expect(r.actions[0], `${label}: the action must follow the destination`).toContain('run ukit mission plan receipt m1 success');
       }
     });
     // And the legacy contract for callers WITHOUT a destination is byte-identical to pre-cure.
     const legacy = reconcile(baseState(), {});
     expect(legacy.mismatches, '452 no destination bound: the legacy text is unchanged').toEqual(['mutation m1 (git tag v1.2.3) has an intent but no receipt']);
-    expect(legacy.actions, '452 no destination bound: the legacy action is unchanged').toEqual(['check origin for git tag v1.2.3; confirmMutation m1 success|absent — never replay blindly']);
+    expect(legacy.actions, '452 no destination bound: the legacy action is unchanged').toEqual(['check origin for git tag v1.2.3; run ukit mission plan receipt m1 success|absent — never replay blindly']);
   });
 
   it('[V5-01:452] "Reconcile uncertain operations with actual host or destination state before repeating their effects." — the real mission CLI reconciles the tag intent against the REAL git destination and the repeat stays refused', async () => {
@@ -137,7 +137,7 @@ describe('b35 lane 4 — family 452: the cured reconcile consults the actual des
     const out = lines.join('\n');
     expect(out, 'V5-01:452 the real CLI run consults the actual git destination state').toContain('destination consulted: it SHOWS the effect');
     expect(out, 'V5-01:452 the consult resolves the real tag the destination carries').toContain('refs/tags/v1.2.3 ->');
-    expect(out, 'V5-01:452 the emitted action follows the destination state').toContain('the destination already carries the effect — confirmMutation tag-1 success; never replay blindly');
+    expect(out, 'V5-01:452 the emitted action follows the destination state').toContain('the destination already carries the effect — run ukit mission plan receipt tag-1 success; never replay blindly');
 
     // Refusal teeth: with the destination SHOWING the unreceipted effect, a blind repeat stays
     // refused — the cure adds the consult, it never weakens the intent gate.
@@ -171,13 +171,13 @@ describe('b35 lane 4 — family 452: the cured reconcile consults the actual des
     const r = reconcile(st, { version: '1.0.0', destination: dest });
     expect(r.mismatches[0], 'V5-02:452 the publish intent is reconciled against the REAL registry destination').toContain('destination consulted: it does NOT show the effect');
     expect(r.mismatches[0], 'V5-02:452 the consult names the exact registry spec it asked').toContain('registry does not serve ukit-b35-l4-452-fixture@1.0.0');
-    expect(r.actions[0], 'V5-02:452 the action follows the destination: confirm absent, never a blind replay').toContain('confirmMutation pub-1 absent');
+    expect(r.actions[0], 'V5-02:452 the action follows the destination: confirm absent, never a blind replay').toContain('run ukit mission plan receipt pub-1 absent');
     expect(r.actions[0], 'V5-02:452 the replay refusal stays in force').toContain('never replay blindly');
     // The non-consultable mutation classes keep the legacy text (scope honesty: the consult only
     // answers what a real destination can answer).
     const stFile = { ...st, mutations: [{ id: 'mut1', action: 'apply patch', target: 'src/a.js', head: '', candidate: 'cand-1', status: 'unknown', attempt: 1 }] };
     const rf = reconcile(stFile, { destination: dest });
     expect(rf.mismatches[0], 'V5-02:452 a non-tag non-publish intent is not pretend-consulted').not.toContain('destination consulted');
-    expect(rf.actions[0], 'V5-02:452 the legacy action is kept for the non-consultable class').toContain('confirmMutation mut1 success|absent — never replay blindly');
+    expect(rf.actions[0], 'V5-02:452 the legacy action is kept for the non-consultable class').toContain('run ukit mission plan receipt mut1 success|absent — never replay blindly');
   }, 60_000);
 });

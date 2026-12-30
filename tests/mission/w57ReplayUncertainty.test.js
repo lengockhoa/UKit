@@ -167,7 +167,7 @@ describe('the uncertain state survives resume and is usable through the ordinary
     expect(nextStep(st).kind).toBe('reconcile-mutation');
     const rec = reconcile(st, { head: HEAD2 });
     expect(rec.mismatches[0]).toContain('mutation pub-1 (npm publish) has an intent but no receipt; HEAD moved since the intent (aaaaaaaa -> bbbbbbbb): it probably happened');
-    expect(rec.actions[0]).toBe('check registry@1.0.0 for npm publish; confirmMutation pub-1 success|absent — never replay blindly');
+    expect(rec.actions[0]).toBe('check registry@1.0.0 for npm publish; run ukit mission plan receipt pub-1 success|absent — never replay blindly');
   });
 
   // V5-10 #293 #294

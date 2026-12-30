@@ -52,7 +52,7 @@ describe('b24 D: job and control validation', () => {
       // plan reconcile reports a recorded-running job the host does not list, with the recovery action
       await cli(c, 's1', 'plan', 'job', 'start', 'h2', 'test');
       const rec = await cli(c, 's1', 'plan', 'reconcile', '--live-jobs', 'other');
-      expect(rec.out).toContain('job h2 (test) recorded running but not live in this host -> endJob h2 failure (suspended)');
+      expect(rec.out).toContain('job h2 (test) recorded running but not live in this host -> ukit mission plan job end h2 failure (suspended)');
     } finally { child.kill(); }
   });
 

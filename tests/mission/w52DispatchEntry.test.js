@@ -101,7 +101,7 @@ describe('reservation, acceptance, running and verified are separate durable sta
     await intendMutation({ ...lib(c), id: 'push-1', action: 'git push origin main', target: 'origin/main', head: 'aaa111' });
     const r = reconcile(plan(c), { head: 'bbb222' });
     expect(r.mismatches[0]).toMatch(/push-1 .*intent but no receipt; HEAD moved since the intent \(aaa111 -> bbb222\): it probably happened/);
-    expect(r.actions[0]).toMatch(/check origin\/main for git push origin main; confirmMutation push-1 success\|absent/);
+    expect(r.actions[0]).toMatch(/check origin\/main for git push origin main; run ukit mission plan receipt push-1 success\|absent/);
     expect(await intendMutation({ ...lib(c), id: 'push-1', action: 'git push origin main' })).toMatchObject({ reason: 'unreconciled-intent' });
     await confirmMutation({ ...lib(c), id: 'push-1', outcome: 'success', ref: 'origin/main = bbb222' });
     expect(await intendMutation({ ...lib(c), id: 'push-1', action: 'git push origin main' })).toEqual({ ok: false, reason: 'already-done' });

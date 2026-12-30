@@ -170,7 +170,7 @@ describe('closure, integration and the owner report', () => {
     await intendMutation({ ...lib(c), id: 'pub1', action: 'npm publish', target: '@scope/pkg@1.2.3', head: 'a'.repeat(40) });
     const rc = reconcile(readPlan(c.projectRoot, c.missionId), { head: 'b'.repeat(40) });
     expect(rc.mismatches[0]).toContain('mutation pub1 (npm publish) has an intent but no receipt; HEAD moved since the intent');
-    expect(rc.actions[0]).toBe('check @scope/pkg@1.2.3 for npm publish; confirmMutation pub1 success|absent — never replay blindly');
+    expect(rc.actions[0]).toBe('check @scope/pkg@1.2.3 for npm publish; run ukit mission plan receipt pub1 success|absent — never replay blindly');
     const r = await check(c);
     expect(r.release).toMatchObject({ code: 'release-receipt-missing', unreceipted: 'pub1' });
   });

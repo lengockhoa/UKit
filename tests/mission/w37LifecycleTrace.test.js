@@ -71,7 +71,7 @@ describe('V5-19 job lifecycle is recorded with its evidence link', () => {
     await startJob({ ...ctx, jobId: 'j2', kind: 'test', hostId: 'agent-2' });
     const r = reconcile(read(ctx), { liveJobIds: ['agent-2'] });
     expect(r.mismatches).toEqual(['job j1 (review) recorded running but not live in this host']);
-    expect(r.actions[0]).toMatch(/^endJob j1 failure/);
+    expect(r.actions[0]).toMatch(/^ukit mission plan job end j1 failure/);
   });
 });
 

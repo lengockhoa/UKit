@@ -58,6 +58,6 @@ describe('root, controller and host observations are compared at restore', () =>
     expect(reconcile(st, { liveJobIds: ['host-1'] }).mismatches).toEqual([]);
     const r = reconcile(st, { liveJobIds: [] });
     expect(r.mismatches).toEqual(['job j1 (verify) recorded running but not live in this host']);
-    expect(r.actions[0]).toMatch(/endJob j1 failure/);
+    expect(r.actions[0]).toMatch(/ukit mission plan job end j1 failure/);
   });
 });

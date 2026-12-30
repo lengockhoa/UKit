@@ -70,7 +70,7 @@ describe('b36 lane 3 — mission journey (V5-14:221/230, V5-15:092)', () => {
     // caller when a receipt is outstanding (driven on the final-audit fixture).
     const audit = await finalAuditDrive();
     const actions = JSON.stringify(audit.reconciled.actions ?? audit.reconciled);
-    expect(actions).toContain('confirmMutation mut-1 success|absent');
+    expect(actions).toContain('run ukit mission plan receipt mut-1 success|absent');
     expect(actions).toContain('never replay blindly');
   });
 

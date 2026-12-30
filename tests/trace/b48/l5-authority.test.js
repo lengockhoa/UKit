@@ -182,7 +182,7 @@ describe('b48 l5: exclusions, authorized effects, owner and controller', () => {
     expect((await p.cli('plan', 'intent', 'tag-a', 'git tag v1.0.0', 'v1.0.0')).out).toContain('unreconciled-intent');
     const a = await p.cli('plan', 'reconcile');
     expect(a.out).toContain('destination consulted: it SHOWS the effect (refs/tags/v1.0.0');
-    expect(a.out).toContain('confirmMutation tag-a success');
+    expect(a.out).toContain('run ukit mission plan receipt tag-a success');
     await p.cli('plan', 'receipt', 'tag-a', 'success', 'refs/tags/v1.0.0');
     expect((await p.cli('plan', 'intent', 'tag-a', 'git tag v1.0.0', 'v1.0.0')).out).toContain('already-done');
     // case B: interrupted before the effect

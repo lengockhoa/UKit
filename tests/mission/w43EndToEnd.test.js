@@ -220,7 +220,7 @@ describe('ready condition, handoff and recovery', () => {
     await intendMutation({ ...lib(c), id: 'pub-1', action: 'npm publish 1.0.0', head: 'h1' });
     const r = await check(c);
     expect(r.release).toMatchObject({ code: 'release-receipt-missing', unreceipted: 'pub-1' });
-    expect(r.items).toContain('release-receipt-missing: publish intent pub-1 is unreceipted (outcome unknown); reconcile the registry (npm view), then confirmMutation pub-1 success|absent before any retry');
+    expect(r.items).toContain('release-receipt-missing: publish intent pub-1 is unreceipted (outcome unknown); reconcile the registry (npm view), then run ukit mission plan receipt pub-1 success|absent before any retry');
     expect(await intendMutation({ ...lib(c), id: 'pub-1', action: 'npm publish 1.0.0' })).toMatchObject({ reason: 'unreconciled-intent' });
     await confirmMutation({ ...lib(c), id: 'pub-1', outcome: 'absent', ref: 'npm view: 404' });
     expect((await intendMutation({ ...lib(c), id: 'pub-1', action: 'npm publish 1.0.0' })).ok).toBe(true); // fallback: one new attempt

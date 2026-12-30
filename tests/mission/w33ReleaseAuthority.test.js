@@ -105,7 +105,7 @@ describe('unknown effects and lost acknowledgment', () => {
     expect(await intendMutation(A(c, { id: 'pub-1', action: 'npm publish' }))).toEqual({ ok: false, reason: 'unreconciled-intent' });
     const rec = reconcile(st(c), { head: 'bbbbbbbb22' });
     expect(rec.mismatches[0]).toMatch(/pub-1 \(npm publish\) has an intent but no receipt; HEAD moved since the intent/);
-    expect(rec.actions[0]).toMatch(/confirmMutation pub-1 success\|absent/);
+    expect(rec.actions[0]).toMatch(/run ukit mission plan receipt pub-1 success\|absent/);
   });
 
   // V5-09 #85
@@ -114,7 +114,7 @@ describe('unknown effects and lost acknowledgment', () => {
     await ready(c);
     expect(publishDecision(st(c), { version: '2.0.0', registryVersion: '2.0.0' })).toEqual({ decision: 'published-unverified', missing: ['post-publish-verify'] });
     const rec = reconcile(st(c), { version: '2.0.0', registryVersion: '2.0.0' });
-    expect(rec.actions.join('\n')).toMatch(/recordRelease 2\.0\.0 after post-publish verification; never republish/);
+    expect(rec.actions.join('\n')).toMatch(/ukit mission plan release 2\.0\.0 --verified-ref <post-publish evidence> after post-publish verification; never republish/);
   });
 
   // V5-09 #407

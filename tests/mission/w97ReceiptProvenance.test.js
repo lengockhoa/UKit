@@ -124,7 +124,7 @@ describe('candidate binding and the open state', () => {
     await setCandidate(A(c, { id: 'cand-2', version: '1.0.1' }));
     const rec = reconcile(readPlan(c.projectRoot, c.missionId));
     expect(rec.mismatches[0]).toContain('mutation pub-1 (npm publish) has an intent but no receipt; intent made on superseded candidate cand-1 (current cand-2): reassess before relying on it');
-    expect(rec.actions[0]).toBe('check registry@1.0.0 for npm publish; confirmMutation pub-1 success|absent — never replay blindly');
+    expect(rec.actions[0]).toBe('check registry@1.0.0 for npm publish; run ukit mission plan receipt pub-1 success|absent — never replay blindly');
   });
 
   // V5-10 #269
@@ -137,7 +137,7 @@ describe('candidate binding and the open state', () => {
     let r = await closureCheck(A(c, { sessionKey: 's1' }));
     expect(r.verdict).toBe('not-closable');
     expect(r.release).toMatchObject({ code: 'release-receipt-missing', unreceipted: 'pub-7' });
-    expect(r.items).toContain('release-receipt-missing: publish intent pub-7 is unreceipted (outcome unknown); reconcile the registry (npm view), then confirmMutation pub-7 success|absent before any retry');
+    expect(r.items).toContain('release-receipt-missing: publish intent pub-7 is unreceipted (outcome unknown); reconcile the registry (npm view), then run ukit mission plan receipt pub-7 success|absent before any retry');
     await confirmMutation(A(c, { id: 'pub-7', outcome: 'success', ref: 'npm view 1.0.0' }));
     r = await closureCheck(A(c, { sessionKey: 's1' }));
     expect(r.release).toMatchObject({ code: 'release-registry-proof-missing' });

@@ -34,9 +34,9 @@ const ask = (action, opts = {}) => {
 
 describe('destination consulted for an unreceipted intent', () => {
   it('a tag push is judged by the remote, not by the local tag', () => {
-    expect(ask('git push origin tag v1.2.3')).toContain('confirmMutation m1 absent');
+    expect(ask('git push origin tag v1.2.3')).toContain('run ukit mission plan receipt m1 absent');
     git('push', '-q', 'origin', 'v1.2.3');
-    expect(ask('git push origin tag v1.2.3')).toMatch(/origin has refs\/tags\/v1\.2\.3.*confirmMutation m1 success;/);
+    expect(ask('git push origin tag v1.2.3')).toMatch(/origin has refs\/tags\/v1\.2\.3.*run ukit mission plan receipt m1 success;/);
   });
 
   it('an unreachable remote stays unknown: neither success nor absent is claimed', () => {
@@ -57,9 +57,9 @@ describe('destination consulted for an unreceipted intent', () => {
   it('a publish is looked up by the version the intent names, not the one being reconciled', () => {
     const asked = [];
     dest = { packageName: 'pkg', registry: (spec) => { asked.push(spec); return { consulted: true, exists: spec === 'pkg@5.0.1', detail: spec }; } };
-    expect(ask('npm publish 5.0.0', { version: '5.0.1' })).toContain('confirmMutation m1 absent');
-    expect(ask('npm publish other@2.0.0', { version: '5.0.1' })).toContain('confirmMutation m1 absent');
-    expect(ask('npm publish', { version: '5.0.1' })).toContain('confirmMutation m1 success;');
+    expect(ask('npm publish 5.0.0', { version: '5.0.1' })).toContain('run ukit mission plan receipt m1 absent');
+    expect(ask('npm publish other@2.0.0', { version: '5.0.1' })).toContain('run ukit mission plan receipt m1 absent');
+    expect(ask('npm publish', { version: '5.0.1' })).toContain('run ukit mission plan receipt m1 success;');
     expect(asked).toEqual(expect.arrayContaining(['pkg@5.0.0', 'other@2.0.0', 'pkg@5.0.1']));
   });
 });

@@ -52,7 +52,7 @@ describe('V5-07 decision references and validation point', () => {
     expect(g.code).toBe(1);
     expect(g.out).toMatch(/missing: release-verify, review/);
     // targeted follow-up: rerun on the new candidate; once both are re-proved on cand-B the same guard admits
-    expect(reconcile(st(c), { candidate: 'cand-C' }).actions).toEqual(['setCandidate: evidence and jobs bound to the old candidate become stale; rerun required verification/review']);
+    expect(reconcile(st(c), { candidate: 'cand-C' }).actions).toEqual(['ukit mission plan candidate <id> [version]: evidence and jobs bound to the old candidate become stale; rerun required verification/review']);
     await addEvidence({ ...A(c), kind: 'release-verify', ref: 'PASS on B' });
     expect(guardCommand('npm publish', { st: st(c) })).toMatchObject({ allowed: false, missing: ['review'] });
     await addEvidence({ ...A(c), kind: 'review', ref: 'APPROVED on B' });

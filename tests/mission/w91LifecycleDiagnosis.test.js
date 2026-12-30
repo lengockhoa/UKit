@@ -71,7 +71,7 @@ describe('V5-19 a stalled task is traced to its authoritative owner', () => {
     expect(nextStep(st)).toEqual({ kind: 'reconcile-mutation', mutations: [{ id: 'tag-1', action: 'git tag v1', target: 'origin' }] });
     const r = reconcile(st, { head: 'b'.repeat(40) });
     expect(r.mismatches).toEqual(['mutation tag-1 (git tag v1) has an intent but no receipt; HEAD moved since the intent (aaaaaaaa -> bbbbbbbb): it probably happened']);
-    expect(r.actions).toEqual(['check origin for git tag v1; confirmMutation tag-1 success|absent — never replay blindly']);
+    expect(r.actions).toEqual(['check origin for git tag v1; run ukit mission plan receipt tag-1 success|absent — never replay blindly']);
   });
 
   // V5-19 #22 #33
@@ -101,7 +101,7 @@ describe('V5-19 a stalled task is traced to its authoritative owner', () => {
     await startJob(A(c, { jobId: 'j1', kind: 'build', hostId: 'h-9' }));
     const r = reconcile(readPlan(c.projectRoot, c.missionId), { liveJobIds: ['h-1'] });
     expect(r.mismatches).toEqual(['job j1 (build) recorded running but not live in this host']);
-    expect(r.actions[0]).toMatch(/^endJob j1 failure \(suspended\)/);
+    expect(r.actions[0]).toMatch(/^ukit mission plan job end j1 failure \(suspended\)/);
   });
 });
 
@@ -166,6 +166,6 @@ describe('V5-19 STOP, resume and authorization trace', () => {
     await setCandidate(A(c, { id: 'cand-1', version: '3.0.0' }));
     const st = readPlan(c.projectRoot, c.missionId);
     expect(publishDecision(st, { version: '3.0.0', registryVersion: '3.0.0' })).toEqual({ decision: 'published-unverified', missing: ['post-publish-verify'] });
-    expect(reconcile(st, { version: '3.0.0', registryVersion: '3.0.0' }).actions).toEqual(['recordRelease 3.0.0 after post-publish verification; never republish']);
+    expect(reconcile(st, { version: '3.0.0', registryVersion: '3.0.0' }).actions).toEqual(['ukit mission plan release 3.0.0 --verified-ref <post-publish evidence> after post-publish verification; never republish']);
   });
 });

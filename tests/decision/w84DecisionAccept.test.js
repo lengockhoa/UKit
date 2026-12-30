@@ -300,7 +300,7 @@ describe('V5-14 authentic effect authorization on the mission plan', () => {
     await intendMutation({ ...P(c), id: 'pub', action: 'npm publish', target: 'pkg@9.1.0', head: 'aaaaaaaa11' });
     const r = reconcile(st(c), { head: 'bbbbbbbb22' });
     expect(r.mismatches[0]).toMatch(/mutation pub \(npm publish\) has an intent but no receipt; HEAD moved since the intent \(aaaaaaaa -> bbbbbbbb\)/);
-    expect(r.actions[0]).toBe('check pkg@9.1.0 for npm publish; confirmMutation pub success|absent — never replay blindly');
+    expect(r.actions[0]).toBe('check pkg@9.1.0 for npm publish; run ukit mission plan receipt pub success|absent — never replay blindly');
   });
 
   // V5-14 #149

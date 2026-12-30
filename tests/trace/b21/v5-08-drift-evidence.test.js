@@ -159,7 +159,7 @@ describe('b21 l2: candidate drift, decisions and recovery', () => {
     expect(reconcile(st, { candidate: 'cand-1' })).toEqual({ mismatches: [], actions: [] });
     const r = reconcile(st, { candidate: 'cand-9' });
     expect(r.mismatches).toEqual(['candidate changed (cand-1 -> cand-9)']);
-    expect(r.actions).toEqual(['setCandidate: evidence and jobs bound to the old candidate become stale; rerun required verification/review']);
+    expect(r.actions).toEqual(['ukit mission plan candidate <id> [version]: evidence and jobs bound to the old candidate become stale; rerun required verification/review']);
   });
 
   it('[V5-08:357] [V5-08:358] a drifted release names the superseded candidate per missing gate; only proof re-run on the new candidate restores eligibility', async () => {

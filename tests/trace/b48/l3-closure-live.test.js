@@ -91,12 +91,12 @@ describe('V5-02 requirement changes and closure', () => {
     expect(at('ordinary update').out).toContain('Version before update: 5.2.63');
   });
   it('V5-02:209 each material failure of closure names its exact recovery and stays not closable until it is done', () => {
-    expect(D.intent.items[0]).toBe('release-receipt-missing: publish intent pub is unreceipted (outcome unknown); reconcile the registry (npm view), then confirmMutation pub success|absent before any retry');
-    expect(D.receipt.items[0]).toContain('record registry proof (post-publish verify ref) via recordRelease'); expect(D.registry.items[0]).toContain('record consumerRef via recordRelease');
+    expect(D.intent.items[0]).toBe('release-receipt-missing: publish intent pub is unreceipted (outcome unknown); reconcile the registry (npm view), then run ukit mission plan receipt pub success|absent before any retry');
+    expect(D.receipt.items[0]).toContain('record registry proof (post-publish verify ref) via ukit mission plan release <version> --verified-ref <ref>'); expect(D.registry.items[0]).toContain('record consumerRef via ukit mission plan release <version> --consumer-ref <ref>');
     expect([D.intent, D.receipt, D.registry].map((x) => x.verdict)).toEqual(['not-closable', 'not-closable', 'not-closable']);
     // Live: the controller died after the registry took the package; the named recovery was carried out and only then the task was closable.
     expect(at('crash: close-check').out).toMatch(/publish intent publish-1\.0\.1 is unreceipted \(outcome unknown\); reconcile the registry/);
-    expect(at('reconcile: registry up').out).toContain('confirmMutation publish-1.0.1 success; never replay blindly');
+    expect(at('reconcile: registry up').out).toContain('run ukit mission plan receipt publish-1.0.1 success; never replay blindly');
     expect(at('recovered: close-check').exit).toBe(0);
   });
   it('V5-02:210 unknown, missing, negated and historic input keep their meaning and the exit codes keep theirs', async () => {

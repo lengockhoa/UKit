@@ -122,7 +122,7 @@ describe('V5-15 genuine delivery obligations and hand-off', () => {
     expect(await intendMutation(A(c, { id: 'pub-1', action: 'npm publish' }))).toEqual({ ok: false, reason: 'unreconciled-intent' });
     const r = await check(c);
     expect(r.release).toEqual({ code: 'release-receipt-missing', requirement: c.req.id, unreceipted: 'pub-1' });
-    expect(r.items.join('\n')).toContain('publish intent pub-1 is unreceipted (outcome unknown); reconcile the registry (npm view), then confirmMutation pub-1 success|absent before any retry');
+    expect(r.items.join('\n')).toContain('publish intent pub-1 is unreceipted (outcome unknown); reconcile the registry (npm view), then run ukit mission plan receipt pub-1 success|absent before any retry');
   });
 
   // V5-15 #395 #387
@@ -145,7 +145,7 @@ describe('V5-15 genuine delivery obligations and hand-off', () => {
     await recordRelease(A(c, { version: '1.4.1', verifiedRef: 'post-publish verify' }));
     const r = await check(c);
     expect(r.verdict).toBe('not-closable');
-    expect(r.items).toContain(`release-consumer-proof-missing: ${c.req.id}: registry proof recorded but no consumer install/update proof; record consumerRef via recordRelease`);
+    expect(r.items).toContain(`release-consumer-proof-missing: ${c.req.id}: registry proof recorded but no consumer install/update proof; record consumerRef via ukit mission plan release <version> --consumer-ref <ref>`);
   });
 
   // V5-15 #200

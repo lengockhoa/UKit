@@ -107,7 +107,7 @@ describe('incomplete state disposition', () => {
     const r = reconcile(st, { liveJobIds: [] });
     expect(r.mismatches.join('\n')).toMatch(/job j1 \(verify\) recorded running but not live/);
     expect(r.mismatches.join('\n')).toMatch(/mutation push-1 \(git push\) has an intent but no receipt/);
-    expect(r.actions.join('\n')).toMatch(/check origin\/main for git push; confirmMutation push-1/);
+    expect(r.actions.join('\n')).toMatch(/check origin\/main for git push; run ukit mission plan receipt push-1/);
     await confirmMutation({ ...lib(c), id: 'push-1', outcome: 'absent', ref: 'git ls-remote shows no push' });
     const done = readPlan(c.projectRoot, c.missionId).mutations[0];
     expect(done).toMatchObject({ id: 'push-1', status: 'absent', ref: 'git ls-remote shows no push' });

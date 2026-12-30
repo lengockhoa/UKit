@@ -96,7 +96,7 @@ describe('reconcile of an unreceipted publish', () => {
     const st = { candidate: null, releases: [], jobs: [], milestones: [], blockers: {}, evidence: [], mutations: [{ id: 'm1', status: 'unknown', action: 'npm publish --tag next', target: 'pkg@1.2.3' }] };
     const r = reconcile(st, { destination: { packageName: 'pkg', git: (t) => answer(`git ${t}`), gitRemote: (t) => answer(`remote ${t}`), registry: (s) => answer(`registry ${s}`) } });
     expect(asked).toEqual(['registry pkg@1.2.3']);
-    expect(r.actions.join(' ')).toContain('confirmMutation m1 success');
+    expect(r.actions.join(' ')).toContain('run ukit mission plan receipt m1 success');
   });
 });
 

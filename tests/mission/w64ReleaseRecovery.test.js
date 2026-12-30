@@ -56,7 +56,7 @@ describe('npm delivery stays open on a genuine prerequisite', () => {
     expect(nextStep(plan(c))).toEqual({ kind: 'reconcile-mutation', mutations: [{ id: 'pub', action: 'npm publish', target: '@scope/pkg@1.0.0' }] });
     const r = reconcile(plan(c), { head: 'bbbbbbbb22' });
     expect(r.mismatches[0]).toMatch(/mutation pub \(npm publish\) has an intent but no receipt; HEAD moved since the intent \(aaaaaaaa -> bbbbbbbb\)/);
-    expect(r.actions[0]).toMatch(/check @scope\/pkg@1\.0\.0 for npm publish; confirmMutation pub success\|absent/);
+    expect(r.actions[0]).toMatch(/check @scope\/pkg@1\.0\.0 for npm publish; run ukit mission plan receipt pub success\|absent/);
     expect(await intendMutation({ ...A(c), id: 'pub', action: 'npm publish' })).toEqual({ ok: false, reason: 'unreconciled-intent' });
   });
 });

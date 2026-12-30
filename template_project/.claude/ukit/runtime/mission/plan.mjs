@@ -1097,11 +1097,11 @@ export function reconcile(st, { candidate, registryVersion, version, liveJobIds,
   }
   if (candidate && st.candidate?.id && candidate !== st.candidate.id) {
     mismatches.push(`candidate changed (${st.candidate.id.slice(0, 12)} -> ${String(candidate).slice(0, 12)})`);
-    actions.push('setCandidate: evidence and jobs bound to the old candidate become stale; rerun required verification/review');
+    actions.push('ukit mission plan candidate <id> [version]: evidence and jobs bound to the old candidate become stale; rerun required verification/review');
   }
   if (registryServes === version && version && !st.releases.some((r) => r.version === version)) {
     mismatches.push(`registry already serves ${version} but the plan has no release record`);
-    actions.push(`recordRelease ${version} after post-publish verification; never republish`);
+    actions.push(`ukit mission plan release ${version} --verified-ref <post-publish evidence> after post-publish verification; never republish`);
   }
   if (registryLacks === version && version && st.releases.some((r) => r.version === version)) {
     mismatches.push(`plan records release ${version} but the consulted registry does not serve it`);
@@ -1110,7 +1110,7 @@ export function reconcile(st, { candidate, registryVersion, version, liveJobIds,
   if (Array.isArray(liveJobIds)) {
     for (const j of st.jobs.filter((x) => (x.status === 'running' || x.derived === 'deadline-passed') && !liveJobIds.includes(x.hostId || x.jobId) && !liveJobIds.includes(x.jobId))) {
       mismatches.push(`job ${j.jobId} (${j.kind}) recorded running but not live in this host`);
-      actions.push(`endJob ${j.jobId} failure (suspended) or read its output, then follow bounded recovery`);
+      actions.push(`ukit mission plan job end ${j.jobId} failure (suspended) or read its output, then follow bounded recovery`);
     }
   }
   for (const m of st.mutations.filter((x) => x.status === 'unknown')) {
@@ -1127,9 +1127,9 @@ export function reconcile(st, { candidate, registryVersion, version, liveJobIds,
     actions.push(
       probe?.consulted
         ? (probe.exists
-          ? `check ${m.target || 'the target'} for ${m.action}; the destination already carries the effect — confirmMutation ${m.id} success; never replay blindly`
-          : `check ${m.target || 'the target'} for ${m.action}; the destination lacks the effect — confirmMutation ${m.id} absent, then a retry may run after this reconcile; never replay blindly`)
-        : `check ${m.target || 'the target'} for ${m.action}; confirmMutation ${m.id} success|absent — never replay blindly`);
+          ? `check ${m.target || 'the target'} for ${m.action}; the destination already carries the effect — run ukit mission plan receipt ${m.id} success; never replay blindly`
+          : `check ${m.target || 'the target'} for ${m.action}; the destination lacks the effect — run ukit mission plan receipt ${m.id} absent, then a retry may run after this reconcile; never replay blindly`)
+        : `check ${m.target || 'the target'} for ${m.action}; run ukit mission plan receipt ${m.id} success|absent — never replay blindly`);
   }
   return { mismatches, actions };
 }
@@ -1177,7 +1177,7 @@ export function renderPlan(st, maxChars = 900) {
   const nx = n.kind === 'action' || n.kind === 'milestone' ? n.action
     : n.kind === 'await-job' ? `await ${n.jobs.map((j) => j.jobId).join(', ')} (host notification), then validate result${n.ready ? `; meanwhile ${n.ready.action}` : ''}`
       : n.kind === 'recover-job' ? `${n.strategy} ${n.job.kind} (${n.job.jobId} ${n.job.status})`
-        : n.kind === 'reconcile-job' ? `check host task ${n.job.hostId || n.job.jobId} (${n.job.kind}) before any retry; endJob with its real outcome`
+        : n.kind === 'reconcile-job' ? `check host task ${n.job.hostId || n.job.jobId} (${n.job.kind}) before any retry; then ukit mission plan job end <id> <its real outcome>`
         : n.kind === 'reconcile-mutation' ? `reconcile ${n.mutations.map((m) => `${m.id} (${m.action})`).join(', ')} against the real target; never replay`
         : n.kind === 'blocked' ? `blocked: ${n.blockers.map((b) => `${b.id} needs ${b.prerequisite || b.cause}`).join('; ') || st.milestones.filter((m) => m.status !== 'done').map((m) => (m.status === 'blocked' ? `${m.id} is marked blocked${m.note ? ` (${m.note})` : ''}` : `${m.id} waits on ${(m.after || []).join(', ')}`)).join('; ')}`
           : n.kind === 'stopped' ? n.reason : n.kind;

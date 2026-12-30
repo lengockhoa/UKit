@@ -33,9 +33,9 @@ describe('b36 lane 3 — final audit (V5-15:221/426/436)', () => {
     expect(mismatches).toContain('mutation mut-1 (edit) has an intent but no receipt');
     expect(mismatches).toContain('registry already serves 1.2.3');
     const actions = JSON.stringify(d.reconciled.actions ?? d.reconciled);
-    expect(actions).toContain('setCandidate: evidence and jobs bound to the old candidate become stale');
-    expect(actions).toContain('check src/store.js for edit; confirmMutation mut-1 success|absent');
-    expect(actions).toContain('recordRelease 1.2.3 after post-publish verification');
+    expect(actions).toContain('ukit mission plan candidate <id> [version]: evidence and jobs bound to the old candidate become stale');
+    expect(actions).toContain('check src/store.js for edit; run ukit mission plan receipt mut-1 success|absent');
+    expect(actions).toContain('ukit mission plan release 1.2.3 --verified-ref <post-publish evidence> after post-publish verification');
     // Proof ledger: renderTrace renders the real Next -> executed -> result lines, including the
     // '(none recorded)' first line and the linked second line.
     const trace1 = Array.isArray(d.trace1) ? d.trace1.join('\n') : String(d.trace1);

@@ -199,7 +199,7 @@ describe('true release blocker', () => {
     expect(publishDecision(plan(c), { version: '1.0.0', registryVersion: '1.0.0' })).toEqual({ decision: 'published-unverified', missing: ['post-publish-verify'] });
     const r = reconcile(plan(c), { version: '1.0.0', registryVersion: '1.0.0' });
     expect(r.mismatches).toEqual(['registry already serves 1.0.0 but the plan has no release record']);
-    expect(r.actions).toEqual(['recordRelease 1.0.0 after post-publish verification; never republish']);
+    expect(r.actions).toEqual(['ukit mission plan release 1.0.0 --verified-ref <post-publish evidence> after post-publish verification; never republish']);
   });
 
   // V5-09 #376
@@ -223,7 +223,7 @@ describe('true release blocker', () => {
     const r = await check(c);
     const pubReq = Object.values((await loadGraph(c)).state.reqs).find((q) => /publish/.test(q.text));
     expect(r.release).toEqual({ code: 'release-receipt-missing', requirement: pubReq.id, unreceipted: 'pub1' });
-    expect(r.items).toContain('release-receipt-missing: publish intent pub1 is unreceipted (outcome unknown); reconcile the registry (npm view), then confirmMutation pub1 success|absent before any retry');
+    expect(r.items).toContain('release-receipt-missing: publish intent pub1 is unreceipted (outcome unknown); reconcile the registry (npm view), then run ukit mission plan receipt pub1 success|absent before any retry');
   });
 
   // V5-09 #330

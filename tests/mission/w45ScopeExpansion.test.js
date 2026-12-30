@@ -166,7 +166,7 @@ describe('V5-15 applicable release obligations', () => {
     await intendMutation({ ...P(c), id: 'pub1', action: 'npm publish', target: 'pkg@2.0.0' });
     const r = await check(c);
     expect(r.release).toEqual({ code: 'release-receipt-missing', requirement: expect.any(String), unreceipted: 'pub1' });
-    expect(r.items.join('\n')).toMatch(/publish intent pub1 is unreceipted .*confirmMutation pub1 success\|absent before any retry/);
+    expect(r.items.join('\n')).toMatch(/publish intent pub1 is unreceipted .*run ukit mission plan receipt pub1 success\|absent before any retry/);
   });
 
   // V5-15 #225
