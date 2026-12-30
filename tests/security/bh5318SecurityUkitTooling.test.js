@@ -12,7 +12,8 @@ afterEach(() => { for (const d of [root, home]) fs.rmSync(d, { recursive: true, 
 const cli = async (...args) => { let out = ''; const code = await main([...args, '--offline', '--json'], { cwd: root, homeDir: home, stdout: (s) => { out += s; } }); return { code, json: JSON.parse(out) }; };
 const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), text); };
 const RISKY = "import fs from 'node:fs';\nexport function h(req) {\n  return fs.readFileSync(req.query.file, 'utf8');\n}\n";
-const MANAGED = '.claude/ukit/index/helper.mjs';
+// outside .claude/ukit (always skipped as UKit runtime), so these cases test the install-manifest lane on its own
+const MANAGED = '.claude/hooks/ukit-helper.mjs';
 const manifest = () => put('.claude/ukit/.ukit/install.json', JSON.stringify({ tool: 'ukit', files: [{ p: MANAGED, t: 'config', h: 'x' }, { p: '.codex/ukit', t: 'link' }] }));
 const files = (json) => json.findings.map((f) => f.location?.file);
 

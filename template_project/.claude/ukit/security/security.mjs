@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { withAsyncLock } from '../runtime/async-lock.mjs';
 import { ownerStopGovernsStart } from '../runtime/execution-ledger.mjs';
 import { REGISTRY_VERSION, planCoverage } from './registry.mjs';
-import { discoverProject, changedFiles as gitChanged, ukitManagedFiles } from './discover.mjs';
+import { discoverProject, changedFiles as gitChanged, ukitOwnFile } from './discover.mjs';
 import { PROVIDERS, selectProviders, runProvider } from './providers.mjs';
 import { PINS, NOT_ACQUIRABLE, acquireTool, findTool, defaultToolsDir } from './acquire.mjs';
 import { buildInventory, toCycloneDX } from './inventory.mjs';
@@ -215,15 +215,17 @@ async function scan(ctx, { depth, files = null, mode = 'scan', settle = null } =
 
   const providerVersions = Object.fromEntries(results.map((r) => [r.id, r.version ?? null]));
   const now = new Date().toISOString();
-  const managed = ukitManagedFiles(root); // UKit's own protected tooling is out of scope, also for external tools run on the whole tree
-  const cur = F.dedupe(F.normalize([...raws, ...arr(intel.matches)], { now, providerVersions })).filter((f) => !managed.has(f.location?.file));
-  const st = stateOf(root);
+  // UKit's own files (manifest-listed tooling or the installed runtime) are not project code: an external scanner's hit
+  // there, and any finding an older scan stored there, is dropped
+  const ukitOwn = ukitOwnFile(root); const ownCode = (f) => !ukitOwn(f?.location?.file);
+  const cur = F.dedupe(F.normalize([...raws, ...arr(intel.matches)], { now, providerVersions })).filter(ownCode);
+  const st0 = stateOf(root);
+  const st = { ...st0, findings: arr(st0.findings).filter(ownCode) };
   const scanScope = changed ? 'changed' : 'full';
   ctx.covered = coveredIds(results, intel);
   // a deleted file is never in the scan list; its findings are gone with it (a URL or other non-path is not a deleted file)
   const removed = arr(st.findings).map((f) => f.location?.file).filter((f) => f && !f.includes('://') && !fs.existsSync(path.resolve(root, f)));
-  const prevFindings = arr(st.findings).filter((f) => !managed.has(f.location?.file)); // drops findings an older scan raised in UKit tooling
-  let scanner = F.mergeState(prevFindings, cur, { scanScope, scannedFiles: [...scopeFiles, ...removed], now, completedProviders: ctx.covered });
+  let scanner = F.mergeState(st.findings, cur, { scanScope, scannedFiles: [...scopeFiles, ...removed], now, completedProviders: ctx.covered });
   let extra = extraOf(root);
   if (settle) { // verify: findings get their verdict before the gate and the report read them, so both show one status
     const known = new Set(scanner.map((f) => f.id)); const list = settle([...scanner, ...arr(extra.findings)]);
