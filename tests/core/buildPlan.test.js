@@ -145,6 +145,22 @@ describe('buildInstallPlan — excluded/selected item stat failures', () => {
     expect(entry.renderedContent).toContain('.DS_Store');
   });
 
+  it('an npm install (where npm renamed .gitignore to .npmignore) uses the shipped template, not the fallback', async () => {
+    await fs.writeFile(path.join(templatesRoot, '.npmignore'), '# shipped\n.env.local\ndist/\n');
+    const manifest = {
+      autoDiscoverTemplates: false,
+      items: [{
+        id: 'gitignore-root', type: 'config', sourceTemplate: '.gitignore', targetPath: '.gitignore',
+        mergeStrategy: 'overwrite_with_backup', packs: [], requires: [],
+      }],
+    };
+    const plan = await buildInstallPlan({
+      manifest, stackContext: { detectedPacks: ['core'] }, templatesRoot, variables: {}, projectRoot, selectedAdapterItemIds: null,
+    });
+    const entry = plan.entries.find((item) => item.id === 'gitignore-root');
+    expect(entry.renderedContent).toBe('# shipped\n.env.local\ndist/\n');
+  });
+
   it('a normal plan with all templates present is unchanged', async () => {
     await fs.writeFile(path.join(templatesRoot, 'a.md'), 'A content');
     await fs.writeFile(path.join(templatesRoot, 'b.md'), 'B content');

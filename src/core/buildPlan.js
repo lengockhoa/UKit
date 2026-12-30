@@ -207,13 +207,21 @@ export async function buildInstallPlan({
         if (error?.code === 'ENOENT' && isRootGitignoreItem(item)) {
           const targetPath = safeResolve(projectRoot, item.targetPath);
           explicitTargetPaths.add(targetPath);
+          // npm renames a packed .gitignore to .npmignore when it installs the package, so every npm install
+          // lands here: the shipped template is that file, not the short fallback.
+          let renamedTemplate = null;
+          try {
+            renamedTemplate = await fs.readFile(path.join(path.dirname(sourcePath), '.npmignore'), 'utf8');
+          } catch {
+            renamedTemplate = null;
+          }
           planEntries.push({
             id: item.id,
             type: item.type,
             sourcePath: null,
             targetPath,
             mergeStrategy: item.mergeStrategy,
-            renderedContent: FALLBACK_ROOT_GITIGNORE_TEMPLATE,
+            renderedContent: renamedTemplate || FALLBACK_ROOT_GITIGNORE_TEMPLATE,
             requires: item.requires ?? [],
             mode: 0o644,
           });
