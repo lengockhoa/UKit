@@ -37,5 +37,8 @@ All notable changes to UKit are documented here.
 - **Memory update values**: `update <id> --status bogus` or `--scope bogus` printed "Updated" while the note was archived or moved to repo scope. Unknown values are now refused, as `add` already did.
 - **Credential stores readable**: the secret-read guard let `Read` and `cat` print `~/.kube/config`, `~/.docker/config.json`, `_netrc` and `.pypirc`, which the write guard already protects. Reading them is now refused too.
 - **Status memory count**: `ukit status` showed 0 user memory items after `ukit memory --user add`. It now counts them.
+- **User playbooks in the CLI**: `ukit playbook show <id>` said a playbook in `~/.ukit/playbooks` was not routed (or named the built-in file instead), and `ukit mission reply-check --playbook <id>` called it unknown, although prompts are routed to it. Both now read the same user playbooks routing reads.
+- **Diff user-layer count**: `ukit diff` listed `~/.ukit` files it would create or update, but its summary said `create=0, update=0`. It now prints a separate User layer count for those rows.
+- **Codex reading a long AGENTS.md**: when a project already had its own AGENTS.md, the merged file could be over the 32 KiB Codex reads, so Codex silently dropped the UKit rules at the end. Install now raises `project_doc_max_bytes` in the project's `.codex/config.toml` (unless you set it yourself), says so, and uninstall takes it out again.
 
 Entries for 1.0.0 through 5.3.1 are archived in `docs/archive/CHANGELOG-*.md` (GitHub repository).
