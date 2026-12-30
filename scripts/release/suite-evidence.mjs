@@ -42,6 +42,12 @@ export function checkSuiteEvidence({ root, dir, files, ask = tell(root) }) {
     if (runs[0].id !== run || runs[1].id !== summary.rescueRun || runs.length !== 2 || runs[1].dir !== 'rescue') problems.push('runs.json does not match the runs named in summary.json');
     const lacking = parts.filter((p) => !stored.includes(p) && !never.includes(p));
     if (!parts.length || lacking.length || stored.some((p) => !parts.includes(p))) problems.push(`the run had the parts ${parts.join(' ') || '(not said)'}, stored are ${stored.join(' ') || 'none'}`);
+    // A part the first run never ran has its result in the rescue folder only: a top-level copy (stale or foreign) must not stand in when that is absent.
+    const ownCopy = never.filter((n) => stored.includes(n));
+    if (ownCopy.length) problems.push(`${ownCopy.join(' ')} never had a machine in GitHub run ${run}, yet a result of its own is stored`);
+    const rescueDir = path.join(dir, String(runs[1]?.dir ?? 'rescue'));
+    const unread = never.filter((n) => { const p = readPart(rescueDir, n); return !runs[1]?.done?.includes(n) || !p.report || p.exit !== 0; });
+    if (unread.length) problems.push(`the rescue run left no readable passing result for ${unread.join(' ')}`);
   } else if (!parts.length || !same(parts, stored)) problems.push(`the run had the parts ${parts.join(' ') || '(not said)'}, stored are ${stored.join(' ') || 'none'}`);
   const count = (kind) => parts.filter((p) => p.startsWith(kind)).length;
   if (!same(parts, partNames(count('linux'), count('mac')))) problems.push('the run lacks one of its fixed parts');
@@ -104,7 +110,8 @@ export function checkSuiteEvidence({ root, dir, files, ask = tell(root) }) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   const [dir, ...asked] = process.argv.slice(2); const root = process.cwd();
-  const inventory = readPart(dir ?? '', 'handoff').inventory ?? [];
+  // The handoff part may be one the rescue run served: read it the way the run itself is read.
+  const inventory = readParts(dir ?? '', ['handoff'])[0].inventory ?? [];
   // `handoff` is a part of its own, not a list of files; a folder means every suite file in it.
   const files = asked[0] === 'handoff' ? null : asked.flatMap((a) => { const own = inventory.filter((f) => f === a || f.startsWith(`${a}/`)); return own.length ? own : [a]; });
   const seen = checkSuiteEvidence({ root, dir: dir ?? '', files });
