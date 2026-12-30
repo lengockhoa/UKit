@@ -63,7 +63,7 @@ describe('active, failed, waiting, blocked and verified stay distinct', () => {
     const st = await json(c);
     expect(st.jobs[0]).toMatchObject({ status: 'timeout', derived: 'deadline-passed' });
     expect(st.nextStep).toEqual({ kind: 'reconcile-job', job: { jobId: 'j1', kind: 'review', key: '', status: 'timeout', hostId: 'task-77' } });
-    expect((await cli(c, 'plan', 'job', 'start', 'j2', 'review')).out).toContain('plan job j2 started (attempt ?) failed (unreconciled-timeout).');
+    expect((await cli(c, 'plan', 'job', 'start', 'j2', 'review')).out).toContain('plan job j2 start failed (unreconciled-timeout).');
   });
 
   // V5-10 #229
@@ -177,5 +177,18 @@ describe('artifact verification, publish and consumer hand-off', () => {
     const g = await cli(c, 'guard', 'npm', 'publish');
     expect(g).toMatchObject({ exit: 1 });
     expect(g.out).toContain('REFUSED - owner STOP is in effect');
+  });
+});
+
+describe('a refused plan command says what it accepts', () => {
+  it('names the allowed values and never claims a refused job started', async () => {
+    const c = await setup('s1');
+    await planned(c);
+    expect((await cli(c, 'plan', 'milestone', 'M1', 'bogus')).out).toContain('pending, in_progress, partial, done, unknown, blocked');
+    expect((await cli(c, 'plan', 'job', 'start', 'j1', 'test')).exit).toBe(0);
+    const again = await cli(c, 'plan', 'job', 'start', 'j1', 'test');
+    expect(again.exit).toBe(1);
+    expect(again.out).toContain('plan job j1 start failed (duplicate-job-id).');
+    expect((await cli(c, 'plan', 'job', 'end', 'j1', 'passed')).out).toContain('success, failure, timeout, cancelled');
   });
 });

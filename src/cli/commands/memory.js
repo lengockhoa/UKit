@@ -11,6 +11,7 @@ import {
 import {
   getRecord,
   loadRecords,
+  loadRecordsDetailed,
   queryRecords,
   stats as v2Stats,
 } from '../../core/memory/storeV2.js';
@@ -38,6 +39,17 @@ import { backfillEpisodes, episodeText, readRouteState, resolveLedger, writeEpis
 import { archiveLegacyEpisodes, purgeArchivedEpisode, restoreArchivedEpisodes } from '../../core/memory/episodeArchive.js';
 import { loadMarkdownDocs, normalizeMemorySources } from '../../core/memory/recallEngine.js';
 import { scrubTopicNotes } from '../../core/memory/topicPages.js';
+
+// A damaged record store reads as "no records": say so on stderr, or a list/search/recall that finds nothing
+// looks like an empty memory instead of an unreadable one.
+async function warnDamagedStore(projectRoot, homeDir) {
+  try {
+    const { state } = await loadRecordsDetailed(projectRoot, { homeDir });
+    if (state === 'corrupt' || state === 'unsupported-schema') {
+      console.error('[UKit] WARNING: the memory store is damaged or from a newer UKit, so records are missing from this result. Run `ukit memory doctor`.');
+    }
+  } catch { /* the command itself reports what it can read */ }
+}
 
 // A forgotten/purged rule must not survive in the `## ukit-learned` block: agents read docs/MEMORY.md directly.
 async function scrubLearnedBlock(projectRoot, ids, records = []) {
@@ -744,11 +756,15 @@ async function runMemoryPromote(projectRoot, homeDir, args) {
     return;
   }
 
+  // A CRLF file stays CRLF: the block and its separators take the file's own line ending.
+  const crlfCount = (existing.match(/\r\n/g) ?? []).length;
+  const eol = crlfCount > 0 && crlfCount >= (existing.match(/\n/g) ?? []).length - crlfCount ? '\r\n' : '\n';
+  const fileBlock = block.replace(/\n/g, eol);
   let next;
   if (learnedBlockRe('').test(existing)) {
-    next = existing.replace(learnedBlockRe(''), () => block);
+    next = existing.replace(learnedBlockRe(''), () => fileBlock);
   } else if (existing.length > 0) {
-    next = `${existing.replace(/\s*$/, '')}\n\n${block}\n`;
+    next = `${existing.replace(/\s*$/, '')}${eol}${eol}${fileBlock}${eol}`;
   } else {
     next = `${block}\n`;
   }
@@ -962,6 +978,7 @@ export async function runMemory({ projectRoot, cwd = projectRoot, homeDir = os.h
       return;
     }
 
+    await warnDamagedStore(projectRoot, homeDir);
     const items = await listMemoryItems(projectRoot, { homeDir });
     if (items.length === 0) {
       console.log('[UKit] No memory items found.');
@@ -1142,6 +1159,7 @@ export async function runMemory({ projectRoot, cwd = projectRoot, homeDir = os.h
       taskId: taskFlag.value ?? undefined,
     });
     if (results.length === 0) {
+      await warnDamagedStore(projectRoot, homeDir);
       console.log('[UKit] No memory matches found.');
       return;
     }
@@ -1183,6 +1201,12 @@ export async function runMemory({ projectRoot, cwd = projectRoot, homeDir = os.h
     // fullContent is the pre-existing expansion surface.
     if (result.hit) {
       console.log(JSON.stringify(result.hit, null, 2));
+    } else if (!result.fullContent) {
+      // Nothing readable under this id (unknown, forgotten, or another project's): say so and fail,
+      // without echoing the id back (a forgotten record's id must not reappear in output).
+      console.error('[UKit] No memory item with that id is readable here. Find ids with `ukit memory list` or `ukit memory search <query>`.');
+      process.exitCode = 1;
+      return;
     } else {
       console.log(result.fullContent);
     }
@@ -1234,6 +1258,7 @@ export async function runMemory({ projectRoot, cwd = projectRoot, homeDir = os.h
     });
 
     if (!injection) {
+      await warnDamagedStore(projectRoot, homeDir);
       console.log('[UKit] No relevant memory context found.');
       return;
     }

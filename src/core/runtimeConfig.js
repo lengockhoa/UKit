@@ -1671,10 +1671,18 @@ export async function inspectRuntimeConfig(projectRoot, { homeDir } = {}) {
   };
 }
 
+// One command loads the config many times; the same complaint about the same project is printed once per process.
+const warnedInvalidConfig = new Set();
+
 export async function loadRuntimeConfig(projectRoot, { homeDir } = {}) {
   const inspection = await inspectRuntimeConfig(projectRoot, { homeDir });
   if (inspection.errors.length > 0) {
-    console.warn(`[UKit] Invalid UKit runtime config: ${inspection.errors.join('; ')}`);
+    const message = `[UKit] Invalid UKit runtime config: ${inspection.errors.join('; ')}`;
+    const key = `${projectRoot}\0${homeDir ?? ''}\0${message}`;
+    if (!warnedInvalidConfig.has(key)) {
+      warnedInvalidConfig.add(key);
+      console.warn(message);
+    }
     return buildDefaultRuntimeConfig();
   }
   return inspection.config;
