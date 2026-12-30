@@ -32,7 +32,7 @@
 //   drainEvents() -> pending events (used by persistGraph)
 import { classifyKind, classifyPrompt, extractRequirements, isBareContinuation, isBareGoOn, isRestrictionReq } from './classify.mjs';
 import {
-  appendEvents, appendJsonlSync, missionDir, readEvents, readEventsTail, readJsonl, readSnapshot, writeSnapshot,
+  appendEvents, appendJsonlSync, missionDir, readEvents, readEventsTail, readJsonl, readSnapshot, writeJsonAtomicFile, writeSnapshot,
 } from './store.mjs';
 import { bindFiles, candidateOf, envOf, evidenceStale } from './evidence.mjs';
 import crypto from 'node:crypto';
@@ -705,7 +705,9 @@ export async function persistGraph(graph, { projectRoot, missionId, expectGraphS
       }
     }
     writeSnapshot(projectRoot, missionId, view.snapshot());
-    fs.writeFileSync(path.join(missionDir(projectRoot, missionId), 'bindings.json'), JSON.stringify(view.exportBindings()));
+    // Atomic (tmp + rename): another session loads this file unlocked, and a half-written copy reads as "no bindings" -
+    // its next save would then write that empty set back. The binds it holds are not replayed from the journal.
+    writeJsonAtomicFile(path.join(missionDir(projectRoot, missionId), 'bindings.json'), view.exportBindings());
     return { ok: true, events, spooled };
   } catch (e) { return { ok: false, error: String(e?.message || e) }; }
 }
