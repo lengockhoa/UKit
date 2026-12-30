@@ -162,13 +162,42 @@ export function resolveBudgets(config = {}) {
 // ---------------------------------------------------------------- framework detection
 
 const exists = (root, rel) => fs.existsSync(path.join(root, rel));
+const readText = (root, rel) => { try { return fs.readFileSync(path.join(root, rel), 'utf8'); } catch { return ''; } };
+
+// pytest needs no config section: a project that lists it as a dependency (PEP 735 groups, optional extras, Poetry/PDM
+// dev groups, requirements files, Pipfile) uses it as its runner.
+const PYTEST_DEP_RE = /(?:^|["'\s,[])pytest(?:\s*[=<>!~;[\]"',]|\s*$)/m;
+function requirementFiles(root) {
+  const names = [];
+  try { for (const f of fs.readdirSync(root)) if (/^(?:dev-|test-)?requirements[\w.-]*\.(?:txt|in)$/i.test(f)) names.push(f); } catch { /* unreadable root */ }
+  try { for (const f of fs.readdirSync(path.join(root, 'requirements'))) if (/\.(?:txt|in)$/i.test(f)) names.push(`requirements/${f}`); } catch { /* none */ }
+  return names;
+}
+// A Python project (manifest at the root) whose tests/ or test/ folder (or root) holds pytest-style files: pytest
+// collects them, unittest classes included, with no configuration.
+function hasPythonTestFiles(root) {
+  const isTest = (f) => /^test_\w*\.py$|^\w+_test\.py$/.test(f);
+  const scan = (dir, depth) => {
+    let entries;
+    try { entries = fs.readdirSync(path.join(root, dir), { withFileTypes: true }); } catch { return false; }
+    for (const e of entries) {
+      if (e.isFile() && isTest(e.name)) return true;
+      if (depth > 0 && e.isDirectory() && !e.name.startsWith('.') && e.name !== '__pycache__' && scan(path.join(dir, e.name), depth - 1)) return true;
+    }
+    return false;
+  };
+  return scan('tests', 3) || scan('test', 3) || scan('.', 0);
+}
 
 export function detectFrameworks(root) {
   const found = [];
-  const pyproject = exists(root, 'pyproject.toml') ? fs.readFileSync(path.join(root, 'pyproject.toml'), 'utf8') : '';
-  const setupCfg = exists(root, 'setup.cfg') ? fs.readFileSync(path.join(root, 'setup.cfg'), 'utf8') : '';
+  const pyproject = readText(root, 'pyproject.toml');
+  const setupCfg = readText(root, 'setup.cfg');
+  const reqs = requirementFiles(root);
+  const pythonProject = Boolean(pyproject || setupCfg || reqs.length || exists(root, 'setup.py') || exists(root, 'Pipfile'));
   if (exists(root, 'pytest.ini') || exists(root, 'conftest.py') || /\[tool\.pytest/.test(pyproject)
-    || /\[tool:pytest\]/.test(setupCfg) || (exists(root, 'tox.ini') && /\[pytest\]/.test(fs.readFileSync(path.join(root, 'tox.ini'), 'utf8')))) {
+    || /\[tool:pytest\]/.test(setupCfg) || (exists(root, 'tox.ini') && /\[pytest\]/.test(readText(root, 'tox.ini')))
+    || [pyproject, setupCfg, readText(root, 'setup.py'), readText(root, 'Pipfile'), ...reqs.map((f) => readText(root, f))].some((t) => PYTEST_DEP_RE.test(t))) {
     found.push('pytest');
   }
   const pkg = readJson(path.join(root, 'package.json')) ?? {};
@@ -181,6 +210,7 @@ export function detectFrameworks(root) {
   if (!found.length && exists(root, 'go.mod')) found.push('go');
   if (!found.length && ['pom.xml', 'build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings.gradle.kts'].some((f) => exists(root, f))) found.push('junit');
   if (!found.length && (deps['@playwright/test'] || hasConfig('playwright.config'))) found.push('playwright');
+  if (!found.length && pythonProject && hasPythonTestFiles(root)) found.push('pytest');
   return found;
 }
 
