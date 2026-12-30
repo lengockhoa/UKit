@@ -98,6 +98,18 @@ describe('rounds between compactions', () => {
     };
     expect(await lines(5e9)).toEqual(await lines(1_000_000));
   });
+  it('a config.json saved with a BOM still sets the report language and window', async () => {
+    const file = path.join(dir, '.ukit', 'storage', 'config.json');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const config = { language: { delivery: 'en' }, compact: { contextWindowTokens: 1_000_000 } };
+    const lines = async (bom) => {
+      fs.writeFileSync(file, `${bom ? '\uFEFF' : ''}${JSON.stringify(config)}`);
+      return sessionReport({ projectRoot: dir, session: writeSession(path.join(dir, 's.jsonl'), session({ end: END, rounds: 1 })) });
+    };
+    const plain = await lines(false);
+    expect(plain.join('\n')).toContain('Rounds done');
+    expect(await lines(true)).toEqual(plain);
+  });
   it('names a setting that defeats the window, only where a window is offered', async () => {
     const overrides = [{ key: 'CLAUDE_CODE_AUTO_COMPACT_WINDOW', where: '.claude/settings.local.json' }];
     const note = 'CLAUDE_CODE_AUTO_COMPACT_WINDOW is set in .claude/settings.local.json';

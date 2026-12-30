@@ -501,7 +501,8 @@ export function formatReport(r, { lang = 'vi', full = false } = {}) {
 }
 
 const readConfig = (projectRoot) => {
-  try { return JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')); } catch { return null; }
+  // A config saved by a Windows editor starts with a BOM, which JSON.parse rejects.
+  try { return JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8').replace(/^\uFEFF/, '')); } catch { return null; }
 };
 export const reportLanguage = (projectRoot) => (resolveLanguagePolicy(readConfig(projectRoot)).delivery === 'vi' ? 'vi' : 'en');
 
