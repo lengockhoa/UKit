@@ -264,6 +264,40 @@ async function hasSymlinkedParent(projectRoot, absolutePath) {
 // managedChildStrategies, never hardcoded, so a new managed child is covered automatically.
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
+// Install writes the shipped root .gitignore only where the project had none (mergeStrategy: skip). Once its UKit block
+// is gone, a file that is still byte-for-byte that template is UKit's alone: left behind it keeps ignoring /CLAUDE.md,
+// /AGENTS.md and docs/STATUS.md, so an instruction file the owner writes later never reaches git. Same sources as buildPlan.
+const normShipped = (text) => text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\s+$/, '');
+
+// A regular file whose text is still one of the shipped texts is removed; anything else is the owner's and stays.
+async function removeIfShippedText(abs, shippedTexts) {
+  const st = await fs.lstat(abs).catch(() => null);
+  if (!st || !st.isFile()) return false;
+  const current = normShipped(await fs.readFile(abs, 'utf8').catch(() => ''));
+  if (!current || !shippedTexts.some((text) => normShipped(text) === current)) return false;
+  await fs.unlink(abs);
+  return true;
+}
+
+async function removeUntouchedShippedGitignore(projectRoot) {
+  const abs = path.join(projectRoot, '.gitignore');
+  const templateDir = path.join(PACKAGE_ROOT, 'template_project');
+  const shipped = [];
+  const own = await fs.readFile(path.join(templateDir, '.gitignore'), 'utf8').catch(() => null);
+  if (own !== null) shipped.push(own);
+  const renamed = await fs.readFile(path.join(templateDir, '.npmignore'), 'utf8').catch(() => null);
+  if (renamed !== null && /^node_modules\/?$/m.test(renamed)) shipped.push(renamed);
+  return removeIfShippedText(abs, shipped);
+}
+
+// Same for .claude/.gitattributes (also mergeStrategy: skip): left alone it keeps a .claude/ folder in the project.
+async function removeUntouchedShippedGitattributes(projectRoot) {
+  const abs = path.join(projectRoot, '.claude', '.gitattributes');
+  if (await hasSymlinkedParent(projectRoot, abs)) return null;
+  const shipped = await fs.readFile(path.join(PACKAGE_ROOT, 'template_project', '.claude', '.gitattributes'), 'utf8').catch(() => null);
+  return shipped !== null && await removeIfShippedText(abs, [shipped]) ? abs : null;
+}
+
 async function managedTemplateMap() {
   const manifest = await loadManifest(path.join(PACKAGE_ROOT, 'manifests', 'platform.full.yaml'));
   const map = new Map(); // project-relative target path -> shipped template absolute path
@@ -844,6 +878,8 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
 
   // Clean up .gitignore block added during install
   await removeGitignoreBlock(projectRoot);
+  await removeUntouchedShippedGitignore(projectRoot);
+  const removedGitattributes = await removeUntouchedShippedGitattributes(projectRoot);
 
   let removed = 0;
   const removedPaths = [];
@@ -854,6 +890,7 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
     }
   }
 
+  if (removedGitattributes) removedPaths.push(removedGitattributes);
   const deepestRemovedPaths = [...new Set(removedPaths)]
     .sort((left, right) => right.length - left.length);
   for (const removedPath of deepestRemovedPaths) {
