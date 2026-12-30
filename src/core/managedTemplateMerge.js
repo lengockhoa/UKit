@@ -235,3 +235,22 @@ export function mergeManagedTemplate({ existing, template, recorded: rawRecorded
   const body = eol === '\r\n' ? mergedLf.replace(/\n/g, '\r\n') : mergedLf;
   return { content: (bom ? '﻿' : '') + body, changed: true, notices, sections };
 }
+
+// Uninstall counterpart of the merge: takes out every section that still holds exactly the bytes UKit
+// recorded at the last install, and keeps whatever the owner wrote or changed. `content` is null when
+// nothing of the owner's is left. A record that is missing or unusable removes nothing.
+export function removeUnchangedManagedSections({ existing, recorded: rawRecorded = null, markdown = true }) {
+  const recorded = validRecord(rawRecorded);
+  if (!recorded) return { content: existing, changed: false };
+  sectioned = markdown;
+  const bom = existing.startsWith('\uFEFF');
+  const eol = existing.includes('\r\n') ? '\r\n' : '\n';
+  const lf = normalizeEol(existing.replace(/^\uFEFF/, ''));
+  const all = parseSections(lf);
+  const kept = all.filter((sec) => sec.suspect || typeof recorded[sec.key] !== 'string' || hashOf(sec.raw) !== recorded[sec.key]);
+  if (kept.length === all.length) return { content: existing, changed: false };
+  const joined = kept.map((sec) => sec.raw).join('');
+  if (joined.trim() === '') return { content: null, changed: true };
+  const body = joined.trimEnd() + (lf.endsWith('\n') ? '\n' : '');
+  return { content: (bom ? '\uFEFF' : '') + (eol === '\r\n' ? body.replace(/\n/g, '\r\n') : body), changed: true };
+}

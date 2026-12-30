@@ -24,6 +24,7 @@ import { ownerSettingsRemainder, settingsFormatOf } from './diffPlan.js';
 import { removeIndexRefreshBlocksForUninstall } from '../index/gitHooks.js';
 import { GATEWAY_RESILIENCE_ENV_DEFAULTS } from './gatewayResilienceEnv.js';
 import { removeGitignoreBlock } from './ensureGitignore.js';
+import { removeUnchangedManagedSections } from './managedTemplateMerge.js';
 import { getIndexDir } from '../index/paths.js';
 import { PROJECT_IMPORTANT_FILENAME } from './projectImportant.js';
 
@@ -598,6 +599,30 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
   }
 
 
+  // CLAUDE.md / AGENTS.md that hold the owner's own text next to UKit's sections: the sections UKit wrote and the
+  // owner never touched come out, or the file keeps telling the agent to use hooks and skills that are gone.
+  const instructionRewrites = [];
+  for (const rel of ['CLAUDE.md', 'AGENTS.md']) {
+    const abs = path.join(projectRoot, rel);
+    const keptIdx = preservedOwnerEdited.indexOf(abs);
+    const record = installData.managedSections?.[rel];
+    if (keptIdx === -1 || !record) continue;
+    const st = await fs.lstat(abs).catch(() => null);
+    if (!st || !st.isFile() || await hasSymlinkedParent(projectRoot, abs)) continue;
+    const bytes = await fs.readFile(abs);
+    const text = bytes.toString('utf8');
+    // Only plain UTF-8 is rewritten: any other encoding is left as it is.
+    if (!Buffer.from(text, 'utf8').equals(bytes) || text.includes('\0')) continue;
+    const outcome = removeUnchangedManagedSections({ existing: text, recorded: record });
+    if (!outcome.changed) continue;
+    if (outcome.content === null) {
+      preservedOwnerEdited.splice(keptIdx, 1);
+      regularPaths.push({ abs, recursive: false });
+    } else {
+      instructionRewrites.push({ abs, text: outcome.content });
+    }
+  }
+
   // .omp/config.yml is user-shared: revert only what UKit owns instead of deleting it.
   const ompConfigAbs = path.join(projectRoot, '.omp', 'config.yml');
   let ompConfigRewrite = null;
@@ -769,6 +794,7 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
   } else if (ompConfigRewrite !== null) {
     await fs.writeFile(ompConfigAbs, ompConfigRewrite, 'utf8');
   }
+  for (const { abs, text } of instructionRewrites) await writeFileAtomic(abs, text);
   if (settingsRewrite !== null && await hasSymlinkedParent(projectRoot, settingsAbs)) {
     console.warn('[UKit] Refusing to rewrite .claude/settings.json: a parent directory is a symlink.');
   } else if (settingsRewrite !== null && settingsTarget !== settingsAbs) {
