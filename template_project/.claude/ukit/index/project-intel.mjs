@@ -84,6 +84,9 @@ export function sanitizeSpec(v) {
   return '[REDACTED:non-registry-spec]';
 }
 
+// What UKit's install writes at the root and lists in the .gitignore it creates (`/.claude/`, `/AGENTS.md`, ...): a git
+// project never lists them, so a project without git must not count UKit's ~500 helper files as its own code either.
+const UKIT_ROOT_ENTRIES = new Set(['.claude', '.codex', '.omp', '.antigravity', 'AGENTS.md', 'CLAUDE.md', 'opencode.json']);
 function walk(root) {
   const out = [];
   const stack = [''];
@@ -94,6 +97,7 @@ function walk(root) {
     for (const e of entries) {
       const rel = dir ? `${dir}/${e.name}` : e.name;
       if (e.isSymbolicLink()) continue; // never follow links out of the workspace
+      if (!dir && UKIT_ROOT_ENTRIES.has(e.name)) continue;
       if (e.isDirectory()) { if (!IGNORE_DIRS.has(e.name)) stack.push(rel); } else if (e.isFile()) out.push(rel);
     }
   }
