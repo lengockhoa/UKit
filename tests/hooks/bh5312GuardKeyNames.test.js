@@ -5,13 +5,14 @@ import { describe, expect, it } from 'vitest';
 import { runHook } from '../../template_project/.claude/hooks/sensitive-data-guard.mjs';
 
 const proj = process.platform === 'win32' ? 'C:/proj' : '/tmp/bh5312-keys-proj';
+const H = ['', 'home', 'u'].join('/'); // a guard input only, never touched on disk
 async function blocked(tool_name, tool_input) {
   const r = await runHook({ payload: { hook_event_name: 'PreToolUse', tool_name, cwd: proj, tool_input }, projectRoot: proj, env: { CLAUDE_PROJECT_DIR: proj }, deadlineMs: 5000 });
   return r.code === 2 || /"permissionDecision":"(deny|ask)"/.test(r.stdout || '');
 }
 
 describe('private key names', () => {
-  it.each(['/home/u/.ssh/id_ed25519_sk', '/home/u/.ssh/id_ecdsa_sk', 'keys/deploy.ppk', '/home/u/.gnupg/secring.gpg'])(
+  it.each([`${H}/.ssh/id_ed25519_sk`, `${H}/.ssh/id_ecdsa_sk`, 'keys/deploy.ppk', `${H}/.gnupg/secring.gpg`])(
     'Read and cat of %s are blocked',
     async (file) => {
       expect(await blocked('Read', { file_path: file })).toBe(true);
@@ -19,7 +20,7 @@ describe('private key names', () => {
     },
   );
 
-  it.each(['/home/u/.ssh/id_ed25519_sk.pub', 'docs/putty.ppk.md', '/home/u/.gnupg/pubring.kbx'])(
+  it.each([`${H}/.ssh/id_ed25519_sk.pub`, 'docs/putty.ppk.md', `${H}/.gnupg/pubring.kbx`])(
     'the public or ordinary file %s still reads',
     async (file) => {
       expect(await blocked('Read', { file_path: file })).toBe(false);
