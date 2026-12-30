@@ -1546,6 +1546,11 @@ async function main() {
   });
   // Guidance is neither a new request nor a progress event; restore live obligations at each emission.
   const guidanceRefresh = Boolean(guidanceReuse) && Boolean(lastPrompt);
+  // Repeat counts belong to one task (ae0f4f9b9): the previous route counts when it is the same task instance, or when it
+  // was this same request asked again right after itself. The CLI mints a new id per call, so without the second
+  // half a repeated request never counted on Codex; an unrelated request in between still starts the count at one.
+  const continuesPreviousRoute = (prev) => Boolean(prev?.taskInstanceId && prev.taskInstanceId === taskInstanceId)
+    || Boolean(promptText && String(previousState?.routingContext?.lastExplicitUserPromptText ?? '').trim() === promptText.trim());
   if (continuingTask || guidanceRefresh) promptText = lastPrompt;
   const carryGuidanceState = (state) => {
     if (sessionId && previousState.ownerControl?.kind === 'stop' && previousState.ownerControl.sessionId === sessionId) {
@@ -1692,7 +1697,7 @@ async function main() {
           ...cachedRouteState.routeSummary,
           continuationState: advanceContinuationState(
             cachedRouteState.routeSummary.continuationState ?? null,
-            cachedRouteState.taskInstanceId && cachedRouteState.taskInstanceId === taskInstanceId ? cachedRouteState.routeSummary.continuationState ?? null : null,
+            continuesPreviousRoute(cachedRouteState) ? cachedRouteState.routeSummary.continuationState ?? null : null,
             resolveEscalationSettings(escalationConfig),
           ),
         }
@@ -1799,7 +1804,7 @@ async function main() {
     previousContextSnapshot,
     recentOutputSnapshot,
     // Repeat counts and stuck-risk belong to one task: another task's route is not evidence that this one is looping.
-    previousRouteSummary: previousState?.taskInstanceId && previousState.taskInstanceId === taskInstanceId ? previousState.routeSummary ?? null : null,
+    previousRouteSummary: continuesPreviousRoute(previousState) ? previousState.routeSummary ?? null : null,
     escalationConfig,
     sessionId,
     indexGeneratedAtMs,

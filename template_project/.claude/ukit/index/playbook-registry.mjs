@@ -71,7 +71,8 @@ const CHECK_VERB_RE = /\b(verify|check|confirm|prove|validate|assert)\b|kiểm t
 const NEGATED_CHECK_RE = /((?:\b(?:doesn['’]?t|does\s+not|don['’]?t|do\s+not|didn['’]?t|did\s+not|never|isn['’]?t|aren['’]?t|not|without|fails?\s+to|failed\s+to|no\s+longer)|(?<![\p{L}\p{N}_])(?:không|khong|chưa|chua|chẳng)(?![\p{L}\p{N}_]))\s+(?:(?:even|ever|properly|correctly|hề|bao\s+giờ|đúng)\s+)?)(verify|check|confirm|prove|validate|assert|kiểm tra)(?![\p{L}\p{N}_])/giu;
 // Running a named check is the check itself: "run the tests and report the result", "chạy test và báo kết quả".
 // It counts only when the prompt orders no change or build, so "run the tests and fix what fails" stays a fix.
-const RUN_CHECK_RE = /\b(?:re-?run|run|execute)\s+(?:(?:the|all|all\s+the|my|our|every)\s+)?(?:(?:unit|integration|e2e|full|whole|existing)\s+)?(?:tests?|test\s+suite|suite|lint(?:er)?|linting|typecheck|type[- ]check(?:s|ing)?|tsc|eslint|(?:yarn|npm|pnpm)\s+(?:run\s+)?(?:test|lint|typecheck|check)[\w:-]*)\b|(?<![\p{L}\p{N}_])(?:chạy|chay)\s+(?:lại\s+|lai\s+)?(?:(?:toàn\s+bộ|toan\s+bo|tất\s+cả|tat\s+ca|hết|het|các|cac)\s+)?(?:unit\s+)?(?:tests?|kiểm\s+thử|kiem\s+thu|lint|typecheck|(?:yarn|npm|pnpm)\s+(?:run\s+)?(?:test|lint|typecheck|check)[\w:-]*)(?![\p{L}\p{N}_])/iu;
+// "thời gian chạy test" is the run time of the tests, not a run order ("giảm thời gian chạy test …" stays performance).
+const RUN_CHECK_RE = /\b(?:re-?run|run|execute)\s+(?:(?:the|all|all\s+the|my|our|every)\s+)?(?:(?:unit|integration|e2e|full|whole|existing)\s+)?(?:tests?|test\s+suite|suite|lint(?:er)?|linting|typecheck|type[- ]check(?:s|ing)?|tsc|eslint|(?:yarn|npm|pnpm)\s+(?:run\s+)?(?:test|lint|typecheck|check)[\w:-]*)\b|(?<![\p{L}\p{N}_])(?<!(?:thời|thoi)\s+gian\s+)(?:chạy|chay)\s+(?:lại\s+|lai\s+)?(?:(?:toàn\s+bộ|toan\s+bo|tất\s+cả|tat\s+ca|hết|het|các|cac)\s+)?(?:unit\s+)?(?:tests?|kiểm\s+thử|kiem\s+thu|lint|typecheck|(?:yarn|npm|pnpm)\s+(?:run\s+)?(?:test|lint|typecheck|check)[\w:-]*)(?![\p{L}\p{N}_])/iu;
 const withoutNegatedChecks = (text) => text.replace(NEGATED_CHECK_RE, (_m, lead, word) => lead + ' '.repeat(word.length));
 // "giải thích" is Vietnamese for "explain": without it a Vietnamese explanation ask got no investigation playbook.
 const EXPLAIN_ASK_RE = /\b(how|why|explain|understand)\b|(?<![\p{L}\p{N}_])(?:giải\s+thích|giai\s+thich)(?![\p{L}\p{N}_])/iu;
@@ -121,9 +122,10 @@ const worksAfterQuestion = (text) => {
 // "vì sao test này lỗi? chạy lại xem": a re-run order, so the "vì sao" wording does not make it an investigation.
 const VI_ASK_THEN_RERUN_RE = /(?<![\p{L}\p{N}_])(?:vì sao|tai sao)(?![\p{L}\p{N}_])[^?]*\?\s*(?:(?:ok|giờ|gio)\s+)?(?:chạy|chay)\s+(?:lại|lai)(?![\p{L}\p{N}_])[^?]*$/u;
 const DATA_MOVE_RE = /\b(schema|tables?|columns?|database|db|migration|data(?:base)? move|move (?:the |this )?(?:data|rows?|records?|sessions?)|migrat(?:e|ing) (?:[\w./-]*\bdata\/[\w./-]+|(?:(?!to\b|from\b|for\b)[\w-]+ ){0,3}(?:data|rows|records)(?= (?:to|from|into)\b)|[\w./-]+\.(?:json|jsonl|ndjson|csv|tsv|sqlite|db) from (?:[\w.-]+ ){1,4}to\b))\b/i;
-// Vietnamese pairs of "takes 4 seconds" ("mất 4 giây", "tốn 2 phút") and a bare "optimize" ("tối ưu"). A duration alone
-// ("đếm ngược 10 giây", "hết hạn sau 30 phút") is a setting, not a measurement.
-const VI_PERF_RE = /(?<![\p{L}\p{N}_])(?:mất|mat|tốn|ton)\s+(?:(?:khoảng|khoang|gần|gan|hơn|hon|tới|toi|tận|tan|cả|ca)\s+|~\s?)?\d+(?:[.,]\d+)?\s?(?:giây|giay|phút|phut)(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])(?:tối\s+ưu|toi\s+uu)(?![\p{L}\p{N}_])/iu;
+// Vietnamese pairs of "takes 4 seconds" ("mất 4 giây", "tốn 2 phút"). A duration alone ("đếm ngược 10 giây", "hết hạn
+// sau 30 phút") is a setting, not a measurement. A bare "tối ưu" is not a trigger: it needs "chậm" (VI_OPTIMIZE_SLOW_RE)
+// or a measurement, so "tối ưu giao diện trang chủ" keeps no playbook.
+const VI_PERF_RE = /(?<![\p{L}\p{N}_])(?:mất|mat|tốn|ton)\s+(?:(?:khoảng|khoang|gần|gan|hơn|hon|tới|toi|tận|tan|cả|ca)\s+|~\s?)?\d+(?:[.,]\d+)?\s?(?:giây|giay|phút|phut)(?![\p{L}\p{N}_])/iu;
 const PERFORMANCE_TRIGGER_RE = new RegExp(`\\b(slow|perf(?:ormance)?|takes? ~?\\d|(?<!\\d)\\d+ ?(?:ms|s|seconds?|minutes?)\\b|latency|optimi[sz]e|speed up|baseline)\\b|${VI_PERF_RE.source}`, 'iu');
 // G22: an ORDER to make something faster ("giảm thời gian test … apply", "làm test chạy nhanh hơn", "make the build
 // faster") is performance work even before a number is stated — the playbook's step 1 builds the baseline. Speed/time
@@ -441,7 +443,8 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     workGroup: 'verification',
     playbookId: 'verification',
     lanes: ['local-fix', 'review-release'],
-    triggers: [/\bverify\b|\bcheck\b|\bconfirm\b|\bprove\b|\bvalidate\b|\bassert\b|kiểm tra|rà soát/iu, RUN_CHECK_RE],
+    // "kiểm tra" is "check"; "rà soát" is "review" and, like English review, does not make a defect ask a check ("rà soát lỗi đăng nhập" stays bug-fix).
+    triggers: [/\bverify\b|\bcheck\b|\bconfirm\b|\bprove\b|\bvalidate\b|\bassert\b|kiểm tra/iu, RUN_CHECK_RE],
     // the ask IS a check — a check verb leads, or no defect verb exists at all.
     // A build/create verb that leads the ask makes the check its closing step ("implement X … then run the
     // tests and confirm"), not the ask itself — the build row owns it instead of tying into ambiguity.
