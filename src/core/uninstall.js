@@ -599,13 +599,16 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
   }
 
 
-  // CLAUDE.md / AGENTS.md that hold the owner's own text next to UKit's sections: the sections UKit wrote and the
-  // owner never touched come out, or the file keeps telling the agent to use hooks and skills that are gone.
+  // Section-managed files (CLAUDE.md, AGENTS.md, agent definitions such as .claude/agents/code-reviewer.md) that hold
+  // the owner's own text next to UKit's sections: the sections UKit wrote and the owner never touched come out, or the
+  // file keeps telling the agent to use hooks and skills that are gone. Only paths tracked above can be in the kept list.
   const instructionRewrites = [];
-  for (const rel of ['CLAUDE.md', 'AGENTS.md']) {
+  const sectionRecords = installData.managedSections && typeof installData.managedSections === 'object'
+    && !Array.isArray(installData.managedSections) ? installData.managedSections : {};
+  for (const rel of Object.keys(sectionRecords)) {
     const abs = path.join(projectRoot, rel);
     const keptIdx = preservedOwnerEdited.indexOf(abs);
-    const record = installData.managedSections?.[rel];
+    const record = sectionRecords[rel];
     if (keptIdx === -1 || !record) continue;
     const st = await fs.lstat(abs).catch(() => null);
     if (!st || !st.isFile() || await hasSymlinkedParent(projectRoot, abs)) continue;
@@ -613,8 +616,12 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
     const text = bytes.toString('utf8');
     // Only plain UTF-8 is rewritten: any other encoding is left as it is.
     if (!Buffer.from(text, 'utf8').equals(bytes) || text.includes('\0')) continue;
-    const outcome = removeUnchangedManagedSections({ existing: text, recorded: record });
+    const outcome = removeUnchangedManagedSections({ existing: text, recorded: record, markdown: /\.md$/i.test(rel) });
     if (!outcome.changed) continue;
+    // An agent file is only valid with its front matter: when UKit's own front matter would go but owner sections
+    // stay, the file is UKit's agent that the owner extended, and it is kept as it is.
+    const startsWithFrontMatter = (value) => /^\uFEFF?---\r?\n/.test(value);
+    if (outcome.content !== null && startsWithFrontMatter(text) && !startsWithFrontMatter(outcome.content)) continue;
     if (outcome.content === null) {
       preservedOwnerEdited.splice(keptIdx, 1);
       regularPaths.push({ abs, recursive: false });
