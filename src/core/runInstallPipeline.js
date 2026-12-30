@@ -934,10 +934,27 @@ async function runPipeline({
         .filter((e) => ['create', 'update'].includes(e.action) && !written.has(e.targetPath))
         .map((e) => path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/')),
     ])].sort();
+    // A file of the owner's own that sat at a whole-file managed path before UKit tracked it: its backup is the owner's
+    // original, which uninstall puts back. Not for an old install without a files list (its files may be UKit's own),
+    // and not for the merged files (.omp/config.yml), which uninstall reverts in place.
+    const ownerOriginals = {};
+    const previouslyTracked = installMetaData?.tool === 'ukit' ? installMetaData.files : [];
+    if (Array.isArray(previouslyTracked)) {
+      const tracked = new Set(previouslyTracked.map((e) => (typeof e === 'string' ? e : e?.p)).filter(Boolean)
+        .map((p) => p.replace(/\\/g, '/')));
+      const wholeFile = new Set(diffResults
+        .filter((e) => e.mergeStrategy === 'overwrite_with_backup' && !e.ompOwnership)
+        .map((e) => path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/')));
+      for (const { file, backup, ownerEdited } of replaced ?? []) {
+        if (!ownerEdited || tracked.has(file) || !wholeFile.has(file) || file === '.omp/config.yml') continue;
+        ownerOriginals[file] = path.relative(pathConfig.projectRoot, backup).split(path.sep).join('/');
+      }
+    }
     await writeInstallMetadata({
       installMetaPath: pathConfig.installMetaPath,
       managedHashes,
       managedSections,
+      ownerOriginals,
       packageVersion,
       manifest,
       stackContext,

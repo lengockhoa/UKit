@@ -63,6 +63,9 @@ export async function runUninstall({ projectRoot, argv = [] }) {
     for (const warning of result.backupWarnings ?? []) {
       console.log(warning);
     }
+    for (const p of result.restoredOriginals ?? []) {
+      console.log(`[UKit] Would put back your own file from before install: ${path.relative(projectRoot, p)}`);
+    }
     reportKept('Would keep');
     console.log(`[UKit] Would remove ${result.wouldRemove.length} path(s). Run without --dry-run to actually uninstall.`);
     return;
@@ -76,6 +79,9 @@ export async function runUninstall({ projectRoot, argv = [] }) {
   }
   for (const warning of result.backupWarnings ?? []) {
     console.log(warning);
+  }
+  for (const p of result.restoredOriginals ?? []) {
+    console.log(`[UKit] Put back your own file from before install: ${path.relative(projectRoot, p)}`);
   }
   reportKept('Kept');
   console.log(`[UKit] Uninstall complete. Removed ${result.removed}/${result.attempted} managed paths.`);

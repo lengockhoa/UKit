@@ -98,6 +98,7 @@ export async function writeInstallMetadata({
   settingsFormat = null,
   managedHashes = null,
   managedSections = null,
+  ownerOriginals = null,
   operation = null,
   provenance = null,
   lockStaleMs,
@@ -228,6 +229,17 @@ export async function writeInstallMetadata({
       : {};
     const mergedSections = { ...prevSections, ...(managedSections ?? {}) };
     if (Object.keys(mergedSections).length > 0) metadata.managedSections = mergedSections;
+
+    // The owner's own file that the first install replaced at a managed path: relative path -> its backup (relative to
+    // the project). Recorded once and never re-captured, so uninstall can put the owner's file back. Kept while the
+    // path stays tracked.
+    const prevOriginals = previousData?.tool === 'ukit' && previousData.ownerOriginals && typeof previousData.ownerOriginals === 'object'
+      && !Array.isArray(previousData.ownerOriginals) ? previousData.ownerOriginals : {};
+    const mergedOriginals = {};
+    for (const [rel, backup] of Object.entries({ ...(ownerOriginals ?? {}), ...prevOriginals })) {
+      if (typeof backup === 'string' && finalPathSet.has(normalizeTrackedRelativePath(rel))) mergedOriginals[rel] = backup;
+    }
+    if (Object.keys(mergedOriginals).length > 0) metadata.ownerOriginals = mergedOriginals;
 
     // Legacy `.ukit-new` provenance (sidecars are no longer written). Previously recorded
     // hashes are kept only while the file on disk still matches, so a later cleanup /

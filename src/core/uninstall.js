@@ -363,20 +363,21 @@ async function isOwnerEditedManagedFile(absolutePath, relativePath, managedMap, 
 }
 
 // Splits a directory into what may be removed and the owner backups that stay. A subtree holding none is one entry.
-async function removalAroundOwnerBackups(dir) {
+// A backup put back in place (`restored`) is not kept: the owner's file is where it was.
+async function removalAroundOwnerBackups(dir, restored = new Set()) {
   const remove = [];
   const kept = [];
   const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
   for (const entry of entries) {
     const abs = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      const inner = await removalAroundOwnerBackups(abs);
+      const inner = await removalAroundOwnerBackups(abs, restored);
       if (inner.kept.length === 0) remove.push({ abs, recursive: true });
       else {
         remove.push(...inner.remove);
         kept.push(...inner.kept);
       }
-    } else if (entry.isFile() && entry.name.endsWith(OWNER_BACKUP_SUFFIX)) {
+    } else if (entry.isFile() && entry.name.endsWith(OWNER_BACKUP_SUFFIX) && !restored.has(abs)) {
       kept.push(abs);
     } else {
       remove.push({ abs, recursive: false });
@@ -740,10 +741,32 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
     }
   }
 
+  // The owner's own file that install replaced (install.json `ownerOriginals`): while UKit's copy is unchanged, the
+  // owner's original comes back from its backup instead of the path being left empty.
+  const restores = [];
+  const backupsDir = path.join(stateDir, 'backups');
+  const originals = installData.ownerOriginals && typeof installData.ownerOriginals === 'object'
+    && !Array.isArray(installData.ownerOriginals) ? installData.ownerOriginals : {};
+  for (const [rel, backupRel] of Object.entries(originals)) {
+    if (typeof backupRel !== 'string') continue;
+    const abs = path.resolve(projectRoot, rel);
+    const backupAbs = path.resolve(projectRoot, backupRel);
+    const idx = regularPaths.findIndex((p) => p.abs === abs && !p.recursive);
+    if (idx === -1 || !backupAbs.startsWith(backupsDir + path.sep) || !backupAbs.endsWith(OWNER_BACKUP_SUFFIX)) continue;
+    if (await hasSymlinkedParent(projectRoot, abs) || await hasSymlinkedParent(projectRoot, backupAbs)) continue;
+    const isFile = (p) => fs.lstat(p).then((st) => st.isFile(), () => false);
+    if (!(await isFile(abs)) || !(await isFile(backupAbs))) continue;
+    const bytes = await fs.readFile(backupAbs).catch(() => null);
+    if (bytes === null) continue;
+    regularPaths.splice(idx, 1);
+    restores.push({ abs, bytes, backupAbs });
+  }
+  const restoredBackups = new Set(restores.map((r) => r.backupAbs));
+
   // The `.edited.bak` files are the only copy of what install replaced; the state dir goes around them.
   const stateIdx = regularPaths.findIndex((p) => p.abs === stateDir);
   if (stateIdx !== -1 && !(await hasSymlinkedParent(projectRoot, path.join(stateDir, 'backups', 'x')))) {
-    const aroundKept = await removalAroundOwnerBackups(stateDir);
+    const aroundKept = await removalAroundOwnerBackups(stateDir, restoredBackups);
     if (aroundKept.kept.length > 0) {
       regularPaths.splice(stateIdx, 1, ...aroundKept.remove);
       preservedOwnerEdited.push(...aroundKept.kept);
@@ -803,6 +826,7 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
       skippedSymlinkParents,
       preservedOwnerEdited,
       preservedSidecars,
+      restoredOriginals: restores.map((r) => r.abs),
     };
   }
 
@@ -839,6 +863,7 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
     await fs.writeFile(ompConfigAbs, ompConfigRewrite, 'utf8');
   }
   for (const { abs, text } of instructionRewrites) await writeFileAtomic(abs, text);
+  for (const { abs, bytes } of restores) await writeFileAtomic(abs, bytes);
   if (settingsRewrite !== null && await hasSymlinkedParent(projectRoot, settingsAbs)) {
     console.warn('[UKit] Refusing to rewrite .claude/settings.json: a parent directory is a symlink.');
   } else if (settingsRewrite !== null && settingsTarget !== settingsAbs) {
@@ -908,5 +933,6 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
     skippedSymlinkParents,
     preservedOwnerEdited,
     preservedSidecars,
+    restoredOriginals: restores.map((r) => r.abs),
   };
 }
