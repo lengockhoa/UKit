@@ -865,6 +865,10 @@ async function runMemoryStoreOps(subcommand, { projectRoot, homeDir, isUser, res
       dryRun,
       includeUser: isUser, // false still restores a folder that holds only a user backup
     });
+    // A folder without a readable manifest is not a backup: say so instead of reporting a successful empty restore.
+    if (result.plan.some((entry) => entry.kind === 'manifest')) {
+      throw new Error(`${backupDir} is not a memory backup folder (no valid manifest.json). Nothing was restored.`);
+    }
     for (const entry of result.plan) {
       const detail = entry.reason ?? (entry.records != null ? `records=${entry.records}` : `added=${entry.added ?? 0}`);
       console.log(`[UKit]   ${entry.kind}: ${entry.action} ${detail}`);
