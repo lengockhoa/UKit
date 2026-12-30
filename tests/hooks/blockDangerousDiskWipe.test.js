@@ -8,7 +8,7 @@ const GROUPS = [
     'find / -name core -exec rm -f {} +', 'bash -c "find / -delete"',
     'chown -R x /', 'chmod -R 777 /', 'chown -R me:me /Users', 'bash -c "chmod -R 777 /"',
     'shred /dev/sda', 'truncate -s0 /dev/sda', 'dd if=x of=/dev/sda',
-    'wipefs -a /dev/sda', 'wipefs --all /dev/sda', 'wipefs -o 0x200 /dev/sda', 'sudo wipefs -fa /dev/nvme0n1',
+    'wipefs -a /dev/sda', 'wipefs --all /dev/sda', 'wipefs -o 0x200 /dev/sda', 'wipefs -o0x200 /dev/sda', 'wipefs -fo0x200 /dev/sda', 'wipefs --offset=0x200 /dev/sda', 'sudo wipefs -fa /dev/nvme0n1',
   ]],
   ['block', 'cmd.exe and PowerShell wipers', [
     // Command text only, never a path the test touches; the quoted drive path is built so it is not read as one.
