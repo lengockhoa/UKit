@@ -48,6 +48,8 @@ describe('scenario G — installed consumer inherits the test-engineering standa
     expect(read('.claude/skills/code-review/SKILL.md')).toMatch(/\*\*Sustainability\*\*/);
     expect(read('.claude/agents/handoff-planner.md')).toMatch(/test layout: category per file/);
     expect(read('docs/memory/testing.md')).toMatch(/infrastructure failure, not a test failure/);
+    // every seeded pattern names a file that exists, so `ukit memory check` does not warn on a fresh install
+    for (const line of read('docs/memory/testing.md').split('\n').filter((l) => l.startsWith('- Pattern:'))) expect(line, line.slice(0, 40)).toMatch(/\.claude\/(?:ukit|skills)\/[\w./-]+\.(?:mjs|md)(?![\w.])/);
   });
 
   it('scenarios A/B: feature-with-tests and regression prompts route to testing-quality in the installed project', () => {
