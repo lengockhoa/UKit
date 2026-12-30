@@ -105,6 +105,13 @@ describe('buildTierLane', () => {
     expect(lane.executorTier).toBe('code');
   });
 
+  it('risk-floor escalation is not worded as repeated failure evidence', async () => {
+    const { buildTierLane } = await load();
+    const lane = buildTierLane({ modelTier: 'code', escalatedTier: 'smart', mainTier: 'code', delegationPolicy: 'allow-specialized-debug-lane', executionMode: 'find-cause', escalationReason: 'risk-floor: level=high sources=prompt file=null' });
+    expect(lane.instruction).not.toMatch(/Repeated failure/);
+    expect(lane.instruction).toMatch(/Risk signals in this task escalated it/);
+  });
+
   it('Tier 2 main: escalated code→smart asks the deep reasoner for the diagnosis, main implements', async () => {
     const { buildTierLane } = await load();
     const lane = buildTierLane({ modelTier: 'code', escalatedTier: 'smart', mainTier: 'code', delegationPolicy: 'allow-specialized-debug-lane', executionMode: 'find-cause' });
