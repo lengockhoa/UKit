@@ -266,8 +266,12 @@ async function evaluate({ rawInput, projectRoot, env }) {
     'base64', 'od', 'hexdump', 'bat', 'grep', 'egrep', 'fgrep', 'rg', 'awk', 'sed',
     // Other plain content printers: they echo the file just like cat does.
     'nl', 'tac', 'rev', 'sort', 'cut', 'uniq', 'fold', 'paste', 'column', 'diff', 'comm',
+    'pr', 'fmt', 'expand', 'unexpand', 'iconv',
+    // Debian/Ubuntu install bat as `batcat`
+    'batcat',
     // Homebrew installs the GNU tools under a `g` name
     'zgrep', 'gcat', 'ghead', 'gtail', 'ggrep', 'gsed', 'gawk', 'gbase64', 'gnl', 'gtac', 'gsort', 'gcut', 'guniq', 'gfold', 'gpaste', 'god', 'gcomm',
+    'gpr', 'gfmt', 'gexpand', 'gunexpand',
   ]);
 
   // W2-D03: token normalisation must mirror what the shell does to a word
