@@ -69,6 +69,9 @@ const CHECK_VERB_RE = /\b(verify|check|confirm|prove|validate|assert)\b|kiểm t
 // A check verb under a negation ("the form doesn't validate email", "không validate email", "never check
 // stock") names the defect, not a request to run a check: it must not make the ask a verification order.
 const NEGATED_CHECK_RE = /((?:\b(?:doesn['’]?t|does\s+not|don['’]?t|do\s+not|didn['’]?t|did\s+not|never|isn['’]?t|aren['’]?t|not|without|fails?\s+to|failed\s+to|no\s+longer)|(?<![\p{L}\p{N}_])(?:không|khong|chưa|chua|chẳng)(?![\p{L}\p{N}_]))\s+(?:(?:even|ever|properly|correctly|hề|bao\s+giờ|đúng)\s+)?)(verify|check|confirm|prove|validate|assert|kiểm tra)(?![\p{L}\p{N}_])/giu;
+// Running a named check is the check itself: "run the tests and report the result", "chạy test và báo kết quả".
+// It counts only when the prompt orders no change or build, so "run the tests and fix what fails" stays a fix.
+const RUN_CHECK_RE = /\b(?:re-?run|run|execute)\s+(?:(?:the|all|all\s+the|my|our|every)\s+)?(?:(?:unit|integration|e2e|full|whole|existing)\s+)?(?:tests?|test\s+suite|suite|lint(?:er)?|linting|typecheck|type[- ]check(?:s|ing)?|tsc|eslint|(?:yarn|npm|pnpm)\s+(?:run\s+)?(?:test|lint|typecheck|check)[\w:-]*)\b|(?<![\p{L}\p{N}_])(?:chạy|chay)\s+(?:lại\s+|lai\s+)?(?:(?:toàn\s+bộ|toan\s+bo|tất\s+cả|tat\s+ca|hết|het|các|cac)\s+)?(?:unit\s+)?(?:tests?|kiểm\s+thử|kiem\s+thu|lint|typecheck|(?:yarn|npm|pnpm)\s+(?:run\s+)?(?:test|lint|typecheck|check)[\w:-]*)(?![\p{L}\p{N}_])/iu;
 const withoutNegatedChecks = (text) => text.replace(NEGATED_CHECK_RE, (_m, lead, word) => lead + ' '.repeat(word.length));
 // "giải thích" is Vietnamese for "explain": without it a Vietnamese explanation ask got no investigation playbook.
 const EXPLAIN_ASK_RE = /\b(how|why|explain|understand)\b|(?<![\p{L}\p{N}_])(?:giải\s+thích|giai\s+thich)(?![\p{L}\p{N}_])/iu;
@@ -438,7 +441,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     workGroup: 'verification',
     playbookId: 'verification',
     lanes: ['local-fix', 'review-release'],
-    triggers: [/\bverify\b|\bcheck\b|\bconfirm\b|\bprove\b|\bvalidate\b|\bassert\b/i],
+    triggers: [/\bverify\b|\bcheck\b|\bconfirm\b|\bprove\b|\bvalidate\b|\bassert\b|kiểm tra|rà soát/iu, RUN_CHECK_RE],
     // the ask IS a check — a check verb leads, or no defect verb exists at all.
     // A build/create verb that leads the ask makes the check its closing step ("implement X … then run the
     // tests and confirm"), not the ask itself — the build row owns it instead of tying into ambiguity.
@@ -617,7 +620,9 @@ async function buildRouteSignals({
     .search(CREATE_VERB_RE);
   const explainIdx = signalText.search(EXPLAIN_ASK_RE);
   const defectIdx = signalText.search(DEFECT_TRIGGER_RE);
-  const checkIdx = withoutNegatedChecks(signalText).search(CHECK_VERB_RE);
+  const checkVerbIdx = withoutNegatedChecks(signalText).search(CHECK_VERB_RE);
+  const runCheckIdx = changeIdx === -1 && createIdx === -1 ? verbScanText.search(RUN_CHECK_RE) : -1;
+  const checkIdx = [checkVerbIdx, runCheckIdx].filter((i) => i !== -1).sort((a, b) => a - b)[0] ?? -1;
   const investigationIdx = signalText.search(INVESTIGATION_TRIGGER_RE);
   const consultLead = /(?:^|[.!;\n][^\S\n]*)(?:should|shall|do|does|did|can|could|would|will|is|are|am)\s+(?:i|we|you)\s+/
     .test(signalText)
