@@ -737,7 +737,7 @@ const DANGEROUS_LITERALS = [
   'git push -f',
   'git reset --hard',
   // `-fdn` is a dry run in a combined flag: the segment checks decide it (preview or not).
-  /git clean -fd(?![dfiqxX]*n)/,
+  /git clean -fd(?![dfiqxX]*n)(?! -)/,
   '> /dev/sda',
   'mkfs.',
   ':(){ :|:& };:',
@@ -750,7 +750,7 @@ const WORD_ENDS = '(?:[\\s;&|)`]|$)'; // `$(… -f)` and `… -f; ls` end the sw
 const CODE_WORD_ENDS = '(?:[\\s;&|)`"\'<>]|$)'; // where text is blanked, so does the quote of `sh -c '… -f'`
 // `clean -n -ffdx` and `push --dry-run` only list. The switch comes first and plain words follow, so it is no other option's value
 // and nothing else can run in the segment.
-const PREVIEW_RE = /^ (?:-[dfiqxX]*n[a-zA-Z]*|--dry-run)(?= |$|[;&|\n])(?!.* --no-d)(?: [\w@%+:.,~/=-]+)* ?[;&|\n]?$/;
+const PREVIEW_RE = /^(?: -[dfiqxX]+)* (?:-[dfiqxX]*n[a-zA-Z]*|--dry-run)(?= |$|[;&|\n])(?!.* --no-d)(?: [\w@%+:.,~/=-]+)* ?[;&|\n]?$/;
 const acts = (rest) => (PREVIEW_RE.test(rest) ? '' : rest);
 // Checked everywhere, also inside quoted text. Input: one segment with its separator, blank runs collapsed.
 function dangerousAnywhere(seg, ends = WORD_ENDS) {

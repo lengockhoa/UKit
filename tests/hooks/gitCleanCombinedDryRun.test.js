@@ -9,12 +9,14 @@ const run = async (command) => {
 const F = '-' + 'f';
 
 describe('block-dangerous: git clean dry run in a combined flag', () => {
-  for (const c of ['git clean -fdn', 'git clean -nfd', 'git clean -ndx', 'git clean -n -fd', 'git clean -fdn -e keep']) {
+  for (const c of ['git clean -fdn', 'git clean -nfd', 'git clean -ndx', 'git clean -n -fd', 'git clean -fdn -e keep',
+    // the dry-run switch may follow the other flag clusters
+    'git clean -fd -n', 'git clean -f -d -n', 'git clean -xfd --dry-run']) {
     it(`allows ${c}`, async () => { expect(await run(c)).toBe('allow'); });
   }
   for (const c of [`git clean ${F}d`, `git clean -xd${F[1]}`, `git clean -n; git clean ${F}d`, `git clean -fdn && git clean ${F}d`,
     // -e takes the rest of the cluster as its pattern, so an n after it is no dry run
-    `git clean ${F}denv`, `git clean ${F}den`, `git clean ${F}de n`, `git clean -xd${F[1]}e n`]) {
+    `git clean ${F}denv`, `git clean ${F}den`, `git clean ${F}d -e -n`, `git clean ${F}d -n; git clean ${F}d`, `git clean ${F}de n`, `git clean -xd${F[1]}e n`]) {
     it(`blocks ${c}`, async () => { expect(await run(c)).toBe('block'); });
   }
 });
