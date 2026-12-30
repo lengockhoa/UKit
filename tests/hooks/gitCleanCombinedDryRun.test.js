@@ -12,7 +12,9 @@ describe('block-dangerous: git clean dry run in a combined flag', () => {
   for (const c of ['git clean -fdn', 'git clean -nfd', 'git clean -ndx', 'git clean -n -fd', 'git clean -fdn -e keep']) {
     it(`allows ${c}`, async () => { expect(await run(c)).toBe('allow'); });
   }
-  for (const c of [`git clean ${F}d`, `git clean -xd${F[1]}`, `git clean -n; git clean ${F}d`, `git clean -fdn && git clean ${F}d`]) {
+  for (const c of [`git clean ${F}d`, `git clean -xd${F[1]}`, `git clean -n; git clean ${F}d`, `git clean -fdn && git clean ${F}d`,
+    // -e takes the rest of the cluster as its pattern, so an n after it is no dry run
+    `git clean ${F}denv`, `git clean ${F}den`, `git clean ${F}de n`, `git clean -xd${F[1]}e n`]) {
     it(`blocks ${c}`, async () => { expect(await run(c)).toBe('block'); });
   }
 });

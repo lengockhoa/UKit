@@ -737,7 +737,7 @@ const DANGEROUS_LITERALS = [
   'git push -f',
   'git reset --hard',
   // `-fdn` is a dry run in a combined flag: the segment checks decide it (preview or not).
-  /git clean -fd(?![a-zA-Z]*n)/,
+  /git clean -fd(?![dfiqxX]*n)/,
   '> /dev/sda',
   'mkfs.',
   ':(){ :|:& };:',
@@ -750,7 +750,7 @@ const WORD_ENDS = '(?:[\\s;&|)`]|$)'; // `$(… -f)` and `… -f; ls` end the sw
 const CODE_WORD_ENDS = '(?:[\\s;&|)`"\'<>]|$)'; // where text is blanked, so does the quote of `sh -c '… -f'`
 // `clean -n -ffdx` and `push --dry-run` only list. The switch comes first and plain words follow, so it is no other option's value
 // and nothing else can run in the segment.
-const PREVIEW_RE = /^ (?:-[a-zA-Z]*n[a-zA-Z]*|--dry-run)(?= |$|[;&|\n])(?!.* --no-d)(?: [\w@%+:.,~/=-]+)* ?[;&|\n]?$/;
+const PREVIEW_RE = /^ (?:-[dfiqxX]*n[a-zA-Z]*|--dry-run)(?= |$|[;&|\n])(?!.* --no-d)(?: [\w@%+:.,~/=-]+)* ?[;&|\n]?$/;
 const acts = (rest) => (PREVIEW_RE.test(rest) ? '' : rest);
 // Checked everywhere, also inside quoted text. Input: one segment with its separator, blank runs collapsed.
 function dangerousAnywhere(seg, ends = WORD_ENDS) {
@@ -814,7 +814,10 @@ function wipesDiskOrHome(seg) {
     if (find.slice(0, n).some(unixRoot) && find.some((w, i) => w === '-delete' || (/^-exec(?:dir)?$/.test(w) && /(?:^|\/)rm$/.test(find[i + 1] ?? '')))) return true;
   }
   // shred / truncate / wipefs / blkdiscard on a block device
-  if (argWords(seg, cmdAt('shred|truncate|wipefs|blkdiscard')).some((w) => DEVICE_RE.test(w))) return true;
+  if (argWords(seg, cmdAt('shred|truncate|blkdiscard')).some((w) => DEVICE_RE.test(w))) return true;
+  // wipefs only lists signatures unless it erases: -a/--all, -o/--offset or a cluster containing a/o
+  const wipe = argWords(seg, cmdAt('wipefs'));
+  if (wipe.some((w) => /^(?:--all|--offset(?:=.*)?|-[a-zA-Z]*[ao][a-zA-Z]*)$/.test(w)) && wipe.some((w) => DEVICE_RE.test(w))) return true;
   // chown / chmod / chgrp -R on the root, a home or a top-level system folder
   const own = argWords(seg, cmdAt('chown|chmod|chgrp'));
   if (own.some((w) => /^--recursive$|^-[a-zA-Z]*R[a-zA-Z]*$/.test(w)) && own.some(unixRoot)) return true;
