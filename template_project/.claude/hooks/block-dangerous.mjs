@@ -793,8 +793,41 @@ function discardsTree(rest, restore) {
   // --staged alone only unstages; with --worktree (or without --staged) the files are overwritten
   return whole && !(restore && staged && !worktree);
 }
+// Disk / root / home wipers beyond `rm -rf /`: find -delete, chown/chmod -R, shred/truncate on a device, and the
+// cmd.exe / PowerShell delete forms. Only a target that is the root, a home or a drive counts; `find . -delete`
+// and `rd /s /q build` stay allowed.
+const CMD_WORD = '(?:^|[\\s(`{"\'])'; // a quote too: `bash -c "find / -delete"`
+const argWords = (seg, re) => { const rest = after(seg, re); return rest ? (rest.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map((w) => w.replace(/^["']|["']$/g, '')) : []; };
+const UNIX_ROOTISH_RE = /^(?:\/+\*?|~\/*\*?|\$\{?HOME\}?\/*\*?|\/(?:home|Users|etc|usr|bin|sbin|lib|lib64|boot|var|System|Library|opt|root)\/*\*?)$/;
+const WIN_ROOTISH_RE = /^(?:[a-z]:[\\/]*\*?(?:\.\*)?|[a-z]:[\\/]+(?:Users|Windows|Program Files(?: \(x86\))?|ProgramData)(?:[\\/]+[^\\/*\s]+)?[\\/]*\*?(?:\.\*)?|%(?:USERPROFILE|HOMEPATH|HOMEDRIVE|SystemDrive|SystemRoot|windir)%[\\/]*\*?|\$env:(?:USERPROFILE|HOMEPATH|SystemDrive|SystemRoot|windir)[\\/]*\*?|~[\\/]*\*?|\$HOME[\\/]*\*?)$/i;
+const unixRoot = (w) => UNIX_ROOTISH_RE.test(w);
+const winRoot = (w) => WIN_ROOTISH_RE.test(w);
+const DEVICE_RE = /^\/dev\/(?:sd|hd|vd|xvd|nvme|r?disk|mmcblk)/;
+const cmdAt = (name, flags = '') => new RegExp(`${CMD_WORD}(?:${name})(?=\\s)`, flags);
+function wipesDiskOrHome(seg) {
+  // find <root|home> ... -delete | -exec rm
+  const find = argWords(seg, cmdAt('find'));
+  if (find.length) {
+    let n = 0;
+    while (n < find.length && !/^[-!(]/.test(find[n])) n += 1;
+    if (find.slice(0, n).some(unixRoot) && find.some((w, i) => w === '-delete' || (/^-exec(?:dir)?$/.test(w) && /(?:^|\/)rm$/.test(find[i + 1] ?? '')))) return true;
+  }
+  // shred / truncate / wipefs / blkdiscard on a block device
+  if (argWords(seg, cmdAt('shred|truncate|wipefs|blkdiscard')).some((w) => DEVICE_RE.test(w))) return true;
+  // chown / chmod / chgrp -R on the root, a home or a top-level system folder
+  const own = argWords(seg, cmdAt('chown|chmod|chgrp'));
+  if (own.some((w) => /^--recursive$|^-[a-zA-Z]*R[a-zA-Z]*$/.test(w)) && own.some(unixRoot)) return true;
+  // cmd.exe: rd / rmdir / del / erase with /s
+  const cmdDel = argWords(seg, cmdAt('rd|rmdir|del|erase', 'i'));
+  if (cmdDel.some((w) => /^\/s$/i.test(w)) && cmdDel.some(winRoot)) return true;
+  // PowerShell: Remove-Item / ri / del / rd -Recurse
+  const ps = argWords(seg, cmdAt('Remove-Item|ri|del|erase|rd|rmdir', 'i'));
+  if (ps.some((w) => /^-r(?:e(?:c(?:u(?:r(?:se?)?)?)?)?)?:?(?:\$true)?$/i.test(w)) && ps.some((w) => winRoot(w.replace(/^-(?:Literal)?Path:?/i, '')) || unixRoot(w))) return true;
+  return false;
+}
 // Checked where the text can run: quoted data of a text command and comments are already blanked.
 function dangerousCommand(seg) {
+  if (wipesDiskOrHome(seg)) return true;
   for (const part of /[()`]/.test(seg) ? [seg, ...seg.split(/[()`]/)] : [seg]) {
     const checkout = after(part, /git checkout(?=\s)/);
     if (checkout && discardsTree(checkout, false)) return true;
