@@ -489,7 +489,8 @@ export function hasUnfinishedCompletion(state = {}, ledger = {}, { cwd } = {}) {
   if (unfinished) return true;
   // TASK-009 (BL-011): a bug-fix route is also unfinished while its floor is
   // missing — the generic evidence alone never releases a bug fix.
-  if (state?.routeSummary?.playbookId === BUGFIX_PLAYBOOK_ID && state.routeSummary.executionContract?.taskKind !== 'READ_ONLY' && !sourceEditDone(ledger)) {
+  if (state?.routeSummary?.playbookId === BUGFIX_PLAYBOOK_ID && state.routeSummary.executionContract?.taskKind !== 'READ_ONLY' && !sourceEditDone(ledger)
+    && !ownerNamedProseDocEditOnly(ledger, state)) {
     return bugFixFloorMissing(bugFixFloorStatus(ledger, BUGFIX_PLAYBOOK_ID, cwd)).length > 0;
   }
   return false;
@@ -1207,6 +1208,29 @@ function lightCheckVerdictStale(ledger, cwd) {
 function sourceEditDone(ledger) {
   // A ledger written before lightProof existed (an in-flight session at update) is read from its receipt window.
   return Number(ledger?.lightProof?.editSeq || 0) > 0 || (ledger?.receipts || []).some((receipt) => isLightSourceEdit(receipt));
+}
+// "Fix the typo in README" / "add an Installation section to README.md": the whole change is prose the owner named, and no
+// runnable check proves prose. Every successful write of the turn (UKit bookkeeping aside) is a prose document whose name the
+// owner's own request carries, and no code or Bash workspace change happened; anything else keeps the normal rules.
+const PROSE_DOC_FILE = /\.(?:md|mdx|markdown|txt|rst|adoc)$/i;
+const WELL_KNOWN_DOC_STEM = /^(?:readme|changelog|contributing|license|licence|authors|notice|security|code_of_conduct|history|changes)$/;
+function ownerNamedProseDocEditOnly(ledger, state) {
+  if (Number(ledger?.lightProof?.editSeq || 0) > 0) return false;
+  const prompt = String(state?.routingContext?.lastExplicitUserPromptText ?? state?.routingContext?.promptText ?? '').toLowerCase();
+  if (!prompt) return false;
+  const written = (ledger?.receipts || []).filter((r) => r?.kind === 'write' && r.success === true)
+    .map((r) => String(r.file ?? '').replace(/\\/g, '/')).filter((file) => !isBookkeepingWrite(file));
+  if (!written.length) return false;
+  return written.every((file) => {
+    if (!PROSE_DOC_FILE.test(file) || file.startsWith('bash-workspace:')) return false;
+    const base = file.split('/').pop().toLowerCase();
+    const stem = base.replace(PROSE_DOC_FILE, '');
+    const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // Named as a file (with its extension), or by a conventional doc name alone ("the README"); a bare word that only
+    // happens to equal a doc's stem ("the pay bug" vs docs/pay.md) never counts.
+    const ext = WELL_KNOWN_DOC_STEM.test(stem) ? `(?:${esc(base.slice(stem.length))})?` : esc(base.slice(stem.length));
+    return new RegExp(`(?:^|[^\\w.-])${esc(stem)}${ext}(?![\\w-])`).test(prompt);
+  });
 }
 
 // "The work is done when node check.js passes": a program the owner names as THE check of this request counts as a test, whatever
@@ -5230,6 +5254,7 @@ function evidenceSatisfied(evidence, ledger = {}, state = {}, { cwd, light = fal
     // Only the END of the turn is relaxed (light=true, evaluateCompletionContract): a check that ran after the last source edit,
     // succeeded and shows no failure. Release, close-check and the typed verdict keep the strict rules below.
     if (light && lightProofHolds(ledger) && !lightCheckVerdictStale(ledger, cwd) && !routeSummary.executionContract?.releasePolicy && !routeSummary.executionContract?.publication) return true;
+    if (light && ownerNamedProseDocEditOnly(ledger, state) && !routeSummary.executionContract?.releasePolicy && !routeSummary.executionContract?.publication) return true;
     // SPEC-typed-verdicts §2.3: when a verdict record exists it governs — only a
     // CURRENT test-verified/live-verified verdict satisfies the gate. A stale or
     // check-only verdict does not, no matter what the legacy booleans say. With no
@@ -5983,7 +6008,8 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   const playbookId = routeSummary.playbookId || null;
   // A READ_ONLY contract orders no change, so there is no defect to reproduce: never demand the repro/root-cause floor.
   // Owner decision: once a source edit succeeded the end is never refused for repro-before, repro-after or root-cause (advice only).
-  if (playbookId === BUGFIX_PLAYBOOK_ID && routeSummary.executionContract?.taskKind !== 'READ_ONLY' && !sourceEditDone(effectiveLedger)) {
+  if (playbookId === BUGFIX_PLAYBOOK_ID && routeSummary.executionContract?.taskKind !== 'READ_ONLY' && !sourceEditDone(effectiveLedger)
+    && !ownerNamedProseDocEditOnly(effectiveLedger, state)) {
     const floor = bugFixFloorStatus(effectiveLedger, playbookId, cwd);
     missingEvidence.push(...bugFixFloorMissing(floor));
     // An unreproducible defect ends INCONCLUSIVE, never a fabricated pass and
