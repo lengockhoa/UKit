@@ -5,6 +5,9 @@ All notable changes to UKit are documented here.
 ## 5.3.2 - 2026-12-30
 
 ### Fixes
+- **pytest detection**: `test-batches` said "no supported test framework detected" for a Python project that lists pytest only as a dependency (pyproject `[project]`, setup.cfg, setup.py, Pipfile or a requirements file), or has only a `tests/` folder with `test_*.py` files. It now picks pytest in those projects.
+- **Kotlin in the index**: `.kt` files were not indexed at all, so a Gradle/Kotlin project had no symbols, no outline and no `FooTest.kt` test link. Kotlin classes, functions, extension functions and companion members are now indexed, and `FooTest.kt` links to `Foo.kt` as for Java.
+- **Same-named files in a monorepo**: a test that imports `packages/b/src/format.js` was also listed as the test of `packages/a/src/format.js`, in the tests map and the edit graph ("rerun these tests"). A test that imports a same-named file from another package is now linked only to that file.
 - **Hook chains on odd payloads**: an advisory hook chain exited 1 when its payload was over 2 MiB, started with a byte-order mark, or could not be parsed. It now degrades to exit 0 as advisory hooks should.
 - **Invalid config warning**: the "invalid runtime config" warning printed once per load, so one command could repeat it many times. It now prints once per command.
 - **Refused mission plan commands**: a refused `ukit mission plan` job start said the job had started (`started (attempt ?)`) and did not list the accepted values. It now reports the refusal and, for an invalid value, lists the accepted ones.
