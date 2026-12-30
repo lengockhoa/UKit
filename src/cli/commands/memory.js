@@ -1183,6 +1183,12 @@ export async function runMemory({ projectRoot, cwd = projectRoot, homeDir = os.h
     // fullContent is the pre-existing expansion surface.
     if (result.hit) {
       console.log(JSON.stringify(result.hit, null, 2));
+    } else if (!result.fullContent) {
+      // Nothing readable under this id (unknown, forgotten, or another project's): say so and fail,
+      // without echoing the id back (a forgotten record's id must not reappear in output).
+      console.error('[UKit] No memory item with that id is readable here. Find ids with `ukit memory list` or `ukit memory search <query>`.');
+      process.exitCode = 1;
+      return;
     } else {
       console.log(result.fullContent);
     }
