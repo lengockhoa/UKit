@@ -144,9 +144,9 @@ const EXCLUDED_DIR_NAMES = new Set([
   '.venv',
   'venv',
 ]);
-const CODE_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.svelte', '.py', '.go', '.java', '.cs', '.php', '.rb', '.rs', '.sql']);
+const CODE_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.svelte', '.py', '.go', '.java', '.kt', '.cs', '.php', '.rb', '.rs', '.sql']);
 const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less']);
-const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.svelte', '.py', '.go', '.java', '.cs', '.php', '.rb', '.rs', '.sql', '.json', '.yaml', '.yml', '.md', '.sh']);
+const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.svelte', '.py', '.go', '.java', '.kt', '.cs', '.php', '.rb', '.rs', '.sql', '.json', '.yaml', '.yml', '.md', '.sh']);
 const DISCOVERED_EXTENSIONS = new Set([...TRACKED_EXTENSIONS, ...STYLE_EXTENSIONS]);
 // Bump whenever extraction output changes, so older artifacts are never reused.
 export const INDEX_SCHEMA_VERSION = 20;
@@ -3328,7 +3328,7 @@ function computeSignature(content, lineStartIndex) {
 // ── Non-JS languages (3.5.5): line/indent/brace based, no parser. Rows are { name, type, index, parent? }.
 // Kinds follow the JS lane: exported/public top-level -> function|class, private -> local-*, members -> method,
 // interface/enum/struct/trait/type aliases -> type.
-const POLYGLOT_EXT = /\.(?:py|go|java|cs|php|rb|rs)$/i;
+const POLYGLOT_EXT = /\.(?:py|go|java|kt|cs|php|rb|rs)$/i;
 const POLY_MEMBER_SKIP = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'new', 'else', 'throw', 'using', 'lock', 'foreach', 'fixed', 'match', 'await', 'yield', 'do', 'try', 'sizeof', 'typeof', 'nameof', 'default', 'when', 'base', 'this']);
 const POLY_MODS = '(?:(?:public|protected|private|internal|static|final|abstract|sealed|partial|readonly|virtual|override|async|extern|unsafe|new|synchronized|native|strictfp|default|open)\\s+)*';
 const POLY_JAVA_TYPE_RE = unicodeIdents(new RegExp(`^[ \\t]*(?:@\\w+(?:\\([^)]*\\))?\\s+)*${POLY_MODS}(class|@?interface|enum|struct|record(?:\\s+(?:class|struct))?)\\s+([A-Za-z_]\\w*)`));
@@ -3366,6 +3366,13 @@ function polyRsImplName(line) {
   return unicodeIdents(/^[ \t]*([A-Za-z_]\w*)/).exec(target)?.[1] ?? null;
 }
 const POLY_RS_MOD_RE = unicodeIdents(new RegExp(`^[ \\t]*${POLY_RS_PUB}mod\\s+([A-Za-z_]\\w*)`));
+// Kotlin: classes/objects/interfaces and `fun` declarations, extension receivers (`fun String.slug(`) and backtick names included.
+const POLY_KT_MODS = '(?:(?:public|private|protected|internal|open|abstract|sealed|final|data|enum|inner|annotation|value|inline|expect|actual|override|suspend|operator|infix|tailrec|external)\\s+)*';
+const POLY_KT_ANN = '(?:@[\\w.:]+(?:\\([^)]*\\))?\\s+)*';
+const POLY_KT_TYPE_RE = unicodeIdents(new RegExp(`^[ \\t]*${POLY_KT_ANN}(${POLY_KT_MODS})(?:fun\\s+)?(class|interface|object)\\s+([A-Za-z_]\\w*)`));
+const POLY_KT_COMPANION_RE = unicodeIdents(new RegExp(`^[ \\t]*${POLY_KT_ANN}${POLY_KT_MODS}companion\\s+object\\b`));
+const POLY_KT_FUN_RE = unicodeIdents(new RegExp(`^[ \\t]*${POLY_KT_ANN}(${POLY_KT_MODS})fun\\s+(?:<[^>]*>\\s*)?(?:[A-Za-z_][\\w.]*(?:<[^>]*>)?\\??\\.)?(\`[^\`]+\`|[A-Za-z_]\\w*)\\s*[(<]`));
+const parenBalance = (line) => { let b = 0; for (const ch of line) { if (ch === '(') b += 1; else if (ch === ')') b -= 1; } return b; };
 const POLY_RS_CONST_RE = unicodeIdents(new RegExp(`^[ \\t]*${POLY_RS_PUB}(?:const|static)\\s+(?:mut\\s+)?([A-Za-z_]\\w*)\\s*:`));
 const POLY_RS_MACRO_RE = unicodeIdents(/^[ \t]*macro_rules!\s*([A-Za-z_]\w*)/);
 
@@ -3546,7 +3553,7 @@ function extractGoSymbols(content) {
   return rows;
 }
 
-// Java, C#, PHP and Rust: depth-tracked on a comment/string-masked copy. A container
+// Java, Kotlin, C#, PHP and Rust: depth-tracked on a comment/string-masked copy. A container
 // (class, trait, impl, mod ...) owns the lines exactly one brace level below its declaration.
 function extractBraceLanguageSymbols(filePath, content) {
   const ext = filePath.slice(filePath.lastIndexOf('.') + 1).toLowerCase();
@@ -3567,7 +3574,24 @@ function extractBraceLanguageSymbols(filePath, content) {
       stack.push({ kind, name, depth, opened: false });
     };
 
-    if (ext === 'java' || ext === 'cs') {
+    if (ext === 'kt') {
+      const typeMatch = POLY_KT_TYPE_RE.exec(line);
+      const companion = typeMatch ? null : POLY_KT_COMPANION_RE.exec(line);
+      const fn = typeMatch || companion ? null : POLY_KT_FUN_RE.exec(line);
+      // A Kotlin type may have no body (`data class P(val x: Int)`): it is a container only once a `{` opens it.
+      const pushKt = (kind, name) => { stack.push({ kind, name, depth, opened: false, kt: parenBalance(line), fresh: true }); };
+      if (typeMatch && (!top || atMember)) {
+        const kind = /\benum\b/.test(typeMatch[1]) ? 'enum' : typeMatch[2];
+        rows.push({ name: typeMatch[3], type: kind === 'class' || kind === 'object' ? 'class' : 'type', index, parent: top?.name });
+        pushKt(kind, typeMatch[3]);
+      } else if (companion && atMember) {
+        pushKt('companion', top.name); // its members belong to the enclosing type
+      } else if (fn) {
+        const name = fn[2].replace(/^`|`$/g, '');
+        if (!top && depth === 0) rows.push({ name, type: /\bprivate\b/.test(fn[1]) ? 'local-function' : 'function', index });
+        else if (atMember) rows.push({ name, type: 'method', index, parent: top.name });
+      }
+    } else if (ext === 'java' || ext === 'cs') {
       const typeMatch = POLY_JAVA_TYPE_RE.exec(line);
       if (typeMatch) {
         const kind = typeMatch[1].split(/\s/)[0];
@@ -3634,6 +3658,13 @@ function extractBraceLanguageSymbols(filePath, content) {
     }
     for (const entry of stack) {
       if (!entry.opened && maxDepth > entry.depth) entry.opened = true;
+    }
+    // Kotlin: a header that ended (parentheses closed, no `,`/`:` continuation) without a `{` declared a type with no body.
+    const last = stack[stack.length - 1];
+    if (last && last.kt !== undefined && !last.opened) {
+      if (!last.fresh) last.kt += parenBalance(line);
+      last.fresh = false;
+      if (last.kt <= 0 && !/[,:(]\s*$/.test(line)) stack.pop();
     }
   }
   return rows;
@@ -4824,7 +4855,7 @@ const BOOST_LIFT_RATIO = 0.2; // import/hotspot/archetype boosts may add at most
 const CONTENT_LANE_CONFIDENT_SCORE = 30; // a best direct score at/above this (exact symbol or path hit) skips the content lane
 const CONTENT_LANE_MIN_TOKENS = 3; // shorter queries are names, not messages
 const CONTENT_LANE_LIMIT = 40; // candidates only share tokens somewhere in the file; the same-line check below keeps the real ones
-const CONTENT_LANE_CODE_EXT = /\.(?:m?js|cjs|jsx?|tsx?|vue|svelte|sql|sh|py|go|java|cs|php|rb|rs)$/i; // docs/data files quote queries verbatim (baselines, logs); only source carries error strings
+const CONTENT_LANE_CODE_EXT = /\.(?:m?js|cjs|jsx?|tsx?|vue|svelte|sql|sh|py|go|java|kt|cs|php|rb|rs)$/i; // docs/data files quote queries verbatim (baselines, logs); only source carries error strings
 const CONTENT_LANE_BONUS = 14; // added to a file that already has a direct score
 const CONTENT_LANE_ONLY_SCORE = 13; // base for a file found only by content; below CONTENT_LANE_CONFIDENT_SCORE by design
 const CONTENT_LANE_MAX_FILES = 1500; // files read per query, in priority order (primary bound)
@@ -6172,7 +6203,7 @@ function isLikelyTestFilePath(rawFilePath) {
     || lower.endsWith('.spec.jsx')
     || lower.endsWith('.spec.mjs')
     || lower.endsWith('.spec.cjs')
-    || /(?:_test\.(?:go|py|rb|rs)|_spec\.rb|(?:^|\/)test_[^/]+\.py|[a-z0-9]Tests?\.(?:java|cs|php))$/.test(filePath)
+    || /(?:_test\.(?:go|py|rb|rs)|_spec\.rb|(?:^|\/)test_[^/]+\.py|[a-z0-9]Tests?\.(?:java|kt|cs|php))$/.test(filePath)
   );
 }
 
@@ -6595,11 +6626,11 @@ function languageFamily(filePath) {
 
 function testPathParts(testFilePath) {
   const lower = testFilePath.toLowerCase();
-  // Python names a test test_foo, Java/C#/PHP FooTest(s): that marker is not part of the stem.
+  // Python names a test test_foo, Java/Kotlin/C#/PHP FooTest(s): that marker is not part of the stem.
   const ext = path.extname(testFilePath);
   const base = path.basename(testFilePath, ext);
   const named = ext === '.py' ? base.replace(/^test_/, '')
-    : /^\.(?:java|cs|php)$/.test(ext) ? base.replace(/(?<=[a-z0-9])Tests?$/, '')
+    : /^\.(?:java|kt|cs|php)$/.test(ext) ? base.replace(/(?<=[a-z0-9])Tests?$/, '')
       : base;
   const cased = normalizeTestStem(named);
   return { lower, cased, stem: cased.toLowerCase(), family: languageFamily(testFilePath) };
