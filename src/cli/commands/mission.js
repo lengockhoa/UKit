@@ -1198,11 +1198,13 @@ async function runMissionCommand({ projectRoot: cwd = process.cwd(), argv: rawAr
       return;
     }
     if (sub === 'recall' || sub === 'detail') {
-      const arg = argv.slice(1).join(' ').trim();
+      // The answer is JSON already; `--json` is a switch, never part of the query or the id.
+      const arg = argv.slice(1).filter((w) => w !== '--json').join(' ').trim();
       if (!arg) { fail(`${sub} needs an argument.`); return; }
       const rc = await load(projectRoot, 'recall.mjs');
       if (!rc) { fail('recall runtime unavailable.'); return; }
       const out = sub === 'recall' ? await rc.recall(arg, { projectRoot, missionId }) : await rc.detail(arg, { projectRoot, missionId });
+      if (sub === 'detail' && out == null) { fail(`detail: nothing is recorded under ${safe(arg).slice(0, 80)} (ids look like R-1, T-1, AC-1, P-1).`); return; }
       log(safe(typeof out === 'string' ? out : JSON.stringify(out, null, 2)));
       return;
     }
