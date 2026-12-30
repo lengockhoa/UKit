@@ -7,7 +7,7 @@ Stack: {{project.stack}} · package manager: `{{runtime.packageManager}}`
 
 ## What `ukit install` puts here
 
-Eleven files, all managed by UKit. Re-running `ukit install` overwrites them and keeps a backup of
+Twelve files, all managed by UKit. Re-running `ukit install` overwrites them and keeps a backup of
 whatever was there before, so local edits are never silently lost — they move, they do not vanish.
 
 | Path | What it is |
