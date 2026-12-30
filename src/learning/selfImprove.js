@@ -94,7 +94,7 @@ async function readUserRawConfig(homeDir) {
   }
 }
 
-async function step(name, fn) {
+async function stepRun(name, fn) {
   try {
     return { name, ...(await fn()) };
   } catch (error) {
@@ -175,6 +175,7 @@ export async function runSelfImprove(projectRoot, {
   minIntervalMs = DEFAULT_MIN_INTERVAL_MS,
   runShadowPlan,
   codeProposalsOpts,
+  dryRun = false,
 } = {}) {
   const root = path.resolve(projectRoot);
   const stampPath = path.join(root, STAMP_REL);
@@ -195,6 +196,10 @@ export async function runSelfImprove(projectRoot, {
 
     const outcome = await withFileLock(stampPath, async () => {
       const steps = [];
+      // --dry-run only lists the code proposals; every other step writes (episodes, caches, tuning, evidence), so none runs.
+      const step = (name, fn) => (dryRun && name !== 'codeProposals'
+        ? { name, status: 'skipped', reason: 'dry-run' }
+        : stepRun(name, fn));
       steps.push(await step('episodes', async () => {
         const res = await backfillEpisodes(root, { config, homeDir, now });
         return { status: res.reason ? 'skipped' : 'ok', ...res };
@@ -286,7 +291,7 @@ export async function runSelfImprove(projectRoot, {
         };
       }));
 
-      const stampError = await writeJsonAtomic(stampPath, {
+      const stampError = dryRun ? null : await writeJsonAtomic(stampPath, {
         lastRunAt: new Date(now).toISOString(),
         steps,
       });

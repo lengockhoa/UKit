@@ -47,6 +47,7 @@ export async function runSelfImproveCommand({ projectRoot, argv = [], homeDir = 
   const result = await runSelfImprove(projectRoot, {
     force: !argv.includes('--if-due'),
     homeDir,
+    dryRun,
     codeProposalsOpts: { dryRun },
   });
   if (argv.includes('--quiet')) return;
