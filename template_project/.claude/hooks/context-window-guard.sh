@@ -224,7 +224,8 @@ for (let i = start; i < entries.length; i += 1) {
   const ompCounted = ompRole === 'user' || ompRole === 'assistant' || ompRole === 'toolResult';
   if (entry?.type === 'assistant' || ompRole === 'assistant') {
     const model = entry?.message?.model;
-    if (typeof model === 'string' && model.trim()) modelSequence.push(model.trim());
+    // "<synthetic>" is Claude Code's placeholder on interrupt/API-error entries, not a served model.
+    if (typeof model === 'string' && model.trim() && model.trim() !== '<synthetic>') modelSequence.push(model.trim());
   }
   if (entry?.type !== 'user' && entry?.type !== 'assistant' && entry?.type !== 'attachment' && !ompCounted) continue;
   // Hook bookkeeping attachments (hook_success carries the hook's full command line + stdout)
