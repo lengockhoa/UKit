@@ -478,6 +478,17 @@ function denyDocument(printed, told, step) {
   });
 }
 
+// The refusal for a payload that could not be read: a prompt is refused with the top-level `decision: block` that
+// UserPromptSubmit reads (a PreToolUse-shaped deny there is no refusal, so the unscanned prompt went through).
+// The event comes from the cut-off text itself, else from the chain (only prompt chains carry the prompt routers).
+function refusalVerdict(payloadText, scriptPaths, reason) {
+  const named = /"hook_event_name"\s*:\s*"([A-Za-z]+)"/.exec(String(payloadText || '').slice(0, 65536))?.[1];
+  const prompt = named ? named === 'UserPromptSubmit'
+    : scriptPaths.some((p) => /(?:skill-router|mission-capture|vision-router)\.(?:sh|mjs)/.test(String(p)));
+  return JSON.stringify(prompt ? { decision: 'block', reason }
+    : { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } });
+}
+
 async function runModuleStep({ scriptPath, payload, payloadText, projectRoot, env, deadlineMs }) {
   const controller = new AbortController();
   let timer;
@@ -934,14 +945,8 @@ try {
   if (stdinTruncated) {
     const hasFailClosed = scriptPaths.some((p) => FAIL_CLOSED_SCRIPTS.has(failClosedName(p)));
     if (hasFailClosed) {
-      const deny = JSON.stringify({
-        hookSpecificOutput: {
-          hookEventName: 'PreToolUse',
-          permissionDecision: 'deny',
-          permissionDecisionReason:
-            'UKit could not fully read this tool-call payload (stdin staging was cut at the deadline/size bound), so the fail-closed gate chain cannot prove it safe.',
-        },
-      });
+      const deny = refusalVerdict(payloadText, scriptPaths,
+        'UKit could not fully read this tool-call payload (stdin staging was cut at the deadline/size bound), so the fail-closed gate chain cannot prove it safe.');
       if (emitVerdict) {
         process.stdout.write(deny);
       } else {
@@ -979,14 +984,8 @@ try {
     let parseable = true;
     try { JSON.parse(payloadText || '{}'); } catch { parseable = false; }
     if (!parseable) {
-      process.stdout.write(JSON.stringify({
-        hookSpecificOutput: {
-          hookEventName: 'PreToolUse',
-          permissionDecision: 'deny',
-          permissionDecisionReason:
-            'UKit could not parse this tool-call payload as JSON, so the fail-closed gate chain cannot prove it safe.',
-        },
-      }));
+      process.stdout.write(refusalVerdict(payloadText, scriptPaths,
+        'UKit could not parse this tool-call payload as JSON, so the fail-closed gate chain cannot prove it safe.'));
       await flushAndExit(0);
     }
   }
