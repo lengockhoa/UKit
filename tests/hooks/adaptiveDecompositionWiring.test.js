@@ -181,6 +181,31 @@ describe('adaptive decomposition — runtime wiring', () => {
     expect((await stored()).parentAcceptance).toEqual(routeSummary.executionContract.completionEvidence);
   });
 
+  it('a Claude Code PostToolUseFailure (error, no tool_response) puts the subtask back to pending, never done', async () => {
+    const tp = await transcript(480_000, 160_000);
+    const args = {
+      rootDir: root, config: { continuity: { resumableRun: { stage: 'shadow' } } },
+      sessionId: 'sess-fail', transcriptPath: tp,
+      routeSummary: {}, routingContext: { promptText: 'Fix both modules' },
+      contextRecommendation: { preview: { primaryTargets: ['src/a/m.js', 'src/b/m.js'], relatedTests: [] } },
+    };
+    const plan = await planAdaptiveDecomposition(args);
+    expect(plan.decompose).toBe(true);
+    const pointer = await emitResumableRun({ ...args, decomposition: plan });
+    const id = plan.tasks[0].id;
+    const input = { subagent_type: 'feature-implementer', prompt: `[ukit-subtask ${id}] work` };
+    const { dispatchSubtask } = await import('../../template_project/.claude/ukit/runtime/plan-dispatch.mjs');
+    await dispatchSubtask(root, id, input, { toolUseId: 'toolu_f', sessionId: 'sess-fail' });
+    const stored = async () => (await readResumableRun(root, { taskId: pointer.taskId })).record.decisions.find((d) => d.type === 'decomposition');
+    expect((await stored()).running).toContain(id);
+    await runHook({
+      projectRoot: root, env: {},
+      payload: { hook_event_name: 'PostToolUseFailure', tool_name: 'Agent', tool_use_id: 'toolu_f', session_id: 'sess-fail', tool_input: input, error: 'Agent failed: API Error 500', is_interrupt: false },
+    });
+    expect((await stored()).running).not.toContain(id);
+    expect((await stored()).done ?? []).not.toContain(id);
+  });
+
   it('async host notification completes only the original running subtask attempt', async () => {
     const tp = await transcript(480_000, 160_000);
     const args = {
