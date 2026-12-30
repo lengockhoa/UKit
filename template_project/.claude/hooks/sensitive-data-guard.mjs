@@ -1499,6 +1499,12 @@ async function evaluate({ rawInput, projectRoot, env }) {
         found.push({ label: `bare \`${head}\` dumps environment/history (may contain tokens)`, value: segment });
         continue;
       }
+      // Bare `set` / `declare` / `typeset` print every shell variable, the exported tokens included, like `env`.
+      if ((head === 'set' || head === 'declare' || head === 'typeset') && tokens.length === 1) {
+        if (envPipedToCountGrep(segments, seps, si)) continue;
+        found.push({ label: `bare \`${head}\` dumps all shell and environment variables`, value: segment });
+        continue;
+      }
       // Bare `export` / `declare -x|-p` / `typeset -x|-p` list every exported variable.
       if ((head === 'export' && tokens.length === 1)
         || ((head === 'declare' || head === 'typeset') && tokens.length === 2 && /^-[xp]+$/.test(unquote(tokens[1])))) {
