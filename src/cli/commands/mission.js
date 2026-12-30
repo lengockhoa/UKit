@@ -302,6 +302,9 @@ const noMissionText = (argv) => (argv.includes('--json') || (String(argv[0]).toL
   ? JSON.stringify({ active: false, status: 'no-mission', missionId: null }, null, 2)
   : '[UKit] mission: none active (nothing captured yet).');
 
+// `mission plan` subcommands that only read: without a mission they report "none active" and exit 0.
+const PLAN_READS = new Set(['show', 'json', 'trace', 'reconcile']);
+
 /** V5-09: a refusal by the controller lease names the holder and its generation. */
 const heldBy = (r) => (r?.holder ? `; held by session ${r.holder.owner}, generation ${r.holder.generation}` : '');
 
@@ -1158,6 +1161,15 @@ async function runMissionCommand({ projectRoot: cwd = process.cwd(), argv: rawAr
       return;
     }
     if (sub === 'restore') await printUpdateNotice(projectRoot, log);
+    if (!missionId && sub === 'plan' && !PLAN_READS.has(String(argv[1] ?? 'show').toLowerCase())) {
+      // A plan write records nothing without a mission, and `plan authority` exits 0 only for a recorded grant that
+      // covers the request: neither may exit 0 here (a caller reads 0 as recorded / covered).
+      const what = String(argv[1]).toLowerCase();
+      fail(what === 'authority'
+        ? 'plan authority: NOT COVERED — no active mission, so no grant is recorded (capture the prompt first).'
+        : `plan ${what} needs an active mission (capture the prompt first); nothing was recorded.`);
+      return;
+    }
     if (!missionId) { log(noMissionText(argv)); return; }
 
     if (sub === 'status') {
