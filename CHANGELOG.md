@@ -28,5 +28,8 @@ All notable changes to UKit are documented here.
 - **Self-improve dry run**: `ukit self-improve --dry-run` still ran its writing steps. A dry run now writes nothing.
 - **Small-task agent**: it told installed projects to follow a repo-only document that is not installed. The rules are now in the agent itself.
 - **Rejected memory writes**: a rejected `ukit memory add` (for example an unknown `--type`) printed "(unknown)" and exited 0. It now names the field problem and exits 1, for add, update, forget, restore and promote.
+- **Stop gate, thanks and acknowledgements**: "Thanks! That worked. Now add X" made "Thanks!" and "That worked" into requirements that could never be verified, so the Stop gate kept blocking. Acknowledgements are no longer orders.
+- **Stop gate, abbreviations**: "Fix the login bug, e.g. when the password is empty" was cut in two at `e.g.`. Abbreviations (`e.g.`, `i.e.`, `vs.`, `cf.`, `incl.` and others) no longer end a sentence.
+- **Stop gate, pasted stack traces**: a stack trace pasted in a code fence without a language became several requirements. JavaScript and Python traces are now read as evidence, not orders.
 
 Entries for 1.0.0 through 5.3.1 are archived in `docs/archive/CHANGELOG-*.md` (GitHub repository).
