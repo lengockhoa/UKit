@@ -63,3 +63,14 @@ describe('ukit diff: obsolete files', () => {
     expect(logs.join('\n')).not.toMatch(/\[remove\]|remove=/);
   });
 });
+
+describe('ukit diff: user layer counts', () => {
+  it('counts the listed ~/.ukit rows, so a user-layer create is not hidden behind create=0', async () => {
+    await diff();
+    const userCreates = logs.filter((l) => /^- \[create\] user-/.test(l)).length;
+    expect(userCreates).toBeGreaterThan(0);
+    const line = logs.find((l) => l.startsWith('[UKit] User layer'));
+    expect(line).toContain(path.join(homeDir, '.ukit'));
+    expect(line).toContain(`create=${userCreates},`);
+  });
+});

@@ -2,6 +2,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { buildPathConfig } from '../../core/paths.js';
 import { runInstallPipeline } from '../../core/runInstallPipeline.js';
+import { summarizeDiff } from '../../core/report.js';
 import { ADAPTER_BY_KEY, DEFAULT_OPTIONAL_TOOL_KEYS, parseToolsArg, resolveOptionalToolKeys, toSelectedAdapterItemIds, formatSelectedTools } from '../adapters.js';
 
 export async function runDiff({ packageRoot, projectRoot, packageVersion, argv = [], homeDir = os.homedir() }) {
@@ -56,6 +57,15 @@ export async function runDiff({ packageRoot, projectRoot, packageVersion, argv =
   console.log(
     `[UKit] Summary: create=${result.summary.create}, update=${result.summary.update}, unchanged=${result.summary.unchanged}, skip=${result.summary.skip}${removeCount ? `, remove=${removeCount}` : ''}`,
   );
+  // The summary above counts the project rows only; the ~/.ukit rows listed above get their own count,
+  // so a listed user-layer create/update is never hidden behind "create=0, update=0".
+  const userRows = result.rows.filter((row) => row.layer === 'user');
+  if (userRows.length > 0) {
+    const userSummary = summarizeDiff(userRows);
+    console.log(
+      `[UKit] User layer${result.userLayer?.userRoot ? ` (${result.userLayer.userRoot})` : ''}: create=${userSummary.create}, update=${userSummary.update}, unchanged=${userSummary.unchanged}, skip=${userSummary.skip}`,
+    );
+  }
   const providerNames = Object.keys(result.providerContext.providers);
   const providerStatus = providerNames
     .map((name) => `${name}=${result.providerContext.providers[name].supported}`)
