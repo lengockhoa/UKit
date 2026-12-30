@@ -475,8 +475,8 @@ The planner agent does the following (use P1 summary — do NOT re-read files):
    and in every later command (worktree creation, final push). No assignment, no command
    substitution, no compound.
 
-3. **Write `docs/AI_HANDOFF/SPEC.md`** — the detailed implementation spec, from
-   `template_project/docs/AI_HANDOFF/SPEC.md`'s section list (or RULES.md §Spec). It must be
+3. **Write `docs/AI_HANDOFF/SPEC.md`** — the detailed implementation spec, by filling
+   in the 15-section template UKit installed at that same path. It must be
    concrete enough that an executor implements without guessing: exact paths, module and
    API names, schemas, validation rules, permissions, empty/error states, migration
    behavior, and test expectations — every applicable section filled, open questions

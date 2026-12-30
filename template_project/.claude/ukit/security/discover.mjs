@@ -50,9 +50,27 @@ const rd = (p, cap = MAX_READ) => { try { const fd = fs.openSync(p, 'r'); try { 
 const toPosix = (p) => p.split(path.sep).join('/');
 const dirOf = (rel) => { const d = path.posix.dirname(rel); return d === '.' ? '.' : d; };
 
+// UKit's own shipped tooling (hooks, runtime helpers, skills, agents, commands) is installed into every
+// project but is not the project's code: it is protected from edits, so findings in it could never be fixed
+// and would keep every project's gate at SECURITY_FAIL. Only files the install manifest records under these
+// tool folders are left out; the owner's own hooks/skills and settings files are still scanned.
+const UKIT_TOOL_PREFIX = /^(?:\.claude\/(?:ukit|hooks|skills|agents|commands|config)\/|\.omp\/(?:hooks|agents)\/|\.codex\/(?:ukit|skills|agents)\/)/;
+export function ukitManagedFiles(root) {
+  const out = new Set();
+  try {
+    const meta = JSON.parse(fs.readFileSync(path.join(root, '.claude', 'ukit', '.ukit', 'install.json'), 'utf8').replace(/^\uFEFF/, ''));
+    for (const f of Array.isArray(meta?.files) ? meta.files : []) {
+      const p = typeof f?.p === 'string' ? f.p.replace(/\\/g, '/') : '';
+      if (p && f.t !== 'link' && UKIT_TOOL_PREFIX.test(p)) out.add(p);
+    }
+  } catch { /* no UKit install manifest: scan everything */ }
+  return out;
+}
+
 export function discoverProject(root, { maxFiles = 20000, maxDepth = 12, deadlineMs = 8000, changedFiles = null } = {}) {
   const started = Date.now();
   root = path.resolve(root);
+  const managed = ukitManagedFiles(root);
   const files = [];
   let truncated = false;
   const queue = [['', 0]];
@@ -69,6 +87,7 @@ export function discoverProject(root, { maxFiles = 20000, maxDepth = 12, deadlin
         if (SKIP_DIRS.has(e.name) || depth + 1 > maxDepth) continue;
         queue.push([r, depth + 1]);
       } else if (e.isFile()) {
+        if (managed.has(r)) continue;
         if (files.length >= maxFiles || Date.now() - started > deadlineMs) { truncated = true; break; }
         files.push(r);
       }
@@ -220,8 +239,8 @@ export function changedFiles(root, base = 'HEAD') {
   const a = git(['diff', '--name-only', '-z', '--relative', base, '--']);
   if (a.error || a.status !== 0) return { files: [], ok: false, reason: a.error ? 'git-unavailable' : 'git-diff-failed' };
   const b = git(['ls-files', '-o', '-z', '--exclude-standard']);
-  const set = new Set();
-  for (const out of [a.stdout, b.status === 0 ? b.stdout : '']) for (const l of out.split('\0')) { const t = l; if (t && !path.isAbsolute(t) && !t.split('/').includes('..')) set.add(toPosix(t)); }
+  const set = new Set(); const managed = ukitManagedFiles(path.resolve(root));
+  for (const out of [a.stdout, b.status === 0 ? b.stdout : '']) for (const l of out.split('\0')) { const t = l; if (t && !path.isAbsolute(t) && !t.split('/').includes('..') && !managed.has(toPosix(t))) set.add(toPosix(t)); }
   return { files: [...set].sort(), ok: true, reason: '' };
 }
 

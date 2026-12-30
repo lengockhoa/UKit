@@ -1497,11 +1497,12 @@ if (toolName === 'Write' || toolName === 'Edit') {
         try {
           const specPath = path.join(projectRoot, 'docs/AI_HANDOFF/SPEC.md');
           const specText = await fsp.readFile(specPath, 'utf8');
-          let templateText = null;
-          try {
-            templateText = await fsp.readFile(path.join(projectRoot, 'template_project/docs/AI_HANDOFF/SPEC.md'), 'utf8');
-          } catch {}
-          specOk = specText.length > 500 && specText !== templateText;
+          // The installed docs/AI_HANDOFF/SPEC.md IS the shipped template (no template_project/
+          // copy exists in a user project), so "untouched" is detected from the template's own
+          // unfilled placeholders: the title and the §1 problem line. A real spec fills both.
+          const untouchedTemplate = /^# SPEC — <feature \/ cycle goal>\s*$/m.test(specText)
+            && /^<Vấn đề, hiện trạng code\/docs liên quan, tại sao cần làm ngay\.>\s*$/m.test(specText);
+          specOk = specText.length > 500 && !untouchedTemplate;
         } catch {}
         if (!specOk) {
           advise(`Cannot create ${taskId}.md — docs/AI_HANDOFF/SPEC.md is missing or still the untouched template. handoff-create must write a detailed spec (15 sections) before tasks are created.`);
