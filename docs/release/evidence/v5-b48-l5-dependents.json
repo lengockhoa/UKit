@@ -56,7 +56,9 @@
   "tests/mission/bh24X6FinalOnce.test.js",
   "tests/core/solReviewBareAlias.test.js",
   "tests/mission/w94SolIntakeJourney.test.js",
-  "tests/mission/missionGateCurrentPrompt.test.js"
+  "tests/mission/missionGateCurrentPrompt.test.js",
+  "tests/hooks/bh531OneOrderVerifyFix.test.js",
+  "tests/mission/restoreFullFlag.test.js"
  ],
  "platform": "darwin-arm64",
  "node": "v22.22.1",
