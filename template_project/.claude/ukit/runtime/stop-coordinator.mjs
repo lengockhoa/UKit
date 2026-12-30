@@ -3359,7 +3359,11 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     const readOnlyRelease = typeof merged.gateRelease === 'string' && /no-mutation|planning-only/.test(merged.gateRelease);
     let questionTurn = false;
     // "src/b.js must export c" names a change to a file: a work order, not a standing rule, so it still counts beside another order.
-    const fileOrder = (text) => /\b(?:must|should|needs? to|shall)\b/i.test(text) && /(?:\w\/\w|\w\.[a-z]{1,4}\b)/i.test(text);
+    // It is a second order only when another order names a file and none of that order's files is this clause's: "it must be 2" next to
+    // "Fix it" describes the one order's own target, so it does not count.
+    const filesIn = (text) => String(text).match(/[\w.-]+\/[\w./-]*\w|\w[\w-]*\.[a-z]{1,4}\b/gi) ?? [];
+    const fileOrder = (text, orders) => /\b(?:must|should|needs? to|shall)\b/i.test(text) && filesIn(text).length > 0
+      && orders.some((o) => filesIn(o).length > 0 && !filesIn(o).some((f) => filesIn(text).includes(f)));
     let foreign = new Set(); let joined = () => false; let oneOrder = () => false; let askedNow = null; let askedStamp = null; let beyondGit = (text) => text; let gitAndTest = () => false;
     try {
       const prompts = (await import('./mission/journal.mjs')).listPrompts(projectRoot, mid, { origin: 'user' });
@@ -3400,7 +3404,11 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     // Several joined orders (numbered, "also", several changes) are not closed by one check: they keep the gate below.
     if ((merged.gateRelease === 'light-verified' || merged.completeVerified === true) && askedNow
       && Object.entries(g.state.reqs).every(([id, r]) => !live(r) || foreign.has(id) || r.promptId === askedNow)
-      && !(joined(Object.entries(g.state.reqs).filter(([id, r]) => live(r) && !foreign.has(id) && (r.kind !== 'constraint' || fileOrder(r.text))).map(([, r]) => r.text)))) return merged;
+      && !(joined((() => {
+        const open = Object.entries(g.state.reqs).filter(([id, r]) => live(r) && !foreign.has(id)).map(([, r]) => r);
+        const orders = open.filter((r) => r.kind !== 'constraint').map((r) => r.text);
+        return open.filter((r) => r.kind !== 'constraint' || fileOrder(r.text, orders)).map((r) => r.text);
+      })()))) return merged;
 
     // Ledger evidence: a passing verification receipt newer than the task's done claim verifies its ACs.
     let receipt = await newestPassingVerification(projectRoot, sid);
