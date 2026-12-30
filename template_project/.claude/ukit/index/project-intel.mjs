@@ -504,7 +504,7 @@ export function snapshot(draftPath, opts = {}) {
   if (!outDirContained(root, outDir)) return { code: 2, error: `--out-dir must stay inside the project root (${opts.outDir})` };
   const relOut = toPosix(path.relative(root, outDir)) || '.';
   const scopes = Array.isArray(draftMeta.scope) ? draftMeta.scope.filter((s) => s !== '.') : [];
-  const now = collect(root, { outDir: /^\.\.(?=$|[\\/])/.test(relOut) ? DEFAULT_OUT_DIR : relOut, scopes });
+  const now = collect(root, { outDir: /^\.\.(?=$|[\\/])/.test(relOut) ? DEFAULT_OUT_DIR : relOut, scopes, includePerFile: true });
   // Confidentiality: fail closed unless the caller asked for redaction.
   let body = rawBody;
   const scan = scanText(body);
@@ -540,6 +540,7 @@ export function snapshot(draftPath, opts = {}) {
     branch: now.vcs.branch,
     vcs: now.vcs.type,
     dirty: now.vcs.dirty ? { modified: now.vcs.dirty.modified, untracked: now.vcs.dirty.untracked } : null,
+    dirty_files: dirtyDigests(root, now),
     source_fingerprint: now.sourceFingerprint,
     collected_fingerprint: collectedFp,
     analyzed_root: now.root.name,
@@ -665,6 +666,30 @@ function movedSince(root, commit) {
 
 // -z: without it git quotes non-ASCII names ("\\304\\221..."), which then match no file. --relative: a root below the
 // work tree gets paths relative to itself, like ls-files. Returns [] for the untracked part on failure, null for diff.
+// Content digests of the files that differed from the commit at snapshot time (modified or untracked). Without them a
+// snapshot of a dirty tree made plan-update count every one of those files as changed since the snapshot.
+function dirtyDigests(root, now) {
+  const d = now.vcs.dirty; const per = now._perFile || {};
+  if (!d) return null;
+  const out = {};
+  for (const f of [...(d.modifiedFiles || []), ...(d.untrackedFiles || [])]) {
+    if (per[f]) out[f] = String(per[f]).slice(0, 16);
+    else if (!fs.existsSync(path.join(root, f)) && (d.modifiedFiles || []).includes(f)) out[f] = 'deleted';
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+// A file dirty at snapshot time is changed only if its content differs now; one reverted to the commit since is a change too.
+function settleDirtyBaseline(root, changed, dirtyFiles) {
+  if (!dirtyFiles || typeof dirtyFiles !== 'object' || Array.isArray(dirtyFiles)) return changed;
+  const keys = Object.keys(dirtyFiles).filter((f) => insideRoot(root, f) && !SENSITIVE_RE.test(f));
+  const nowDigest = fingerprintFiles(root, keys.filter((f) => fs.existsSync(path.join(root, f)))).perFile;
+  const same = (f) => (dirtyFiles[f] === 'deleted' ? !fs.existsSync(path.join(root, f)) : nowDigest[f] !== undefined && String(nowDigest[f]).slice(0, 16) === String(dirtyFiles[f]));
+  const out = new Set(changed.filter((f) => !(f in dirtyFiles) || !same(f)));
+  for (const f of keys) if (!same(f)) out.add(f);
+  return [...out];
+}
+
 function changedSince(root, commit) {
   // --no-renames: with rename detection (git's default) a moved file is listed only under its new name, and the
   // sections that cite the old one look reusable.
@@ -830,7 +855,7 @@ export function planUpdate(docPath, opts = {}) {
   else if (meta.commit && cur.vcs.type === 'git') {
     const out = changedSince(root, safeCommit(meta.commit));
     if (out === null) reasonsFull.push(`baseline commit ${String(meta.commit).slice(0, 7)} not reachable`);
-    else changed = out;
+    else changed = settleDirtyBaseline(root, out, meta.dirty_files);
   } else reasonsFull.push('no git baseline — cannot compute changed files reliably');
   changed = changed.filter((f) => !SENSITIVE_RE.test(f) && !f.startsWith(`${toPosix(DEFAULT_OUT_DIR)}/`));
   // Global triggers: manifests, lockfiles, build/CI/deploy config change behaviour without touching consumers.
@@ -861,7 +886,7 @@ export function planUpdate(docPath, opts = {}) {
   if (newComponents.length) affectedSections.add('PI-05');
   if (changed.length) affectedSections.add('PI-A1').add('PI-A3');
   // a moved file is one change, though both of its names are listed
-  const changedCount = changed.length - (changed.length ? movedSince(root, safeCommit(meta.commit)) : 0);
+  const changedCount = Math.max(0, changed.length - (changed.length ? movedSince(root, safeCommit(meta.commit)) : 0));
   const changedRatio = cur.inventory.files ? changedCount / cur.inventory.files : 0;
   if (changedRatio > 0.4) reasonsFull.push(`${Math.round(changedRatio * 100)}% of files changed — scope changed materially`);
   return {
