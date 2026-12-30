@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-const SKIP = new Set(['node_modules', '.git', 'dist', 'build', '.next', '.nuxt', '.output', '.svelte-kit', 'coverage', 'vendor', '.ukit', '.claude', '.cache', '.turbo', 'target', 'Pods']);
+const SKIP = new Set(['node_modules', '.git', 'dist', 'build', '.next', '.nuxt', '.output', '.svelte-kit', 'coverage', 'vendor', '.ukit', '.claude', '.omp', '.codex', '.cache', '.turbo', 'target', 'Pods']);
 export const MAX_FILES = 4000; export const MAX_DEPTH = 8;
 const MEMORY_CANDIDATES = ['DESIGN.md', 'docs/DESIGN.md', '.ukit/design/DESIGN.md', '.interface-design/system.md', 'design-system.md', 'docs/design-system.md', 'DESIGN_SYSTEM.md'];
 const LOCKS = ['package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lockb', 'bun.lock'];

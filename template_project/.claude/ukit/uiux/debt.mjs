@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { buildInventory, findDuplicates } from './inventory.mjs';
 
-const SKIP = new Set(['node_modules', '.git', 'dist', 'build', '.next', '.nuxt', '.output', '.svelte-kit', 'coverage', 'vendor', '.ukit', '.claude', '.cache', '.turbo', 'target', 'Pods']);
+const SKIP = new Set(['node_modules', '.git', 'dist', 'build', '.next', '.nuxt', '.output', '.svelte-kit', 'coverage', 'vendor', '.ukit', '.claude', '.omp', '.codex', '.cache', '.turbo', 'target', 'Pods']);
 export const MAX_DEBT_FILES = 400; const MAX_READ = 65536;
 const UI_RE = /\.(vue|svelte|tsx|jsx|astro|css|scss|sass|less|html)$/;
 const STYLE_RE = /\.(css|scss|sass|less)$/;

@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const SKIP = new Set(['node_modules', '.git', 'dist', 'build', '.next', '.nuxt', '.output', '.svelte-kit', 'coverage', 'vendor', '.ukit', '.claude', '.cache', '.turbo', 'target', 'Pods']);
+const SKIP = new Set(['node_modules', '.git', 'dist', 'build', '.next', '.nuxt', '.output', '.svelte-kit', 'coverage', 'vendor', '.ukit', '.claude', '.omp', '.codex', '.cache', '.turbo', 'target', 'Pods']);
 export const MAX_SCAN = 4000; const MAX_READ = 65536;
 const COMP_EXT = /\.(vue|svelte|tsx|jsx|astro)$/;
 const SRC_EXT = /\.(vue|svelte|tsx|jsx|ts|js|mjs|astro|html|mdx?)$/;
