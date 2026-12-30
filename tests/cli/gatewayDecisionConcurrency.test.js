@@ -104,10 +104,10 @@ describe('crash and filesystem faults', () => {
     expect(await leftovers()).toEqual([]);
   });
 
-  it('after commit: the result is the full file (rename is the commit point) and the mode is preserved', async () => {
+  it('after commit: the result is the full file (rename is the commit point) and the owner bits are kept, group/other dropped', async () => {
     await seed({ UKIT_DECISION_API_KEY: KEY }, 0o640);
     await ensureGatewayDecisionFile({ homeDir: home });
-    expect((await fs.stat(file())).mode & 0o777).toBe(0o640);
+    if (process.platform !== 'win32') expect((await fs.stat(file())).mode & 0o777).toBe(0o600);
     expect(await read()).toMatchObject({ UKIT_DECISION_API_KEY: KEY, UKIT_EMBEDDING_REVISION: '' });
   });
 

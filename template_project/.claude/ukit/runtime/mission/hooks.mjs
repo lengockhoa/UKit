@@ -1213,13 +1213,16 @@ export async function todoMirrorStep({ projectRoot, payload, config } = {}) {
     changed = false;
     const reqs = Object.values(g.state.reqs).filter((r) => r.status === 'active' && r.kind !== 'question');
     const anchor = reqs[reqs.length - 1] || null; // newest live requirement owns mirrored todos
-    const sync = (iid, title, rawStatus) => {
+    const sync = (iid, rawTitle, rawStatus) => {
+      // A todo title is host/model text and is persisted (events.jsonl, graph.json, checkpoints) like a prompt:
+      // redact it the same way the requirement text is, before it is stored or compared.
+      const title = rawTitle ? clip(redactText(String(rawTitle)).text, 200) : rawTitle;
       let taskId = g.getBinding(iid)?.taskId;
       if (!taskId || !g.state.tasks[taskId]) {
         const dup = Object.values(g.state.tasks).find((t) => t.status !== 'cancelled' && title && t.title === title);
         if (dup) taskId = dup.id;
         else if (title && anchor) {
-          const t = g.addTask({ reqIds: [anchor.id], title: clip(title, 200), workstream: anchor.ws });
+          const t = g.addTask({ reqIds: [anchor.id], title, workstream: anchor.ws });
           if (t) { g.addAc({ taskId: t.id, reqId: anchor.id }); taskId = t.id; }
         }
         if (taskId) g.bindTaskInstance(iid, taskId);
