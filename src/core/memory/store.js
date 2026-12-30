@@ -1064,9 +1064,14 @@ export async function resolvePatternCandidate(projectRoot, projectId, candidateI
 
 export async function countMemoryItems(projectRoot, { homeDir } = {}) {
   const exported = await exportMemory(projectRoot, { homeDir });
+  // Notes added with `ukit memory --user add` live in their own user-level store, not in the legacy user
+  // memory, so status showed "0 user" right after the user had added some.
+  const { userMemoryStats } = await import('./userMemory.js');
+  const userStore = await userMemoryStats({ homeDir }).catch(() => null);
   return {
     projectCount: exported.projects.length,
     sessionCount: exported.sessions.length,
-    userCount: Object.keys(exported.user.preferences ?? {}).length + (exported.user.rules ?? []).length,
+    userCount: Object.keys(exported.user.preferences ?? {}).length + (exported.user.rules ?? []).length
+      + (userStore?.byStatus?.active ?? 0),
   };
 }
