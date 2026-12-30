@@ -167,6 +167,7 @@ export async function listModuleFiles(root, dir) {
   const out = [];
   let truncated = false;
   if (!(await moduleRootOk(root, dir))) return { files: out, truncated };
+  if (norm(dir) === TOPIC_DIR || norm(dir).startsWith(`${TOPIC_DIR}/`)) return { files: out, truncated };
   const walk = async (rel) => {
     let items;
     try { items = await fsp.readdir(path.join(base, rel), { withFileTypes: true }); } catch { return; }
@@ -174,6 +175,9 @@ export async function listModuleFiles(root, dir) {
     for (const item of items) {
       if (item.name.startsWith('.') || SKIP_DIRS.has(item.name)) continue;
       const next = rel ? `${rel}/${item.name}` : item.name;
+      // The topic pages are not module content: a page built for `docs` (or a parent of the topics dir) would
+      // otherwise change its own module's fingerprint by being written, and so read stale forever.
+      if (item.isDirectory() && `${norm(dir)}/${next}` === TOPIC_DIR) continue;
       if (item.isDirectory()) { await walk(next); continue; }
       if (!item.isFile() || !SOURCE_RE.test(item.name)) continue;
       if (out.length >= MAX_FILES) { truncated = true; return; }
