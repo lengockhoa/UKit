@@ -77,9 +77,12 @@ function clearCaches() {
  * `repeatCount`. `reasons` + `nextMilestone` must match what buildContinuationState() will freshly
  * compute for the given prompt (discovered empirically per fixture below).
  */
-function seedPreviousContinuationState({ reasons, nextMilestone, repeatCount }) {
+function seedPreviousContinuationState({ reasons, nextMilestone, repeatCount, prompt }) {
   writeJson(sharedStatePath, {
     requestKey: 'STALE-BOGUS-KEY-route-escalation-test',
+    // ae0f4f9b9 (repeat count per task): a previous route counts only for the same task or the same request asked
+    // again, so the seed names the prompt it was routed for.
+    routingContext: { lastExplicitUserPromptText: prompt },
     routeSummary: {
       continuationState: {
         required: true,
@@ -150,7 +153,7 @@ function discoverContinuation(fixture) {
 /** Runs the CLI at a specific repeatCount for a given fixture prompt/reasons/nextMilestone. */
 function runAtRepeatCount(fixture, repeatCount, extraArgs = []) {
   const { reasons, nextMilestone } = discoverContinuation(fixture);
-  seedPreviousContinuationState({ reasons, nextMilestone, repeatCount });
+  seedPreviousContinuationState({ reasons, nextMilestone, repeatCount, prompt: fixture.prompt });
   return runRouteTask(fixture.prompt, { args: [...(fixture.args ?? []), ...extraArgs] });
 }
 
@@ -363,7 +366,7 @@ check('escalation and visionLane coexist', () => {
   const seeded = JSON.parse(fs.readFileSync(sharedStatePath, 'utf8'));
   const cs = seeded.routeSummary?.continuationState;
   assert.ok(cs?.required, `expected a required continuationState to seed from.\nGot:\n${JSON.stringify(seeded)}`);
-  seedPreviousContinuationState({ reasons: cs.reasons, nextMilestone: cs.nextMilestone, repeatCount: 2 });
+  seedPreviousContinuationState({ reasons: cs.reasons, nextMilestone: cs.nextMilestone, repeatCount: 2, prompt: visionFixture.prompt });
   const stdout = runRouteTask(visionFixture.prompt, { args: visionFixture.args });
   assert.match(stdout, /modelTier:\s*(lite|code|smart)/, `expected modelTier line.\nGot:\n${stdout}`);
   assert.match(stdout, /escalatedTier:\s*(lite|code|smart)/, `expected escalatedTier line.\nGot:\n${stdout}`);
