@@ -22,10 +22,11 @@ const GATEWAY_RESILIENCE_KEYS = new Set(Object.keys(GATEWAY_RESILIENCE_ENV_DEFAU
 // (no recorded hash) file is merged by `## ` section (see managedTemplateMerge.js) — no
 // sidecar file is ever written.
 // Root instruction files: with no recorded baseline (v3 upgrade) UKit sections are refreshed, owner-only sections kept.
+// `trackedPaths` (absolute targets the last install recorded; null = not known) limits that to files UKit wrote.
 const ROOT_INSTRUCTION_IDS = new Set(['root-claude-md', 'root-agents-md']);
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
-async function resolveManagedTemplateAction(entry, recordedHashes, recordedSections = null) {
+async function resolveManagedTemplateAction(entry, recordedHashes, recordedSections = null, trackedPaths = null) {
   const template = Buffer.isBuffer(entry.renderedContent) ? entry.renderedContent : Buffer.from(entry.renderedContent, 'utf8');
   const templateHash = sha256(template);
 
@@ -81,7 +82,9 @@ async function resolveManagedTemplateAction(entry, recordedHashes, recordedSecti
     recorded: recordedSections?.get(entry.targetPath) ?? null,
     markdown,
     renames: renamesFor(entry.targetPath),
-    refreshUnbaselined: ROOT_INSTRUCTION_IDS.has(entry.id),
+    // Only a file an earlier install wrote (v3 kept no baseline). The owner's own CLAUDE.md found by a first install is
+    // not UKit's: a section of theirs under a heading UKit also uses ("## Working Rules") stays as they wrote it.
+    refreshUnbaselined: ROOT_INSTRUCTION_IDS.has(entry.id) && (trackedPaths === null || trackedPaths.has(entry.targetPath)),
   });
   const base = { ...entry, exists: true, existingContent: installed, managedSections: merged.sections, mergeNotices: merged.notices };
   if (!merged.changed) {
@@ -736,7 +739,7 @@ async function resolveSkipEntryAction(entry, ompOwnership = null) {
   return resolveFileAction(entry, read.content, ompOwnership);
 }
 
-export async function diffInstallPlan(plan, { ompOwnership = null, settingsMigration = null, recordedManagedHashes = null, recordedManagedSections = null } = {}) {
+export async function diffInstallPlan(plan, { ompOwnership = null, settingsMigration = null, recordedManagedHashes = null, recordedManagedSections = null, trackedPaths = null } = {}) {
   // Check all entries in parallel
   const results = await Promise.all(
     plan.entries.map(async (entry) => {
@@ -752,7 +755,7 @@ export async function diffInstallPlan(plan, { ompOwnership = null, settingsMigra
       if (entry.mergeStrategy === 'managed_template') {
         // templateRender keeps the pristine template bytes (renderedContent may become the merge result).
         return {
-          ...(await resolveManagedTemplateAction(entry, recordedManagedHashes, recordedManagedSections)),
+          ...(await resolveManagedTemplateAction(entry, recordedManagedHashes, recordedManagedSections, trackedPaths)),
           templateRender: entry.renderedContent,
         };
       }
