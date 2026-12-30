@@ -218,7 +218,9 @@ async function evaluate({ rawInput, projectRoot, env }) {
     if (/\.(pem|key|p12|pfx|keystore|jks)$/.test(base)) return 'key/certificate file';
     if (/^credentials\.(json|ya?ml|txt|ini)$/.test(base)) return 'credentials file';
     if (/^service[_-]?account.*\.json$/.test(base)) return 'service-account key file';
-    if (base === '.npmrc' || base === '.netrc' || base === '.htpasswd' || base === '.git-credentials' || base === '.pgpass') return 'credentials file';
+    // protect-files.mjs refuses writes to the same stores (STORE_NAMES / STORE_DIRS): reading one leaks the same tokens.
+    if (base === '.npmrc' || base === '.netrc' || base === '_netrc' || base === '.pypirc' || base === '.htpasswd' || base === '.git-credentials' || base === '.pgpass') return 'credentials file';
+    if (/(^|\/)\.docker\/config\.json$/i.test(normalized) || /(^|\/)\.kube\/config$/i.test(normalized)) return 'credentials file';
     if (/^secrets?\.(json|ya?ml|txt|ini|env)$/.test(base)) return 'secrets file';
     if (/(^|\/)\.aws\/credentials$/i.test(normalized)) return 'AWS credentials file';
     return null;
