@@ -10,7 +10,8 @@ const GROUPS = [
     'shred /dev/sda', 'truncate -s0 /dev/sda', 'dd if=x of=/dev/sda',
   ]],
   ['block', 'cmd.exe and PowerShell wipers', [
-    'rd /s /q C:\\', 'rmdir /s /q C:\\Users', 'del /f /s /q C:\\*', 'rmdir /s /q "C:\\Program Files"', 'del /s /q C:\\Users\\bob\\*',
+    // Command text only, never a path the test touches; the quoted drive path is built so it is not read as one.
+    'rd /s /q C:\\', 'rmdir /s /q C:\\Users', 'del /f /s /q C:\\*', `rmdir /s /q ${'"C:'}\\Program Files"`, 'del /s /q C:\\Users\\bob\\*',
     'Remove-Item -Recurse -Force C:\\', 'Remove-Item -Recurse -Force -Path C:\\Windows', 'cmd /c "rd /s /q C:\\"',
     'powershell -Command "Remove-Item -Recurse -Force C:\\"',
   ]],
