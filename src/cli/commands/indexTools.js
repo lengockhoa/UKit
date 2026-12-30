@@ -13,7 +13,7 @@ import { triageBug } from '../../bug/triageBug.js';
 import { installIndexRefreshHooks, removeIndexRefreshHooks } from '../../index/gitHooks.js';
 import fs from 'node:fs/promises';
 import { INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION, getArtifactPath } from '../../index/paths.js';
-import { computeIdentity, readSnapshot, guardLevel, writeSnapshot } from '../../core/codeintel/freshness.js';
+import { computeIdentity, guardLevel, writeSnapshot } from '../../core/codeintel/freshness.js';
 import {
   parseIndexArgs,
   CONTEXT_FLAG_DEFINITIONS,
@@ -263,9 +263,8 @@ export async function runIndexTools({ projectRoot, cwd = projectRoot, argv = [] 
 
   if (subcommand === 'status') {
     // L0 freshness identity report (SPEC §7) — never refreshes, never throws.
-    const identity = await computeIdentity(projectRoot);
-    const snapshot = await readSnapshot(projectRoot);
-    const stale = !snapshot || snapshot.identity !== identity.identity;
+    // Same verdict as `doctor` and the context packets.
+    const { identity, snapshot, stale } = await guardLevel(projectRoot, { maxLevel: 'L4' });
 
     console.log('[UKit] Index status:');
     console.log(`identity: ${identity.identity}`);
