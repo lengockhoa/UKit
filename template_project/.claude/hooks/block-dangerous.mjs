@@ -736,7 +736,8 @@ const DANGEROUS_LITERALS = [
   'git push --force',
   'git push -f',
   'git reset --hard',
-  'git clean -fd',
+  // `-fdn` is a dry run in a combined flag: the segment checks decide it (preview or not).
+  /git clean -fd(?![a-zA-Z]*n)/,
   '> /dev/sda',
   'mkfs.',
   ':(){ :|:& };:',
@@ -749,7 +750,7 @@ const WORD_ENDS = '(?:[\\s;&|)`]|$)'; // `$(… -f)` and `… -f; ls` end the sw
 const CODE_WORD_ENDS = '(?:[\\s;&|)`"\'<>]|$)'; // where text is blanked, so does the quote of `sh -c '… -f'`
 // `clean -n -ffdx` and `push --dry-run` only list. The switch comes first and plain words follow, so it is no other option's value
 // and nothing else can run in the segment.
-const PREVIEW_RE = /^ (?:-n|--dry-run)(?= |$|[;&|\n])(?!.* --no-d)(?: [\w@%+:.,~/=-]+)* ?[;&|\n]?$/;
+const PREVIEW_RE = /^ (?:-[a-zA-Z]*n[a-zA-Z]*|--dry-run)(?= |$|[;&|\n])(?!.* --no-d)(?: [\w@%+:.,~/=-]+)* ?[;&|\n]?$/;
 const acts = (rest) => (PREVIEW_RE.test(rest) ? '' : rest);
 // Checked everywhere, also inside quoted text. Input: one segment with its separator, blank runs collapsed.
 function dangerousAnywhere(seg, ends = WORD_ENDS) {
@@ -1055,7 +1056,7 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   // command (whole-tree discards, global git options, devices) skip text that nothing runs.
   const scan = (text, segmentCheck) => {
     for (const literal of DANGEROUS_LITERALS) {
-      if (text.includes(literal)) return REASON_DANGEROUS + (literal.startsWith('rm ') ? hint : '');
+      if (typeof literal === 'string' ? text.includes(literal) : literal.test(text)) return REASON_DANGEROUS + (typeof literal === 'string' && literal.startsWith('rm ') ? hint : '');
     }
     return text.match(/[^;&|\n]*(?:[;&|\n]|$)/g).some(segmentCheck) ? REASON_DANGEROUS : '';
   };
