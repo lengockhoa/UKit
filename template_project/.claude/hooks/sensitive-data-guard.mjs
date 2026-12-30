@@ -214,8 +214,11 @@ async function evaluate({ rawInput, projectRoot, env }) {
     if (base === '.env' || base.startsWith('.env.')) return 'dotenv/secret env file';
     if (base === 'environ' && /(^|\/)proc\/[^/]+\/environ$/.test(normalized)) return 'process environment dump';
     if (base.endsWith('.pub') || base.endsWith('.public')) return null;
-    if (/^id_(rsa|dsa|ecdsa|ed25519)(\.|$)/.test(base)) return 'SSH private key';
-    if (/\.(pem|key|p12|pfx|keystore|jks)$/.test(base)) return 'key/certificate file';
+    // `_sk` keys (security-key backed) are private keys too; protect-files.mjs KEY_NAMES / KEY_EXT list the same names.
+    if (/^id_(rsa|dsa|ecdsa|ed25519)(_sk)?(\.|$)/.test(base)) return 'SSH private key';
+    if (/\.(pem|key|p12|pfx|keystore|jks|ppk)$/.test(base)) return 'key/certificate file';
+    // the GnuPG 1.x secret keyring (2.x keeps `private-keys-v1.d/<grip>.key`, matched above)
+    if (base === 'secring.gpg') return 'GnuPG secret key';
     if (/^credentials\.(json|ya?ml|txt|ini)$/.test(base)) return 'credentials file';
     if (/^service[_-]?account.*\.json$/.test(base)) return 'service-account key file';
     // protect-files.mjs refuses writes to the same stores (STORE_NAMES / STORE_DIRS): reading one leaks the same tokens.
