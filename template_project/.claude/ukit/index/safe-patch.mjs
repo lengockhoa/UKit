@@ -8,6 +8,7 @@ import { engineOf } from '../runtime/mission/evidence.mjs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { getRootDir } from './lib/kit.mjs';
 
 function parseArgs(argv = process.argv.slice(2)) {
   const args = { json: false, contextLines: 8 };
@@ -201,9 +202,13 @@ async function main() {
   }
   let result;
   try {
+    // From a sub-folder the helper still patches the project that holds it: a cwd-relative --file is rebased
+    // onto that root (cwd as the root refused ../sibling files and left a stray .ukit in the sub-folder).
+    const projectRoot = process.env.CLAUDE_PROJECT_DIR || getRootDir([]);
+    const fromCwd = !process.env.CLAUDE_PROJECT_DIR && path.resolve(projectRoot) !== process.cwd() && args.file;
     result = await applySafePatch({
-      projectRoot: process.env.CLAUDE_PROJECT_DIR || process.cwd(),
-      filePath: args.file,
+      projectRoot,
+      filePath: fromCwd ? path.resolve(process.cwd(), args.file) : args.file,
       anchor: args.anchor,
       oldString: args.oldString,
       newString: args.newString,

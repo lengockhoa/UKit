@@ -5,14 +5,14 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const TEMPLATE_INDEX = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../template_project/.claude/ukit/index');
+const TEMPLATE_UKIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../template_project/.claude/ukit');
 
 // An installed project: <root>/.claude/ukit/index (copied from the template) + .ukit marker.
 let root;
 let sub;
 beforeAll(() => {
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-subroot-')));
-  fs.cpSync(TEMPLATE_INDEX, path.join(root, '.claude/ukit/index'), { recursive: true });
+  fs.cpSync(TEMPLATE_UKIT, path.join(root, '.claude/ukit'), { recursive: true });
   fs.mkdirSync(path.join(root, '.ukit/storage'), { recursive: true });
   fs.mkdirSync(path.join(root, 'src'), { recursive: true });
   fs.writeFileSync(path.join(root, 'src/a.js'), 'export function foo() { return 1; }\n');
@@ -40,5 +40,12 @@ describe('index helpers run from a sub-folder of the project', () => {
     const r = run('query-index.mjs', ['--max-old-space-size foo']);
     expect(r.stderr).not.toContain('Usage:');
     expect(r.stdout).toContain('src/a.js');
+  });
+
+  it('safe-patch edits a sibling file named relative to the sub-folder and leaves no stray .ukit there', () => {
+    const r = run('safe-patch.mjs', ['--file', '../../src/a.js', '--anchor', 'foo', '--old', 'return 1', '--new', 'return 2']);
+    expect(r.stderr).not.toContain('escapes project root');
+    expect(fs.readFileSync(path.join(root, 'src/a.js'), 'utf8')).toContain('return 2');
+    expect(fs.readdirSync(sub)).toEqual([]);
   });
 });
