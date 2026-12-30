@@ -186,7 +186,9 @@ async function releaseDelegatedClaims(payload, projectRoot) {
       const subtaskId = dispatch.subtaskIdFromInput(payload.tool_input);
       if (subtaskId) {
         const r = payload.tool_response ?? payload.tool_output ?? payload.tool_result ?? {};
-        const failed = [payload.is_error, r?.is_error, r?.isError, payload.tool_response?.isError].some((v) => v === true);
+        // Claude Code's PostToolUseFailure carries `error`, not `tool_response`/`is_error`: the event itself is the failure.
+        const failed = payload.hook_event_name === 'PostToolUseFailure'
+          || [payload.is_error, r?.is_error, r?.isError, payload.tool_response?.isError].some((v) => v === true);
         await dispatch.completeSubtask(projectRoot, subtaskId, { success: !failed, toolUseId: payload.tool_use_id, sessionId: payload.session_id });
       }
     } catch { /* advisory */ }

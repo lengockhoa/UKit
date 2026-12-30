@@ -27,6 +27,19 @@ describe('summarizeDelays (synthetic)', () => {
     expect(half.openIntervals).toBe(1);
     expect(half.diagnosis.unresolved).toBe(1);
   });
+  it('an id used again after its end (one approval id per session) counts every interval', () => {
+    const id = 'auto-approval:s1';
+    const r = summarizeDelays([
+      ev(1, 'delay.start', id, 1000, { reason: 'approval' }), ev(2, 'delay.end', id, 2000),
+      ev(3, 'delay.start', id, 5000, { reason: 'approval' }), ev(4, 'delay.start', id, 5500, { reason: 'approval' }),
+      ev(5, 'delay.end', id, 8000), ev(6, 'delay.end', id, 9000),
+      ev(7, 'delay.start', id, 10000, { reason: 'approval' }),
+    ]);
+    expect(r.intervals.map((i) => i.ms)).toEqual([1000, 3000, null]);
+    expect(r.delayMs.byReason).toEqual({ approval: 4000 });
+    expect(r.counts).toEqual({ approval: 3 });
+    expect(r.openIntervals).toBe(1);
+  });
 });
 
 describe('journal round trip + CLI', () => {

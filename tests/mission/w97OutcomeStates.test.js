@@ -55,6 +55,18 @@ describe('active, failed, waiting, blocked and verified stay distinct', () => {
     expect([st.complete, st.nextStep.kind, st.jobs.map((j) => j.status)]).toEqual([true, 'complete', ['failure', 'success']]);
   });
 
+  it('ending an ended job again names the stored outcome, never the replayed one', async () => {
+    const c = await setup('s1');
+    await planned(c);
+    await cli(c, 'plan', 'job', 'start', 'j1', 'test');
+    expect((await cli(c, 'plan', 'job', 'end', 'j1', 'success')).out).toContain('job j1 success.');
+    const late = await cli(c, 'plan', 'job', 'end', 'j1', 'failure');
+    expect(late.out).toContain('job j1 already ended as success; the later "failure" result was kept as a conflict, not applied.');
+    expect(late.out).not.toContain('job j1 failure.');
+    expect((await cli(c, 'plan', 'job', 'end', 'j1', 'success')).out).toContain('job j1 already ended as success.');
+    expect((await json(c)).jobs[0]).toMatchObject({ status: 'success', conflicts: [{ recorded: 'success', received: 'failure' }] });
+  });
+
   // V5-10 #453
   it('a job whose deadline passed without a result is a timeout to reconcile by host id, never a success or a plain failure', async () => {
     const c = await setup('s1');
