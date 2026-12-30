@@ -134,6 +134,8 @@ async function writeArtifact(filePath, result) {
   const dir = path.dirname(filePath);
   const tmp = path.join(dir, `.skill-accuracy-${process.pid}-${Math.random().toString(16).slice(2)}.tmp`);
   try {
+    // A read-only report must not create `.ukit/` in a folder UKit was never installed into.
+    await fs.access(path.dirname(dir));
     await fs.mkdir(dir, { recursive: true });
     await fs.writeFile(tmp, JSON.stringify(result, null, 2));
     await fs.rename(tmp, filePath);
