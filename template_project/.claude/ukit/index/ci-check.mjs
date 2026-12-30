@@ -362,7 +362,7 @@ export function precheck({ root, deps, args, policy, policyError }) {
   if (!wfs.ok) note('workflow-registered', false, wfs.error);
   else {
     const reg = wfs.data.find((w) => w.path === wfPath);
-    if (!reg) note('workflow-registered', false, `${wfPath} is not registered on the default branch (${ctx.defaultBranch || '?'}). workflow_dispatch needs a bootstrap stub there; see docs/design/CI-CROSS-PLATFORM-MATRIX.md "Default-branch bootstrap". Not pushing`);
+    if (!reg) note('workflow-registered', false, `${wfPath} is not registered on the default branch (${ctx.defaultBranch || '?'}). workflow_dispatch needs the workflow file on the default branch: a separately approved PR adding a manual-only (workflow_dispatch, no-op job) copy of it is enough. Not pushing`);
     else if (reg.state !== 'active') note('workflow-registered', false, `workflow state is "${reg.state}"`);
     else checks.push({ name: 'workflow-registered', ok: true, detail: reg.state });
   }
