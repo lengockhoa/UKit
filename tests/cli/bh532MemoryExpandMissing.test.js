@@ -14,6 +14,11 @@ beforeEach(async () => {
   homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-expand-home-'));
   await fs.writeFile(path.join(tmpDir, 'package.json'), JSON.stringify({ name: 'demo-project' }));
   await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory'), { recursive: true });
+  await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), JSON.stringify({
+    version: '1.4.0',
+    agent: 'claude-code',
+    memory: { enabled: true, progressiveRetrieval: true, maxInjectionTokens: 120, archiveAfterDays: 30, maxSessions: 20, redactSecrets: true },
+  }, null, 2));
   process.exitCode = 0;
 });
 
