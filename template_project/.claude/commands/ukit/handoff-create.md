@@ -306,8 +306,8 @@ The planner agent does the following (use Step 1 summary — do NOT re-read file
    any later command. No assignment, no command substitution, no compound.
 
 3. Write `${OUTPUT_ROOT}SPEC.md` — the detailed implementation spec (BẮT BUỘC before tasks).
-   Follow `docs/AI_HANDOFF/SPEC.md`'s template sections (or `template_project/docs/AI_HANDOFF/SPEC.md`
-   on a fresh tree): problem/context, goals, non-goals, user journeys, functional requirements
+   Follow the template sections of the shipped `docs/AI_HANDOFF/SPEC.md` (UKit installs it
+   there): problem/context, goals, non-goals, user journeys, functional requirements
    with Given/When/Then + error cases, fullstack scope (backend, schema/migrations, API
    contract, UI+state, integration, security, performance, observability, deploy/rollback),
    data model, edge cases, test matrix, acceptance criteria, migration steps, open questions
