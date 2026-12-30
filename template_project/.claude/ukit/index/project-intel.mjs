@@ -86,7 +86,7 @@ export function sanitizeSpec(v) {
 
 // What UKit's install writes at the root and lists in the .gitignore it creates (`/.claude/`, `/AGENTS.md`, ...): a git
 // project never lists them, so a project without git must not count UKit's ~500 helper files as its own code either.
-// Only what current UKit writes: a leftover opencode.json is a user file (opencode steer spec) and stays counted.
+// Only what current UKit writes: a leftover config file of a removed host is a user file and stays counted.
 const UKIT_ROOT_ENTRIES = new Set(['.claude', '.codex', '.omp', 'AGENTS.md', 'CLAUDE.md']);
 function walk(root) {
   const out = [];
