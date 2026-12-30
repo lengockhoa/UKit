@@ -69,8 +69,12 @@ const CHECK_VERB_RE = /\b(verify|check|confirm|prove|validate|assert)\b|kiểm t
 // A check verb under a negation ("the form doesn't validate email", "không validate email", "never check
 // stock") names the defect, not a request to run a check: it must not make the ask a verification order.
 const NEGATED_CHECK_RE = /((?:\b(?:doesn['’]?t|does\s+not|don['’]?t|do\s+not|didn['’]?t|did\s+not|never|isn['’]?t|aren['’]?t|not|without|fails?\s+to|failed\s+to|no\s+longer)|(?<![\p{L}\p{N}_])(?:không|khong|chưa|chua|chẳng)(?![\p{L}\p{N}_]))\s+(?:(?:even|ever|properly|correctly|hề|bao\s+giờ|đúng)\s+)?)(verify|check|confirm|prove|validate|assert|kiểm tra)(?![\p{L}\p{N}_])/giu;
+// Running a named check is the check itself: "run the tests and report the result", "chạy test và báo kết quả".
+// It counts only when the prompt orders no change or build, so "run the tests and fix what fails" stays a fix.
+const RUN_CHECK_RE = /\b(?:re-?run|run|execute)\s+(?:(?:the|all|all\s+the|my|our|every)\s+)?(?:(?:unit|integration|e2e|full|whole|existing)\s+)?(?:tests?|test\s+suite|suite|lint(?:er)?|linting|typecheck|type[- ]check(?:s|ing)?|tsc|eslint|(?:yarn|npm|pnpm)\s+(?:run\s+)?(?:test|lint|typecheck|check)[\w:-]*)\b|(?<![\p{L}\p{N}_])(?:chạy|chay)\s+(?:lại\s+|lai\s+)?(?:(?:toàn\s+bộ|toan\s+bo|tất\s+cả|tat\s+ca|hết|het|các|cac)\s+)?(?:unit\s+)?(?:tests?|kiểm\s+thử|kiem\s+thu|lint|typecheck|(?:yarn|npm|pnpm)\s+(?:run\s+)?(?:test|lint|typecheck|check)[\w:-]*)(?![\p{L}\p{N}_])/iu;
 const withoutNegatedChecks = (text) => text.replace(NEGATED_CHECK_RE, (_m, lead, word) => lead + ' '.repeat(word.length));
-const EXPLAIN_ASK_RE = /\b(how|why|explain|understand)\b/i;
+// "giải thích" is Vietnamese for "explain": without it a Vietnamese explanation ask got no investigation playbook.
+const EXPLAIN_ASK_RE = /\b(how|why|explain|understand)\b|(?<![\p{L}\p{N}_])(?:giải\s+thích|giai\s+thich)(?![\p{L}\p{N}_])/iu;
 const INTERMITTENT_RE = /(?:\b(?:sometimes|intermittent|flaky|occasionally|random|sporadic|hangs?|hang|leak|in 5|one in \d+|about \d+ in \d+)\b|(?<![\p{L}\p{N}_])(?:thỉnh thoảng|đôi khi|treo|bị treo|không trả về)(?![\p{L}\p{N}_]))/iu;
 const TEST_HARNESS_RE = /\b(spec|test|tests|assertion)\b/i;
 const CONTRACT_SIGNAL_RE = /\b(oauth|sso|jwt|api|contract|schema|public|persistent|multi[- ]?(?:screen|file|step)|complex[- ]?state|auth\b|password|token|session|payment|billing|checkout|hard[- ]to[- ]reverse|irreversible|reset[- ]all|user[- ]data|destructive|delete all)\b/i;
@@ -92,7 +96,9 @@ const REFACTOR_TRIGGER_RE = /\b(extract|rename|restructure|refactor|split|move (
 // Vietnamese pairs of "refactor/restructure", "move the data", "optimize … slow". A button or feature that
 // carries the word is a feature, "khi chuyển dữ liệu …" reports when something happens, and unaccented
 // "cham cong/diem" is attendance or scoring, not "chậm".
-const VI_REFACTOR_RE = /(?<![\p{L}\p{N}_])(?<!(?:nút|nut|tính năng|tinh nang|chức năng|chuc nang)\s)(?:tái\s+cấu\s+trúc|tai\s+cau\s+truc|cấu\s+trúc\s+lại|cau\s+truc\s+lai)(?![\p{L}\p{N}_])/iu;
+// "đổi tên" is "rename" and "tách <file|hàm|module…> thành/ra" is "split … into": the Vietnamese pair of the English
+// rename/split triggers.
+const VI_REFACTOR_RE = /(?<![\p{L}\p{N}_])(?<!(?:nút|nut|tính năng|tinh nang|chức năng|chuc nang)\s)(?:tái\s+cấu\s+trúc|tai\s+cau\s+truc|cấu\s+trúc\s+lại|cau\s+truc\s+lai|đổi\s+tên|doi\s+ten|(?:tách|tach)\s+(?:file|tệp|tep|hàm|ham|module|component|class|lớp|lop|service)(?=(?:[^.;!?\n]|\.(?=\S)){0,60}?(?<![\p{L}\p{N}_])(?:thành|thanh|ra)(?![\p{L}\p{N}_])))(?![\p{L}\p{N}_])/iu;
 const VI_DATA_MOVE_RE = /(?<![\p{L}\p{N}_])(?<!(?:khi|lúc|luc|nút|nut)\s)(?:di\s+)?(?:chuyển|chuyen)\s+(?:(?:toàn\s+bộ|toan\s+bo|tất\s+cả|tat\s+ca|hết|het|các|cac)\s+){0,2}(?:dữ\s+liệu|du\s+lieu|data)(?![\p{L}\p{N}_])[^.;,!?\n]{0,60}?(?<![\p{L}\p{N}_])(?:từ|tu|sang|qua)(?![\p{L}\p{N}_])/iu;
 const VI_SLOW = '(?<![\\p{L}\\p{N}_])(?:chậm|cham(?!\\s+(?:công|cong|điểm|diem|sóc|soc|vào|vao)))(?![\\p{L}\\p{N}_])';
 const VI_OPTIMIZE = '(?<![\\p{L}\\p{N}_])(?:tối\\s+ưu|toi\\s+uu)(?![\\p{L}\\p{N}_])';
@@ -115,7 +121,10 @@ const worksAfterQuestion = (text) => {
 // "vì sao test này lỗi? chạy lại xem": a re-run order, so the "vì sao" wording does not make it an investigation.
 const VI_ASK_THEN_RERUN_RE = /(?<![\p{L}\p{N}_])(?:vì sao|tai sao)(?![\p{L}\p{N}_])[^?]*\?\s*(?:(?:ok|giờ|gio)\s+)?(?:chạy|chay)\s+(?:lại|lai)(?![\p{L}\p{N}_])[^?]*$/u;
 const DATA_MOVE_RE = /\b(schema|tables?|columns?|database|db|migration|data(?:base)? move|move (?:the |this )?(?:data|rows?|records?|sessions?)|migrat(?:e|ing) (?:[\w./-]*\bdata\/[\w./-]+|(?:(?!to\b|from\b|for\b)[\w-]+ ){0,3}(?:data|rows|records)(?= (?:to|from|into)\b)|[\w./-]+\.(?:json|jsonl|ndjson|csv|tsv|sqlite|db) from (?:[\w.-]+ ){1,4}to\b))\b/i;
-const PERFORMANCE_TRIGGER_RE = /\b(slow|perf(?:ormance)?|takes? ~?\d|(?<!\d)\d+ ?(?:ms|s|seconds?|minutes?)\b|latency|optimi[sz]e|speed up|baseline)\b/i;
+// Vietnamese pairs of "takes 4 seconds" ("mất 4 giây", "tốn 2 phút") and a bare "optimize" ("tối ưu"). A duration alone
+// ("đếm ngược 10 giây", "hết hạn sau 30 phút") is a setting, not a measurement.
+const VI_PERF_RE = /(?<![\p{L}\p{N}_])(?:mất|mat|tốn|ton)\s+(?:(?:khoảng|khoang|gần|gan|hơn|hon|tới|toi|tận|tan|cả|ca)\s+|~\s?)?\d+(?:[.,]\d+)?\s?(?:giây|giay|phút|phut)(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])(?:tối\s+ưu|toi\s+uu)(?![\p{L}\p{N}_])/iu;
+const PERFORMANCE_TRIGGER_RE = new RegExp(`\\b(slow|perf(?:ormance)?|takes? ~?\\d|(?<!\\d)\\d+ ?(?:ms|s|seconds?|minutes?)\\b|latency|optimi[sz]e|speed up|baseline)\\b|${VI_PERF_RE.source}`, 'iu');
 // G22: an ORDER to make something faster ("giảm thời gian test … apply", "làm test chạy nhanh hơn", "make the build
 // faster") is performance work even before a number is stated — the playbook's step 1 builds the baseline. Speed/time
 // words only: a bare "optimize"/"tối ưu" (token cost, code shape) keeps needing a measurement.
@@ -174,17 +183,22 @@ function instructionAuditLead(text, competingIdx, { questionAsk = false } = {}) 
   }
   return !questionAsk && competingIdx.every((j) => j === -1) && INSTRUCTION_AUDIT_WEAK.some((re) => re.test(text));
 }
-const RELEASE_TRIGGER_RE = /\b(publish|ship it|release|bump (?:the )?version|deploy|cut a release|tag (?:the )?release)\b/i;
+// "phát hành" is Vietnamese for "release/publish": without it "phát hành bản 2.0.1 lên npm" got no release playbook.
+const VI_RELEASE = '(?<![\\p{L}\\p{N}_])(?:phát\\s+hành|phat\\s+hanh)(?![\\p{L}\\p{N}_])';
+const RELEASE_TRIGGER_RE = new RegExp(`\\b(?:publish|ship it|release|bump (?:the )?version|deploy|cut a release|tag (?:the )?release)\\b|${VI_RELEASE}`, 'iu');
 // A negated mention ("do not release anything", "without publishing", "no deploy needed", "không publish") is a
 // boundary on the work, not a ship order: it must not claim the release row nor make the route ambiguous.
-const NEGATED_RELEASE_RE = /(?:\b(?:do\s+not|don['’]?t|dont|never|without|avoid|no|not)\s+(?:[\w-]+\s+){0,2}?|(?<![\p{L}\p{N}_])(?:không|khong|đừng|dung|chưa|chua)\s+(?:[\p{L}-]+\s+){0,2}?)(?:publish\w*|release[sd]?|deploy\w*|ship\s+it|cut\s+a\s+release|bump\s+(?:the\s+)?version)\b/giu;
+const NEGATED_RELEASE_RE = /(?:\b(?:do\s+not|don['’]?t|dont|never|without|avoid|no|not)\s+(?:[\w-]+\s+){0,2}?|(?<![\p{L}\p{N}_])(?:không|khong|đừng|dung|chưa|chua)\s+(?:[\p{L}-]+\s+){0,2}?)(?:publish\w*|release[sd]?|deploy\w*|ship\s+it|cut\s+a\s+release|bump\s+(?:the\s+)?version|phát\s+hành|phat\s+hanh)\b/giu;
 const stripNegatedRelease = (text) => String(text ?? '').replace(NEGATED_RELEASE_RE, ' ');
 // "add a deploy button", "fix the release script": the word names the thing being edited, not an order to ship.
 const RELEASE_AS_NOUN_RE = /\b(a|an|the|this|that|our|add|fix|update|implement|create|build|write|edit|rename|remove)\s+((?:(?:the|a|an|this|our|new)\s+)?)(?:publish|release|deploy)\s+(?=(?:button|page|screen|notes|script|docs|documentation|guide|workflow|pipeline|form|dialog|modal|icon|menu|tab|config|log|history)\b)/giu;
 // "run the release script" is the ship order itself; there the noun keeps its release word.
 const RUNS_IT_RE = /(?<![\p{L}\p{N}_])(?:re-?run|run|(?:re)?start|re-?trigger|trigger|execute|continue|resume|launch|invoke|kick\s+off|chạy|chay|tiếp\s+tục|tiep\s+tuc)\s+$/iu;
+// Vietnamese puts the noun first: "nút phát hành" (release button), "ghi chú phát hành" (release notes).
+const VI_RELEASE_AS_NOUN_RE = new RegExp(`(?<![\\p{L}\\p{N}_])(nút|nut|ghi\\s+chú|ghi\\s+chu|trang|ngày|ngay|màn\\s+hình|man\\s+hinh|tính\\s+năng|tinh\\s+nang|chức\\s+năng|chuc\\s+nang|lịch|lich)\\s+${VI_RELEASE}`, 'giu');
 const stripReleaseNoun = (text) => text.replace(RELEASE_AS_NOUN_RE, (whole, lead, article, at) => (
-  RUNS_IT_RE.test(text.slice(0, at)) && /^(?:script|workflow|pipeline)\b/i.test(text.slice(at + whole.length)) ? whole : `${lead} ${article}`));
+  RUNS_IT_RE.test(text.slice(0, at)) && /^(?:script|workflow|pipeline)\b/i.test(text.slice(at + whole.length)) ? whole : `${lead} ${article}`))
+  .replace(VI_RELEASE_AS_NOUN_RE, '$1 ');
 
 // --- Routing-orchestration signals (reference/clone/SQL/reuse/run-all) -------
 // Shared vocabulary for the discriminators below AND for the additive route
@@ -227,7 +241,7 @@ function hasSqlIntent(text) {
 }
 // The SQL ask touches shape/data rather than a read-only query — routes the
 // migration row instead of a feature build.
-const SQL_SCHEMA_RE = /(?<![A-Za-z0-9_])(?:ddl|alter|drop|(?:create|alter|drop|truncate)\s+table|(?:add|drop|rename|change|modify|update|thêm|xóa|xoá|sửa|sua|đổi|doi)\s+(?:a\s+|the\s+|new\s+|một\s+)*(?:column|cột|cot)(?!\s+of\b)|kiểu\s+dữ\s+liệu|kieu\s+du\s+lieu|data\s?type|not\s+null|constraint|migration|migrate)(?![A-Za-z0-9_])/i;
+const SQL_SCHEMA_RE = /(?<![A-Za-z0-9_])(?:ddl|alter|drop|(?:create|alter|drop|truncate)\s+table|(?:add|drop|rename|change|modify|update|thêm|xóa|xoá|sửa|sua|(?:đổi|doi)(?:\s+(?:tên|ten))?)\s+(?:a\s+|the\s+|new\s+|một\s+)*(?:column|cột|cot)(?!\s+of\b)|kiểu\s+dữ\s+liệu|kieu\s+du\s+lieu|data\s?type|not\s+null|constraint|migration|migrate)(?![A-Za-z0-9_])/i;
 // Explicit delegation order: the user themself asks for a worker/subagent to implement
 // ("Delegate the implementation to a worker agent", "have a subagent implement it"). That is an
 // opt-in to the orchestrated path (Tier 3 orchestrates, Tier 2 implements, integration verified by
@@ -348,7 +362,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     workGroup: 'investigation',
     playbookId: 'investigation',
     lanes: ['find-cause', 'map-impact'],
-    triggers: [/how does|how do|why does|why do|why is|why are|explain|what happens|investigate|understand how|validate the assumption|find out why|figure out (?:why|what)|where (?:does|do)\b|which (?:callers|modules|files)|who (?:calls|uses)|tại sao|tai sao|vì sao|như thế nào|thế nào/i],
+    triggers: [/how does|how do|why does|why do|why is|why are|explain|what happens|investigate|understand how|validate the assumption|find out why|figure out (?:why|what)|where (?:does|do)\b|which (?:callers|modules|files)|who (?:calls|uses)|tại sao|tai sao|vì sao|như thế nào|thế nào|(?<![\p{L}\p{N}_])(?:giải\s+thích|giai\s+thich)(?![\p{L}\p{N}_])/iu],
     // confusable pair 4: explanation asked, no change requested.
     discriminator: (s) => !s.instructionAudit && !s.changeRequested && !s.fixOrderedAfter && !s.runAll && !worksAfterQuestion(s.signalText) && !VI_ASK_THEN_RERUN_RE.test(s.signalText) && !s.forensicsSignal && !(s.measurable && PERFORMANCE_TRIGGER_RE.test(s.signalText)) && !s.perfImproveOrder,
   },
@@ -370,14 +384,14 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     // confusable pair 7: behavior must not change — no data/contract move. A Lean-only hit claims the row
     // only as a Lean order (no defect/create/question/perf/read-only ask) so it never collides with the
     // bug-fix, small-feature, investigation or performance rows.
-    discriminator: (s) => !s.instructionAudit && !s.dataMove && !fixesDefect(s.signalText)
+    discriminator: (s) => !s.instructionAudit && !s.dataMove && !s.sqlSchemaChange && !fixesDefect(s.signalText)
       && (/extract|rename|restructure|refactor|split|migrate all callers/i.test(s.signalText) || VI_REFACTOR_RE.test(s.signalText) || s.leanCodeOrder),
   },
   {
     workGroup: 'performance',
     playbookId: 'performance',
     lanes: ['local-build', 'find-cause'],
-    triggers: [/slow|perf|takes? ~?\d|latency|optimi[sz]e|speed up|(?<!\d)\d+ ?(?:ms|s|seconds?|minutes?)\b|baseline/i, PERF_IMPROVE_RE, VI_OPTIMIZE_SLOW_RE],
+    triggers: [/slow|perf|takes? ~?\d|latency|optimi[sz]e|speed up|(?<!\d)\d+ ?(?:ms|s|seconds?|minutes?)\b|baseline/i, PERF_IMPROVE_RE, VI_OPTIMIZE_SLOW_RE, VI_PERF_RE],
     // confusable pair: measured baseline exists or is step 1 — a live/
     // intermittent symptom is runtime-forensics, not performance. BL-022:
     // unmeasured slowness (trigger hit, !measurable, no other row claim)
@@ -415,7 +429,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
       // "migrate" verb — "sửa cột so_created_date trong view", "alter the
       // users table". A bare noun ("fix the users table") is not enough —
       // defect-led asks stay bug-fix.
-      /(?:\b(?:alter|drop|add|remove|rename|modify|change|resize)\b[^\n]{0,24}?\b(?:column|table)s?\b)|(?<![A-Za-z0-9_])(?:sửa|sua|đổi|doi|thay|chỉnh|chinh|thêm|them|xóa|xoa|cập\s+nhật|cap\s+nhat)\s+(?:cột|bảng|cot|bang)/i,
+      /(?:\b(?:alter|drop|add|remove|rename|modify|change|resize)\b[^\n]{0,24}?\b(?:column|table)s?\b)|(?<![A-Za-z0-9_])(?:sửa|sua|(?:đổi|doi)(?:\s+(?:tên|ten))?|thay|chỉnh|chinh|thêm|them|xóa|xoa|cập\s+nhật|cap\s+nhat)\s+(?:cột|bảng|cot|bang)/i,
     ],
     // confusable pair 7: behavior change + data/contract move (rollback needed).
     // A SQL ask that touches shape (column/table/schema vocabulary) is the same
@@ -427,7 +441,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     workGroup: 'verification',
     playbookId: 'verification',
     lanes: ['local-fix', 'review-release'],
-    triggers: [/\bverify\b|\bcheck\b|\bconfirm\b|\bprove\b|\bvalidate\b|\bassert\b/i],
+    triggers: [/\bverify\b|\bcheck\b|\bconfirm\b|\bprove\b|\bvalidate\b|\bassert\b|kiểm tra|rà soát/iu, RUN_CHECK_RE],
     // the ask IS a check — a check verb leads, or no defect verb exists at all.
     // A build/create verb that leads the ask makes the check its closing step ("implement X … then run the
     // tests and confirm"), not the ask itself — the build row owns it instead of tying into ambiguity.
@@ -465,7 +479,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     workGroup: 'release',
     playbookId: 'release',
     lanes: ['review-release'],
-    triggers: [/publish|ship it|release|bump (?:the )?version|cut a release|tag (?:the )?release|deploy/i],
+    triggers: [/publish|ship it|release|bump (?:the )?version|cut a release|tag (?:the )?release|deploy/i, new RegExp(VI_RELEASE, 'iu')],
     // confusable pair 8: the ask IS the ship chain — "add changelog entry"
     // stays small-feature.
     discriminator: (s) => !s.instructionAudit && s.releaseAsk && !s.questionAsk && !s.checkGatesRelease,
@@ -606,7 +620,9 @@ async function buildRouteSignals({
     .search(CREATE_VERB_RE);
   const explainIdx = signalText.search(EXPLAIN_ASK_RE);
   const defectIdx = signalText.search(DEFECT_TRIGGER_RE);
-  const checkIdx = withoutNegatedChecks(signalText).search(CHECK_VERB_RE);
+  const checkVerbIdx = withoutNegatedChecks(signalText).search(CHECK_VERB_RE);
+  const runCheckIdx = changeIdx === -1 && createIdx === -1 ? verbScanText.search(RUN_CHECK_RE) : -1;
+  const checkIdx = [checkVerbIdx, runCheckIdx].filter((i) => i !== -1).sort((a, b) => a - b)[0] ?? -1;
   const investigationIdx = signalText.search(INVESTIGATION_TRIGGER_RE);
   const consultLead = /(?:^|[.!;\n][^\S\n]*)(?:should|shall|do|does|did|can|could|would|will|is|are|am)\s+(?:i|we|you)\s+/
     .test(signalText)

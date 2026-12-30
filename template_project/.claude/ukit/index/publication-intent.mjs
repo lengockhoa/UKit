@@ -1219,8 +1219,14 @@ function actionableClausesPass(promptText) {
 
 // Positive additive-order signal (add/create/bo sung ... <code or test artifact>) for callers that must not treat the
 // classifier's CODE_IMPLEMENTATION default as an order (a bare "ok" is that default, not a change order).
+// A clause that LEADS with a change verb outside the base mutation list is an order too: "Optimize the getOrders
+// query", "Extract the validation logic into a helper", "Tối ưu tốc độ load trang chủ". Without it these were stamped
+// read-only, and the Stop gate released a turn that never made the change. Only the clause lead counts, so
+// "how would you optimize it?" or "don't move anything" stay non-orders.
+const CHANGE_ORDER_LEAD = /^(?:[-*+\u2022>\d.)\s]*)(?:(?:please|pls|hay|vui long|now|also|first|then|giup (?:minh|toi|em))\s+)*(?:optimi[sz]e|improve|extract|split|move|convert|port|upgrade|downgrade|bump|migrate|rewrite|replace|swap|enable|disable|increase|decrease|reduce|raise|lower|revert|rework|restructure|consolidate|simplify|speed\s+up|clean\s+up|toi uu|nang cap|ha cap|cai thien|tach|gop|chuyen|bo sung|viet lai|don dep|tang toc)\s+(?!(?:on|forward|ahead|along|nhe|nha|di|thoi|roi|duoc khong|khong)\b)(?=\S)/;
 export function ordersAdditiveChange(promptText = '') {
-  return actionableClauses(publicationScope(promptText).text).actionable.some((clause) => ADDITIVE_ORDER_LEAD.test(clause));
+  return actionableClauses(publicationScope(promptText).text).actionable
+    .some((clause) => ADDITIVE_ORDER_LEAD.test(clause) || CHANGE_ORDER_LEAD.test(clause));
 }
 
 const EVERY_SCHEDULE = /\b(?:cancel|delete|remove|huy|xoa)\s+(?:(?:all|every)\b|(?:tat ca|toan bo|het)\b)|\b(?:all|every|tat ca|toan bo)\s+(?:(?:the|of the|my|scheduled|cron|recurring|cac)\s+)*(?:crons?|jobs?|schedules?|wakeups?|lich)\b|\b(?:crons?|jobs?|wakeups?)\s+(?:het|di het)\b/;
