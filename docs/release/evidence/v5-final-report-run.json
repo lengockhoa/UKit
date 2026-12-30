@@ -1,9 +1,9 @@
 {
  "kind": "ukit-v5-final-report-run",
- "candidate": "f033ff771e8c504845c56d7df99311801b4df81f",
- "githubRun": 52602031617,
- "startedAt": "2026-12-29T20:00:03.824Z",
- "endedAt": "2026-12-29T20:28:50.513Z",
+ "candidate": "bacadf4a56a13b1f45eb106b239a23e340ec45e1",
+ "githubRun": 52838068141,
+ "startedAt": "2026-12-30T20:55:22.377Z",
+ "endedAt": "2026-12-30T21:30:12.369Z",
  "platform": "GitHub Actions (darwin arm64 và linux x64, Node v22.24.0)",
  "passed": 2560,
  "failed": 0,
@@ -378,7 +378,7 @@
    "file": "tests/mission/w45ScopeExpansion.test.js",
    "passed": 15,
    "failed": 0,
-   "sha256": "9891301b2d89565a0a4a470b6589421593abe375eaa119824e05ff674306b690"
+   "sha256": "0652c7fa06d28a3027f0412704ec88c05fa9735771d88f6422597f3478fd7c49"
   },
   {
    "file": "tests/mission/w51ClosureProof.test.js",
@@ -414,7 +414,7 @@
    "file": "tests/mission/w64ReleaseRecovery.test.js",
    "passed": 14,
    "failed": 0,
-   "sha256": "5cff9234eb631eb0ebf0deff32b4b265281028f780132c813c87b40560387b34"
+   "sha256": "5d7570371a3ee20f579d224c54ce2474f88393c8996854f6230e6facb9f35732"
   },
   {
    "file": "tests/mission/w66GoalWaitAndCandidate.test.js",
@@ -462,7 +462,7 @@
    "file": "tests/mission/w84MissionJourneyB.test.js",
    "passed": 12,
    "failed": 0,
-   "sha256": "350c42b29842f43bf41b270271169da6cc2ecc5a5e3bd7c5612b6710501822e5"
+   "sha256": "4be41cc619ad966ffa22a0093100501b2de71b124c5a7f7eb141830ccd2255eb"
   },
   {
    "file": "tests/mission/w86ApplicabilityAudit.test.js",
@@ -480,7 +480,7 @@
    "file": "tests/mission/w91DevReleaseVerification.test.js",
    "passed": 10,
    "failed": 0,
-   "sha256": "0c6ff0c4835da2001fc26777467299ac21b99ba7f4bb1e564789b87dfa9e7445"
+   "sha256": "eb2d4b12fd7edab4d1aecb3769d1eae05a9418fb12db6774cbc8596ea2f7b77f"
   },
   {
    "file": "tests/mission/w93MatchedJourney.test.js",
@@ -762,7 +762,7 @@
    "file": "tests/trace/b48/l3-closure-live.test.js",
    "passed": 26,
    "failed": 0,
-   "sha256": "e1e0d9a69b57d1c5a0265e521b4a520040395605626d5ec6123a833bae020967"
+   "sha256": "d670b88f9f52126031f2389ce4073cb018dbf7f9d239b4b65ec8d52fb83d4170"
   },
   {
    "file": "tests/trace/b48/l3-concurrency-live.test.js",
@@ -936,7 +936,7 @@
    "file": "tests/trace/b48/l4-registry-journey-b.test.js",
    "passed": 26,
    "failed": 0,
-   "sha256": "710ec8ef83e18b2b373f5e1d541c5dfb37bab033bcaa54084181010cd0bde210"
+   "sha256": "09281ae52e6aa46d1c29a842bb42059b492a0bf43eed5d63cb2111ea9237a92a"
   },
   {
    "file": "tests/trace/b48/l4-registry-journey.test.js",
@@ -1068,7 +1068,7 @@
    "file": "tests/trace/b48/l5-batches-record.test.js",
    "passed": 8,
    "failed": 0,
-   "sha256": "ade03f1ad13454d71be669ea14fe0c11f46af86bf3907c38ae44d569e88da40a"
+   "sha256": "138408e7a96677ff688ed3a5bd20df6caa7980e8439e5055e80faa2dc5c8d7a3"
   },
   {
    "file": "tests/trace/b48/l5-binding.test.js",
