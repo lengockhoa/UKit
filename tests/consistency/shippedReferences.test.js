@@ -67,7 +67,7 @@ describe('shipped instruction references resolve in an installed project', () =>
   });
 
   it('repo-only doc files are never named without a UKit-repo-only guard', () => {
-    const repoOnly = /docs\/(?:pstack|design|research)\/[A-Z][\w-]*\.md|docs\/plans\/[A-Z][\w-]*\.md|docs\/INSTRUCTION_AUDIT\.md/;
+    const repoOnly = /docs\/(?:pstack|design|research)\/[A-Z][\w-]*\.md|docs\/plans\/[A-Z][\w-]*\.md|docs\/(?:INSTRUCTION_AUDIT|UKIT_CODEV_PRINCIPLES)\.md/;
     const bad = [];
     for (const file of shipped) {
       for (const { text, at } of lines(file)) {
