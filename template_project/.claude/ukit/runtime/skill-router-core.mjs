@@ -42,7 +42,7 @@ setTimeout(() => {
 return (async () => {
 // Lane cues have one source (.claude/ukit/index/lane-signals.mjs), loaded once; the cue functions are
 // used synchronously below. A missing/unloadable runtime degrades to exit 0 with no routing output.
-let foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasFailureSymptomCue, hasImpactAnalysisCue, hasReleaseOrderCue, repairAsFix;
+let foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasFailureSymptomCue, hasImpactAnalysisCue, hasReleaseOrderCue, repairAsFix, hasDefectReportCue;
 try {
   // Beside this hook first (same tree as route-task/index-core), then the project's installed tree.
   const laneSignalsCandidates = [
@@ -53,7 +53,7 @@ try {
   for (const candidate of laneSignalsCandidates) {
     if (await fs.promises.access(candidate).then(() => true, () => false)) { laneSignalsPath = candidate; break; }
   }
-  ({ foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasFailureSymptomCue, hasImpactAnalysisCue, hasReleaseOrderCue, repairAsFix } =
+  ({ foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasFailureSymptomCue, hasImpactAnalysisCue, hasReleaseOrderCue, repairAsFix, hasDefectReportCue } =
     await import(pathToFileURL(laneSignalsPath).href));
   if (typeof hasReleaseOrderCue !== 'function' || typeof repairAsFix !== 'function') throw new Error('lane-signals incomplete');
 } catch {
@@ -1397,7 +1397,9 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     }
 
     let inferred = 'simple';
-    if (/\b(typo|label|text|rename|color|spacing|toggle|comment)\b/.test(lower)) {
+    // A defect report that mentions text/label/comment is a bug to reproduce, not a one-word edit (a typo stays trivial).
+    if (/\b(typo|label|text|rename|color|spacing|toggle|comment)\b/.test(lower)
+      && !(typeof hasDefectReportCue === 'function' && hasDefectReportCue(promptText) && !hasMechanicalEditCue(promptText))) {
       inferred = 'trivial';
     }
 

@@ -37,6 +37,16 @@ export function hasFailureSymptomCue(text) {
   return /\b(?:fail\w*|crash\w*|hangs?|hung|treo|leak(?:s|ing|ed)?|ro\s+ri|stall\w*|freez\w*|slow|cham|errors?|loi|exception|flaky|intermittent\w*|thinh\s+thoang|climb\w*|grow\w*|tang\s+dan|timeouts?|khong\s+(?:chay|hoat\s+dong))\b/.test(f);
 }
 
+// A defect report: something crashes, fails, throws or stopped working. "Text", "comment" or "label" in such a prompt is
+// where the defect shows, not a one-word edit ("crash when pasting text", "fails on a comment with an emoji").
+// An error *message/text/label* is copy, not a defect.
+export function hasDefectReportCue(text) {
+  const f = foldLaneText(text);
+  return /\b(?:crash\w*|exceptions?|throws?|broken|bugs?|fail(?:s|ed|ing|ure|ures)?|freez\w*|hangs?|hung|regress\w*|not\s+working|(?:does\s*n['’]?t|does\s+not|did\s*n['’]?t|did\s+not|won['’]?t|will\s+not|stopped)\s+work\w*|bi\s+(?:crash|treo|loi|vang)|khong\s+(?:chay|hoat\s+dong))\b/.test(f)
+    || /\berrors?\b(?!\s+(?:messages?|text|labels?|copy|strings?|wording|colou?rs?|banners?|toasts?|icons?|states?|pages?)\b)/.test(f)
+    || /\bloi\b(?!\s+chinh\s+ta)/.test(f);
+}
+
 // Analysis-first: what would a change touch / which callers break / upgrade plan / enumerate users before removal.
 export function hasImpactAnalysisCue(text) {
   const f = foldLaneText(text);
