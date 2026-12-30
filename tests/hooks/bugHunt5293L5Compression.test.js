@@ -26,6 +26,15 @@ const compress = async (stdout) => JSON.parse(await compressHookPayload(
 )).hookSpecificOutput.updatedToolOutput.stdout;
 
 describe('lane 5 output compression', () => {
+  it('leaves a whole JSON document word for word, whatever printed it', async () => {
+    const stdout = JSON.stringify(Array.from({ length: 800 }, (_, i) => ({ id: i, name: `item${i}` })), null, 2);
+    const out = await compressHookPayload(
+      { tool_input: { command: 'curl -s https://api.example.test/items | jq .' }, tool_response: { stdout, stderr: '' } },
+      { projectRoot: root },
+    );
+    expect(out).toBe('');
+  });
+
   it('does not answer a new failing run with the previous run', async () => {
     await compress(`${noise(300)}\nFAIL tests/alpha.test.js\nTests 1 failed`);
     const second = await compress(`${noise(300)}\nFAIL tests/beta.test.js\nTests 1 failed`);
