@@ -190,7 +190,8 @@ let start = 0;
 let boundaryTs = null;
 for (let i = entries.length - 1; i >= 0; i -= 1) {
   const entry = entries[i];
-  if (entry?.type === 'system' && entry?.subtype === 'compact_boundary') {
+  // Claude Code writes a system/compact_boundary entry; omp writes a `compaction` entry.
+  if ((entry?.type === 'system' && entry?.subtype === 'compact_boundary') || entry?.type === 'compaction') {
     start = i + 1;
     boundaryTs = Date.parse(entry.timestamp) || null;
     break;
@@ -216,11 +217,16 @@ for (let i = start; i < entries.length; i += 1) {
     sidechainEntries += 1;
     continue;
   }
-  if (entry?.type === 'assistant') {
+  // omp session files carry `{type:'message', message:{role, usage:{input,cacheRead,cacheWrite,output}}}`
+  // instead of Claude Code's top-level user/assistant entries; without this the guard measured 0 tokens
+  // on omp and never warned.
+  const ompRole = entry?.type === 'message' && entry.message && typeof entry.message === 'object' ? entry.message.role : null;
+  const ompCounted = ompRole === 'user' || ompRole === 'assistant' || ompRole === 'toolResult';
+  if (entry?.type === 'assistant' || ompRole === 'assistant') {
     const model = entry?.message?.model;
     if (typeof model === 'string' && model.trim()) modelSequence.push(model.trim());
   }
-  if (entry?.type !== 'user' && entry?.type !== 'assistant' && entry?.type !== 'attachment') continue;
+  if (entry?.type !== 'user' && entry?.type !== 'assistant' && entry?.type !== 'attachment' && !ompCounted) continue;
   // Hook bookkeeping attachments (hook_success carries the hook's full command line + stdout)
   // are transcript-only: Claude Code never sends them to the model. Counting them inflated the
   // estimate ~3x (400k reported vs ~134k real), so the alerts were noise and the real window
@@ -229,10 +235,12 @@ for (let i = start; i < entries.length; i += 1) {
     && entry.attachment.type !== 'hook_additional_context') continue;
   // Real usage reported by the API for the newest main-chain assistant turn is the ground
   // truth for everything sent before it; only entries after it are estimated from chars.
-  const usage = entry?.type === 'assistant' ? entry?.message?.usage : null;
+  const usage = (entry?.type === 'assistant' || ompRole === 'assistant') ? entry?.message?.usage : null;
   if (usage && typeof usage === 'object') {
     const real = (Number(usage.input_tokens) || 0) + (Number(usage.cache_read_input_tokens) || 0)
-      + (Number(usage.cache_creation_input_tokens) || 0) + (Number(usage.output_tokens) || 0);
+      + (Number(usage.cache_creation_input_tokens) || 0) + (Number(usage.output_tokens) || 0)
+      + (Number(usage.input) || 0) + (Number(usage.cacheRead) || 0)
+      + (Number(usage.cacheWrite) || 0) + (Number(usage.output) || 0);
     if (real > 0) { usageTokens = real; charsAfterUsage = 0; continue; }
   }
   try {

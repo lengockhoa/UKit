@@ -3358,6 +3358,8 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     // question or only asks for a report) asked for an answer, not a change: advise, never block or count against the loop-breaker.
     const readOnlyRelease = typeof merged.gateRelease === 'string' && /no-mutation|planning-only/.test(merged.gateRelease);
     let questionTurn = false;
+    // "src/b.js must export c" names a change to a file: a work order, not a standing rule, so it still counts beside another order.
+    const fileOrder = (text) => /\b(?:must|should|needs? to|shall)\b/i.test(text) && /(?:\w\/\w|\w\.[a-z]{1,4}\b)/i.test(text);
     let foreign = new Set(); let joined = () => false; let oneOrder = () => false; let askedNow = null; let askedStamp = null; let beyondGit = (text) => text; let gitAndTest = () => false;
     try {
       const prompts = (await import('./mission/journal.mjs')).listPrompts(projectRoot, mid, { origin: 'user' });
@@ -3398,7 +3400,7 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     // Several joined orders (numbered, "also", several changes) are not closed by one check: they keep the gate below.
     if ((merged.gateRelease === 'light-verified' || merged.completeVerified === true) && askedNow
       && Object.entries(g.state.reqs).every(([id, r]) => !live(r) || foreign.has(id) || r.promptId === askedNow)
-      && !(joined(Object.entries(g.state.reqs).filter(([id, r]) => live(r) && !foreign.has(id) && r.kind !== 'constraint').map(([, r]) => r.text)))) return merged;
+      && !(joined(Object.entries(g.state.reqs).filter(([id, r]) => live(r) && !foreign.has(id) && (r.kind !== 'constraint' || fileOrder(r.text))).map(([, r]) => r.text)))) return merged;
 
     // Ledger evidence: a passing verification receipt newer than the task's done claim verifies its ACs.
     let receipt = await newestPassingVerification(projectRoot, sid);
