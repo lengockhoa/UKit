@@ -215,6 +215,8 @@ export async function buildInstallPlan({
           } catch {
             renamedTemplate = null;
           }
+          // A source checkout keeps its own npm publish rules there; they are not the template.
+          if (renamedTemplate && !/^node_modules\/?$/m.test(renamedTemplate)) renamedTemplate = null;
           planEntries.push({
             id: item.id,
             type: item.type,

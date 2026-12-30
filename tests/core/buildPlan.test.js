@@ -146,7 +146,7 @@ describe('buildInstallPlan — excluded/selected item stat failures', () => {
   });
 
   it('an npm install (where npm renamed .gitignore to .npmignore) uses the shipped template, not the fallback', async () => {
-    await fs.writeFile(path.join(templatesRoot, '.npmignore'), '# shipped\n.env.local\ndist/\n');
+    await fs.writeFile(path.join(templatesRoot, '.npmignore'), '# shipped\nnode_modules/\n.env.local\ndist/\n');
     const manifest = {
       autoDiscoverTemplates: false,
       items: [{
@@ -158,7 +158,22 @@ describe('buildInstallPlan — excluded/selected item stat failures', () => {
       manifest, stackContext: { detectedPacks: ['core'] }, templatesRoot, variables: {}, projectRoot, selectedAdapterItemIds: null,
     });
     const entry = plan.entries.find((item) => item.id === 'gitignore-root');
-    expect(entry.renderedContent).toBe('# shipped\n.env.local\ndist/\n');
+    expect(entry.renderedContent).toBe('# shipped\nnode_modules/\n.env.local\ndist/\n');
+  });
+
+  it('a source checkout whose .npmignore holds npm publish rules still gets the short fallback', async () => {
+    await fs.writeFile(path.join(templatesRoot, '.npmignore'), '# npm publish rules\n.DS_Store\n');
+    const manifest = {
+      autoDiscoverTemplates: false,
+      items: [{
+        id: 'gitignore-root', type: 'config', sourceTemplate: '.gitignore', targetPath: '.gitignore',
+        mergeStrategy: 'overwrite_with_backup', packs: [], requires: [],
+      }],
+    };
+    const plan = await buildInstallPlan({
+      manifest, stackContext: { detectedPacks: ['core'] }, templatesRoot, variables: {}, projectRoot, selectedAdapterItemIds: null,
+    });
+    expect(plan.entries.find((item) => item.id === 'gitignore-root').renderedContent).toContain('node_modules/');
   });
 
   it('a normal plan with all templates present is unchanged', async () => {
