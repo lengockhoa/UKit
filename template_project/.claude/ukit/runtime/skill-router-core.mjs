@@ -5547,7 +5547,8 @@ function planRequiredEvidence(plan, routeSummary = {}) {
   });
   provisionalRouteSummary.continuationState = advanceContinuationState(
     provisionalRouteSummary.continuationState,
-    previous?.routeSummary?.continuationState || null,
+    // Repeat counts belong to one task: another task's route is not evidence that this one is looping.
+    previous?.taskInstanceId && previous.taskInstanceId === taskInstanceId ? previous.routeSummary?.continuationState || null : null,
   );
   applyRescueBiasToRouteSummary(provisionalRouteSummary);
   // TASK-004 (BL-006): merge shared-resolver fields into the provisional
@@ -5620,9 +5621,10 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     const rescuedRouteSummary = cachedRouteState.routeSummary
       ? {
           ...cachedRouteState.routeSummary,
+          // The cached route is a repeat only inside the task that made it; the same words asked as a new task start at one.
           continuationState: advanceContinuationState(
             cachedRouteState.routeSummary.continuationState || null,
-            cachedRouteState.routeSummary.continuationState || null,
+            cachedRouteState.taskInstanceId && cachedRouteState.taskInstanceId === taskInstanceId ? cachedRouteState.routeSummary.continuationState || null : null,
           ),
         }
       : null;
@@ -5733,7 +5735,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     });
     routeSummary.continuationState = advanceContinuationState(
       routeSummary.continuationState,
-      previous?.routeSummary?.continuationState || null,
+      previous?.taskInstanceId && previous.taskInstanceId === taskInstanceId ? previous.routeSummary?.continuationState || null : null,
     );
     applyRescueBiasToRouteSummary(routeSummary);
     // TASK-004 (BL-006): shared-resolver fields with full context — the same

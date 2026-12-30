@@ -31,7 +31,7 @@ const EXEMPT_ROOTS = new Set([
 const EXEMPT_EXT = /\.(md|mdx|txt|log|tmp|lock)$/i;
 
 const INTERPRETERS = /^(node|nodejs|deno|bun|python|python2|python3|ruby|perl|php)$/;
-const WRAPPERS = new Set(['sudo', 'env', 'command', 'time', 'nice', 'nohup', 'exec', 'builtin']);
+const WRAPPERS = new Set(['sudo', 'doas', 'env', 'command', 'time', 'nice', 'nohup', 'exec', 'builtin', 'timeout', 'setsid', 'stdbuf', 'ionice', 'caffeinate']);
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash']);
 // File-writing APIs of the interpreters above. `process.stdout.write` / `sys.stdout.write` are not file writes.
 const WRITE_API = /\b(writeFile(?:Sync)?|appendFile(?:Sync)?|createWriteStream|copyFile(?:Sync)?|rename(?:Sync)?|writeFileSync|write_text|write_bytes|File\.write|file_put_contents)\b|\bopen\s*\([^)]*,\s*['"][wax][+b]*['"]/;
@@ -143,7 +143,15 @@ export function tokenize(text) {
       if (word !== null && /^\d$/.test(word)) word = null; else pushWord();
       i += 1;
       if (text[i] === '(') continue; // process substitution
-      if (text[i] === '&') { i += 1; while (i < n && /[\d-]/.test(text[i])) i += 1; continue; } // fd dup
+      if (text[i] === '&') {
+        // `>&2`, `>&-` duplicate or close a descriptor; `>&file` sends both streams to the file.
+        i += 1;
+        const dup = /^[ \t]*(?:\d+-?|-)(?![^\s;|&<>()])/.exec(text.slice(i, i + 24));
+        if (dup) { i += dup[0].length; continue; }
+        const target = readRedirectTarget();
+        if (target !== null) redirects.push(target);
+        continue;
+      }
       if (text[i] === '>' || text[i] === '|') i += 1;
       const target = readRedirectTarget();
       if (target !== null) redirects.push(target);
@@ -174,7 +182,7 @@ export function stripLeading(words) { return words.slice(leadingEnd(words)); }
 /** Index of the first word at or after `k` that is neither an assignment nor a wrapper with its options. */
 export function leadingEnd(words, k = 0) {
   // Wrapper options that consume the NEXT word (`sudo -u bob tee f`, `env -u X cmd`, `nice -n 5 cmd`).
-  const OPTION_ARG = { sudo: /^-[ughpCDRTU]$/, env: /^-[uCS]$/, nice: /^-n$/ };
+  const OPTION_ARG = { sudo: /^-[ughpCDRTU]$/, doas: /^-[uC]$/, env: /^-[uCS]$/, nice: /^-n$/, timeout: /^-[sk]$/, stdbuf: /^-[ioe]$/, ionice: /^-[cnp]$/, caffeinate: /^-[tw]$/ };
   while (k < words.length) {
     if (/^[A-Za-z_]\w*=/.test(words[k])) { k += 1; continue; }
     if (!WRAPPERS.has(words[k])) break;
@@ -183,6 +191,7 @@ export function leadingEnd(words, k = 0) {
       const flag = words[k++];
       if (OPTION_ARG[wrapper]?.test(flag)) k += 1;
     }
+    if (wrapper === 'timeout' && k < words.length && words[k] !== '--') k += 1; // its DURATION word
   }
   return k;
 }

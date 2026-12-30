@@ -1692,7 +1692,7 @@ async function main() {
           ...cachedRouteState.routeSummary,
           continuationState: advanceContinuationState(
             cachedRouteState.routeSummary.continuationState ?? null,
-            cachedRouteState.routeSummary.continuationState ?? null,
+            cachedRouteState.taskInstanceId && cachedRouteState.taskInstanceId === taskInstanceId ? cachedRouteState.routeSummary.continuationState ?? null : null,
             resolveEscalationSettings(escalationConfig),
           ),
         }
@@ -1798,7 +1798,8 @@ async function main() {
     useIndexedContext,
     previousContextSnapshot,
     recentOutputSnapshot,
-    previousRouteSummary: previousState?.routeSummary ?? null,
+    // Repeat counts and stuck-risk belong to one task: another task's route is not evidence that this one is looping.
+    previousRouteSummary: previousState?.taskInstanceId && previousState.taskInstanceId === taskInstanceId ? previousState.routeSummary ?? null : null,
     escalationConfig,
     sessionId,
     indexGeneratedAtMs,
