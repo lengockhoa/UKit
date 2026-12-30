@@ -1224,6 +1224,8 @@ function actionableClausesPass(promptText) {
 // read-only, and the Stop gate released a turn that never made the change. Only the clause lead counts, so
 // "how would you optimize it?" or "don't move anything" stay non-orders.
 const CHANGE_ORDER_LEAD = /^(?:[-*+\u2022>\d.)\s]*)(?:(?:please|pls|hay|vui long|now|also|first|then|giup (?:minh|toi|em))\s+)*(?:optimi[sz]e|improve|extract|split|move|convert|port|upgrade|downgrade|bump|migrate|rewrite|replace|swap|enable|disable|increase|decrease|reduce|raise|lower|revert|rework|restructure|consolidate|simplify|speed\s+up|clean\s+up|toi uu|nang cap|ha cap|cai thien|tach|gop|chuyen|bo sung|viet lai|don dep|tang toc)\s+(?!(?:on|forward|ahead|along|nhe|nha|di|thoi|roi|duoc khong|khong)\b)(?=\S)/;
+// Any change or run word in the whole prompt keeps a Vietnamese "xem/đọc/giải thích" lead from making it read-only.
+const VI_READ_CHANGE_WORD = /\b(?:implement|fix|refactor|modify|edit|write|update|add|create|build|make|install|remove|delete|rename|replace|change|sua|viet|chinh|them|tao|xoa|doi|cai|cap nhat|thay|bo sung|lam|bat|(?<!\btom )tat|chuyen|gop|tach|dat|khac phuc|nang cap|ha cap|go bo|loai bo|don dep|toi uu|commit|push|deploy|publish|release|chay|run)\b/;
 export function ordersAdditiveChange(promptText = '') {
   return actionableClauses(publicationScope(promptText).text).actionable
     .some((clause) => ADDITIVE_ORDER_LEAD.test(clause) || CHANGE_ORDER_LEAD.test(clause));
@@ -1452,7 +1454,10 @@ function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
   const statusReport = (configReportQuestion || (!mutationWord
       && /\b(?:check|status|report|show|summari[sz]e|result|results|kiem tra|bao cao|trang thai|ket qua|da len chua)\b/.test(prose)))
     && !operation && !config && !setOrder;
-  const readOnly = (/\b(?:audit|inspect|review|analyze|analyse|explain|read|investigate|debug|forensic|root cause|kiem tra|phan tich|dieu tra|doc log|tim hieu)\b/.test(prose.replace(/\bread[\s-]*only\b/g, ' ')) || statusReport)
+  const readOnly = (/\b(?:audit|inspect|review|analyze|analyse|explain|read|investigate|debug|forensic|root cause|kiem tra|phan tich|dieu tra|doc log|tim hieu)\b/.test(prose.replace(/\bread[\s-]*only\b/g, ' ')) || statusReport
+      // "Giải thích src/a.js", "Đọc src/a.js và tóm tắt", "Xem src/a.js có gì": the Vietnamese "explain/read" leading a clause,
+      // with no change word anywhere ("Thêm nút xem chi tiết" stays an order).
+      || (!mutationWord && !VI_READ_CHANGE_WORD.test(releaseText) && actionable.some((clause) => /^(?:(?:hay|giup|vui long|ban|em|anh)\s+)*(?:giai thich|tom tat|xem|doc)\b/.test(clause.trim()))))
     // An additive imperative (add/create/build/them/bo sung/tao) leading its own clause is an implementation order even
     // when a sibling clause only reviews or checks, provided its object is a code/test/check artifact (a report such as
     // "create a timeline" stays read-only); descriptive mentions never lead a clause.
