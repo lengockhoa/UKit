@@ -359,6 +359,17 @@ describe('loadRuntimeConfig diagnostics', () => {
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Invalid UKit runtime config'));
   });
 
+  it('prints the invalid-config warning once per project in one process', async () => {
+    await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), '{ invalid json again');
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await loadRuntimeConfig(tmpDir);
+    await loadRuntimeConfig(tmpDir);
+    await loadRuntimeConfig(tmpDir);
+
+    expect(warnSpy.mock.calls.filter(([m]) => String(m).includes('Invalid UKit runtime config'))).toHaveLength(1);
+  });
+
   it('warns and falls back to defaults for schema-invalid config JSON', async () => {
     await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), JSON.stringify({ tokenPipeline: { inputCompression: 'yes' } }));
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
