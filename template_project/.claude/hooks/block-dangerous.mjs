@@ -760,6 +760,8 @@ function dangerousAnywhere(seg, ends = WORD_ENDS) {
   if (!seg.includes('git ')) return false;
   // git clean with any flag cluster/order containing f (-df, -xdf, -f -d, --force)
   if (new RegExp(`^.* (?:${FORCE_WORD}|--force)${ends}`).test(acts(after(seg, /git clean(?=\s)/)))) return true;
+  // git reset with --hard after the commit (`git reset HEAD~1 --hard`): the literal list only knows the adjacent order
+  if (new RegExp(`^.* --hard${ends}`).test(after(seg, /git reset(?=\s)/))) return true;
   // git push with -f/--force/+refspec AFTER the remote/branch
   if (new RegExp(`^ .* (?:(?:${FORCE_WORD}|--force[a-z-]*)${ends}|\\+\\S)`).test(acts(after(seg, /git push(?=\s)/)))) return true;
   return /git (?:checkout(?: --)?|restore) \.(?:\*|\/\*?)?(?=$|[\s;&|)"'`])/.test(seg);
