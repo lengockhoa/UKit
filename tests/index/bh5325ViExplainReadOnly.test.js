@@ -37,6 +37,7 @@ describe('a change or run anywhere keeps the order', () => {
     'Xem src/a.js rồi tối ưu hàm sum',
     'Xem log rồi chạy lại test',
     'Đọc file README rồi giải thích cách cài',
+    'doc-only completion contract',
   ])('%s', (text) => {
     expect(kind(text)).not.toBe('READ_ONLY');
   });

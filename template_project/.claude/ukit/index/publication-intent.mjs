@@ -1457,7 +1457,7 @@ function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
   const readOnly = (/\b(?:audit|inspect|review|analyze|analyse|explain|read|investigate|debug|forensic|root cause|kiem tra|phan tich|dieu tra|doc log|tim hieu)\b/.test(prose.replace(/\bread[\s-]*only\b/g, ' ')) || statusReport
       // "Giải thích src/a.js", "Đọc src/a.js và tóm tắt", "Xem src/a.js có gì": the Vietnamese "explain/read" leading a clause,
       // with no change word anywhere ("Thêm nút xem chi tiết" stays an order).
-      || (!mutationWord && !VI_READ_CHANGE_WORD.test(releaseText) && actionable.some((clause) => /^(?:(?:hay|giup|vui long|ban|em|anh)\s+)*(?:giai thich|tom tat|xem|doc)\b/.test(clause.trim()))))
+      || (!mutationWord && !VI_READ_CHANGE_WORD.test(releaseText) && actionable.some((clause) => /^(?:(?:hay|giup|vui long|ban|em|anh)\s+)*(?:giai thich|tom tat|xem|doc)(?![\w-])/.test(clause.trim()))))
     // An additive imperative (add/create/build/them/bo sung/tao) leading its own clause is an implementation order even
     // when a sibling clause only reviews or checks, provided its object is a code/test/check artifact (a report such as
     // "create a timeline" stays read-only); descriptive mentions never lead a clause.
