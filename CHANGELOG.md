@@ -5,6 +5,10 @@ All notable changes to UKit are documented here.
 ## 5.3.2 - 2026-12-30
 
 ### Fixes
+- **Index freshness after install and commits**: right after `ukit install`, and after every commit refreshed the index through the git hooks, `ukit index doctor` said the index was stale and exited 1, and `ukit code` packets asked for `ukit index refresh`. A current index from install or the hook refresh now reads as fresh; an edit made since the last build still reads as stale.
+- **Memory learn apply hint**: the `ukit memory learn --git` preview told you to run `ukit memory learn --apply`, which dropped `--git`, `--min` and `--project` and so wrote nothing. The hint now repeats the scope flags you used.
+- **Intel runs evidence ids**: `ukit intel evidence` with an unknown id said to look the id up with `ukit intel runs`, but the text output of `runs` did not show any evidence ids. Each run now shows its evidence id.
+- **Code diagnostics lane**: the diagnostics lane of `ukit code` (on by default, also `--diagnostics`) never checked any file, because nothing wrote the changed-file list it read. It now checks the files changed since the index (from git status, or without git from the last snapshot) and reports syntax errors in them.
 - **Hook chains on odd payloads**: an advisory hook chain exited 1 when its payload was over 2 MiB, started with a byte-order mark, or could not be parsed. It now degrades to exit 0 as advisory hooks should.
 - **Invalid config warning**: the "invalid runtime config" warning printed once per load, so one command could repeat it many times. It now prints once per command.
 - **Refused mission plan commands**: a refused `ukit mission plan` job start said the job had started (`started (attempt ?)`) and did not list the accepted values. It now reports the refusal and, for an invalid value, lists the accepted ones.

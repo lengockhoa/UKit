@@ -160,7 +160,8 @@ export async function runIntel({ projectRoot, cwd = projectRoot, argv = [], home
     }
     if (sub === 'runs') {
       const runs = await listRuns(projectRoot, { taskId: flags.task });
-      out(json ? JSON.stringify(runs) : runs.map((r) => `${r.runId} ${r.state} task=${r.taskId} ${r.startedAt}`).join('\n') || '(no runs)');
+      // The evidence id is what `evidence|brief|promote` take (and what the bad-output fix sends users here for).
+      out(json ? JSON.stringify(runs) : runs.map((r) => `${r.runId} ${r.state} task=${r.taskId} ${r.startedAt}${r.evidenceId ? ` evidence=${r.evidenceId}` : ''}`).join('\n') || '(no runs)');
       return;
     }
     if (sub === 'cache') {

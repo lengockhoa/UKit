@@ -294,12 +294,29 @@ function repairLevel(snapshot, current) {
   return 'L1';
 }
 
+// The index builder's own freshness check (source fingerprint, schema, age); never throws.
+async function indexBuildCurrent(rootDir) {
+  try {
+    const { isIndexStale } = await import('../../index/buildIndex.js');
+    return (await isIndexStale({ rootDir })) === false;
+  } catch {
+    return false;
+  }
+}
+
 export async function guardLevel(rootDir, { maxLevel = 'L4' } = {}) {
   const [identity, snapshot] = await Promise.all([
     computeIdentity(rootDir),
     readSnapshot(rootDir),
   ]);
-  const stale = !snapshot || snapshot.identity !== identity.identity;
+  let stale = !snapshot || snapshot.identity !== identity.identity;
+  // Only `ukit index build|refresh` writes the snapshot. `ukit install` and the git-hook /
+  // agent refresh (refresh-index.mjs) rebuild the same index without it, so a fresh install or
+  // any commit read as stale. An index the index builder itself reads as current is fresh,
+  // unless the codeintel config changed since the snapshot (that drift the builder cannot see).
+  if (stale && (!snapshot || snapshot.configHash === identity.configHash) && await indexBuildCurrent(rootDir)) {
+    stale = false;
+  }
   const recommendedLevel = stale
     ? clampLevel(repairLevel(snapshot, identity), maxLevel)
     : 'L0';
