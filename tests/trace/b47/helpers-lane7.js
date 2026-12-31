@@ -803,6 +803,9 @@ export function workloadCompareDrive() {
   });
 }
 
+// `mission plan json` prints the no-mission JSON document since 5.3.2 (machine readers); older packages print the sentence.
+const noMissionReported = (stdout) => stdout.includes('none active') || /"status":\s*"no-mission"/.test(stdout);
+
 /**
  * V5-11:390 — boundaries of platform, mode, configuration and policy
  * coverage for the acknowledgment surface, each a distinct recorded outcome.
@@ -818,7 +821,7 @@ export function boundaryDrive() {
     // Mode boundary: a plan-less project reads "none" instead of state.
     const projBare = newTmp('projBareA');
     const bare = runUkit(base.bin, ['mission', 'plan', 'json'], { cwd: projBare, env: base.env });
-    must(bare.code === 0 && bare.stdout.includes('none active'), 'plan-less mode boundary not reported: ' + bare.stdout.slice(0, 150));
+    must(bare.code === 0 && noMissionReported(bare.stdout), 'plan-less mode boundary not reported: ' + bare.stdout.slice(0, 150));
     boundaries.modePlanless = bare.stdout.trim().slice(0, 120);
 
     // Configuration boundary: mission disabled in config.json — capture is a
@@ -1454,7 +1457,7 @@ export function boundaryDriveB() {
 
     const projBare = newTmp('projBareB');
     const bare = runUkit(bin, ['mission', 'plan', 'json'], { cwd: projBare, env });
-    must(bare.code === 0 && bare.stdout.includes('none active'), 'plan-less mode boundary not reported (B)');
+    must(bare.code === 0 && noMissionReported(bare.stdout), 'plan-less mode boundary not reported (B)');
     boundaries.modePlanless = bare.stdout.trim().slice(0, 120);
 
     const projCfg = newTmp('projCfgB');
