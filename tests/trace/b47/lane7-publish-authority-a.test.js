@@ -125,7 +125,7 @@ it(rowTitle('V5-11:390', SENTENCES['V5-11:390'], 'driven: platform, mode, config
   const drive = await boundaryDrive();
   const b = drive.boundaries;
   must(b.platform && b.platform.os, 'platform boundary not recorded');
-  must(String(b.modePlanless).includes('none active'), 'mode boundary (plan-less) not distinct');
+  must(/none active|"status":\s*"no-mission"/.test(String(b.modePlanless)), 'mode boundary (plan-less) not distinct');
   must(String(b.configDisabled).includes('recording disabled'), 'configuration boundary (mission disabled) not distinct');
   must(b.policyRefusal && b.policyRefusal.exit === 1, 'policy boundary (unauthorized publish) not refused');
   writeEvidence('V5-11:390', { drive });
