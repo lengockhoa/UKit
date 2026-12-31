@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:4050782f977071f5ef63628067790a06b0b780c8c119a5dbbd797e2607c0bca2';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:e806731044567e3705c18e93b106f85f812d19a6e1e8f960d83cdf4e3900047b';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -724,6 +724,15 @@ const ONLY_GENERIC = /^(?:(?:any|the|new|more|all|bat ky|source|code|files?|comm
 const NAMES_ONE_THING = /\b(?:the|an?|this|that|my|our|its|loi|bug|moi|nay|do|giup|nhanh|toc do|hieu nang)\b|[\w-]\.[a-z]\w*\b|\w\/\w/;
 const unclosed = (text) => text.lastIndexOf('(') > text.lastIndexOf(')');
 const WRITES_THE_ANSWER = /^(?:(?:a|an|the|me|up|short|brief|quick|your|my|cho (?:toi|minh|anh|em)|ra|mot|ban)\s+)*(?:summary|report|list|answer|reply|explanation|review|analysis|plan|proposal|findings|recommendations?|comparison|bao cao|tom tat|danh sach|cau tra loi|giai thich|phan tich|ke hoach|de xuat|nhan xet)\b|^(?:me|us|down)\b|\bin (?:your|the) (?:reply|answer|response|message)\b|\btrong (?:cau )?tra loi\b/;
+// Any other verb the shared change-order predicate knows (move, split, convert, extract into, enable, ...) is an order too:
+// the item is shaped like an OWN_ORDER match so the same checks apply. Derived, not a second verb list.
+const OWN_ORDER_SHAPE = /^(?:(?:please|now|then|vui long|xin|ma)\s+)*((?:(?:chi|just|only|instead|hay)\s+(?:can\s+)?)?)(\S+)\s+(\S.*)$/;
+function sharedOwnOrder(item) {
+  const shaped = OWN_ORDER_SHAPE.exec(item);
+  if (!shaped) return null;
+  const bare = item.slice(item.indexOf(shaped[2], shaped[1].length));
+  return isChangeOrderClause(bare) ? shaped : null;
+}
 /** `onlyExplicit`: the prompt already bans every write, so only "just …" / "chỉ …" opens an order. */
 function endBansAtOwnOrders(source, onlyExplicit = false) {
   return source.replace(/[^.;\n]+(?:\.(?=\w)[^.;\n]+)*/g, (sentence) => {
@@ -740,7 +749,7 @@ function endBansAtOwnOrders(source, onlyExplicit = false) {
     let listed = false;
     for (let i = 1; i < parts.length; i += 1) {
       const item = parts[i].trim();
-      const order = OWN_ORDER.exec(item);
+      const order = OWN_ORDER.exec(item) ?? sharedOwnOrder(item);
       const own = order && !/\b(?:gi ca|bat ky|any|anything)\b/.test(order[3]) && !WRITES_THE_ANSWER.test(order[3]) && (() => {
         if (/^(?:chi|just|only|instead)\b/.test(order[1])) return true;
         if (listed || denies || unclosed(parts.slice(0, i).join(','))) return false; // (examples, in parentheses)
