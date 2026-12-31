@@ -12,7 +12,7 @@ describe('"<verb> no <noun>" is not an order', () => {
     expect(classifyTaskSemantics({ promptText: prompt }).taskKind).toBe('READ_ONLY');
   });
 
-  it.each(['Read src/a.js and delete the old file', 'remove anything unused'])('%s stays an order', (prompt) => {
+  it.each(['Read src/a.js and delete the old file', 'remove anything unused', 'Read src/a.js and remove no-op code', 'delete no-longer-used files'])('%s stays an order', (prompt) => {
     expect(ordersAdditiveChange(prompt)).toBe(true);
     expect(classifyTaskSemantics({ promptText: prompt }).taskKind).not.toBe('READ_ONLY');
   });
