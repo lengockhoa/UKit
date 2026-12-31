@@ -313,6 +313,8 @@ describe('b40 lane 3 (b/2) — scope/speed control recorded evidence artifacts (
     seedLedger(proj, 'L-091-a.json', { requestKey: 'rk-091', writeSucceeded: true });
     seedLedger(proj, 'L-091-b.json', { requestKey: 'rk-091b', writeSucceeded: false });
     seedLedger(proj, 'L-091-c.json', { requestKey: 'rk-091c', writeSucceeded: false });
+    // Pin mtimes (a oldest, c newest): the cap keeps the newest two by mtime, and files written in one clock tick tie.
+    ['a', 'b', 'c'].forEach((k, i) => { const p = path.join(proj, '.ukit', 'storage', 'cache', 'exec-ledger', `L-091-${k}.json`); const t = new Date(Date.UTC(2026, 11, 31, 0, 0, i)); fs.utimesSync(p, t, t); });
 
     // The ACTUAL trigger with a real option input: minRepeat=3 raises the stall bar,
     // limitLedgers=2 caps the ledger scan (the narrow implementation's reuse window).
