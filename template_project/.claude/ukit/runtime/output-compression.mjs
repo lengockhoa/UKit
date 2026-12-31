@@ -854,13 +854,15 @@ function parseSearchMatchLine(line) {
 const CONTEXT_KEEP_TOKENS = 350;
 const CONTEXT_KEEP_LINES = 28;
 
-// Split a shell command into stages of words, honouring quotes and backslash escapes (a `|` inside `'foo|bar'` is part of
-// the pattern). Stage separators: unquoted `|`, `||`, `;`, `&`, `&&`, `(`, `)` and newlines.
-function shellStages(command) {
-  const stages = [[]];
+// Split a shell command into pipelines of stages of words, honouring quotes and backslash escapes (a `|` inside
+// `'foo|bar'` is part of the pattern). A single unquoted `|` joins stages of one pipeline; `||`, `;`, `&`, `&&`, `(`, `)`
+// and newlines start an independent command. `2>&1` / `&>` are redirections, not separators.
+function shellPipelines(command) {
+  const pipelines = [[[]]];
+  const stages = () => pipelines.at(-1);
   let word = null;
   let quote = null;
-  const endWord = () => { if (word !== null) { stages.at(-1).push(word); word = null; } };
+  const endWord = () => { if (word !== null) { stages().at(-1).push(word); word = null; } };
   const text = String(command ?? '');
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i];
@@ -870,11 +872,13 @@ function shellStages(command) {
     } else if (ch === "'" || ch === '"') { quote = ch; word ??= ''; }
     else if (ch === '\\' && i + 1 < text.length) { i += 1; word = (word ?? '') + text[i]; }
     else if (/\s/.test(ch) && ch !== '\n') endWord();
-    else if (/[|;&()\n]/.test(ch)) { endWord(); if (stages.at(-1).length > 0) stages.push([]); }
+    else if (ch === '&' && (text[i - 1] === '>' || text[i - 1] === '<' || text[i + 1] === '>')) word = (word ?? '') + ch;
+    else if (ch === '|' && text[i + 1] !== '|' && text[i - 1] !== '|') { endWord(); if (stages().at(-1).length > 0) stages().push([]); }
+    else if (/[|;&()\n]/.test(ch)) { endWord(); if (stages().some((stage) => stage.length > 0)) pipelines.push([[]]); }
     else word = (word ?? '') + ch;
   }
   endWord();
-  return stages.filter((stage) => stage.length > 0);
+  return pipelines.map((stagesOf) => stagesOf.filter((stage) => stage.length > 0)).filter((stagesOf) => stagesOf.length > 0);
 }
 
 // The arguments of a grep/rg/git grep stage, or null when the stage is not a search.
@@ -882,11 +886,12 @@ function searchStageArgs(words) {
   const base = (word) => word.replace(/^.*\//, '').toLowerCase();
   for (let i = 0; i < words.length; i += 1) {
     const name = base(words[i]);
-    if (/^(?:e|f)?grep$|^(?:rg|ripgrep)$/.test(name)) return words.slice(i + 1);
+    if (/^(?:e|f)?grep$/.test(name)) return { args: words.slice(i + 1), rg: false };
+    if (/^(?:rg|ripgrep)$/.test(name)) return { args: words.slice(i + 1), rg: true };
     if (name === 'git') {
       let j = i + 1;
       while (j < words.length && words[j].startsWith('-')) j += /^-[cC]$/.test(words[j]) ? 2 : 1;
-      return words[j] === 'grep' ? words.slice(j + 1) : null;
+      return words[j] === 'grep' ? { args: words.slice(j + 1), rg: false } : null;
     }
     // only wrappers may precede the search command (`xargs grep`, `sudo rg`, `FOO=1 grep`); `sort -C` or `ls` are not searches
     if (!/^(?:xargs|sudo|command|time|nice|env|exec|nohup)$/.test(name) && !words[i].startsWith('-') && !/^\w+=/.test(words[i])) return null;
@@ -894,26 +899,37 @@ function searchStageArgs(words) {
   return null;
 }
 
-// `grep -A/-B/-C N`, `rg -C N`, `--context=N`, `-N`: the command asked for the lines around each hit. Only the last
-// grep/rg stage counts: it produces the output (`git -C dir grep` names a directory; `sort -C` is not a search). Option
-// parsing stops at `--`, and the value of `-e`/`-f` (a pattern or file) is not an option.
-export function searchContextRequested(command) {
-  const stages = shellStages(command).map(searchStageArgs).filter(Boolean);
-  const args = stages.at(-1);
-  if (!args) return false;
+// Short options that take a value, so the rest of the bundle (or the next word) is that value, never more options:
+// `rg -j4` is a thread count, `rg -M100` a column limit, `-g'*.css'` a glob. -A/-B/-C take a number too, but they ARE the answer.
+const GREP_VALUE_FLAGS = 'efmdD';
+const RG_VALUE_FLAGS = 'efmjMgtTrE';
+
+function contextInArgs({ args, rg }) {
+  const valueFlags = rg ? RG_VALUE_FLAGS : GREP_VALUE_FLAGS;
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (arg === '--') return false;
     if (/^--(?:after-|before-)?context(?:=|$)/.test(arg)) return true;
-    if (/^--(?:regexp|file)$/.test(arg)) { i += 1; continue; }
+    if (/^--(?:regexp|file|max-count|threads|glob|type|type-not|replace|max-columns)$/.test(arg)) { i += 1; continue; }
+    if (/^-\d+$/.test(arg)) return true;
     if (arg.startsWith('--') || !arg.startsWith('-') || arg === '-') continue;
     for (let k = 1; k < arg.length; k += 1) {
       const c = arg[k];
-      if (/[ABC0-9]/.test(c)) return true;
-      if (/[efmdD]/.test(c)) { if (k === arg.length - 1) i += 1; break; }
+      if (c === 'A' || c === 'B' || c === 'C') return true;
+      if (valueFlags.includes(c)) { if (k === arg.length - 1) i += 1; break; }
     }
   }
   return false;
+}
+
+// `grep -A/-B/-C N`, `rg -C N`, `--context=N`, `-N`: the command asked for the lines around each hit. In a `|` pipeline only
+// the last grep/rg stage counts: it produces the output (`git -C dir grep` names a directory; `sort -C` is not a search).
+// Independent commands (`;`, `&&`, `||`, newline) each write to stdout, so any of them asking for context counts.
+export function searchContextRequested(command) {
+  return shellPipelines(command).some((pipeline) => {
+    const searches = pipeline.map(searchStageArgs).filter(Boolean);
+    return searches.length > 0 && contextInArgs(searches.at(-1));
+  });
 }
 
 // Context output is groups of lines separated by `--`; a group is the hit with the lines around it.
