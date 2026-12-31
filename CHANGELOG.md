@@ -2,6 +2,13 @@
 
 All notable changes to UKit are documented here.
 
+## 5.3.3
+
+### Fixes
+- **Read, then delete**: "Read src/a.js and delete the old file" (also remove, rename, drop, erase, wipe, purge, uninstall, discard) was classified read-only because it starts with a read word, so Stop did not ask for verification of the change. An English order to delete or rename after a read word is now an implementation task. "Remove nothing", bans and questions stay read-only.
+- **grep/rg context lines**: when a search with -A, -B or -C produced a large output, compression dropped the context lines and the `--` separators the command asked for. Searches with context flags now keep their context groups in the compacted output.
+- **Flaky critical-path test**: test 083 in tests/trace/b39/lane5-subagent-c.test.js could fail on a fast machine with "invalid interval for span dispatch:d-short", because a synthetic start time (t0 + 5) could be later than the real end time. Both synthetic starts are now in the past, so the order is deterministic. Test name and id are unchanged.
+
 ## 5.3.2 - 2026-12-30
 
 ### Fixes
