@@ -1219,12 +1219,12 @@ function actionableClausesPass(promptText) {
 
 // Positive additive-order signal (add/create/bo sung ... <code or test artifact>) for callers that must not treat the
 // classifier's CODE_IMPLEMENTATION default as an order (a bare "ok" is that default, not a change order).
-// A clause that LEADS with a change verb outside the base mutation list is an order too: "Optimize the getOrders
+// A clause that LEADS with a change verb outside the base mutation list is an order too (delete/remove/rename/drop included): "Optimize the getOrders
 // query", "Extract the validation logic into a helper", "Tối ưu tốc độ load trang chủ". Without it these were stamped
 // read-only, and the Stop gate released a turn that never made the change. Only the clause lead counts, so
 // "how would you optimize it?" or "don't move anything" stay non-orders.
 // "chuyển cho handoff-create" hands a document over and "góp ý" is feedback: neither is a change order.
-const CHANGE_ORDER_LEAD = /^(?:[-*+\u2022>\d.)\s]*)(?:(?:please|pls|hay|vui long|now|also|first|then|giup (?:minh|toi|em))\s+)*(?:optimi[sz]e|improve|extract|split|move|convert|port|upgrade|downgrade|bump|migrate|rewrite|replace|swap|enable|disable|increase|decrease|reduce|raise|lower|revert|rework|restructure|consolidate|simplify|speed\s+up|clean\s+up|toi uu|nang cap|ha cap|cai thien|tach|gop(?! y\b)|chuyen(?! cho\b)|bo sung|viet lai|don dep|tang toc)\s+(?!(?:on|forward|ahead|along|nhe|nha|di|thoi|roi|duoc khong|khong)\b)(?=\S)/;
+const CHANGE_ORDER_LEAD = /^(?:[-*+\u2022>\d.)\s]*)(?:(?:please|pls|hay|vui long|now|also|first|then|giup (?:minh|toi|em))\s+)*(?:optimi[sz]e|improve|extract|split|move|convert|port|upgrade|downgrade|bump|migrate|rewrite|replace|swap|enable|disable|increase|decrease|reduce|raise|lower|revert|rework|restructure|consolidate|simplify|speed\s+up|clean\s+up|toi uu|nang cap|ha cap|cai thien|tach|gop(?! y\b)|chuyen(?! cho\b)|bo sung|viet lai|don dep|tang toc|delete|remove|rename|drop(?!\s+(?:me|us|a\s+(?:line|note|message))\b)|erase|wipe|purge|uninstall|discard)\s+(?!(?:on|forward|ahead|along|nhe|nha|di|thoi|roi|duoc khong|khong|nothing|anything|none|no)\b)(?=\S)/;
 // A Vietnamese change verb leading a clause or following "rồi / sau đó / xong / thì / và" is an order, even in a clause led by
 // "kiểm tra" (which actionableClauses drops) or next to a read word such as "debug": "Tắt cờ debug trong src/a.js",
 // "Kiểm tra src/a.js rồi sửa lỗi". A banned or asked clause ("không sửa gì", "có nên tắt ... không?") orders nothing.
@@ -1470,6 +1470,9 @@ function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
     // "create a timeline" stays read-only); descriptive mentions never lead a clause.
     && !sourceOrder && !codeChangeVerb && !setOrder && !operation && !config && !ordersChangeAcrossClauses(actionable)
     && !clauses.some((clause) => !VI_ORDER_BAN.test(clause) && VI_ORDER_IN_CLAUSE.test(clause.trim()))
+    // "Read src/a.js and delete the old file" / "Review it and optimize the loop": a change verb leading its own clause is an order
+    // whatever read word opens the prompt (a banned or asked clause never reaches here: actionable drops negations).
+    && !actionable.some((clause) => CHANGE_ORDER_LEAD.test(clause))
     && !actionable.some((clause) => ADDITIVE_ORDER_LEAD.test(clause));
   const taskKind = operation ? (sourceOrder || codeChangeVerb ? 'MIXED' : 'OPERATIONAL')
     : config ? 'CONFIGURATION' : documentation ? 'DOCUMENTATION_OUTPUT' : readOnly ? 'READ_ONLY' : 'CODE_IMPLEMENTATION';
