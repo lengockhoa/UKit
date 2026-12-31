@@ -134,16 +134,16 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 
 ## P. Commit và bản phát hành
 
-- Bản mới nhất có hồ sơ phát hành: 5.3.1, tag `v5.3.1`, commit `0de0d3b1fa38fe36dbf7f7e2e01abc282fde9eb4`.
+- Bản mới nhất có hồ sơ phát hành: 5.3.2, tag `v5.3.2`, commit `a093e75ab7ec78bc831f2d2cd295be818a3fb9e9`.
 - Kiểm tra trước phát hành trên đúng commit đó: 16 bước, kết quả passed. Duyệt độc lập: APPROVED.
 - Bản đã kiểm tra, bản được duyệt và bản đóng gói là cùng một mã nguồn; gói khác đi thì bước phát hành từ chối.
 
 ## Q. Tình trạng trên npm
 
-- Trạng thái phát hành: bản 5.3.2 chưa phát hành trên npm; bản gần nhất đã xác nhận trên npm là 5.3.1.
-- Trên npm: bản 5.3.1, lúc 2026-12-30T18:16:43.039Z, mã toàn vẹn `sha512-XHLYCFwIRfHuCL10criDm7UTQeRPA+l6Lml9amRB9ymNJFC7VYjj1+ghsNkITlLD1VeN2KOFWSNNIrWHYCJDsA==`.
+- Trạng thái phát hành: bản 5.3.2 đã có trên npm, khớp với mã nguồn đã kiểm tra và duyệt.
+- Trên npm: bản 5.3.2, lúc 2026-12-31T00:58:27.375Z, mã toàn vẹn `sha512-JCkJ2HAyuxRiXUG1Rj3kB3hswYeD2HnYVFO+J4ahkm//7hlklxzEATnZxwmYVoDXUJp+KTI0osEblgFq5rYY1A==`.
 - Gói tải từ npm đã được cài và chạy thử sau khi đăng.
 
 ## R. Kết luận
 
-**CHƯA PASS** cho bản 5.3.2: bản này chưa được xác nhận trên npm.
+**PASS** cho bản 5.3.2.
