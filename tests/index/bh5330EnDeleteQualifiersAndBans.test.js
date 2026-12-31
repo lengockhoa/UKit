@@ -39,3 +39,17 @@ describe('a narrow ban does not make an unrelated order read-only', () => {
     expect(kind(prompt)).toBe('READ_ONLY');
   });
 });
+
+describe('a ban followed by "just <change verb>" orders that change', () => {
+  it.each(["Don't change anything, just bump the version", "Don't change anything, just upgrade lodash", 'Do not touch anything, just revert the last change'])('%s', (prompt) => {
+    expect(kind(prompt)).toBe('CODE_IMPLEMENTATION');
+  });
+
+  it.each(['Do not bump anything, just read the changelog', 'Do not bump the version'])('%s stays READ_ONLY', (prompt) => {
+    expect(kind(prompt)).toBe('READ_ONLY');
+  });
+
+  it('a question about bumping is not an additive order', () => {
+    expect(ordersAdditiveChange('should we bump the version?')).toBe(false);
+  });
+});

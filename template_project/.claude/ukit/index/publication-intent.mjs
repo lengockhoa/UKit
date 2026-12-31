@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:a9da84a68ad9e0f8beef8621ce5d49ecde127c17d95e368d139d5c5ffda516d1';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:4050782f977071f5ef63628067790a06b0b780c8c119a5dbbd797e2607c0bca2';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -716,7 +716,7 @@ const noVerbList = () => new RegExp(`\\bno\\s+(?:${ORDER_VERBS})\\b(?:\\s*,\\s*(
 // bans ("do not edit code, add files, or commit") reads the same up to the comma, so the ban wins unless the ban names
 // only a part, is not about changing anything, or the order opens with "just"/"chỉ". Publishing never opens an order here.
 const BAN_OPENS = /\b(?:do\s+not|don['’]?t|must\s+not|never|shall\s+not|khong|chua)\s+/;
-const OWN_ORDER = /^(?:(?:please|now|then|vui long|xin|ma)\s+)*((?:(?:chi|just|only|instead|hay)\s+(?:can\s+)?)?)(fix|repair|implement|add|create|write|update|refactor|edit|modify|change|remove|delete|rename|replace|build|optimi[sz]e|improve|sua|viet|them|tao|xoa|doi|cap nhat|toi uu|bo sung|chinh|cai|lam)\s+(\S.*)$/;
+const OWN_ORDER = /^(?:(?:please|now|then|vui long|xin|ma)\s+)*((?:(?:chi|just|only|instead|hay)\s+(?:can\s+)?)?)(fix|repair|implement|add|create|write|update|refactor|edit|modify|change|remove|delete|rename|replace|build|optimi[sz]e|improve|bump|upgrade|downgrade|migrate|revert|uninstall|sua|viet|them|tao|xoa|doi|cap nhat|toi uu|bo sung|chinh|cai|lam)\s+(\S.*)$/;
 const CHANGE_OR_SHIP = /\b(?:fix|repair|implement|add|create|write|update|refactor|edit|modify|change|remove|delete|rename|replace|build|touch|install|sua|viet|them|tao|xoa|doi|cap nhat|bo sung|chinh|cai|(?<!su )dung(?!\s+lai)|cham|commit|push|publish|release|deploy|merge|tag|restart)\b/;
 const ITEM_LEAD = /^(?:run|execute|chay|stop|dung|commit|push|publish|release|deploy|redeploy|merge|tag|restart|install|touch|fix|repair|implement|add|create|write|update|refactor|edit|modify|change|remove|delete|rename|replace|build|sua|viet|them|tao|xoa|doi|cap nhat|bo sung|chinh|cai|lam|trien khai|phat hanh)\b/;
 const NAMES_A_PART = /\b(?:old|else|other|others|existing|generated|unrelated|that|those|these|this|rest|remaining|cu|khac|do|nay|con lai|rac|san co|hien tai|hien co|khong lien quan)\b|[\w-]\.[a-z]\w*\b|\w\/\w/;
