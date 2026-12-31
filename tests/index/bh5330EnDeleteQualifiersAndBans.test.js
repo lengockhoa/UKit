@@ -26,3 +26,16 @@ describe('a leading ban followed by a read order is read-only', () => {
     expect(kind(prompt)).not.toBe('READ_ONLY');
   });
 });
+
+describe('a narrow ban does not make an unrelated order read-only', () => {
+  it.each([
+    'Do not rename anything. Optimize the loop in src/a.js', 'Do not rename anything. Read src/a.js and uninstall lodash', 'Do not remove anything. Extract the validation into a new helper',
+    'Do not touch anything. Optimize the loop in src/a.js', 'Do not delete anything, optimize the loop in src/a.js',
+  ])('%s is an order', (prompt) => {
+    expect(kind(prompt)).toBe('CODE_IMPLEMENTATION');
+  });
+
+  it.each(['Do not delete anything, just read src/a.js', 'Do not touch anything, just read src/a.js', 'Do not delete anything', 'Do not change anything. Extract the tables from the report'])('%s stays READ_ONLY', (prompt) => {
+    expect(kind(prompt)).toBe('READ_ONLY');
+  });
+});

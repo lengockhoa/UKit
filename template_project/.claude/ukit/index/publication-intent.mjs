@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:8d2ab3f1495df6ac7245c4bed90dc0b9d3b38e61d54c000c77a7530e40e225a1';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:a9da84a68ad9e0f8beef8621ce5d49ecde127c17d95e368d139d5c5ffda516d1';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -850,7 +850,7 @@ function asksForAnswerOnly(prompt) {
   const rest = plain.replace(CHANGE_NOTHING, ' ').replace(new RegExp(NO_WRITE_AT_ALL.source, 'g'), ' ; ').replace(new RegExp(ANSWER_ONLY.source, 'g'), ' ; ');
   const clauses = neutralizeNonOrders(rest, true).split(/\s*(?:[;:\n,!?—]|\.(?:\s+|$)|\band\b|\bthen\b|\bva\b|\broi\b|\bbut\b|\bnhung\b(?!\s+gi\b))\s*/);
   return !hasExplicitOrder(clauses) && !ordersChangeAcrossClauses(clauses)
-    && !clauses.some((clause) => CHANGE_LEAD.test(clause) || ADDITIVE_ORDER_LEAD.test(clause) || GIT_ORDER_LEAD.test(clause));
+    && !clauses.some((clause) => CHANGE_LEAD.test(clause) || ADDITIVE_ORDER_LEAD.test(clause) || GIT_ORDER_LEAD.test(clause) || isChangeOrderClause(clause));
 }
 // "Run the suite and tell me whether X is covered", "research A, compare two ways and recommend one": the owner asks for what
 // was found. Every clause must run a check, study, or report; the only other clause allowed is a noun or question phrase
@@ -1224,6 +1224,10 @@ function actionableClausesPass(promptText) {
 // read-only, and the Stop gate released a turn that never made the change. Only the clause lead counts, so
 // "how would you optimize it?" or "don't move anything" stay non-orders.
 // "chuyển cho handoff-create" hands a document over and "góp ý" is feedback: neither is a change order.
+// A clause that leads with a change verb. "Extract the tables from the report" reads data out; only "extract X into/to Y"
+// (the code refactor) is a change.
+const isChangeOrderClause = (clause) => CHANGE_ORDER_LEAD.test(clause)
+  && !(/^[-*+\u2022>\d.)\s]*(?:(?:please|pls|now|also|first|then)\s+)*extract\b/.test(clause) && !/\b(?:into|to)\b/.test(clause));
 const CHANGE_ORDER_LEAD = /^(?:[-*+\u2022>\d.)\s]*)(?:(?:please|pls|hay|vui long|now|also|first|then|giup (?:minh|toi|em))\s+)*(?:optimi[sz]e|improve|extract|split|move|convert|port|upgrade|downgrade|bump|migrate|rewrite|replace|swap|enable|disable|increase|decrease|reduce|raise|lower|revert|rework|restructure|consolidate|simplify|speed\s+up|clean\s+up|toi uu|nang cap|ha cap|cai thien|tach|gop(?! y\b)|chuyen(?! cho\b)|bo sung|viet lai|don dep|tang toc|delete|remove|rename|drop(?!\s+(?:me|us|a\s+(?:line|note|message))\b)|erase|wipe|purge|uninstall|discard)\s+(?!(?:on|forward|ahead|along|nhe|nha|di|thoi|roi|duoc khong|khong)\b)(?!(?:nothing|none)\b|no(?=\s|$|[,.;!?]))(?=\S)/;
 // A Vietnamese change verb leading a clause or following "rồi / sau đó / xong / thì / và" is an order, even in a clause led by
 // "kiểm tra" (which actionableClauses drops) or next to a read word such as "debug": "Tắt cờ debug trong src/a.js",
@@ -1472,8 +1476,7 @@ function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
     && !clauses.some((clause) => !VI_ORDER_BAN.test(clause) && VI_ORDER_IN_CLAUSE.test(clause.trim()))
     // "Read src/a.js and delete the old file" / "Review it and optimize the loop": a change verb leading its own clause is an order
     // whatever read word opens the prompt (a banned or asked clause never reaches here: actionable drops negations).
-    // "Extract the tables from the report" reads data out; only "extract X into/to Y" (the code refactor) is a change.
-    && !actionable.some((clause) => CHANGE_ORDER_LEAD.test(clause) && !(/^[-*+\u2022>\d.)\s]*(?:(?:please|pls|now|also|first|then)\s+)*extract\b/.test(clause) && !/\b(?:into|to)\b/.test(clause)))
+    && !actionable.some(isChangeOrderClause)
     && !actionable.some((clause) => ADDITIVE_ORDER_LEAD.test(clause));
   const taskKind = operation ? (sourceOrder || codeChangeVerb ? 'MIXED' : 'OPERATIONAL')
     : config ? 'CONFIGURATION' : documentation ? 'DOCUMENTATION_OUTPUT' : readOnly ? 'READ_ONLY' : 'CODE_IMPLEMENTATION';
