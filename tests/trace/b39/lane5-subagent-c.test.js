@@ -137,9 +137,11 @@ it(title('083', 'Critical-path prioritization artifact: seed a scoped evidence s
     const root = tracker.dir('prio-mission');
     const m = await ensureMission(root, 'sess-prio');
     await appendEvent(root, m.missionId, { kind: 'prompt', dedupeKey: 'prompt:sess-prio:1', sessionKey: 'sess-prio', data: { origin: 'user', text: SENTENCES['083'] } });
+    // dispatchEnd stamps the real clock, so both synthetic starts sit in the PAST: a start after the real end
+    // (the old t0 + 5 on a fast machine) made the short span's interval negative and check() threw.
     const t0 = Date.now();
-    await goal.dispatchStart({ projectRoot: root, missionId: m.missionId, sessionKey: 'sess-prio', toolUseId: 'd-long', description: 'critical path build', now: t0 });
-    await goal.dispatchStart({ projectRoot: root, missionId: m.missionId, sessionKey: 'sess-prio', toolUseId: 'd-short', description: 'scoped side evidence', now: t0 + 5 });
+    await goal.dispatchStart({ projectRoot: root, missionId: m.missionId, sessionKey: 'sess-prio', toolUseId: 'd-long', description: 'critical path build', now: t0 - 20 });
+    await goal.dispatchStart({ projectRoot: root, missionId: m.missionId, sessionKey: 'sess-prio', toolUseId: 'd-short', description: 'scoped side evidence', now: t0 - 10 });
     await goal.dispatchEnd({ projectRoot: root, missionId: m.missionId, toolUseId: 'd-short', status: 'completed', sessionKey: 'sess-prio' });
     await sleepMs(40); // real gap: the scoped side evidence ends FIRST, the critical-path worker LAST
     await goal.dispatchEnd({ projectRoot: root, missionId: m.missionId, toolUseId: 'd-long', status: 'completed', sessionKey: 'sess-prio' });
