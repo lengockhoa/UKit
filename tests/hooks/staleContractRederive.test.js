@@ -15,7 +15,7 @@ const CATALOG = path.resolve('template_project/.claude/ukit/index/route-catalog.
 const READ_ONLY = 'Audit src/auth/login.js and write the findings report into docs/analysis/AUDIT.md. Do not restart any service.';
 const MIXED = 'Fix the bug in src/auth/login.js, add regression tests, then restart the service and verify it is healthy';
 let root;
-const route = (input) => spawnSync(HOOK, [], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root }, input: JSON.stringify(input), encoding: 'utf8' });
+const route = (input) => spawnSync(HOOK, [], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root, UKIT_HOOK_DEADLINE_MS: "30000" }, input: JSON.stringify(input), encoding: 'utf8' });
 const statePath = () => path.join(root, '.claude/ukit/skill-router-state.json');
 const shared = () => JSON.parse(fs.readFileSync(statePath(), 'utf8'));
 // These cases model contracts from the pre-versioned engine, not same-version corruption.

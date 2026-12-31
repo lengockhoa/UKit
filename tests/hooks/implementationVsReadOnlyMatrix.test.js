@@ -26,7 +26,7 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 function route(prompt) {
-  execFileSync(HOOK, [], { cwd: tmp, env: { ...process.env, CLAUDE_PROJECT_DIR: tmp }, input: JSON.stringify({ session_id: 's', prompt }), encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+  execFileSync(HOOK, [], { cwd: tmp, env: { ...process.env, CLAUDE_PROJECT_DIR: tmp, UKIT_HOOK_DEADLINE_MS: "30000" }, input: JSON.stringify({ session_id: 's', prompt }), encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
   return JSON.parse(fs.readFileSync(path.join(tmp, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
 }
 const kind = (s) => s.routeSummary?.executionContract?.taskKind;
