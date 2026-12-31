@@ -745,7 +745,8 @@ function buildCompactedSummaryLines(lines, { maxTokens = DEFAULT_MAX_OUTPUT_TOKE
     if (!compressed) continue;
 
     const dedupeKey = compressed.toLowerCase();
-    if (seen.has(dedupeKey)) continue;
+    // A `--` group separator of a context search repeats by design: it marks where unrelated lines were skipped.
+    if (seen.has(dedupeKey) && !SEARCH_GROUP_SEPARATOR.test(compressed)) continue;
 
     const tokens = estimateTokenCount(compressed);
     const forceLine = nonEmptyCount < forceFirstCount;
@@ -846,6 +847,59 @@ function parseSearchMatchLine(line) {
   }
 
   return null;
+}
+
+const SEARCH_GROUP_SEPARATOR = /^- --$/;
+const CONTEXT_KEEP_TOKENS = 350;
+const CONTEXT_KEEP_LINES = 28;
+
+// `grep -A/-B/-C N`, `rg -C N`, `--context=N`, `-N`: the command asked for the lines around each hit. Only the argument
+// list of the grep/rg stage counts (`git -C dir grep` names a directory; `sort -C` is not a search).
+export function searchContextRequested(command) {
+  const text = String(command ?? '');
+  const stage = /(?:^|[|;&(]\s*|\bxargs\s+)(?:git\s+(?:(?:-[cC]\s+\S+|--[\w-]+(?:=\S+)?)\s+)*)?(?:e|f)?grep\b([^|;&]*)|(?:^|[|;&(]\s*)(?:rg|ripgrep)\b([^|;&]*)/i.exec(text);
+  const args = ` ${stage?.[1] ?? stage?.[2] ?? ''} `;
+  return /\s-[A-Za-z]*[ABC]\s*\d*(?=\s)/.test(args) || /\s-\d+(?=\s)/.test(args) || /\s--(?:after-|before-)?context(?:=|\s)/.test(args);
+}
+
+// Context output is groups of lines separated by `--`; a group is the hit with the lines around it.
+function buildSearchContextSelection(lines) {
+  const groups = [[]];
+  for (const line of lines) {
+    const trimmed = String(line ?? '').trim().replace(/^stderr:\s*/i, '');
+    if (!trimmed) continue;
+    if (trimmed === '--') { if (groups.at(-1).length > 0) groups.push([]); continue; }
+    groups.at(-1).push(trimmed);
+  }
+  const filled = groups.filter((group) => group.length > 0);
+  if (filled.length === 0) return null;
+  const matchOf = (group) => {
+    const hit = group.map(parseSearchMatchLine).find((entry) => entry && /^.+?:\d+(?::\d+)?:/.test(entry.rawLine)) ?? group.map(parseSearchMatchLine).find(Boolean);
+    return hit ?? null;
+  };
+  const kept = [];
+  let tokens = 0;
+  let rows = 0;
+  let at = 0;
+  for (; at < filled.length; at += 1) {
+    const cost = estimateTokenCount(filled[at].join('\n'));
+    const size = filled[at].length + (kept.length > 0 ? 1 : 0);
+    if (kept.length > 0 && (tokens + cost > CONTEXT_KEEP_TOKENS || rows + size > CONTEXT_KEEP_LINES)) break;
+    kept.push(filled[at]);
+    tokens += cost;
+    rows += size;
+  }
+  const rest = filled.slice(at).map(matchOf).filter(Boolean);
+  const anchors = uniqueLines(rest.map((match) => match.anchor));
+  const shown = anchors.slice(0, 3);
+  const keptLines = kept.flatMap((group, index) => (index > 0 ? ['--', ...group] : group));
+  return {
+    anchorLines: uniqueLines(kept.map((group) => matchOf(group)?.rawLine).filter(Boolean)),
+    candidateLines: [
+      ...keptLines,
+      ...(shown.length > 0 ? [`Match anchors: ${shown.join(', ')}${anchors.length > shown.length ? `, +${anchors.length - shown.length} more` : ''}`] : []),
+    ],
+  };
 }
 
 function buildSearchResultSelection(lines) {
@@ -1183,7 +1237,7 @@ function buildGitSelection(lines) {
 const SOURCE_POSITION_RE = /:\d+:\d+|\(\d+,\d+\)/;
 const FAILURE_LINE_RE = /(?:error|exception|fatal)\s*:|\berror\s+[A-Z]+\d+|^(?:stderr:\s*)?\s*(?:error\b|fatal\b|fail(?:ed)?\b)/i;
 
-function selectCandidateLines(lines, profile = null) {
+function selectCandidateLines(lines, profile = null, { searchContext = false } = {}) {
   if (profile?.id === 'git') {
     const gitSelection = buildGitSelection(lines);
     if (gitSelection) return gitSelection;
@@ -1193,7 +1247,7 @@ function selectCandidateLines(lines, profile = null) {
     if (pathSelection) return pathSelection;
   }
   if (profile?.id === 'search') {
-    const searchSelection = buildSearchResultSelection(lines);
+    const searchSelection = (searchContext && buildSearchContextSelection(lines)) || buildSearchResultSelection(lines);
     if (searchSelection) {
       return searchSelection;
     }
@@ -1475,7 +1529,7 @@ export function compressToolOutput({
     ...stderrLines.map((line) => (line.trim() ? `stderr: ${line}` : line)),
   ];
   const rawText = [commandText, stdout, stderr].filter(Boolean).join('\n');
-  const { candidateLines, anchorLines } = selectCandidateLines(allLines, profile);
+  const { candidateLines, anchorLines } = selectCandidateLines(allLines, profile, { searchContext: profile?.id === 'search' && searchContextRequested(commandText) });
   const headerLine = `- Recent command: ${displayCommand || 'unknown command'}${exitCode === null || exitCode === undefined ? '' : ` (exit ${exitCode})`}`;
   const compactedLines = buildCompactedSummaryLines([headerLine, ...candidateLines.map((line) => `- ${line}`)], {
     maxTokens,
