@@ -360,3 +360,4 @@ after each move, stated concretely: every moved entry title is grepped verbatim
 so no non-header line of a moved entry exists in both files.
 - 2026-12-30 · 5.3.1 candidate: default-config bug hunt (6 lanes, 16 fixes): omp context warning never fired, mkfs /dev/sdX passed the guard, stop gate misread 'verify the fix'/'verify it works' and dropped file 'must' clauses, npm installs got a 4-line .gitignore, Vietnamese compaction report wording.
 - 2026-12-30 · 5.3.2 candidate: lanes G/H/I bug hunt: advisory hook chain exit on odd payloads, config warning repeated, mission plan refusal text, memory expand/list/promote fixes, fresh-install memory check, omp rules, repo-only doc references in shipped files.
+- 2026-12-31 release 5.3.3: English read-then-delete no longer READ_ONLY; compress-output keeps grep -A/-B/-C context; deterministic b39 lane5 083 timing.
