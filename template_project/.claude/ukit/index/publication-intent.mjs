@@ -843,7 +843,7 @@ const PRIVATE_ORDER = /\b(?:make|set|keep|switch|change|lam|giu|chuyen|dat)\b[^.
 const ANSWER_ONLY = /\b(?:answer|reply)\s+only\b(?=\s*(?:[.,:;!?\n—-]|and\s+(?:change|edit|modify)\s+nothing\b|$))|\b(?:only|just)\s+answer\b(?=\s*(?:[.,:;!?\n—-]|(?:the|this|my)\s+question\b|$))|\bchi\s+(?:can\s+)?tra\s+loi\b(?=\s*(?:[.,:;!?\n—-]|cau\s+hoi\b|$))/;
 const CHANGE_NOTHING = /\b(?:change|edit|modify)\s+nothing\b(?=\s*(?:[.,:;!?\n—-]|$))/g;
 // "Change no file." bans every write, so whatever else the prompt asks for is reading, unless it also orders a change.
-const NO_WRITE_AT_ALL = /\b(?:(?:do not|don't|dont|never)\s+(?:change|edit|modify|touch)\s+(?:any\s+(?:files?|code)|anything)|(?:change|edit|modify|touch)\s+(?:nothing|no\s+(?:files?|code))|khong\s+(?:thay doi|sua|chinh sua)\s+(?:file|code|gi)(?:\s+(?:nao|gi|ca|het))?)\b(?=\s*(?:[.,:;!?\n—-][^\S\n]*(?!(?:except|unless|until|other than|before|but|tru|cho den)\b)|$))/;
+const NO_WRITE_AT_ALL = /\b(?:(?:do not|don't|dont|never)\s+(?:change|edit|modify|touch|delete|remove|rename)\s+(?:any\s+(?:files?|code)|anything)|(?:change|edit|modify|touch)\s+(?:nothing|no\s+(?:files?|code))|khong\s+(?:thay doi|sua|chinh sua)\s+(?:file|code|gi)(?:\s+(?:nao|gi|ca|het))?)\b(?=\s*(?:[.,:;!?\n—-][^\S\n]*(?!(?:except|unless|until|other than|before|but|tru|cho den)\b)|$))/;
 function asksForAnswerOnly(prompt) {
   const plain = endBansAtOwnOrders(prompt, true);
   if (!ANSWER_ONLY.test(plain) && !NO_WRITE_AT_ALL.test(plain)) return false;
@@ -1224,7 +1224,7 @@ function actionableClausesPass(promptText) {
 // read-only, and the Stop gate released a turn that never made the change. Only the clause lead counts, so
 // "how would you optimize it?" or "don't move anything" stay non-orders.
 // "chuyển cho handoff-create" hands a document over and "góp ý" is feedback: neither is a change order.
-const CHANGE_ORDER_LEAD = /^(?:[-*+\u2022>\d.)\s]*)(?:(?:please|pls|hay|vui long|now|also|first|then|giup (?:minh|toi|em))\s+)*(?:optimi[sz]e|improve|extract|split|move|convert|port|upgrade|downgrade|bump|migrate|rewrite|replace|swap|enable|disable|increase|decrease|reduce|raise|lower|revert|rework|restructure|consolidate|simplify|speed\s+up|clean\s+up|toi uu|nang cap|ha cap|cai thien|tach|gop(?! y\b)|chuyen(?! cho\b)|bo sung|viet lai|don dep|tang toc|delete|remove|rename|drop(?!\s+(?:me|us|a\s+(?:line|note|message))\b)|erase|wipe|purge|uninstall|discard)\s+(?!(?:on|forward|ahead|along|nhe|nha|di|thoi|roi|duoc khong|khong|nothing|anything|none|no)\b)(?=\S)/;
+const CHANGE_ORDER_LEAD = /^(?:[-*+\u2022>\d.)\s]*)(?:(?:please|pls|hay|vui long|now|also|first|then|giup (?:minh|toi|em))\s+)*(?:optimi[sz]e|improve|extract|split|move|convert|port|upgrade|downgrade|bump|migrate|rewrite|replace|swap|enable|disable|increase|decrease|reduce|raise|lower|revert|rework|restructure|consolidate|simplify|speed\s+up|clean\s+up|toi uu|nang cap|ha cap|cai thien|tach|gop(?! y\b)|chuyen(?! cho\b)|bo sung|viet lai|don dep|tang toc|delete|remove|rename|drop(?!\s+(?:me|us|a\s+(?:line|note|message))\b)|erase|wipe|purge|uninstall|discard)\s+(?!(?:on|forward|ahead|along|nhe|nha|di|thoi|roi|duoc khong|khong)\b)(?!(?:nothing|none)\b|no\s*(?:[,.;!?]|$))(?=\S)/;
 // A Vietnamese change verb leading a clause or following "rồi / sau đó / xong / thì / và" is an order, even in a clause led by
 // "kiểm tra" (which actionableClauses drops) or next to a read word such as "debug": "Tắt cờ debug trong src/a.js",
 // "Kiểm tra src/a.js rồi sửa lỗi". A banned or asked clause ("không sửa gì", "có nên tắt ... không?") orders nothing.
