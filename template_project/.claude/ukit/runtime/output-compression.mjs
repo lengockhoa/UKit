@@ -873,7 +873,11 @@ function shellPipelines(command) {
     else if (ch === '\\' && i + 1 < text.length) { i += 1; word = (word ?? '') + text[i]; }
     else if (/\s/.test(ch) && ch !== '\n') endWord();
     else if (ch === '&' && (text[i - 1] === '>' || text[i - 1] === '<' || text[i + 1] === '>')) word = (word ?? '') + ch;
-    else if (ch === '|' && text[i + 1] !== '|' && text[i - 1] !== '|') { endWord(); if (stages().at(-1).length > 0) stages().push([]); }
+    else if (ch === '|' && text[i + 1] !== '|' && text[i - 1] !== '|') {
+      endWord();
+      if (stages().at(-1).length > 0) stages().push([]);
+      if (text[i + 1] === '&') i += 1; // `|&` pipes stderr too
+    } else if (ch === '\n' && stages().at(-1).length === 0 && stages().length > 1) { /* a newline after `|` continues the pipeline */ }
     else if (/[|;&()\n]/.test(ch)) { endWord(); if (stages().some((stage) => stage.length > 0)) pipelines.push([[]]); }
     else word = (word ?? '') + ch;
   }

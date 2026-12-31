@@ -9,7 +9,7 @@ describe('searchContextRequested: value-taking options and command lists', () =>
     ['rg -j4 foo src', false], ['rg -M100 foo src', false], ["rg -g'*.CSS' foo src", false], ['rg -j4 -C2 foo src', true], ['rg -nC2 foo', true],
     ['grep -m5 foo f', false], ['grep -5 foo f', true], ['grep -rnC2 x .', true],
     ['grep -C2 foo a; grep bar b', true], ['grep -C2 foo a && grep bar b', true], ['grep -C2 foo a || echo x', true], ['grep bar b; grep -C2 foo a', true],
-    ['grep -C2 foo a | grep bar', false], ['grep -C2 foo f 2>&1 | grep bar', false], ['grep -C2 foo f 2>&1', true],
+    ['grep -C2 foo a | grep bar', false], ['grep -C2 foo a |\n grep bar', false], ['grep -C2 foo a |& grep bar', false], ['grep -C2 foo a\ngrep bar b', true], ['grep -C2 foo f 2>&1 | grep bar', false], ['grep -C2 foo f 2>&1', true],
   ])('%s', (command, expected) => {
     expect(searchContextRequested(command)).toBe(expected);
   });
