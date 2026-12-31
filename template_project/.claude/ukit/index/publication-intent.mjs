@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:7d9480a7cddad62be889af30666be24d5a885cef7e60713974ca36041c8699a4';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:8d2ab3f1495df6ac7245c4bed90dc0b9d3b38e61d54c000c77a7530e40e225a1';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -1472,7 +1472,8 @@ function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
     && !clauses.some((clause) => !VI_ORDER_BAN.test(clause) && VI_ORDER_IN_CLAUSE.test(clause.trim()))
     // "Read src/a.js and delete the old file" / "Review it and optimize the loop": a change verb leading its own clause is an order
     // whatever read word opens the prompt (a banned or asked clause never reaches here: actionable drops negations).
-    && !actionable.some((clause) => CHANGE_ORDER_LEAD.test(clause))
+    // "Extract the tables from the report" reads data out; only "extract X into/to Y" (the code refactor) is a change.
+    && !actionable.some((clause) => CHANGE_ORDER_LEAD.test(clause) && !(/^[-*+\u2022>\d.)\s]*(?:(?:please|pls|now|also|first|then)\s+)*extract\b/.test(clause) && !/\b(?:into|to)\b/.test(clause)))
     && !actionable.some((clause) => ADDITIVE_ORDER_LEAD.test(clause));
   const taskKind = operation ? (sourceOrder || codeChangeVerb ? 'MIXED' : 'OPERATIONAL')
     : config ? 'CONFIGURATION' : documentation ? 'DOCUMENTATION_OUTPUT' : readOnly ? 'READ_ONLY' : 'CODE_IMPLEMENTATION';
