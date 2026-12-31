@@ -732,21 +732,23 @@ function foldLine(line) {
   return String(line ?? '').trim().replace(/\s+/g, (blanks) => (blanks === '  ' ? blanks : ' '));
 }
 
-function buildCompactedSummaryLines(lines, { maxTokens = DEFAULT_MAX_OUTPUT_TOKENS, maxLines = DEFAULT_MAX_OUTPUT_LINES, forceFirstCount = 1 } = {}) {
+// `repeatsFrom`: lines at or after this index are context-search groups; they may repeat each other (two hits with the same
+// text in different groups are both kept) but never repeat a line before the index (the header or an anchor).
+function buildCompactedSummaryLines(lines, { maxTokens = DEFAULT_MAX_OUTPUT_TOKENS, maxLines = DEFAULT_MAX_OUTPUT_LINES, forceFirstCount = 1, repeatsFrom = Infinity } = {}) {
   const hardTokenCap = Math.max(maxTokens, Math.ceil(maxTokens * 2));
   const sourceLines = Array.isArray(lines) ? lines : [];
   const selected = [];
-  const seen = new Set();
   let usedTokens = 0;
   let nonEmptyCount = 0;
 
-  for (const line of sourceLines) {
+  const seenBefore = new Set();
+  for (const [index, line] of sourceLines.entries()) {
     const compressed = foldLine(line);
     if (!compressed) continue;
 
     const dedupeKey = compressed.toLowerCase();
-    // A `--` group separator of a context search repeats by design: it marks where unrelated lines were skipped.
-    if (seen.has(dedupeKey) && !SEARCH_GROUP_SEPARATOR.test(compressed)) continue;
+    const inGroups = index >= repeatsFrom;
+    if (seenBefore.has(dedupeKey)) continue;
 
     const tokens = estimateTokenCount(compressed);
     const forceLine = nonEmptyCount < forceFirstCount;
@@ -766,7 +768,7 @@ function buildCompactedSummaryLines(lines, { maxTokens = DEFAULT_MAX_OUTPUT_TOKE
     }
 
     selected.push(selectedLine);
-    seen.add(dedupeKey);
+    if (!inGroups) seenBefore.add(dedupeKey);
     usedTokens += selectedTokens;
     nonEmptyCount += 1;
   }
@@ -849,17 +851,69 @@ function parseSearchMatchLine(line) {
   return null;
 }
 
-const SEARCH_GROUP_SEPARATOR = /^- --$/;
 const CONTEXT_KEEP_TOKENS = 350;
 const CONTEXT_KEEP_LINES = 28;
 
-// `grep -A/-B/-C N`, `rg -C N`, `--context=N`, `-N`: the command asked for the lines around each hit. Only the argument
-// list of the grep/rg stage counts (`git -C dir grep` names a directory; `sort -C` is not a search).
-export function searchContextRequested(command) {
+// Split a shell command into stages of words, honouring quotes and backslash escapes (a `|` inside `'foo|bar'` is part of
+// the pattern). Stage separators: unquoted `|`, `||`, `;`, `&`, `&&`, `(`, `)` and newlines.
+function shellStages(command) {
+  const stages = [[]];
+  let word = null;
+  let quote = null;
+  const endWord = () => { if (word !== null) { stages.at(-1).push(word); word = null; } };
   const text = String(command ?? '');
-  const stage = /(?:^|[|;&(]\s*|\bxargs\s+)(?:git\s+(?:(?:-[cC]\s+\S+|--[\w-]+(?:=\S+)?)\s+)*)?(?:e|f)?grep\b([^|;&]*)|(?:^|[|;&(]\s*)(?:rg|ripgrep)\b([^|;&]*)/i.exec(text);
-  const args = ` ${stage?.[1] ?? stage?.[2] ?? ''} `;
-  return /\s-[A-Za-z]*[ABC]\s*\d*(?=\s)/.test(args) || /\s-\d+(?=\s)/.test(args) || /\s--(?:after-|before-)?context(?:=|\s)/.test(args);
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === quote) quote = null;
+      else if (ch === '\\' && quote === '"' && i + 1 < text.length) { i += 1; word += text[i]; } else word += ch;
+    } else if (ch === "'" || ch === '"') { quote = ch; word ??= ''; }
+    else if (ch === '\\' && i + 1 < text.length) { i += 1; word = (word ?? '') + text[i]; }
+    else if (/\s/.test(ch) && ch !== '\n') endWord();
+    else if (/[|;&()\n]/.test(ch)) { endWord(); if (stages.at(-1).length > 0) stages.push([]); }
+    else word = (word ?? '') + ch;
+  }
+  endWord();
+  return stages.filter((stage) => stage.length > 0);
+}
+
+// The arguments of a grep/rg/git grep stage, or null when the stage is not a search.
+function searchStageArgs(words) {
+  const base = (word) => word.replace(/^.*\//, '').toLowerCase();
+  for (let i = 0; i < words.length; i += 1) {
+    const name = base(words[i]);
+    if (/^(?:e|f)?grep$|^(?:rg|ripgrep)$/.test(name)) return words.slice(i + 1);
+    if (name === 'git') {
+      let j = i + 1;
+      while (j < words.length && words[j].startsWith('-')) j += /^-[cC]$/.test(words[j]) ? 2 : 1;
+      return words[j] === 'grep' ? words.slice(j + 1) : null;
+    }
+    // only wrappers may precede the search command (`xargs grep`, `sudo rg`, `FOO=1 grep`); `sort -C` or `ls` are not searches
+    if (!/^(?:xargs|sudo|command|time|nice|env|exec|nohup)$/.test(name) && !words[i].startsWith('-') && !/^\w+=/.test(words[i])) return null;
+  }
+  return null;
+}
+
+// `grep -A/-B/-C N`, `rg -C N`, `--context=N`, `-N`: the command asked for the lines around each hit. Only the last
+// grep/rg stage counts: it produces the output (`git -C dir grep` names a directory; `sort -C` is not a search). Option
+// parsing stops at `--`, and the value of `-e`/`-f` (a pattern or file) is not an option.
+export function searchContextRequested(command) {
+  const stages = shellStages(command).map(searchStageArgs).filter(Boolean);
+  const args = stages.at(-1);
+  if (!args) return false;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--') return false;
+    if (/^--(?:after-|before-)?context(?:=|$)/.test(arg)) return true;
+    if (/^--(?:regexp|file)$/.test(arg)) { i += 1; continue; }
+    if (arg.startsWith('--') || !arg.startsWith('-') || arg === '-') continue;
+    for (let k = 1; k < arg.length; k += 1) {
+      const c = arg[k];
+      if (/[ABC0-9]/.test(c)) return true;
+      if (/[efmdD]/.test(c)) { if (k === arg.length - 1) i += 1; break; }
+    }
+  }
+  return false;
 }
 
 // Context output is groups of lines separated by `--`; a group is the hit with the lines around it.
@@ -894,6 +948,7 @@ function buildSearchContextSelection(lines) {
   const shown = anchors.slice(0, 3);
   const keptLines = kept.flatMap((group, index) => (index > 0 ? ['--', ...group] : group));
   return {
+    keepRepeats: true,
     anchorLines: uniqueLines(kept.map((group) => matchOf(group)?.rawLine).filter(Boolean)),
     candidateLines: [
       ...keptLines,
@@ -1529,11 +1584,12 @@ export function compressToolOutput({
     ...stderrLines.map((line) => (line.trim() ? `stderr: ${line}` : line)),
   ];
   const rawText = [commandText, stdout, stderr].filter(Boolean).join('\n');
-  const { candidateLines, anchorLines } = selectCandidateLines(allLines, profile, { searchContext: profile?.id === 'search' && searchContextRequested(commandText) });
+  const { candidateLines, anchorLines, keepRepeats } = selectCandidateLines(allLines, profile, { searchContext: profile?.id === 'search' && searchContextRequested(commandText) });
   const headerLine = `- Recent command: ${displayCommand || 'unknown command'}${exitCode === null || exitCode === undefined ? '' : ` (exit ${exitCode})`}`;
   const compactedLines = buildCompactedSummaryLines([headerLine, ...candidateLines.map((line) => `- ${line}`)], {
     maxTokens,
     maxLines,
+    repeatsFrom: keepRepeats ? 1 : Infinity,
   });
   let summary = compactedLines.join('\n').trim();
   const missingAnchors = findMissingAnchors(summary, anchorLines);
@@ -1547,6 +1603,7 @@ export function compressToolOutput({
       maxTokens,
       maxLines,
       forceFirstCount: Math.min(1 + anchorLines.length, 5),
+      repeatsFrom: keepRepeats ? 1 + anchorLines.length : Infinity,
     }).join('\n').trim();
 
     if (findMissingAnchors(anchorFirstSummary, anchorLines).length === 0) {
