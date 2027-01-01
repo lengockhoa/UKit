@@ -77,12 +77,30 @@ describe('dispatchStep inherit bind (verdict)', () => {
   it.each([
     'Commit all current changes with a clear message and push to origin',
     'Sync the branch with origin: pull then push',
+    'Commit and push',
+    'Commit all current changes and push',
+    'git add -A, git commit -m "wip", git push',
+    'Pull latest from origin main',
+    'Stage everything, commit with message fix: x, push',
+    'Push the branch to origin',
+    'Commit the staged changes',
   ])('plain git sync/commit/push runs on haiku: %s', async (prompt) => {
     const c = await setup();
-    const r = await dispatchStep({ projectRoot: c.projectRoot, config: {}, payload: payload(c, 'g1', { subagent_type: 'general-purpose', description: 'git', prompt }) });
+    const r = await dispatchStep({ projectRoot: c.projectRoot, config: {}, payload: payload(c, 'g1', { subagent_type: 'general-purpose', description: 'd', prompt }) });
     expect(dispatchOf(c, 'g1').tier).toBe('lite');
     expect(r.verdict.updatedInput.model).toBe('haiku');
     expect(r.verdict).not.toHaveProperty('permissionDecision');
+  });
+  it.each([
+    ['Fix the null check in src/a.js then commit and push', 'code'],
+    ['Force push and reset --hard origin', null],
+    ['Publish the release to npm and push the tag', null],
+  ])('a git brief that is not a plain chore is not lite: %s', async (prompt, tier) => {
+    const c = await setup();
+    await dispatchStep({ projectRoot: c.projectRoot, config: {}, payload: payload(c, 'g2', { subagent_type: 'general-purpose', description: 'd', prompt }) });
+    const d = dispatchOf(c, 'g2');
+    expect(d.tier).not.toBe('lite');
+    if (tier) expect(d.tier).toBe(tier);
   });
   it('a missing subagent_type binds too', async () => {
     const c = await setup();

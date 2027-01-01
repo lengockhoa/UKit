@@ -528,6 +528,28 @@ function withoutLocation(text, projectRoot) {
   let s = text; for (const r of roots) if (r && r.length > 1) s = s.split(`${r}/`).join('').split(`${r}\\`).join('');
   return s.replace(ABS_DIR_RE, (m, lead) => (/\.[A-Za-z][A-Za-z0-9]{0,9}(?::\d+)?[.:]?$/.test(m) ? m : lead));
 }
+// A PLAIN git-sync chore: every word of the brief is git-sync vocabulary (add/stage/commit/push/pull/fetch/sync/upload, a
+// branch/remote/tag name, filler). Quoted strings and a "message ..." clause are commit text and are not judged. Any other word
+// (fix, edit, release, publish, force, reset, amend, ...) keeps the normal lane: this only lowers the tier of a pure chore.
+const GIT_CHORE_VERB_RE = /\b(?:commit|push|pull|fetch|sync|upload|stage)\b/;
+const GIT_CHORE_BAN_RE = /\b(?:force|reset|hard|amend|rewrite|publish|release|npm|deploy|bump|squash|delete|remove|revert|cherry|filter)\b|--force|--hard|\s-f\b|\s\+\w/;
+const GIT_CHORE_WORDS = new Set('git a an the all any current latest local staged unstaged pending my our changes work files everything and then to from on onto of with clear short descriptive commit message push pull fetch sync stage add upload origin upstream remote main master branch tag tags it them please in repo repository github up also after this that just once done now rebase'.split(' '));
+// The dispatch text is "<description>\n<prompt>": the free-form description is only checked for edit/risk words, the prompt is checked in full.
+const GIT_CHORE_EDIT_RE = /\b(?:fix\w*|edit\w*|implement\w*|refactor\w*|chang\w*|updat\w*|writ\w*|creat\w*|build\w*|debug\w*|resolv\w*|test\w*|repair\w*|migrat\w*|install\w*)\b/;
+function plainGitWords(raw) {
+  const t = str(raw).toLowerCase().replace(/(["'`]).*?\1/g, ' ').replace(/\bmessage\b[^,;.\n]*?(?=,|;|\.|\n|\band\b|\bthen\b|$)/g, ' message ');
+  if (t.length > 400 || GIT_CHORE_BAN_RE.test(t)) return null;
+  return t;
+}
+const DESTRUCTIVE_GIT_RE = /\bforce[- ]push|--force|\breset\s+--hard|\bpush\s+-f\b|\bamend\b|\bfilter-branch\b/i;
+export function isPlainGitChore(text) {
+  const whole = str(text); const nl = whole.indexOf('\n');
+  const strict = (raw) => { const t = plainGitWords(raw); return t !== null && GIT_CHORE_VERB_RE.test(t) && t.split(/[\s,;:.!?]+/).filter(Boolean).every((w) => GIT_CHORE_WORDS.has(w) || /^-{1,2}[a-z]$|^--all$/.test(w)); };
+  if (strict(whole)) return true;
+  if (nl < 0) return false;
+  const head = plainGitWords(whole.slice(0, nl));
+  return head !== null && !GIT_CHORE_EDIT_RE.test(head) && strict(whole.slice(nl + 1));
+}
 async function baseAssignmentLane(projectRoot, text, requestedModel, config, subagentType = '') {
   try {
     if (!text) return null;
@@ -556,6 +578,10 @@ async function baseAssignmentLane(projectRoot, text, requestedModel, config, sub
     if (riskFloor?.floor === 'high-risk' && textRisk.length) {
       return { lane: mode, tier: 'smart', effort: 'high', reason: `high-risk: ${textRisk.join(',')}`, requestedTier };
     }
+    // A plain git-sync chore (after the risk check, which keeps precedence) is a lite chore, not a code lane.
+    if (isPlainGitChore(text)) return { lane: 'tiny-fix', tier: 'lite', effort: 'low', reason: 'git chore', requestedTier };
+    // A destructive git order (force push, reset --hard, amend) is never a light read, whatever the router made of its wording.
+    if (mode === 'informational' && !banned && DESTRUCTIVE_GIT_RE.test(text)) return { lane: 'shared-edit', tier: 'code', effort: 'medium', reason: 'destructive git', requestedTier };
     // A design decision is judgment even when nothing is edited: it is not a light read.
     if (mode === 'informational' && DESIGN_DECISION_RE.test(text)) return { lane: mode, tier: 'smart', effort: 'high', reason: 'design decision', requestedTier };
     const cues = assignmentDepthCues(text);
@@ -718,6 +744,7 @@ async function modelOrigin({ projectRoot, engine, agent, explicit, plan, config 
 // claude-code-guide, statusline-setup and plugin `ns:name` types are never bound (they are not in the set and have no project file).
 // Only project `.claude/agents` files are consulted: a user-level agent (~/.claude/agents) without a model is not bound (fail-safe).
 const INHERIT_BUILTIN = new Set(['', 'general-purpose', 'claude']);
+// Lookup is by file name (`.claude/agents/<type>.md`); an agent whose frontmatter `name:` differs from its file name is not resolved.
 export function agentInheritsModel(projectRoot, agent) {
   const a = str(agent);
   if (a && !/^[\w-]+$/.test(a)) return false;

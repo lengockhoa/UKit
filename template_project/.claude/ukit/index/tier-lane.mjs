@@ -21,7 +21,7 @@ export const TIER_WORKER_AGENT = { lite: 'ukit-small-task-maintainer', code: 'fe
 // Name shown in hand-off text. ukit-small-task-maintainer has no Bash, so git/shell chores go to a built-in
 // general-purpose worker dispatched without `model` (UKit binds that dispatch to its lane tier).
 const workerLabel = (tier, worker = TIER_WORKER_AGENT[tier]) => (tier === 'lite'
-  ? `${worker} for file chores, a built-in general-purpose worker without \`model\` for git/shell chores - UKit binds it to lite`
+  ? `${worker} for file chores, a built-in general-purpose worker without \`model\` for git/shell chores - on Claude Code UKit binds it to lite`
   : worker);
 // Read-only Tier 3 advisor: returns root cause / architecture / tradeoff direction; never edits.
 export const SMART_DIRECTION_AGENT = 'ukit-deep-reasoner';
