@@ -71,7 +71,8 @@
   "tests/mission/bh5325SignatureOneOrder.test.js",
   "tests/mission/bh5325SymptomWithOneOrder.test.js",
   "tests/mission/bh5325ViQuestionLam.test.js",
-  "tests/mission/bh535UnverifiableRequirements.test.js"
+  "tests/mission/bh535UnverifiableRequirements.test.js",
+  "tests/mission/dispatchInheritBind.test.js"
  ],
  "platform": "darwin-arm64",
  "node": "v22.22.1",
