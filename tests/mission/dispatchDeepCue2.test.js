@@ -14,6 +14,9 @@ describe('deep cue: no cue for bans, plain investigation and code-like words', (
     'Add a setTimeout so the request does not time out',
     'Implement the proposal in docs/plan.md',
     "Don't touch tests; fix the null check in src/parse.js",
+    "Don't investigate; fix the null check in src/parse.js",
+    'Do not propose alternatives; implement pagination in src/users.js',
+    'Do not change files, run tests, or propose fixes. Summarize the README',
     'Do not change the public API. Implement pagination in src/users.js',
   ])('%s -> no cue', (text) => {
     expect(deepThinkingCue(text)).toBe('');
@@ -37,6 +40,12 @@ describe('deep cue: diagnosis, judgment and Vietnamese', () => {
     "The numbers don't add up between the report and the DB — investigate",
     'The bug only happens on Windows and we have no idea why',
     "Don't change anything, just tell me why checkout returns 500 sometimes",
+    "Don't edit files, investigate why the checkout fails",
+    "Don't change anything, evaluate whether we should move to Postgres",
+    'Do not touch prod, diagnose the intermittent 500s',
+    "Don't write code, assess the tradeoffs of Redis vs Postgres for the queue",
+    'Never edit src/, design the caching layer',
+    'Do not fix anything, analyze why logins fail randomly',
     "Don't fix it yet, find out why the login fails",
     'Do not implement yet, evaluate whether we should move to Postgres',
     "Don't make changes - explain why requests hang under load",
