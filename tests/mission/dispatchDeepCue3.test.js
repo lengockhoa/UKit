@@ -11,6 +11,8 @@ describe('deep cue: diagnosis verbs on a named problem', () => {
     'Read the logs and diagnose the outage',
     'Run the profiler, then debug the timeout in the worker',
     'Hãy điều tra sự cố treo trong worker, debug giúp',
+    'Do not touch prod, troubleshoot the 503s from the gateway',
+    'Đừng sửa code, hãy điều tra lỗi treo trong worker',
   ])('%s -> cue', (text) => {
     expect(deepThinkingCue(text)).not.toBe('');
   });
