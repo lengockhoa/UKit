@@ -83,7 +83,8 @@ describe('the recorded omp work through the shipped hook of this checkout', { ti
 
   it('V5-05:422 A12 on omp the small worker with an audit brief stays a small task and follows the saved lane', () => {
     expect(L.found[0].toolUseId).toBe(of('omp', small).toolUseId); expect(of('omp', small)).toMatchObject({ lane: 'review-release', tier: 'smart' }); // what the live run showed
-    expect(rows[0]).toMatchObject({ subagentType: small, lane: 'informational', tier: 'code', routeFallback: { from: 'lite', to: 'code', reason: 'prohibited' } }); expect(rows[0].files ?? []).toEqual([]);
+    // 5.3.4: a read-only audit with only a weak why/whether cue binds code directly (never lite), so no lite->code fallback is recorded here; the chore row below still proves the saved-lane fallback.
+    expect(rows[0]).toMatchObject({ subagentType: small, lane: 'informational', tier: 'code', laneReason: 'read-only: weak deep cue' }); expect(rows[0].files ?? []).toEqual([]);
     const by = (id) => rows.find((r) => r.toolUseId.startsWith(id)); expect(by('chore')).toMatchObject({ lane: 'tiny-fix', tier: 'code' }); expect(by('review')).toMatchObject({ lane: 'review-release', tier: 'smart' });
   });
   it('V5-05:422 A11 the other two omp assignments route as they did live', () => {
