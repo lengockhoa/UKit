@@ -15,7 +15,7 @@ const disp = (c, id) => readEvents(c.projectRoot, c.missionId).find((e) => e.kin
 
 describe('V5-05 effort vs owner, scope and permission', () => {
   for (const mode of ['default', 'plan']) {
-    it(`[V5-05:166] (${mode} permission mode) a cross-module assignment raises effort to high while owner (session, goal, director), write scope (files), tier and the permission outcome stay identical to the medium-effort assignment`, async () => {
+    it(`[V5-05:166] (${mode} permission mode) a cross-module assignment raises effort to high while owner (session, goal, director), write scope (files) and the permission outcome stay identical to the medium-effort assignment`, async () => {
       const c = await setup();
       const r1 = await pre(c, 'm1', BASE, mode);
       await hook(c, { hook_event_name: 'PostToolUse', tool_use_id: 'm1', tool_response: { status: 'completed' } });
@@ -32,16 +32,17 @@ describe('V5-05 effort vs owner, scope and permission', () => {
       // … scope is unchanged
       expect(high.data.files).toEqual(['src/billing/invoice.js']);
       expect(high.data.files).toEqual(med.data.files);
-      // … tier and model application are unchanged (effort never raises the tier)
-      expect(high.data.tier).toBe(med.data.tier);
+      // … a cross-module defect is deep work: it moves to the smart tier (owner rule: unsure between code and smart -> smart)
+      expect(med.data.tier).toBe('code');
+      expect(high.data.tier).toBe('smart');
       // (an inheriting dispatch is bound to its lane tier by updatedInput.model; the bind is the same for both)
       expect(med.data.modelApplied).toMatchObject({ applied: 'applied-host-input', model: 'sonnet' });
-      expect(high.data.modelApplied).toEqual(med.data.modelApplied);
+      expect(high.data.modelApplied).toMatchObject({ applied: 'applied-host-input', model: 'opus' });
       // … and the permission outcome is unchanged: no allow/deny is issued for either, and the only input both change is the model
       const out = (r) => JSON.parse(r.stdout).hookSpecificOutput;
       expect(r1.stdout).not.toContain('permissionDecision');
       expect(r2.stdout).not.toContain('permissionDecision');
-      expect(out(r2).updatedInput.model).toBe(out(r1).updatedInput.model);
+      expect(out(r2).updatedInput.model).toBe('opus');
       expect(Object.keys(out(r2).updatedInput)).toEqual(Object.keys(out(r1).updatedInput));
       expect(out(r2).updatedInput).not.toHaveProperty('effort');
     });

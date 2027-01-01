@@ -27,7 +27,7 @@ const workerLabel = (tier, worker = TIER_WORKER_AGENT[tier]) => (tier === 'lite'
 export const SMART_DIRECTION_AGENT = 'ukit-deep-reasoner';
 
 // Delegation must make work faster, never slower (quality first, then speed, then tokens).
-const HANDOFF_SPEED = 'Dispatch independent subtasks in parallel (several Agent calls in one message), give each worker one complete self-contained brief, keep work inline when a hand-off would cost more time than the work (a trivial mechanical edit, a single-call answer, your own sign-off fix after review), and do not split one coherent change into sequential worker steps.';
+const HANDOFF_SPEED = 'Dispatch independent subtasks in parallel (several worker dispatches in one message), give each worker one complete self-contained brief, keep work inline when a hand-off would cost more time than the work (a trivial mechanical edit, a single-call answer, your own sign-off fix after review), and do not split one coherent change into sequential worker steps. Deep-thinking work (root cause of a non-obvious failure, architecture, security, concurrency, review, sign-off) stays on Opus; when unsure a task is routine, keep it on Opus.';
 const ACCOUNTABLE = 'The orchestrator reviews each worker\'s result against the original request itself, with evidence that fits the work (code: diff + test result; read/report: sources, command output/exit status and what is unverified; git sync: target state), fixes or re-dispatches gaps before sign-off (also when a worker reports success without evidence), and owns the final result reported to the user.';
 
 // @decision-point orchestration.tier-lane-dispatch — deterministic choice of who performs the edit

@@ -553,31 +553,88 @@ export function isPlainGitChore(text) {
   const head = plainGitWords(whole.slice(0, nl));
   return head !== null && !GIT_CHORE_EDIT_RE.test(head) && strict(whole.slice(nl + 1));
 }
-// LIGHT tasks (owner goal: little-thinking work goes to Haiku, implementation to Sonnet). Narrow and anchored: the prompt must open
-// with a read/report verb, a run-and-report order, or one of a few mechanical single-file edits, and carry no write/logic/judgment
-// word. Anything else falls through to the router lane (code). Returns 'informational' | 'tiny-fix' | ''.
-const LIGHT_READ_OPEN_RE = /^(?:please\s+)?(?:summari[sz]e|search|find|locate|list|read|show|count|report|check\s+(?:the\s+)?status|look\s+up|collect|gather|inventory|grep)\b/i;
-const LIGHT_HEAVY_RE = /\b(?:writ\w*|edit\w*|implement\w*|fix\w*|refactor\w*|delet\w*|remov\w*|design\w*|decid\w*|review\w*|verdict|root[- ]?cause|make|updat\w*|chang\w*|add|creat\w*|renam\w*|migrat\w*|patch|rewrite|repair\w*|resolv\w*|debug\w*|diagnos\w*|commit|push|install|deploy|publish|approv\w*|recommend\w*|judge|pass(?:es|ing)?|compare|decision|optimi[sz]\w*)\b/i;
-const LIGHT_EDIT_BAN_RE = /\b(?:and\s+(?:add|write|update|fix|refactor|implement|also|then)|refactor\w*|implement\w*|tests?|auth\w*|secur\w*|schema|migrat\w*|across|codebase|every|all\s+files|function|condition|logic|api|config\w*|dependenc\w*|latest)\b/i;
-const LIGHT_FILE = String.raw`[\w@./-]+\.[A-Za-z][A-Za-z0-9]{0,5}`;
-const LIGHT_EDIT_RES = [
-  new RegExp(String.raw`^fix\s+(?:the\s+)?(?:typos?|spelling(?:\s+mistakes?)?)\b[^\n]*?\bin\s+${LIGHT_FILE}\.?$`, 'i'),
-  new RegExp(String.raw`^(?:change|rename|replace|update)\s+the\s+(?:\w+\s+)?(?:label|text|string|wording|caption)\b[^\n]*$`, 'i'),
-  new RegExp(String.raw`^(?:bump|update|change|set)\s+the\s+version\b(?=[^\n]*\d+\.\d+\.\d+)[^\n]*$`, 'i'),
-  /^add\s+an?\s+(?:CHANGELOG|WORKLOG|docs?)\s+(?:entry|note)\b[^\n]*$/i,
-  /^(?:update|append\s+to|add\s+to)\s+(?:the\s+)?(?:docs\/)?(?:WORKLOG|CHANGELOG|STATUS)(?:\.md)?\s+with\b[^\n]*$/i,
-  new RegExp(String.raw`^run\s+prettier\s+on\s+${LIGHT_FILE}\.?$`, 'i'),
+// LIGHT tasks (owner goal: little-thinking work goes to Haiku, implementation to Sonnet). A strict WHITELIST that fails closed: a
+// code-tier task must never land on lite, a light task landing on code is fine. The WHOLE text (description and every prompt line)
+// must carry no action/edit/diagnosis/judgment word, no risky target and no destructive git, and the prompt must be ONE sentence
+// matching an anchored light pattern (read/report verb + narrow object grammar, run-and-report of a fixed script name, or a
+// mechanical single-spot edit), optionally followed by trivial "Report back." lines. Returns 'informational' | 'tiny-fix' | ''.
+const LIGHT_HEAVY_RE = /\b(?:implement\w*|fix\w*|correct\w*|chang(?:e|es|ed|ing)|revert\w*|undo\w*|prun\w*|consolidat\w*|strip\w*|skip\w*|merg\w*|put|replac\w*|delet\w*|remov\w*|renam\w*|refactor\w*|rewr\w*|writ\w*|edit\w*|publish\w*|releas\w*|tag\w*|deploy\w*|migrat\w*|seed\w*|reset\w*|drop\w*|why|caus\w*|debug\w*|diagnos\w*|investigat\w*|analy[sz]\w*|explain\w*|tell|decid\w*|decision|review\w*|verdict|design\w*|mak(?:e|es|ing)|pass(?:es|ing)?|handl\w*|add\w*|updat\w*|set(?:s|ting)?|creat\w*|patch\w*|repair\w*|resolv\w*|commit\w*|push\w*|install\w*|approv\w*|recommend\w*|judg\w*|compar\w*|optimi[sz]\w*|root|wire\w*|append\w*|prepend\w*|insert\w*|mov\w*|copy|extract\w*|clean\w*|purg\w*|trim\w*|truncat\w*|wip\w*|erase\w*|discard\w*|clear\w*|overwrit\w*|modif\w*|alter\w*|adjust\w*|tweak\w*|rework\w*|upgrad\w*|downgrad\w*|convert\w*|generat\w*|apply|applied|enabl\w*|disabl\w*|toggl\w*|ignor\w*|exclud\w*|accordingly|instead|should|must|need\w*|kill\w*|stop\w*|restart\w*|launch\w*|execut\w*|stash\w*|rebas\w*|checkout|stream\w*|build\w*\s+(?:a|an|the)\b|then|so|because|if|unless|otherwise|while|until|after|before)\b/i;
+const LIGHT_RISK_RE = /\bgit\b|\bprod(?:uction)?\b|\bstaging\b|(?:^|[\s/`'"])\.env\b|\b(?:secrets?|credentials?|passwords?|tokens?|api[- ]?keys?|database|db|sudo|rm|curl|wget|ssh|docker|kubectl|terraform|chmod|chown|kill|truncate|unlink)\b|--force|--hard|\s-rf?\b/i;
+// Phrases whose action word is the whole point of a light edit; masked before the heavy-word check (their own pattern then decides).
+const LIGHT_MASK_RES = [
+  /\bfix\s+(?:the\s+)?(?:typos?|spelling(?:\s+mistakes?)?)\b/gi,
+  /\b(?:change|rename)\s+(?:the\s+)?(?:[\w-]+\s+)?(?:label|text|caption|wording)\b/gi,
+  /\b(?:bump|update|change|set)\s+the\s+version\b/gi,
+  /\badd\s+an?\s+(?:changelog|worklog)\s+(?:entry|note)\b/gi,
+  /\b(?:update|append\s+to|add\s+to)\s+(?:the\s+)?(?:docs\/)?(?:worklog|changelog|status)(?:\.md)?\s+with\b/gi,
+  /\bof\s+(?:today['’]s|the|this)\s+(?:changes|work|session)\b/gi,
 ];
-const LIGHT_RUN_REPORT_RE = /^run\s+[\w:./ -]{1,60}?\s+and\s+(?:report|paste|show|summari[sz]e)\b/i;
+const LF = String.raw`[\w@./-]+\.[A-Za-z][A-Za-z0-9]{0,5}`;
+const LD = String.raw`[\w@.-]+(?:/[\w@.-]*)+`;
+const LPATH = `(?:${LF}|${LD})`;
+const LQ = String.raw`(?:'[^'\n]{1,60}'|"[^"\n]{1,60}")`;
+const LVER = String.raw`\d+\.\d+\.\d+`;
+const LREADW = String.raw`(?:files?|tests?|TODOs?|FIXMEs?|comments?|callers?|usages?|references?|definitions?|errors?|warnings?|failures?|output|lines?|README(?:\.md)?|docs?|logs?|scripts?|directories|folders|imports?|exports?|results?|names?)`;
+const LNP = String.raw`(?:(?:the|all|any|my|this|its|their|each|last|first|\d+)\s+)*(?:[a-z][\w-]*\s+){0,2}?${LREADW}`;
+const LITEM = `(?:${LNP}|${LPATH}|${LQ})`;
+const LLIST = String.raw`${LITEM}(?:(?:,\s*|,?\s+and\s+)${LITEM})*`;
+const LPLACE = String.raw`(?:the\s+)?(?:repo(?:sitory)?|project|workspace|${LPATH})`;
+const LREPORT = String.raw`(?:,?\s+and\s+(?:report|list|summari[sz]e|show|count|paste)(?:\s+(?:the|any|all|each|its|their))?(?:\s+(?:output|results?|errors?|failures|warnings?|file:line|files?|lines?|names?|callers|usages|matches))?)?`;
+const LTAILN = String.raw`(?:\s+in\s+\d+\s+(?:bullets?|lines?|sentences?))?`;
+const LRUN_SCRIPT = String.raw`(?:yarn|npm|pnpm)(?:\s+run)?\s+(?:lint|format|test|tests|typecheck|build)`;
+const LRUN_REPORT = String.raw`\s+and\s+(?:report|paste|show|summari[sz]e)(?:\s+(?:the|any|all))?(?:\s+(?:output|results?|errors?|failures|warnings?|file:line))?`;
+const LIGHT_READ_RES = [
+  new RegExp(String.raw`^(?:please\s+)?(?:summari[sz]e|list|read|show|count|locate|find|collect|gather|grep|inventory|report)\s+${LLIST}(?:\s+(?:in|under|of|from)\s+${LPLACE})?${LTAILN}${LREPORT}$`, 'i'),
+  new RegExp(String.raw`^(?:please\s+)?(?:search|grep)\s+(?:${LPLACE}\s+)?for\s+${LLIST}(?:\s+(?:in|under|of|from)\s+${LPLACE})?${LTAILN}${LREPORT}$`, 'i'),
+  new RegExp(String.raw`^(?:please\s+)?find\s+where\s+[\w.$]+\s+is\s+(?:defined|used|called|declared|imported)(?:\s+(?:in|under)\s+${LPLACE})?${LREPORT}$`, 'i'),
+  /^(?:please\s+)?check\s+the\s+status\s+of\s+(?:CI|the\s+(?:build|pipeline))(?:,?\s+and\s+report(?:\s+the\s+(?:status|result))?)?$/i,
+  new RegExp(String.raw`^(?:please\s+)?run\s+${LRUN_SCRIPT}${LRUN_REPORT}$`, 'i'),
+  new RegExp(String.raw`^(?:please\s+)?run\s+eslint\s+on\s+${LF}${LRUN_REPORT}$`, 'i'),
+];
+const LIGHT_EDIT_RES = [
+  new RegExp(String.raw`^fix\s+(?:the\s+)?(?:typos?|spelling(?:\s+mistakes?)?)(?:\s+${LQ}(?:\s+to\s+${LQ})?)?\s+in\s+${LF}$`, 'i'),
+  new RegExp(String.raw`^(?:change|rename)\s+the\s+(?:[\w-]+\s+)?(?:label|text|caption|wording)(?:\s+(?:text|label))?(?:\s+${LQ})?(?:\s+from\s+(?:${LQ}|\w+))?\s+to\s+(?:${LQ}|\w+)(?:\s+in\s+${LF})?$`, 'i'),
+  new RegExp(String.raw`^(?:bump|update|change|set)\s+the\s+version(?:\s+number)?(?:\s+in\s+${LF})?(?:\s+from\s+${LVER})?\s+to\s+${LVER}(?:\s+in\s+${LF})?$`, 'i'),
+  /^add\s+an?\s+(?:CHANGELOG|WORKLOG)\s+(?:entry|note)(?:\s+for\s+(?:the\s+)?(?:new\s+)?(?:--?[\w-]+|[\w-]+)(?:\s+(?:flag|option|command|feature|release))?)?$/i,
+  /^(?:update|append\s+to|add\s+to)\s+(?:the\s+)?(?:docs\/)?(?:WORKLOG|CHANGELOG|STATUS)(?:\.md)?\s+with\s+an?\s+(?:summary|note|list)\s+of\s+(?:today['’]s|the|this)\s+(?:changes|work|session)$/i,
+  new RegExp(String.raw`^run\s+prettier\s+on\s+${LF}$`, 'i'),
+];
+const LIGHT_TRIVIAL_RE = /^(?:please\s+)?(?:report\s+back|thanks?|thank\s+you)[.!]?$/i;
+// Edit/action verbs only (no diagnosis/judgment words): a router-"informational" brief that is not explicitly read-only and carries one
+// of these may be an edit the router misread, so it stays on the code tier instead of lite (fail closed).
+const LIGHT_EDIT_VERB_RE = /\b(?:implement\w*|fix\w*|correct\w*|chang(?:e|es|ed|ing)|revert\w*|undo\w*|prun\w*|consolidat\w*|strip\w*|skip\w*|merg\w*|put|replac\w*|delet\w*|remov\w*|renam\w*|refactor\w*|rewr\w*|writ\w*|edit\w*|publish\w*|releas\w*|deploy\w*|migrat\w*|seed\w*|reset\w*|drop\w*|handl\w*|add|adds|added|adding|updat\w*|set|sets|setting|creat\w*|patch\w*|repair\w*|resolv\w*|commit\w*|push\w*|install\w*|wire\w*|append\w*|insert\w*|mov(?:e|es|ed|ing)|copy|extract\w*|clean\w*|purg\w*|trim\w*|truncat\w*|erase\w*|discard\w*|clear\w*|overwrit\w*|modif\w*|alter\w*|adjust\w*|tweak\w*|rework\w*|upgrad\w*|convert\w*|generat\w*|appl(?:y|ied|ies)|enabl\w*|disabl\w*|ignor\w*|exclud\w*|kill\w*|restart\w*|launch\w*|stash\w*|rebas\w*|inlin\w*|optimi[sz]\w*|mak(?:e|es|ing)|bump\w*|tag|tagged|stream\w*)\b/i;
+export function editVerbIn(text) { return LIGHT_EDIT_VERB_RE.test(str(text).replace(/(["'`])[^\n]*?\1/g, ' ')); }
 export function lightTaskLane(text) {
   const whole = str(text); const nl = whole.indexOf('\n');
-  const prompt = (nl < 0 ? whole : whole.slice(nl + 1)).trim();
-  if (!prompt || prompt.length > 300 || prompt.includes('\n')) return '';
-  const files = prompt.match(new RegExp(LIGHT_FILE, 'g')) || [];
-  if (LIGHT_RUN_REPORT_RE.test(prompt) && !LIGHT_HEAVY_RE.test(prompt)) return 'informational';
-  if (LIGHT_READ_OPEN_RE.test(prompt) && !LIGHT_HEAVY_RE.test(prompt) && !DESTRUCTIVE_GIT_RE.test(prompt)) return 'informational';
-  if (files.length <= 1 && !LIGHT_EDIT_BAN_RE.test(prompt) && LIGHT_EDIT_RES.some((re) => re.test(prompt))) return 'tiny-fix';
+  const desc = nl < 0 ? '' : whole.slice(0, nl);
+  const lines = (nl < 0 ? whole : whole.slice(nl + 1)).split('\n').map((l) => l.trim()).filter(Boolean);
+  if (!lines.length || lines.length > 3 || whole.length > 600) return '';
+  // Judge the whole text: description and every prompt line, with quoted strings (data) and the allowed edit phrases masked.
+  let judged = `${desc}\n${lines.join('\n')}`.replace(/(["'`])[^\n]*?\1/g, ' ');
+  for (const re of LIGHT_MASK_RES) judged = judged.replace(re, ' ');
+  if (LIGHT_HEAVY_RE.test(judged) || LIGHT_RISK_RE.test(whole) || DESTRUCTIVE_GIT_RE.test(whole)) return '';
+  if (lines.slice(1).some((l) => !LIGHT_TRIVIAL_RE.test(l))) return '';
+  const main = lines[0].replace(/[.!]$/, '');
+  if (main.length > 300) return '';
+  if (LIGHT_READ_RES.some((re) => re.test(main))) return 'informational';
+  if (LIGHT_EDIT_RES.some((re) => re.test(main))) return 'tiny-fix';
   return '';
+}
+// Deep-thinking / high-focus work stays on Opus (owner rule: unsure between code and smart -> smart). Narrow, named cues;
+// a plain "fix the crash in src/x.js and add a test" or "make the failing test pass" carries none of them.
+const DEEP_CUES = [
+  ['root cause', /\broot[- ]?cause\b|\bwhy\s+(?:does|do|did|is|are|was|were|would|keeps?|won['’]?t|doesn['’]?t|isn['’]?t)\b/i],
+  ['concurrency', /\b(?:intermittent\w*|flak(?:y|iness)|race\s+conditions?|data\s+races?|deadlocks?|livelocks?|concurren(?:t|cy)|thread[- ]safe\w*)\b/i],
+  ['memory/performance', /\b(?:memory\s+leaks?|leak(?:s|ing)?\s+memory|memory\s+(?:usage\s+)?(?:keeps?\s+)?grow\w*|performance\s+(?:regression|degradation)|(?:slowdown|regression)\s+in\s+performance)\b/i],
+  ['data integrity', /\bdata\s+(?:corruption|loss)\b|\bcorrupt(?:s|ed|ion)\b/i],
+  ['architecture', /\b(?:architecture|architectural|trade-?offs?|strategy|design\s+(?:the|a|an)\b|plan\s+the\s+(?:approach|rollout|migration)|plan\s+(?:a|the)\s+\w+\s+migration)/i],
+  ['security', /\b(?:security\s+(?:analysis|audit|review|assessment)|threat\s+model\w*|vulnerabilit\w*)\b/i],
+  ['migration design', /\bmigration\s+(?:design|plan|strategy)\b|\bplan\b[^.\n]*\bmigration\b/i],
+];
+export function deepThinkingCue(text) {
+  const t = str(text).replace(NOT_DIAGNOSE_RE, ' ');
+  const hit = DEEP_CUES.find(([, re]) => re.test(t));
+  return hit ? hit[0] : '';
 }
 async function baseAssignmentLane(projectRoot, text, requestedModel, config, subagentType = '') {
   try {
@@ -607,6 +664,9 @@ async function baseAssignmentLane(projectRoot, text, requestedModel, config, sub
     if (riskFloor?.floor === 'high-risk' && textRisk.length) {
       return { lane: mode, tier: 'smart', effort: 'high', reason: `high-risk: ${textRisk.join(',')}`, requestedTier };
     }
+    // Deep thinking / high focus stays on Opus; when unsure whether work is routine, it is not.
+    const deep = deepThinkingCue(text);
+    if (deep) return { lane: mode, tier: 'smart', effort: 'high', reason: `deep: ${deep}`, requestedTier };
     // A plain git-sync chore (after the risk check, which keeps precedence) is a lite chore, not a code lane.
     if (isPlainGitChore(text)) return { lane: 'tiny-fix', tier: 'lite', effort: 'low', reason: 'git chore', requestedTier };
     // A light read/report or mechanical single-spot edit is a lite chore (after the risk check, which keeps precedence).
@@ -620,13 +680,15 @@ async function baseAssignmentLane(projectRoot, text, requestedModel, config, sub
     if (mode === 'informational' && DESIGN_DECISION_RE.test(text)) return { lane: mode, tier: 'smart', effort: 'high', reason: 'design decision', requestedTier };
     const cues = assignmentDepthCues(text);
     // A brief that forbids every write is a read, whatever build or fix words it quotes; a real ambiguity keeps its depth.
+    // A router-informational brief that is not explicitly read-only but carries an edit verb may be a misread edit: code, never lite.
+    if (mode === 'informational' && !banned && editVerbIn(text)) return { lane: 'local-fix', tier: 'code', effort: 'medium', reason: 'edit words in read brief', requestedTier };
     if (mode === 'informational' || (banned && !cues.ambiguity && WRITE_LANES.has(mode))) return { lane: 'informational', tier: 'lite', effort: 'medium', reason: 'read-only', requestedTier };
     const { tier: baseTier, effort } = resolveModelTier({ executionMode: mode, riskFloor, complexityEvidence: cues.crossModule });
     if (!baseTier) return null;
-    const tier = cues.ambiguity ? 'smart' : baseTier;
+    const tier = cues.ambiguity || cues.crossModule ? 'smart' : baseTier;
     // Uncertain evidence is a stated reason for High, like risk and complexity.
     const why = [cues.ambiguity ? 'ambiguity' : '', cues.crossModule ? 'cross-module' : ''].filter(Boolean).join(',');
-    return { lane: mode, tier, effort: cues.ambiguity ? 'high' : effort, ...(why ? { reason: `depth: ${why}` } : {}), requestedTier };
+    return { lane: mode, tier, effort: cues.ambiguity || cues.crossModule ? 'high' : effort, ...(why ? { reason: `depth: ${why}` } : {}), requestedTier };
   } catch { return null; }
 }
 

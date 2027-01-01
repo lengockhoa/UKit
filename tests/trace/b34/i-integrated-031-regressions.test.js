@@ -121,7 +121,7 @@ describe('b34 integrated-candidate lane: family 031 focused regression proofs, o
   // Existing checks (tests/mission/w61DepthCues.test.js, w85DirectorTraceEffort) assert the
   // positive cues on work-order text — the narrow-phrase contract (no false positives on prose)
   // is unasserted.
-  it('[V5-05:031] depth cues: ambiguity escalates the tier, cross-module evidence raises effort only — narrow phrases never false-positive', () => {
+  it('[V5-05:031] depth cues: ambiguity and cross-module evidence are distinct cues — narrow phrases never false-positive', () => {
     expectSentenceIdentity('V5-05', '031');
     const invariants = (fn) => {
       expect(fn('unclear which requirement to implement next'), 'an ambiguity cue escalates the tier decision').toEqual({ ambiguity: true, crossModule: false });

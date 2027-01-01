@@ -21,12 +21,12 @@ describe('assignment depth cues', () => {
     expect(a.laneReason).toContain('ambiguity');
   });
   // V5-05 #363
-  it('a cross-module defect raises effort to high without changing the tier', async () => {
+  it('a cross-module defect raises effort to high and the tier to smart', async () => {
     const c = await setup();
     await pre(c, 'xm', 'Implement the fix in app.js for the cross-module state leak and add a unit test');
     const d = dispatchOf(c, 'xm');
     expect(d.effort).toBe('high');
-    expect(d.tier).toBe('code');
+    expect(d.tier).toBe('smart');
     expect(d.laneReason).toContain('cross-module');
   });
   // V5-05 #163: the brief of a decision worker, as a live session wrote it, and the brief that applies the decision
