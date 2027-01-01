@@ -23,6 +23,17 @@ persists state to disk; the host auto-compaction fires and UKit restores the wor
 writes `DISABLE_AUTO_COMPACT` and keeps `autoCompactEnabled: true`. Legacy `autoCompactWindowRatio`
 only applies when an install still pins `hardCapTokens`.
 
+**Model choice is separate from the threshold.** Claude Code does not document a
+supported selector for the model used by native auto-compaction; UKit leaves that
+choice to the host. Don't change the main session's model to tune auto-compaction.
+In a workflow that explicitly lets you choose a separate summarizer, start by
+comparing Sonnet with Opus on the same representative long sessions. Sonnet is a
+candidate for lower latency, not a proven quality match for Opus; don't default to
+Haiku for state that is hard to reconstruct. Compare compaction time and whether
+the resumed agent retains decisions, exact refs, constraints, unfinished work,
+and verification evidence. Keep original evidence retrievable locally under the
+host's retention and privacy settings rather than relying on the summary alone.
+
 Everything the host needs is derived - do **not** hand-edit:
 
 - `.claude/settings.json` -> `env.CLAUDE_CODE_MAX_CONTEXT_TOKENS` + `env.CLAUDE_CODE_AUTO_COMPACT_WINDOW`
