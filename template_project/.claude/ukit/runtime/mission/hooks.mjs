@@ -631,12 +631,17 @@ const DEEP_CUES = [
   ['security', /\b(?:security\s+(?:analysis|audit|review|assessment)|threat\s+model\w*|vulnerabilit\w*)\b/i],
   ['migration design', /\bmigration\s+(?:design|plan|strategy)\b|\bplan\b[^.\n]*\bmigration\b/i],
   // Judgment / open-ended diagnosis (owner rule: unsure between code and smart -> smart). Word-bounded; edit briefs rarely carry these.
-  ['evaluation', /\b(?:evaluat(?:e|es|ing|ion)|assess\w*|propos(?:e|al|ing)|weigh(?:\s+(?:up|in))?|whether|should\s+(?:we|i)|best\s+(?:way|approach|practice)|pick\s+the\s+best|compare\b[^.\n]*\bpick\s+one|how\s+(?:should|would|do)\s+(?:we|i)\s+(?:structure|design|architect|organi[sz]e|shard|model|split))\b/i],
-  ['diagnosis', /\b(?:bottlenecks?|slow(?:ness|er|down)?|mismatch\w*|intermittent\w*|sometimes|occasional(?:ly)?|random(?:ly)?|investigat\w*|what(?:['’]s|\s+is|\s+was)\s+(?:causing|behind)|figure\s+out\s+(?:what|why)|work\s+out\s+why|understand\s+why|no\s+idea\s+why|keeps?\s+coming\s+back|root\s+of|(?:find|track\s+down)\s+the\s+source|source\s+of|off\s+by|don['’]t\s+add\s+up|time\s+out|hangs?|think\s+through|tell\s+me\s+why)\b|^\s*(?:debug|diagnose|troubleshoot)\b/im],
-  ['vi', /\b(?:nguyên\s+nhân|tại\s+sao|thiết\s+kế|kiến\s+trúc|ngẫu\s+nhiên|thỉnh\s+thoảng|đôi\s+khi|chậm)\b|\b(?:nguyen\s+nhan|tai\s+sao|thiet\s+ke|kien\s+truc|ngau\s+nhien)\b/iu],
+  ['evaluation', /\b(?:evaluat(?:e|es|ing|ion)|assess\w*|propos(?:e|es|ing)|weigh(?:\s+(?:up|in))?|whether|should\s+(?:we|i)|best\s+(?:way|approach|practice)|better\s+(?:for|than)|pick\s+the\s+best|fits?\s+best|compare\b[^.\n]*\bpick\s+one|or\s+\w+\s+(?:is\s+)?better|how\s+(?:should|would|do)\s+(?:we|i)\s+(?:structure|design|architect|organi[sz]e|shard|model|split))\b/i],
+  ['diagnosis', /\b(?:bottlenecks?|slow(?:ness|er|down)?|mismatch(?:es|ed)?(?!\w*\()|intermittent\w*|sometimes(?!-)|occasional(?:ly)?|randomly|at\s+random|random\s+(?:failures?|errors?|crash\w*|logouts?)|what(?:['’]s|\s+is|\s+was)\s+(?:causing|behind|going\s+on)|figure\s+out\s+(?:what|why)|work\s+out\s+why|understand\s+why|no\s+idea\s+why|keeps?\s+coming\s+back|root\s+of|(?:find|track\s+down)\s+the\s+source|source\s+of\s+the\s+(?:bug|error|problem|issue|failure|leak|slowness|crash)|off\s+by\s+(?:a\s+few|\d+)|don['’]t\s+add\s+up|(?:requests?|queries|calls?|jobs?)\s+time\s+out|hangs?|think\s+through|tell\s+me\s+why|why)\b|^\s*(?:debug|diagnose|troubleshoot)\b/im],
+  // Open-ended "investigate / look into / find out" is deep only when it names a problem ("investigate how X is used" stays routine).
+  ['investigation', /(?=[^]*\b(?:error|errors|fail\w*|bug|bugs|crash\w*|broken|500|502|503|wrong|slow\w*|leak\w*|flaky|why|hang\w*|lỗi|hỏng)\b)[^]*\b(?:investigat\w*|look\s+into|find\s+out|figure\s+out)\b/i],
+  // JS \b is ASCII-only, so Vietnamese uses explicit letter lookarounds.
+  ['vi', /(?<![\p{L}\p{N}_])(?:nguyên\s+nhân|tại\s+sao|vì\s+sao|thiết\s+kế|kiến\s+trúc|ngẫu\s+nhiên|thỉnh\s+thoảng|đôi\s+khi|chậm|đánh\s+giá|có\s+nên|(?:lập\s+)?kế\s+hoạch|nguyen\s+nhan|tai\s+sao|vi\s+sao|thiet\s+ke|kien\s+truc|ngau\s+nhien|danh\s+gia|co\s+nen|(?:lap\s+)?ke\s+hoach)(?![\p{L}\p{N}_])/iu],
 ];
+// A ban is not a cue: "Do not change files, run tests, or propose fixes." carries no deep work.
+const NEGATED_DEEP_RE = /\b(?:do\s+not|don['’]t|never|without)\s+(?:change|touch|edit|modify|write|run|delete|remove|fix|implement|propos\w*|evaluat\w*|assess\w*|investigat\w*|diagnos\w*|design\w*|analy[sz]e|decide|make)\b[^.;\n]*/gi;
 export function deepThinkingCue(text) {
-  const t = str(text).replace(NOT_DIAGNOSE_RE, ' ');
+  const t = str(text).replace(NOT_DIAGNOSE_RE, ' ').replace(NEGATED_DEEP_RE, ' ');
   const hit = DEEP_CUES.find(([, re]) => re.test(t));
   return hit ? hit[0] : '';
 }

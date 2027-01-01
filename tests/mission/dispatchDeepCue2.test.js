@@ -1,0 +1,40 @@
+// Round-7: negated cues, problem-anchored investigation, Unicode word edges, and why/evaluation/plan cues.
+import { describe, expect, it } from 'vitest';
+import { deepThinkingCue } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
+
+describe('deep cue: no cue for bans, plain investigation and code-like words', () => {
+  it.each([
+    'Explore src/. Do not change files, run tests, or propose fixes.',
+    "Don't evaluate or assess anything; just list the files",
+    'Investigate how `formatPrice` in src/contract.js is used; read-only, report findings and change nothing.',
+    'Rename mismatch() to diff() in src/cmp.js',
+    'Add a random ID generator in src/id.js',
+    'Show the source of the config loader',
+    'Add a sometimes-visible banner',
+    'Add a setTimeout so the request does not time out',
+    'Implement the proposal in docs/plan.md',
+  ])('%s -> no cue', (text) => {
+    expect(deepThinkingCue(text)).toBe('');
+  });
+});
+
+describe('deep cue: diagnosis, judgment and Vietnamese', () => {
+  it.each([
+    'Why login fails',
+    'Explain why the login fails after 30 minutes',
+    'Vì sao test thất bại trên CI?',
+    'Look into the 500 errors on checkout',
+    'Login sessions expire too early for some users, find out what is going on',
+    'Investigate the crash in the worker',
+    'Is Redis or Postgres better for this queue?',
+    'Which date library fits best here?',
+    'Đánh giá có nên chuyển sang Prisma không',
+    'Lập kế hoạch chuyển đổi dữ liệu',
+    'Thiết kế lại module thanh toán',
+    'Đôi khi đăng nhập bị lỗi',
+    "The numbers don't add up between the report and the DB — investigate",
+    'The bug only happens on Windows and we have no idea why',
+  ])('%s -> cue', (text) => {
+    expect(deepThinkingCue(text)).not.toBe('');
+  });
+});
