@@ -120,11 +120,17 @@ describe('buildTierLane', () => {
     expect(lane.executorTier).toBe('code');
   });
 
-  it('smart main: smart lane and tiny/local work stay inline', async () => {
+  it('smart main: the smart lane stays inline; local-fix and tiny-fix carry a hand-off instruction without delegationRequired', async () => {
     const { buildTierLane } = await load();
     expect(buildTierLane({ modelTier: 'smart', mainTier: 'smart' }).instruction).toBeNull();
-    expect(buildTierLane({ modelTier: 'code', mainTier: 'smart', delegationPolicy: 'disallow', executionMode: 'local-fix' }).instruction).toBeNull();
-    expect(buildTierLane({ modelTier: 'lite', mainTier: 'smart', delegationPolicy: 'disallow', executionMode: 'tiny-fix' }).instruction).toBeNull();
+    const fix = buildTierLane({ modelTier: 'code', mainTier: 'smart', delegationPolicy: 'disallow', executionMode: 'local-fix' });
+    expect(fix.instruction).toMatch(/code-tier worker \(feature-implementer\)/);
+    expect(fix.instruction).toMatch(/owns the final result/);
+    expect(fix.delegationRequired).toBeUndefined();
+    const chore = buildTierLane({ modelTier: 'lite', mainTier: 'smart', delegationPolicy: 'disallow', executionMode: 'tiny-fix' });
+    expect(chore.instruction).toMatch(/lite-tier worker \(ukit-small-task-maintainer.*general-purpose/);
+    expect(chore.instruction).toMatch(/in parallel/);
+    expect(chore.delegationRequired).toBeUndefined();
   });
 
   it('smart main dispatches permissive code lanes to the Tier 2 worker with a brief', async () => {
@@ -136,7 +142,8 @@ describe('buildTierLane', () => {
     expect(buildTierLane({ modelTier: 'code', mainTier: 'smart', delegationPolicy: 'allow-specialized-debug-lane', executionMode: 'find-cause' }).instruction)
       .toMatch(/bug-debugger/);
     const build = buildTierLane({ modelTier: 'code', mainTier: 'smart', delegationPolicy: 'disallow-by-default', executionMode: 'local-build' });
-    expect(build.instruction).toMatch(/^Work inline unless/);
+    expect(build.instruction).toMatch(/^Hand this implementation to a code-tier worker \(feature-implementer\)/);
+    expect(build.delegationRequired).toBeUndefined();
   });
 });
 

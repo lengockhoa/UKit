@@ -15,8 +15,8 @@ import path from 'node:path';
 //    verdict/direction and the main session implements it (Tier 3 → Tier 2 de-escalation).
 //  - main is smart (UKit's default: Opus Tier 3 orchestrator): the smart lane is silent. A code lane is
 //    dispatched to its Tier 2 worker only where delegationPolicy admits it; `disallow` lanes
-//    (tiny-fix/local-fix) stay inline because the hand-off costs more than the work, and
-//    `disallow-by-default` (local-build) delegates only for multi-file / long edit loops.
+//    (tiny-fix/local-fix) and `disallow-by-default` (local-build) code lanes carry a hand-off INSTRUCTION
+//    (no delegationRequired) to the code-tier worker, lite chores to a lite worker; the main reviews and owns the result.
 export const TIER_WORKER_AGENT = { lite: 'ukit-small-task-maintainer', code: 'feature-implementer' };
 // Name shown in hand-off text. ukit-small-task-maintainer has no Bash, so git/shell chores go to a built-in
 // general-purpose worker dispatched without `model` (UKit binds that dispatch to its lane tier).
@@ -25,6 +25,10 @@ const workerLabel = (tier, worker = TIER_WORKER_AGENT[tier]) => (tier === 'lite'
   : worker);
 // Read-only Tier 3 advisor: returns root cause / architecture / tradeoff direction; never edits.
 export const SMART_DIRECTION_AGENT = 'ukit-deep-reasoner';
+
+// Delegation must make work faster, never slower (quality first, then speed, then tokens).
+const HANDOFF_SPEED = 'Dispatch independent subtasks in parallel (several Agent calls in one message), give each worker one complete self-contained brief, keep work inline when a hand-off would cost more time than the work (a trivial mechanical edit, a single-call answer, your own sign-off fix after review), and do not split one coherent change into sequential worker steps.';
+const ACCOUNTABLE = 'The orchestrator reviews each worker\'s result against the original request itself, with evidence that fits the work (code: diff + test result; read/report: sources, command output/exit status and what is unverified; git sync: target state), fixes or re-dispatches gaps before sign-off (also when a worker reports success without evidence), and owns the final result reported to the user.';
 
 // @decision-point orchestration.tier-lane-dispatch — deterministic choice of who performs the edit
 // (worker hand-off vs inline) from tier, main tier, delegation policy and risk; regression:
@@ -115,6 +119,21 @@ export function buildTierLane({ modelTier = null, escalatedTier = null, mainTier
       executorTier: 'code',
       delegationRequired: true,
       instruction: withEffort(`${escalationCause}: do the root-cause analysis yourself, then hand the implementation to a code-tier worker (${worker}) with your diagnosis instead of editing inline. ${brief}`),
+    };
+  }
+  // Owner goal: the smart main directs and reviews, routine work goes to workers. An instruction only (no
+  // delegationRequired, so acceptance never fails on it); a one-line edit or single-call answer stays inline.
+  if (tier === 'code' && (policy === 'disallow' || policy === 'disallow-by-default')) {
+    const codeWorker = executionMode === 'find-cause' ? 'bug-debugger' : TIER_WORKER_AGENT.code;
+    return {
+      ...base, defaultLane: false, executorTier: 'code',
+      instruction: withEffort(`Hand this implementation to a code-tier worker (${codeWorker}) rather than implementing it yourself; this session runs on the smart tier. ${HANDOFF_SPEED} ${brief} ${ACCOUNTABLE}`),
+    };
+  }
+  if (tier === 'lite' && policy === 'disallow') {
+    return {
+      ...base, defaultLane: false, executorTier: 'lite',
+      instruction: withEffort(`Hand light chores to a lite-tier worker (${workerLabel('lite')}). ${HANDOFF_SPEED} ${ACCOUNTABLE}`),
     };
   }
   if (tier === 'smart' || policy === 'disallow') {

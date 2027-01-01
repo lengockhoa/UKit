@@ -74,14 +74,16 @@ describe('smart main (Tier 3 orchestrator) across the coding matrix', () => {
     expect(tiny.escalatedTier).toBe('code'); // lite chore lifted to the executor, never past it
   });
 
-  it('low-risk policy-inline work stays inline and says honestly that the main tier performs it', async () => {
-    for (const mode of ['local-fix', 'tiny-fix']) {
-      const r = await laneFor(mode);
-      expect(r.tierLane.instruction, mode).toBeNull();
-      expect(r.tierLane.executorTier, mode).toBe('smart');
-    }
+  it('low-risk routine work under a smart main carries a hand-off instruction, never delegationRequired', async () => {
+    const fix = await laneFor('local-fix');
+    expect(fix.tierLane.instruction).toMatch(/code-tier worker \(feature-implementer\)/);
+    expect(fix.tierLane.executorTier).toBe('code');
+    const tiny = await laneFor('tiny-fix');
+    expect(tiny.tierLane.instruction).toMatch(/lite-tier worker/);
+    expect(tiny.tierLane.executorTier).toBe('lite');
     const build = await laneFor('local-build');
-    expect(build.tierLane.executorTier).toBeNull(); // conditional hand-off, decided by edit size
+    expect(build.tierLane.executorTier).toBe('code');
+    for (const r of [fix, tiny, build]) expect(r.tierLane.delegationRequired).toBeUndefined();
     expect((await laneFor('shared-edit')).tierLane.executorTier).toBe('code');
   });
 
@@ -116,11 +118,11 @@ describe('smart main (Tier 3 orchestrator) across the coding matrix', () => {
     }
   });
 
-  it('small chores stay inline (disallow); a non-disallow lite lane under a Tier 2 main hands off', async () => {
+  it('small chores stay inline under a non-smart main (disallow); a non-disallow lite lane under a Tier 2 main hands off', async () => {
     const { buildTierLane } = await load();
     const chore = await laneFor('tiny-fix');
     expect(chore.tierLane.tier).toBe('lite');
-    expect(chore.tierLane.instruction).toBeNull();
+    expect(chore.tierLane.instruction).toMatch(/lite-tier worker/); // smart main hands light chores to a lite worker
     for (const mainTier of [null, 'code']) {
       expect(buildTierLane({ modelTier: 'lite', mainTier, delegationPolicy: 'disallow' }).instruction).toBeNull();
       expect(buildTierLane({ modelTier: 'lite', mainTier }).instruction)

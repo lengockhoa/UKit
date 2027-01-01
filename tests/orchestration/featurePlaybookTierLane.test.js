@@ -21,14 +21,14 @@ describe('buildTierLane — feature-implementation playbook', () => {
     const lane = buildTierLane({ ...BUILD, playbookId: 'feature-implementation' });
     expect(lane).toMatchObject({ delegationRequired: true, executorTier: 'code', defaultLane: false });
     expect(lane.instruction).toMatch(/code-tier worker \(feature-implementer\)/);
-    expect(lane.instruction).not.toMatch(/^Work inline/);
+    expect(lane.instruction).toMatch(/^Feature-implementation playbook/);
   });
 
   it('other playbooks and unknown ids keep the inline-by-policy lane', () => {
     for (const playbookId of [null, 'small-feature', 'bug-fix']) {
       const lane = buildTierLane({ ...BUILD, playbookId });
       expect(lane.delegationRequired).toBeUndefined();
-      expect(lane.instruction).toMatch(/^Work inline unless/);
+      expect(lane.instruction).toMatch(/^Hand this implementation to a code-tier worker/);
     }
   });
 

@@ -553,6 +553,32 @@ export function isPlainGitChore(text) {
   const head = plainGitWords(whole.slice(0, nl));
   return head !== null && !GIT_CHORE_EDIT_RE.test(head) && strict(whole.slice(nl + 1));
 }
+// LIGHT tasks (owner goal: little-thinking work goes to Haiku, implementation to Sonnet). Narrow and anchored: the prompt must open
+// with a read/report verb, a run-and-report order, or one of a few mechanical single-file edits, and carry no write/logic/judgment
+// word. Anything else falls through to the router lane (code). Returns 'informational' | 'tiny-fix' | ''.
+const LIGHT_READ_OPEN_RE = /^(?:please\s+)?(?:summari[sz]e|search|find|locate|list|read|show|count|report|check\s+(?:the\s+)?status|look\s+up|collect|gather|inventory|grep)\b/i;
+const LIGHT_HEAVY_RE = /\b(?:writ\w*|edit\w*|implement\w*|fix\w*|refactor\w*|delet\w*|remov\w*|design\w*|decid\w*|review\w*|verdict|root[- ]?cause|make|updat\w*|chang\w*|add|creat\w*|renam\w*|migrat\w*|patch|rewrite|repair\w*|resolv\w*|debug\w*|diagnos\w*|commit|push|install|deploy|publish|approv\w*|recommend\w*|judge|pass(?:es|ing)?|compare|decision|optimi[sz]\w*)\b/i;
+const LIGHT_EDIT_BAN_RE = /\b(?:and\s+(?:add|write|update|fix|refactor|implement|also|then)|refactor\w*|implement\w*|tests?|auth\w*|secur\w*|schema|migrat\w*|across|codebase|every|all\s+files|function|condition|logic|api|config\w*|dependenc\w*|latest)\b/i;
+const LIGHT_FILE = String.raw`[\w@./-]+\.[A-Za-z][A-Za-z0-9]{0,5}`;
+const LIGHT_EDIT_RES = [
+  new RegExp(String.raw`^fix\s+(?:the\s+)?(?:typos?|spelling(?:\s+mistakes?)?)\b[^\n]*?\bin\s+${LIGHT_FILE}\.?$`, 'i'),
+  new RegExp(String.raw`^(?:change|rename|replace|update)\s+the\s+(?:\w+\s+)?(?:label|text|string|wording|caption)\b[^\n]*$`, 'i'),
+  new RegExp(String.raw`^(?:bump|update|change|set)\s+the\s+version\b(?=[^\n]*\d+\.\d+\.\d+)[^\n]*$`, 'i'),
+  /^add\s+an?\s+(?:CHANGELOG|WORKLOG|docs?)\s+(?:entry|note)\b[^\n]*$/i,
+  /^(?:update|append\s+to|add\s+to)\s+(?:the\s+)?(?:docs\/)?(?:WORKLOG|CHANGELOG|STATUS)(?:\.md)?\s+with\b[^\n]*$/i,
+  new RegExp(String.raw`^run\s+prettier\s+on\s+${LIGHT_FILE}\.?$`, 'i'),
+];
+const LIGHT_RUN_REPORT_RE = /^run\s+[\w:./ -]{1,60}?\s+and\s+(?:report|paste|show|summari[sz]e)\b/i;
+export function lightTaskLane(text) {
+  const whole = str(text); const nl = whole.indexOf('\n');
+  const prompt = (nl < 0 ? whole : whole.slice(nl + 1)).trim();
+  if (!prompt || prompt.length > 300 || prompt.includes('\n')) return '';
+  const files = prompt.match(new RegExp(LIGHT_FILE, 'g')) || [];
+  if (LIGHT_RUN_REPORT_RE.test(prompt) && !LIGHT_HEAVY_RE.test(prompt)) return 'informational';
+  if (LIGHT_READ_OPEN_RE.test(prompt) && !LIGHT_HEAVY_RE.test(prompt) && !DESTRUCTIVE_GIT_RE.test(prompt)) return 'informational';
+  if (files.length <= 1 && !LIGHT_EDIT_BAN_RE.test(prompt) && LIGHT_EDIT_RES.some((re) => re.test(prompt))) return 'tiny-fix';
+  return '';
+}
 async function baseAssignmentLane(projectRoot, text, requestedModel, config, subagentType = '') {
   try {
     if (!text) return null;
@@ -583,6 +609,11 @@ async function baseAssignmentLane(projectRoot, text, requestedModel, config, sub
     }
     // A plain git-sync chore (after the risk check, which keeps precedence) is a lite chore, not a code lane.
     if (isPlainGitChore(text)) return { lane: 'tiny-fix', tier: 'lite', effort: 'low', reason: 'git chore', requestedTier };
+    // A light read/report or mechanical single-spot edit is a lite chore (after the risk check, which keeps precedence).
+    if (!subagentType || subagentType === 'general-purpose') {
+      const light = lightTaskLane(text);
+      if (light) return { lane: light, tier: 'lite', effort: light === 'tiny-fix' ? 'medium' : 'low', reason: 'light task', requestedTier };
+    }
     // A destructive git order (force push, reset --hard, amend) is never a light read, whatever the router made of its wording.
     if (mode === 'informational' && !banned && DESTRUCTIVE_GIT_RE.test(text)) return { lane: 'shared-edit', tier: 'code', effort: 'medium', reason: 'destructive git', requestedTier };
     // A design decision is judgment even when nothing is edited: it is not a light read.
