@@ -42,9 +42,15 @@ const FAILURES = {
 };
 const QUESTIONS = { symbol: ['query-index', '--symbol', 'checkRule'], text: ['query-index', 'checkRule'], path: ['query-index', 'src/rules.js'], unknown: ['query-index', 'zzNoSuchThing'], nothing: ['query-index'],
   callers: ['resolve-context', '--target', 'src/rules.js', 'callers'], 'callers of a missing file': ['resolve-context', '--target', 'src/none.js', 'callers'] };
+/** A copy that keeps timestamps still shifts them by less than a microsecond, and the index reads a shift across a millisecond as an edit:
+ *  the intact project then answered "stale index refreshed" now and then. Whole seconds survive a copy exactly, so set them before the index is built. */
+function wholeSeconds(dir) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) wholeSeconds(p); else if (!e.isSymbolicLink()) fs.utimesSync(p, Math.floor(fs.statSync(p).mtimeMs / 1000), Math.floor(fs.statSync(p).mtimeMs / 1000)); }
+  fs.utimesSync(dir, Math.floor(fs.statSync(dir).mtimeMs / 1000), Math.floor(fs.statSync(dir).mtimeMs / 1000));
+}
 /** Every question under every condition; times, ids and the project path are removed so that two versions can be compared. */
 export function observe(base, prefix) {
-  const seed = shop(base, prefix, 'seed'); seed.query('checkRule'); const out = {};
+  const seed = shop(base, prefix, 'seed'); wholeSeconds(seed.root); seed.query('checkRule'); const out = {};
   const clean = (t) => t.replaceAll(fs.realpathSync(seed.root), '<root>').replaceAll(seed.root, '<root>').replace(/last=[\dT:.Z-]+/g, 'last=<time>').replace(/\b\d+(?:\.\d+)?ms\b/g, '<ms>').trimEnd();
   const keep = path.join(base, 'keep'); fs.cpSync(seed.root, keep, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true });
   for (const [failure, breakIt] of Object.entries(FAILURES)) for (const [question, [script, ...args]] of Object.entries(QUESTIONS)) {
