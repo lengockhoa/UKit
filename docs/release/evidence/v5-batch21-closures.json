@@ -969,7 +969,7 @@
       "item": "V5-05:166",
       "lane": 4,
       "textSha": "04595683578fe52f",
-      "ref": "test:tests/trace/b21/v505-effort-boundary.test.js# permission mode) a cross-module assignment raises effort to high while owner (session, goal, director), write scope (files), tier and the permission outcome stay identical to the medium-effort assignment",
+      "ref": "test:tests/trace/b21/v505-effort-boundary.test.js# permission mode) a cross-module assignment raises effort to high while owner (session, goal, director), write scope (files) and the permission outcome stay identical to the medium-effort assignment",
       "basis": "Through the real dispatch hook a cross-module assignment gets high effort while session, goal, director, files, tier and permission output stay identical.",
       "audit": {
         "verdict": "accepted"

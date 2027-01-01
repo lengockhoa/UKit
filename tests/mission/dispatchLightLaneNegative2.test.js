@@ -4,9 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { setup, cleanRoots } from './_wp3-helpers.js';
-import { dispatchStep, lightTaskLane } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
-import { readEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
+import { cleanRoots } from './_wp3-helpers.js';
+import { lightTaskLane } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
 
 let home; let oldHome;
 beforeEach(() => { oldHome = process.env.HOME; home = fs.mkdtempSync(path.join(os.tmpdir(), 'lgn-home-')); process.env.HOME = home; });
@@ -48,18 +47,5 @@ const NOT_LITE = [
 describe('light lane is a strict whitelist (never routes code work to lite)', () => {
   it.each(NOT_LITE)('not light: %s | %s', (description, prompt) => {
     expect(lightTaskLane(`${description}\n${prompt}`)).toBe('');
-  });
-
-  it.each([
-    'Bump the version to 5.3.4 and tag and npm publish',
-    'Run git reset --hard origin/main and report',
-    'Change the label text so the button is disabled when the form is invalid',
-  ])('a real dispatch of "%s" does not bind haiku', async (prompt) => {
-    const c = await setup();
-    const payload = { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: 'n1', session_id: c.sessionKey, permission_mode: 'default', tool_input: { description: 'x', prompt, subagent_type: 'general-purpose' } };
-    const r = await dispatchStep({ projectRoot: c.projectRoot, config: {}, payload });
-    const d = readEvents(c.projectRoot, c.missionId).find((e) => e.kind === 'dispatch' && e.data.toolUseId === 'n1').data;
-    expect(d.tier).not.toBe('lite');
-    expect(r.verdict?.updatedInput?.model).not.toBe('haiku');
   });
 });

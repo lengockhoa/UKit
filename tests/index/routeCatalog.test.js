@@ -10,6 +10,7 @@ const PROJECT_ROOT = path.resolve(process.cwd());
 const MANIFEST_PATH = path.join(PROJECT_ROOT, 'manifests', 'platform.full.yaml');
 const MANUAL_DEFAULT_SKILL_REASONS = {
   'subagent-driven-development': 'Parallel/subagent orchestration should remain deliberate, not auto-triggered.',
+  'delegation-routing': 'Main-session delegation judgment (inline vs worker, tier, review), loaded from the core.md trigger list, not a first-route task skill.',
   'verification-before-completion': 'This is a completion guard skill, not a first-route task skill.',
   'skill-quality': 'Maintainer-only pre-ship pressure-test, deliberately invoked, not a first-route task skill.',
   'project-learning': 'Retrospective pattern detection triggered at task completion, not from initial-prompt signals; not a first-route task skill.',

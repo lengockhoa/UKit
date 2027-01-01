@@ -491,6 +491,20 @@ items:
     packs:
       - core
 
+  # Delegation & model routing: the main session's judgment for inline vs worker, tier per task, parallel split, review/sign-off.
+  # Directory item so references/ ship with SKILL.md. Manual-trigger skill (core.md trigger list), not router-scored.
+  - id: delegation-routing-skill
+    type: skill
+    sourceTemplate: .claude/skills/delegation-routing
+    targetPath: .claude/skills/delegation-routing
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: technical-intelligence-skill
     type: skill
     sourceTemplate: .claude/skills/technical-intelligence/SKILL.md

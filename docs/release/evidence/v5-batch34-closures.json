@@ -436,7 +436,7 @@
       "item": "V5-05:031",
       "lane": "integrated-candidate",
       "textSha": "cf8cedf4d23c5fd9",
-      "ref": "test:tests/trace/b34/i-integrated-031-regressions.test.js#[V5-05:031] depth cues: ambiguity escalates the tier, cross-module evidence raises effort only — narrow phrases never false-positive",
+      "ref": "test:tests/trace/b34/i-integrated-031-regressions.test.js#[V5-05:031] depth cues: ambiguity and cross-module evidence are distinct cues — narrow phrases never false-positive",
       "basis": "Risk: the V5-05 depth-cue derivation could broaden so innocuous prose escalates a dispatch to Tier 3 (narrow-phrases contract), or cross-module evidence could raise the tier instead of only the effort. Existing checks miss it: tests/mission/w61DepthCues.test.js and tests/mission/w85DirectorTraceEffort.test.js assert the positive cues on work-order text; the no-false-positive prose boundary is unasserted. Files: template_project/.claude/ukit/runtime/mission/hooks.mjs (assignmentDepthCues, AMBIGUITY_CUE_RE). Mutation-kill: paired negative variant with the ambiguity cue broadened to any occurrence of \"unclear\" fires the paired assert on the prose case \"the diagram in the README is unclear\" (ambiguity expected false, mutant true); the real code asserts pass unchanged.",
       "outcome": "accepted"
     },

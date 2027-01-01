@@ -630,6 +630,10 @@ const DEEP_CUES = [
   ['architecture', /\b(?:architecture|architectural|trade-?offs?|strategy|design\s+(?:the|a|an)\b|plan\s+the\s+(?:approach|rollout|migration)|plan\s+(?:a|the)\s+\w+\s+migration)/i],
   ['security', /\b(?:security\s+(?:analysis|audit|review|assessment)|threat\s+model\w*|vulnerabilit\w*)\b/i],
   ['migration design', /\bmigration\s+(?:design|plan|strategy)\b|\bplan\b[^.\n]*\bmigration\b/i],
+  // Judgment / open-ended diagnosis (owner rule: unsure between code and smart -> smart). Word-bounded; edit briefs rarely carry these.
+  ['evaluation', /\b(?:evaluat(?:e|es|ing|ion)|assess\w*|propos(?:e|al|ing)|weigh(?:\s+(?:up|in))?|whether|should\s+(?:we|i)|best\s+(?:way|approach|practice)|pick\s+the\s+best|compare\b[^.\n]*\bpick\s+one|how\s+(?:should|would|do)\s+(?:we|i)\s+(?:structure|design|architect|organi[sz]e|shard|model|split))\b/i],
+  ['diagnosis', /\b(?:bottlenecks?|slow(?:ness|er|down)?|mismatch\w*|intermittent\w*|sometimes|occasional(?:ly)?|random(?:ly)?|investigat\w*|what(?:['’]s|\s+is|\s+was)\s+(?:causing|behind)|figure\s+out\s+(?:what|why)|work\s+out\s+why|understand\s+why|no\s+idea\s+why|keeps?\s+coming\s+back|root\s+of|(?:find|track\s+down)\s+the\s+source|source\s+of|off\s+by|don['’]t\s+add\s+up|time\s+out|hangs?|think\s+through|tell\s+me\s+why)\b|^\s*(?:debug|diagnose|troubleshoot)\b/im],
+  ['vi', /\b(?:nguyên\s+nhân|tại\s+sao|thiết\s+kế|kiến\s+trúc|ngẫu\s+nhiên|thỉnh\s+thoảng|đôi\s+khi|chậm)\b|\b(?:nguyen\s+nhan|tai\s+sao|thiet\s+ke|kien\s+truc|ngau\s+nhien)\b/iu],
 ];
 export function deepThinkingCue(text) {
   const t = str(text).replace(NOT_DIAGNOSE_RE, ' ');
@@ -681,7 +685,8 @@ async function baseAssignmentLane(projectRoot, text, requestedModel, config, sub
     const cues = assignmentDepthCues(text);
     // A brief that forbids every write is a read, whatever build or fix words it quotes; a real ambiguity keeps its depth.
     // A router-informational brief that is not explicitly read-only but carries an edit verb may be a misread edit: code, never lite.
-    if (mode === 'informational' && !banned && editVerbIn(text)) return { lane: 'local-fix', tier: 'code', effort: 'medium', reason: 'edit words in read brief', requestedTier };
+    // Fail closed: lite only for an explicit read-only brief (a light task returned above); any other informational brief is code.
+    if (mode === 'informational' && !banned) return { lane: 'local-fix', tier: 'code', effort: 'medium', reason: 'not provably read-only', requestedTier };
     if (mode === 'informational' || (banned && !cues.ambiguity && WRITE_LANES.has(mode))) return { lane: 'informational', tier: 'lite', effort: 'medium', reason: 'read-only', requestedTier };
     const { tier: baseTier, effort } = resolveModelTier({ executionMode: mode, riskFloor, complexityEvidence: cues.crossModule });
     if (!baseTier) return null;
