@@ -130,7 +130,7 @@ describe('b48 lane 3: first dispatch, baseline and entry', () => {
   });
   it('V5-02:048 the path from the installed entry to the owner of the dispatch is the registered command', () => {
     const cmd = registered('PreToolUse', 'Agent'); expect(cmd).toMatch(/hook-chain-runner\.mjs.*mission-capture\.mjs/); expect(respelled(two.at('six first dispatches of one new session at once').command)).toBe(cmd);
-    expect(two.kinds('goal.activate', 'after race')).toHaveLength(1); expect(two.kinds('dispatch', 'after race')).toHaveLength(6); expect(D.first).toMatchObject({ status: 0, stdout: '' }); expect(events(D.c, 'dispatch')[0].data.toolUseId).toBe('w1');
+    expect(two.kinds('goal.activate', 'after race')).toHaveLength(1); expect(two.kinds('dispatch', 'after race')).toHaveLength(6); expect(D.first).toMatchObject({ status: 0, stdout: expect.stringContaining('"updatedInput"') }); expect(D.first.stdout).not.toContain('permissionDecision'); /* an inheriting dispatch is bound to its lane tier by updatedInput.model alone */ expect(events(D.c, 'dispatch')[0].data.toolUseId).toBe('w1');
   });
   it('V5-02:049 the live events have the schema the shipped store writes and its status command reads', () => {
     const live = two.kinds('goal.activate', R1)[0]; const mine = events(D.c, 'goal.activate')[0]; expect(Object.keys(live.data).sort()).toEqual(Object.keys(mine.data).sort()); expect(Object.keys(live.data.support).sort()).toEqual(Object.keys(mine.data.support).sort());

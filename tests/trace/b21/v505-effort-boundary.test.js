@@ -34,10 +34,16 @@ describe('V5-05 effort vs owner, scope and permission', () => {
       expect(high.data.files).toEqual(med.data.files);
       // … tier and model application are unchanged (effort never raises the tier)
       expect(high.data.tier).toBe(med.data.tier);
-      expect(high.data.modelApplied).toBeUndefined();
-      // … and the permission outcome is unchanged: no allow/deny/updatedInput is issued for either
-      expect(r2.stdout).toBe(r1.stdout);
+      // (an inheriting dispatch is bound to its lane tier by updatedInput.model; the bind is the same for both)
+      expect(med.data.modelApplied).toMatchObject({ applied: 'applied-host-input', model: 'sonnet' });
+      expect(high.data.modelApplied).toEqual(med.data.modelApplied);
+      // … and the permission outcome is unchanged: no allow/deny is issued for either, and the only input both change is the model
+      const out = (r) => JSON.parse(r.stdout).hookSpecificOutput;
+      expect(r1.stdout).not.toContain('permissionDecision');
       expect(r2.stdout).not.toContain('permissionDecision');
+      expect(out(r2).updatedInput.model).toBe(out(r1).updatedInput.model);
+      expect(Object.keys(out(r2).updatedInput)).toEqual(Object.keys(out(r1).updatedInput));
+      expect(out(r2).updatedInput).not.toHaveProperty('effort');
     });
   }
 });

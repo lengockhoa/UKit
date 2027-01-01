@@ -23,7 +23,7 @@ describe('a launch that misses the mission lock still runs, so it is still count
     await step(c, 'a');
     const b = await whileLocked(c, () => step(c, 'b'));
     expect(b.ok).toBe(false);
-    expect(b.verdict).toBeUndefined();
+    expect(b.verdict?.permissionDecision).toBeUndefined(); // no decision on a launch the lock missed; an inheriting one still gets its lane tier bound
     expect((await step(c, 'c')).overCap).toBe(true);
     expect(running(c)).toEqual(['a', 'b']);
     await step(c, 'b', 'PostToolUse');

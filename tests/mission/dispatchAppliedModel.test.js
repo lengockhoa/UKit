@@ -6,9 +6,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setup, cleanRoots } from './_wp3-helpers.js';
-import { claudeHostVersion, dispatchStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
+import { claudeHostVersion, dispatchStep as dispatchBound } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
 import { readEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { hostHasEffortInput, planEffortApplication, planModelApplication } from '../../template_project/.claude/ukit/runtime/mission/route-fallback.mjs';
+
+// These cases test the permission-gated escalation/effort path of a dispatch that names no model. An inheriting dispatch is bound to
+// its lane tier without a permission decision by default (tests/mission/dispatchInheritBind.test.js), so the bind is switched off here.
+const dispatchStep = (o) => dispatchBound({ ...o, config: { ...o.config, orchestration: { ...o.config?.orchestration, bindInheritingDispatch: false } } });
 
 let home; let oldHome;
 beforeEach(() => { oldHome = process.env.HOME; home = fs.mkdtempSync(path.join(os.tmpdir(), 'wpa-home-')); process.env.HOME = home; });

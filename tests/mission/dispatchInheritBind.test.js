@@ -100,6 +100,15 @@ describe('dispatchStep inherit bind (verdict)', () => {
     const r = await dispatchStep({ projectRoot: c.projectRoot, config: { orchestration: { bindInheritingDispatch: false } }, payload: payload(c, 'i6', { subagent_type: 'general-purpose' }) });
     expect(r.verdict?.updatedInput?.model).toBeUndefined();
   });
+  it('a justified high effort together with the bind keeps the allow path and carries both model and effort', async () => {
+    const c = await setup();
+    const tf = path.join(home, 't.jsonl'); fs.writeFileSync(tf, `${JSON.stringify({ type: 'user', version: '2.1.332' })}\n`);
+    const prompt = 'Decide the architecture for the module boundaries; ambiguous trade-offs; compare options.';
+    const r = await dispatchStep({ projectRoot: c.projectRoot, config: {}, payload: payload(c, 'i7', { subagent_type: 'general-purpose', prompt }, { transcript_path: tf }) });
+    const d = dispatchOf(c, 'i7');
+    expect(d.effortApplied).toEqual({ applied: 'applied-host-input', effort: 'high' });
+    expect(r.verdict).toMatchObject({ permissionDecision: 'allow', updatedInput: { effort: 'high', model: ALIAS[d.tier], prompt } });
+  });
   it('a non-boolean toggle is a config error', () => {
     const v = validateRuntimeConfig({ orchestration: { bindInheritingDispatch: 'no' } });
     expect(JSON.stringify(v)).toContain('orchestration.bindInheritingDispatch');

@@ -11,7 +11,7 @@ afterEach(cleanRoots);
 const hook = (c, payload) => runHook({ projectRoot: c.projectRoot, deadlineMs: 6000, payload: { session_id: c.sessionKey, tool_name: 'Agent', ...payload } });
 const pre = (c, id, files) => hook(c, { hook_event_name: 'PreToolUse', tool_use_id: id, tool_input: { description: `edit ${files.join(',')}`, prompt: `Edit ${files.join(' and ')}.`, subagent_type: 'general-purpose', files } });
 const post = (c, id) => hook(c, { hook_event_name: 'PostToolUse', tool_use_id: id, tool_response: { status: 'completed' } });
-const decision = (r) => (r.stdout ? JSON.parse(r.stdout).hookSpecificOutput?.permissionDecision : 'none');
+const decision = (r) => (r.stdout ? (JSON.parse(r.stdout).hookSpecificOutput?.permissionDecision ?? 'none') : 'none');
 const endOf = (c, id) => readEvents(c.projectRoot, c.missionId).find((e) => e.kind === 'dispatch.end' && e.data.toolUseId === id);
 const running = (c) => goalStatus(c.projectRoot, c.missionId, c.sessionKey).dispatches.filter((d) => d.status === 'running').map((d) => d.toolUseId).sort();
 
