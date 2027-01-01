@@ -544,7 +544,7 @@ function plainGitWords(raw) {
   if (t.length > 400 || GIT_CHORE_BAN_RE.test(t)) return null;
   return t;
 }
-const DESTRUCTIVE_GIT_RE = /\bforce[- ]push|--force|\breset\s+--hard|\bpush\s+-f\b|\bamend\b|\bfilter-branch\b|--delete|\bbranch\s+-d\b|\bpush\b[^\n]*\s-d\b|\bpush\b[^\n]*\s:[^\s]|--no-verify|\bcommit\b[^\n]*\s-n\b/i;
+const DESTRUCTIVE_GIT_RE = /\bforce[- ]push|--force|\breset\s+--hard|\bpush\s+-f\b|\bamend\b|\bfilter-branch\b|--delete|\bbranch\s+-d\b|\bpush\b[^\n]*\s-d\b|\bpush\b[^\n]*\s:[^\s]|--no-verify|\bcommit\b[^\n]*\s-n\b|\brebase\b[^\n]*\s-i\b/i;
 export function isPlainGitChore(text) {
   const whole = str(text); const nl = whole.indexOf('\n');
   const strict = (raw) => { const t = plainGitWords(raw); return t !== null && GIT_CHORE_VERB_RE.test(t) && t.split(/[\s,;:.!?]+/).filter(Boolean).every((w) => GIT_CHORE_WORDS.has(w) || /^-[amu]$|^--all$/.test(w)); };
