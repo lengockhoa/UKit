@@ -50,9 +50,12 @@ describe('Opus is the default main (orchestrator) model', () => {
     expect(lane.instruction).toMatch(/verify its diff yourself/);
   });
 
-  it('with the Opus main, smart judgment stays on the main and tiny work stays inline', () => {
+  it('with the Opus main, smart judgment stays on the main and tiny lite work is an instruction to a lite worker (5.3.4)', () => {
     expect(buildTierLane({ modelTier: 'smart', mainTier: 'smart' })).toMatchObject({ executorTier: 'smart', instruction: null });
-    expect(buildTierLane({ modelTier: 'lite', mainTier: 'smart', delegationPolicy: 'disallow' })).toMatchObject({ executorTier: 'smart', instruction: null });
+    const tiny = buildTierLane({ modelTier: 'lite', mainTier: 'smart', delegationPolicy: 'disallow' });
+    expect(tiny).toMatchObject({ executorTier: 'lite' });
+    expect(tiny.instruction).toMatch(/lite-tier worker/);
+    expect(tiny.delegationRequired).toBeUndefined();
   });
 
   it('repeated failure escalates to Opus analysis, implementation still goes to a code worker', () => {

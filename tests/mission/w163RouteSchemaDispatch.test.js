@@ -42,8 +42,8 @@ describe('route schema at dispatch from the installed entry points', { timeout: 
   it('the hook and the Codex CLI both reach the same dispatch owner and record the same fallback provenance', () => {
     const p = project({ orchestration: { routeFallback: { unavailable: { code: 'quota' } } } });
     p.prompt('Add a CSV export to src/report.js.');
-    expect(p.agent('h1', 'Fix typo in src/a.js').verdict).toBeNull();
-    const c = p.cli('dispatch', 'start', 'c1', 'Fix typo in src/b.js');
+    expect(p.agent('h1', 'Add a CSV export to src/a.js').verdict).toBeNull();
+    const c = p.cli('dispatch', 'start', 'c1', 'Add a CSV export to src/b.js');
     expect(c.code).toBe(0);
     const by = Object.fromEntries(p.dispatches().map((d) => [d.toolUseId, d]));
     expect(by.h1.routeFallback).toEqual({ from: 'code', to: 'smart', reason: 'quota' });
@@ -55,9 +55,9 @@ describe('route schema at dispatch from the installed entry points', { timeout: 
   it('a blocked route is refused at both entry points with the same recorded reason and nothing is launched', () => {
     const p = project({ orchestration: { routeFallback: { unavailable: { code: 'quota' }, prohibited: ['smart', 'lite'] } } });
     p.prompt('Add a CSV export to src/report.js.');
-    const h = p.agent('h1', 'Fix typo in src/a.js');
+    const h = p.agent('h1', 'Add a CSV export to src/a.js');
     expect(h.verdict.permissionDecision).toBe('deny');
-    const c = p.cli('dispatch', 'start', 'c1', 'Fix typo in src/b.js');
+    const c = p.cli('dispatch', 'start', 'c1', 'Add a CSV export to src/b.js');
     expect(c.code).toBe(1);
     expect(c.out).toContain('REFUSED - No eligible worker route: code tier is quota');
     expect(p.dispatches().map((d) => d.routeBlocked.reason)).toEqual(['quota', 'quota']);

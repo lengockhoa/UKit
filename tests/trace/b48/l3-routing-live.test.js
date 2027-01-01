@@ -12,6 +12,8 @@ const load = (n) => JSON.parse(fs.readFileSync(new URL(`../../../docs/release/ev
 const L = load('routing-r4'); const R3 = load('briefs-r3'); const HOSTS = load('a12');
 const [look, cause, fix, make, review] = L.assignments;
 const EXPECTED = [['Explore', 'informational', 'lite'], ['bug-debugger', 'find-cause', 'code'], ['feature-implementer', 'local-fix', 'code'], ['feature-implementer', 'local-build', 'code'], ['code-reviewer', 'review-release', 'smart']];
+// 5.3.4: the same briefs through today's hook: a "find the root cause" brief binds Opus (deep cue); a fix that only cites a confirmed root cause stays on code.
+const EXPECTED_NOW = EXPECTED.map((e, i) => (i === 1 ? [e[0], e[1], 'smart'] : e));
 const lanes = (rows) => rows.map((r) => [r.subagentType, r.lane, r.tier]);
 
 /** Send `briefs` one after another, each ended before the next, and give back what UKit recorded at each start. */
@@ -77,7 +79,7 @@ describe('the recorded briefs through the hook of this checkout', { timeout: 120
   afterAll(cleanRoots);
 
   it('V5-04:312 after the last correction of the lane rules the live briefs still get the lanes that were accepted', () => {
-    expect(lanes(now)).toEqual(EXPECTED); expect(now.map((d) => d.files ?? [])).toEqual(L.assignments.map((a) => a.recorded.files ?? []));
+    expect(lanes(now)).toEqual(EXPECTED_NOW); expect(now.map((d) => d.files ?? [])).toEqual(L.assignments.map((a) => a.recorded.files ?? []));
   });
   it('V5-04:101 V5-04:312 the wrong lanes of the earlier candidates are the baseline, and none of those briefs gets its wrong lane now', () => {
     const earlier = load('routing').earlier; expect(earlier.length).toBe(32); const right = (x) => (x.type === 'code-reviewer' ? 'review-release' : x.type === 'Explore' ? 'map-impact' : /^Fix\b/.test(x.description) || /^Fix\b/m.test(x.prompt) ? 'local-fix' : 'local-build');

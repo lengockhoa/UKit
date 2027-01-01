@@ -44,7 +44,7 @@ describe('V5-05 installed routing artifacts', () => {
     expect(after.orchestration.director).toEqual(prior.orchestration.director);
     expect(after.orchestration.routeFallback).toEqual(prior.orchestration.routeFallback);
     hook({ hook_event_name: 'UserPromptSubmit', prompt: 'Add a CSV export to src/report.js.' });
-    const r = hook({ hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: 'i1', tool_input: { description: 'x', prompt: 'Fix typo in src/a.js' } });
+    const r = hook({ hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: 'i1', tool_input: { description: 'x', prompt: 'Add a CSV export to src/a.js' } });
     expect(r.code).toBe(0);
     expect(r.verdict).toBeNull();
     const [d] = await dispatches(c.tmp);
@@ -53,8 +53,8 @@ describe('V5-05 installed routing artifacts', () => {
 
   // V5-05 #455
   it('the omp and Codex stamps reach the same installed fallback and are recorded as distinct engines', async () => {
-    hook({ hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: 'i2', ukit_harness: 'codex', tool_input: { description: 'x', prompt: 'Fix typo in docs/a.md' } });
-    hook({ hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: 'i3', ukit_harness: 'omp', tool_input: { description: 'x', prompt: 'Fix typo in docs/b.md' } });
+    hook({ hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: 'i2', ukit_harness: 'codex', tool_input: { description: 'x', prompt: 'Add a CSV export to docs/a.md' } });
+    hook({ hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: 'i3', ukit_harness: 'omp', tool_input: { description: 'x', prompt: 'Add a CSV export to docs/b.md' } });
     const ds = await dispatches(c.tmp);
     expect(ds.map((d) => [d.data.toolUseId, d.engine])).toEqual([['i1', 'claude'], ['i2', 'codex'], ['i3', 'omp']]);
     expect(ds.every((d) => d.data.routeFallback?.to === 'smart')).toBe(true);
@@ -63,7 +63,7 @@ describe('V5-05 installed routing artifacts', () => {
   // V5-05 #222
   it('routing is bound to the installed entry point: editing config.json after install changes the next real dispatch', async () => {
     await fs.writeFile(cfgFile(), JSON.stringify({ version: '1.0.0', agent: 'claude-code', orchestration: { routeFallback: { unavailable: { code: 'quota' }, prohibited: ['smart', 'lite'] } } }, null, 2));
-    const r = hook({ hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: 'i4', tool_input: { description: 'x', prompt: 'Fix typo in docs/c.md' } });
+    const r = hook({ hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: 'i4', tool_input: { description: 'x', prompt: 'Add a CSV export to docs/c.md' } });
     expect(r.verdict.permissionDecision).toBe('deny');
     expect(r.verdict.permissionDecisionReason).toContain('No eligible worker route: code tier is quota');
     expect((await dispatches(c.tmp)).find((d) => d.data.toolUseId === 'i4')?.data.routeBlocked).toMatchObject({ preferred: 'code', reason: 'quota' });

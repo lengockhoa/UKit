@@ -31,7 +31,7 @@ describe('V5-03 lane and dependency selection', () => {
   });
 
   // V5-03 #141
-  it('configured worker routing hands code and lite lanes to their bound worker agents under a smart main and leaves tiny-fix inline', () => {
+  it('configured worker routing hands code and lite lanes to their bound worker agents under a smart main and hands tiny-fix to a lite worker as an instruction only (5.3.4: the smart main directs)', () => {
     const base = { mainTier: 'smart', delegationPolicy: 'allow-qualified-sidecar', executionMode: 'local-build' };
     const code = buildTierLane({ ...base, modelTier: 'code' });
     expect(code.executorTier).toBe('code');
@@ -40,8 +40,9 @@ describe('V5-03 lane and dependency selection', () => {
     const lite = buildTierLane({ ...base, modelTier: 'lite' });
     expect(lite.instruction).toContain('ukit-small-task-maintainer');
     const tiny = buildTierLane({ ...base, modelTier: 'lite', delegationPolicy: 'disallow', executionMode: 'tiny-fix' });
-    expect(tiny.instruction).toBeNull();
-    expect(tiny.executorTier).toBe('smart');
+    expect(tiny.instruction).toContain('ukit-small-task-maintainer');
+    expect(tiny.executorTier).toBe('lite');
+    expect(tiny.delegationRequired).toBeUndefined();
     const find = buildTierLane({ ...base, modelTier: 'code', executionMode: 'find-cause' });
     expect(find.instruction).toContain('bug-debugger');
   });

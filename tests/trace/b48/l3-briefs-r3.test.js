@@ -30,7 +30,7 @@ describe('the worker briefs of a live run, after the correction', { timeout: 600
   });
   it('a listing that says "do not diagnose bugs" maps usage and owns no file, and the real diagnosis stays one', () => {
     expect(live.briefs[0].prompt).toMatch(/do not diagnose bugs/);
-    expect(start(0)).toMatchObject({ lane: 'map-impact' }); expect(start(0).files ?? []).toEqual([]); expect(start(1)).toMatchObject({ lane: 'find-cause', tier: 'code' });
+    expect(start(0)).toMatchObject({ lane: 'map-impact' }); expect(start(0).files ?? []).toEqual([]); expect(start(1)).toMatchObject({ lane: 'find-cause', tier: 'smart' }); // 5.3.4: a root-cause diagnosis binds Opus (deep cue)
     expect(start(5)).toMatchObject({ lane: 'review-release', tier: 'smart' });
   });
   it('two implementers with separate "only" scopes run together although both briefs mention src/window.js', () => {

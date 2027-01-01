@@ -8,7 +8,7 @@ Primary sources read; "unverified" = snippets/secondary only.
 - **wshobson/agents** (https://github.com/wshobson/agents): ~200 agents with per-agent tiers — Haiku for well-specified repeatable work, Sonnet for judgment-bearing standard work, Opus for high-stakes architecture/security/review.
 - **Aider architect/editor** (https://aider.chat/2024/09/26/architect.html): strong model plans, editor model applies edits; splitting plan from edit raised benchmark scores (also same-model pairs), cheap editors worked well.
 - **Roo Code boomerang** (https://roocodeinc.github.io/Roo-Code/features/boomerang-tasks): orchestrator delegates scoped subtasks with full context in the brief and an explicit completion contract; only the summary returns. Per-mode models: unverified.
-- **oh-my-opencode** (unverified): strongest model orchestrates; cheapest models for read-only explore/docs search; delegation by category mapped to a model; reviewers/advisors on top models.
+- **a community multi-model agent harness** (unverified): strongest model orchestrates; cheapest models for read-only explore/docs search; delegation by category mapped to a model; reviewers/advisors on top models.
 - **OpenAI Agents SDK** (https://openai.github.io/openai-agents-python/multi_agent/): manager keeps control and combines results; code-led orchestration when cost/latency must be predictable.
 - **CrewAI hierarchical** (https://docs.crewai.com/concepts/processes): manager LLM assigns by capability and validates outputs.
 - **LangGraph supervisor** (https://github.com/langchain-ai/langgraph-supervisor-py): handoffs as tools; forward worker output verbatim to avoid paraphrase errors.

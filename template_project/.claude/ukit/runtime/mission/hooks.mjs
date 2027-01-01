@@ -627,7 +627,7 @@ const DX_VERB = String.raw`investigat\w*|diagnos\w*|analy[sz]\w*|debug\w*|troubl
 const DX_NOUN = String.raw`crash\w*|errors?|bugs?|failures?|fail(?:s|ing)|leaks?|slow\w*|hang\w*|time-?outs?|50[0-9]s?|regressions?|flaky|outages?|lỗi|sự\s+cố|treo|chậm`;
 const DX_L = String.raw`(?<![\p{L}\p{N}_])`; const DX_R = String.raw`(?![\p{L}\p{N}_])`;
 const DEEP_CUES = [
-  ['root cause', /\broot[- ]?cause\b|\bwhy\s+(?:does|do|did|is|are|was|were|would|keeps?|won['’]?t|doesn['’]?t|isn['’]?t)\b/i],
+  ['root cause', /(?<!\b(?:confirmed|known|identified|diagnosed|established)\s+)\broot[- ]?cause\b|\bwhy\s+(?:does|do|did|is|are|was|were|would|keeps?|won['’]?t|doesn['’]?t|isn['’]?t)\b/i],
   ['concurrency', /\b(?:intermittent\w*|flak(?:y|iness)|race\s+conditions?|data\s+races?|deadlocks?|livelocks?|concurren(?:t|cy)|thread[- ]safe\w*)\b/i],
   ['memory/performance', /\b(?:memory\s+leaks?|leak(?:s|ing)?\s+memory|memory\s+(?:usage\s+)?(?:keeps?\s+)?grow\w*|performance\s+(?:regression|degradation)|(?:slowdown|regression)\s+in\s+performance)\b/i],
   ['data integrity', /\bdata\s+(?:corruption|loss)\b|\bcorrupt(?:s|ed|ion)\b/i],
@@ -635,12 +635,15 @@ const DEEP_CUES = [
   ['security', /\b(?:security\s+(?:analysis|audit|review|assessment)|threat\s+model\w*|vulnerabilit\w*)\b/i],
   ['migration design', /\bmigration\s+(?:design|plan|strategy)\b|\bplan\b[^.\n]*\bmigration\b/i],
   // Judgment / open-ended diagnosis (owner rule: unsure between code and smart -> smart). Word-bounded; edit briefs rarely carry these.
-  ['evaluation', /\b(?:evaluat(?:e|es|ing|ion)|assess\w*|propos(?:e|es|ing)|weigh(?:\s+(?:up|in))?|whether|should\s+(?:we|i)|best\s+(?:way|approach|practice)|better\s+(?:for|than)|pick\s+the\s+best|fits?\s+best|compare\b[^.\n]*\bpick\s+one|or\s+\w+\s+(?:is\s+)?better|how\s+(?:should|would|do)\s+(?:we|i)\s+(?:structure|design|architect|organi[sz]e|shard|model|split))\b/i],
-  ['diagnosis', /\b(?:bottlenecks?|slow(?:ness|er|down)?|mismatch(?:es|ed)?(?!\w*\()|intermittent\w*|sometimes(?!-)|occasional(?:ly)?|randomly|at\s+random|random\s+(?:failures?|errors?|crash\w*|logouts?)|what(?:['’]s|\s+is|\s+was)\s+(?:causing|behind|going\s+on)|figure\s+out\s+(?:what|why)|work\s+out\s+why|understand\s+why|no\s+idea\s+why|keeps?\s+coming\s+back|root\s+of|(?:find|track\s+down)\s+the\s+source|source\s+of\s+the\s+(?:bug|error|problem|issue|failure|leak|slowness|crash)|off\s+by\s+(?:a\s+few|\d+)|don['’]t\s+add\s+up|(?:requests?|queries|calls?|jobs?)\s+time\s+out|hangs?|think\s+through|tell\s+me\s+why|why)\b|^\s*(?:debug|diagnose|troubleshoot)\b/im],
+  ['evaluation', /\b(?:evaluat(?:e|es|ing|ion)|assess\w*|propos(?:e|es|ing)|weigh(?:\s+(?:up|in))?|should\s+(?:we|i)|best\s+(?:way|approach|practice)|better\s+(?:for|than)|pick\s+the\s+best|fits?\s+best|compare\b[^.\n]*\bpick\s+one|or\s+\w+\s+(?:is\s+)?better|how\s+(?:should|would|do)\s+(?:we|i)\s+(?:structure|design|architect|organi[sz]e|shard|model|split))\b/i],
+  ['diagnosis', /\b(?:bottlenecks?|slow(?:ness|er|down)?|mismatch(?:es|ed)?(?!\w*\()|intermittent\w*|sometimes(?!-)|occasional(?:ly)?|randomly|at\s+random|random\s+(?:failures?|errors?|crash\w*|logouts?)|what(?:['’]s|\s+is|\s+was)\s+(?:causing|behind|going\s+on)|figure\s+out\s+(?:what|why)|work\s+out\s+why|understand\s+why|no\s+idea\s+why|keeps?\s+coming\s+back|root\s+of|(?:find|track\s+down)\s+the\s+source|source\s+of\s+the\s+(?:bug|error|problem|issue|failure|leak|slowness|crash)|off\s+by\s+(?:a\s+few|\d+)|don['’]t\s+add\s+up|(?:requests?|queries|calls?|jobs?)\s+time\s+out|hangs?|think\s+through|tell\s+me\s+why)\b|^\s*(?:debug|diagnose|troubleshoot)\b/im],
   // Open-ended "investigate / look into / find out" is deep only when it names a problem ("investigate how X is used" stays routine).
   ['investigation', new RegExp(String.raw`(?=[^]*${DX_L}(?:${DX_NOUN}|why|wrong|broken|hỏng)${DX_R})[^]*${DX_L}(?:${DX_VERB}|look\s+into|find\s+out|figure\s+out)${DX_R}`, 'iu')],
   // JS \b is ASCII-only, so Vietnamese uses explicit letter lookarounds.
   ['vi', /(?<![\p{L}\p{N}_])(?:nguyên\s+nhân|tại\s+sao|vì\s+sao|thiết\s+kế|kiến\s+trúc|ngẫu\s+nhiên|thỉnh\s+thoảng|đôi\s+khi|chậm|đánh\s+giá|có\s+nên|(?:lập\s+)?kế\s+hoạch|nguyen\s+nhan|tai\s+sao|vi\s+sao|thiet\s+ke|kien\s+truc|ngau\s+nhien|danh\s+gia|co\s+nen|(?:lap\s+)?ke\s+hoach)(?![\p{L}\p{N}_])/iu],
+  // Weak cues last: a bare "why" / "whether" ("one line why", "check whether X holds") is a read in an explicit read-only brief; only that brief may ignore them (see baseAssignmentLane).
+  ['why', /\bwhy\b/i],
+  ['whether', /\bwhether\b/i],
 ];
 // A ban is not a cue: "Do not change files, run tests, or propose fixes." carries no deep work.
 // A later list item that investigates a named problem ("or investigate the crash") is a live instruction, not part of the ban; "fixes" is not a problem noun.
@@ -684,7 +687,8 @@ async function baseAssignmentLane(projectRoot, text, requestedModel, config, sub
       return { lane: mode, tier: 'smart', effort: 'high', reason: `high-risk: ${textRisk.join(',')}`, requestedTier };
     }
     // Deep thinking / high focus stays on Opus; when unsure whether work is routine, it is not.
-    const deep = deepThinkingCue(text);
+    let deep = deepThinkingCue(text);
+    if ((deep === 'whether' || deep === 'why') && banned) deep = '';
     if (deep) return { lane: mode, tier: 'smart', effort: 'high', reason: `deep: ${deep}`, requestedTier };
     // A plain git-sync chore (after the risk check, which keeps precedence) is a lite chore, not a code lane.
     if (isPlainGitChore(text)) return { lane: 'tiny-fix', tier: 'lite', effort: 'low', reason: 'git chore', requestedTier };

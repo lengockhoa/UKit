@@ -4,6 +4,13 @@
  "wallMs": 2248838,
  "commit": "3b6e0dfeb6326cee17b0ffc898a4ccba9ee2000b",
  "addedLater": [
+  "tests/mission/dispatchDeepCue.test.js",
+  "tests/mission/dispatchDeepCue2.test.js",
+  "tests/mission/dispatchDeepCue3.test.js",
+  "tests/mission/dispatchFailClosedDeep.test.js",
+  "tests/mission/dispatchLightLane.test.js",
+  "tests/mission/dispatchLightLaneNegative.test.js",
+  "tests/mission/dispatchLightLaneNegative2.test.js",
   "tests/cli/missionShortTail.test.js",
   "tests/hooks/bugHunt5293L2Router.test.js",
   "tests/mission/bugHunt5293L4Cli.test.js",
