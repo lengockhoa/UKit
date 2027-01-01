@@ -85,3 +85,17 @@ describe('widened deep cues', () => {
     expect(model).toBe('opus');
   });
 });
+
+describe('read-only diagnosis keeps Opus (weak why/whether cue with a named problem)', () => {
+  it.each([
+    'Do not edit any files. Explain why login fails for some users',
+    'Do not edit any files; explain why the export produces wrong totals',
+    "Don't change anything. Why login fails",
+    'Do not modify files. Work out whether the cache invalidation is racy and why',
+    'Read-only. Explain why the login fails after 30 minutes',
+  ])('smart: %s', async (prompt) => {
+    const { d, model } = await dispatchOf(prompt);
+    expect(d.tier).toBe('smart');
+    expect(model).toBe('opus');
+  });
+});

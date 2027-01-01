@@ -626,6 +626,7 @@ export function lightTaskLane(text) {
 const DX_VERB = String.raw`investigat\w*|diagnos\w*|analy[sz]\w*|debug\w*|troubleshoot\w*|điều\s+tra|dieu\s+tra`;
 const DX_NOUN = String.raw`crash\w*|errors?|bugs?|failures?|fail(?:s|ing)|leaks?|slow\w*|hang\w*|time-?outs?|50[0-9]s?|regressions?|flaky|outages?|lỗi|sự\s+cố|treo|chậm`;
 const DX_L = String.raw`(?<![\p{L}\p{N}_])`; const DX_R = String.raw`(?![\p{L}\p{N}_])`;
+const WEAK_CUE_PROBLEM_RE = new RegExp(String.raw`${DX_L}(?:${DX_NOUN}|wrong|broken|incorrect|racy|hỏng|sai)${DX_R}`, 'iu');
 const DEEP_CUES = [
   ['root cause', /(?<!\b(?:confirmed|known|identified|diagnosed|established)\s+)\broot[- ]?cause\b|\bwhy\s+(?:does|do|did|is|are|was|were|would|keeps?|won['’]?t|doesn['’]?t|isn['’]?t)\b/i],
   ['concurrency', /\b(?:intermittent\w*|flak(?:y|iness)|race\s+conditions?|data\s+races?|deadlocks?|livelocks?|concurren(?:t|cy)|thread[- ]safe\w*)\b/i],
@@ -688,7 +689,10 @@ async function baseAssignmentLane(projectRoot, text, requestedModel, config, sub
     }
     // Deep thinking / high focus stays on Opus; when unsure whether work is routine, it is not.
     let deep = deepThinkingCue(text);
-    if ((deep === 'whether' || deep === 'why') && banned) deep = '';
+    // A read-only audit may ask "why/whether" without a diagnosis; a named failure or problem keeps it deep. Never lite either way.
+    if ((deep === 'whether' || deep === 'why') && banned && !WEAK_CUE_PROBLEM_RE.test(text)) {
+      return { lane: 'informational', tier: 'code', effort: 'medium', reason: 'read-only: weak deep cue', requestedTier };
+    }
     if (deep) return { lane: mode, tier: 'smart', effort: 'high', reason: `deep: ${deep}`, requestedTier };
     // A plain git-sync chore (after the risk check, which keeps precedence) is a lite chore, not a code lane.
     if (isPlainGitChore(text)) return { lane: 'tiny-fix', tier: 'lite', effort: 'low', reason: 'git chore', requestedTier };
