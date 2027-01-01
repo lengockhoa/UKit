@@ -4,6 +4,7 @@
  "wallMs": 2248838,
  "commit": "3b6e0dfeb6326cee17b0ffc898a4ccba9ee2000b",
  "addedLater": [
+  "tests/mission/dispatchInheritBindDecision.test.js",
   "tests/mission/dispatchDeepCue.test.js",
   "tests/mission/dispatchDeepCue2.test.js",
   "tests/mission/dispatchDeepCue3.test.js",
