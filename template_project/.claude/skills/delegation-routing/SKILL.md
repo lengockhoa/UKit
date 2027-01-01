@@ -46,6 +46,8 @@ You own every worker's result. Before reporting, check each against the **origin
 - Git/ops → the target state (remote ref, tag, published version) actually observed.
 - Missing evidence, partial work or "done" without proof → fix it yourself if small, otherwise re-dispatch with a sharper brief or one tier up. Never forward a worker's claim unverified.
 
+For substantial delegated work, record the review in the task's existing handoff or mission evidence: scope or exact revision reviewed, reviewer and host-observed model (or **unknown**), checks and their outcomes, and any open findings. A new revision needs review of the changed work before sign-off. A worker's summary, a requested model, or a passing test alone does not prove Opus reviewed the result. Keep the task open when its required review is missing; this guidance does not replace the host's completion gate or the release's independent review receipt.
+
 ## 6. Engines
 
 - **Claude Code**: a `general-purpose` (or untyped) dispatch without `model` gets the lane tier bound by UKit (`orchestration.bindInheritingDispatch`, default on); explicit `model` and agents with a pinned `model:` are left alone.
