@@ -95,7 +95,7 @@ describe('buildTierLane', () => {
       expect(smart).toMatchObject({ directionTier: 'smart', executorTier: mainTier });
       expect(buildTierLane({ modelTier: 'smart', mainTier, executionMode: 'map-impact' }).instruction).toMatch(/ukit-deep-reasoner/);
     }
-    expect(buildTierLane({ modelTier: 'lite', mainTier: 'code' }).instruction).toMatch(/Hand this task to an agent bound to the lite tier \(ukit-small-task-maintainer\)/);
+    expect(buildTierLane({ modelTier: 'lite', mainTier: 'code' }).instruction).toMatch(/Hand this task to an agent bound to the lite tier \(ukit-small-task-maintainer for file chores, a built-in general-purpose worker without `model` for git\/shell chores/);
   });
 
   it('Tier 2 main: tiny-fix (lite, disallow) stays inline — no worker spawn for a one-line edit', async () => {

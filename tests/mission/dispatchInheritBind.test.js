@@ -74,6 +74,16 @@ describe('dispatchStep inherit bind (verdict)', () => {
     expect(r.verdict.additionalContext).toContain(`[lane] UKit bound this dispatch to the ${d.tier} tier (${ALIAS[d.tier]})`);
     expect(d.modelFrom).toBe(`ukit:${ALIAS[d.tier]}`);
   });
+  it.each([
+    'Commit all current changes with a clear message and push to origin',
+    'Sync the branch with origin: pull then push',
+  ])('plain git sync/commit/push runs on haiku: %s', async (prompt) => {
+    const c = await setup();
+    const r = await dispatchStep({ projectRoot: c.projectRoot, config: {}, payload: payload(c, 'g1', { subagent_type: 'general-purpose', description: 'git', prompt }) });
+    expect(dispatchOf(c, 'g1').tier).toBe('lite');
+    expect(r.verdict.updatedInput.model).toBe('haiku');
+    expect(r.verdict).not.toHaveProperty('permissionDecision');
+  });
   it('a missing subagent_type binds too', async () => {
     const c = await setup();
     const r = await dispatchStep({ projectRoot: c.projectRoot, config: {}, payload: payload(c, 'i2') });

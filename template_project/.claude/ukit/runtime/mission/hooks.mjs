@@ -716,6 +716,7 @@ async function modelOrigin({ projectRoot, engine, agent, explicit, plan, config 
 // Does a dispatch of this agent type run on the session's model? Built-in general-purpose/claude (or no type) inherit unless a
 // project agent file of that name pins a model; a project agent file with no/`inherit` model inherits too. fork, Explore, Plan,
 // claude-code-guide, statusline-setup and plugin `ns:name` types are never bound (they are not in the set and have no project file).
+// Only project `.claude/agents` files are consulted: a user-level agent (~/.claude/agents) without a model is not bound (fail-safe).
 const INHERIT_BUILTIN = new Set(['', 'general-purpose', 'claude']);
 export function agentInheritsModel(projectRoot, agent) {
   const a = str(agent);

@@ -18,6 +18,11 @@ import path from 'node:path';
 //    (tiny-fix/local-fix) stay inline because the hand-off costs more than the work, and
 //    `disallow-by-default` (local-build) delegates only for multi-file / long edit loops.
 export const TIER_WORKER_AGENT = { lite: 'ukit-small-task-maintainer', code: 'feature-implementer' };
+// Name shown in hand-off text. ukit-small-task-maintainer has no Bash, so git/shell chores go to a built-in
+// general-purpose worker dispatched without `model` (UKit binds that dispatch to its lane tier).
+const workerLabel = (tier, worker = TIER_WORKER_AGENT[tier]) => (tier === 'lite'
+  ? `${worker} for file chores, a built-in general-purpose worker without \`model\` for git/shell chores - UKit binds it to lite`
+  : worker);
 // Read-only Tier 3 advisor: returns root cause / architecture / tradeoff direction; never edits.
 export const SMART_DIRECTION_AGENT = 'ukit-deep-reasoner';
 
@@ -72,7 +77,7 @@ export function buildTierLane({ modelTier = null, escalatedTier = null, mainTier
     }
     return {
       tier, mainTier, mainTierSource, defaultLane: false, executorTier: tier, ...effortFields,
-      instruction: withEffort(`Hand this task to an agent bound to the ${tier} tier (${TIER_WORKER_AGENT[tier]}) instead of doing it inline, unless this session already runs on the ${tier} tier.`),
+      instruction: withEffort(`Hand this task to an agent bound to the ${tier} tier (${workerLabel(tier)}) instead of doing it inline, unless this session already runs on the ${tier} tier.`),
     };
   }
   const policy = delegationPolicy ?? 'allow-qualified-sidecar';
@@ -121,8 +126,8 @@ export function buildTierLane({ modelTier = null, escalatedTier = null, mainTier
     executorTier: policy === 'disallow-by-default' ? null : tier,
     ...(policy === 'disallow-by-default' ? {} : { delegationRequired: true }),
     instruction: withEffort(policy === 'disallow-by-default'
-      ? `Work inline unless the change spans several files or needs a long edit loop; then hand it to a ${tier}-tier worker (${worker}). ${brief}`
-      : `Hand the implementation to a ${tier}-tier worker (${worker}) instead of doing it inline; this session runs on the smart tier. ${brief}`),
+      ? `Work inline unless the change spans several files or needs a long edit loop; then hand it to a ${tier}-tier worker (${workerLabel(tier, worker)}). ${brief}`
+      : `Hand the implementation to a ${tier}-tier worker (${workerLabel(tier, worker)}) instead of doing it inline; this session runs on the smart tier. ${brief}`),
   };
 }
 
