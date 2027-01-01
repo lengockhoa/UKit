@@ -639,7 +639,10 @@ const DEEP_CUES = [
   ['vi', /(?<![\p{L}\p{N}_])(?:nguyên\s+nhân|tại\s+sao|vì\s+sao|thiết\s+kế|kiến\s+trúc|ngẫu\s+nhiên|thỉnh\s+thoảng|đôi\s+khi|chậm|đánh\s+giá|có\s+nên|(?:lập\s+)?kế\s+hoạch|nguyen\s+nhan|tai\s+sao|vi\s+sao|thiet\s+ke|kien\s+truc|ngau\s+nhien|danh\s+gia|co\s+nen|(?:lap\s+)?ke\s+hoach)(?![\p{L}\p{N}_])/iu],
 ];
 // A ban is not a cue: "Do not change files, run tests, or propose fixes." carries no deep work.
-const NEGATED_DEEP_RE = /\b(?:do\s+not|don['’]t|never|without)\s+(?:change|touch|edit|modify|write|run|delete|remove|fix|implement|propos\w*|evaluat\w*|assess\w*|investigat\w*|diagnos\w*|design\w*|analy[sz]e|decide|make)\b[^.;\n]*/gi;
+const BAN_VERB = String.raw`(?:change|touch|edit|modify|write|run|delete|remove|fix|implement|propos\w*|evaluat\w*|assess\w*|investigat\w*|diagnos\w*|design\w*|analy[sz]e|decide|make)\b`;
+const BAN_ITEM = String.raw`[^.;:,\n—–]*?(?=\s+(?:but|just|instead|yet|then|and|rather)\b|\s-\s|[.;:,\n—–]|$)`;
+// The span ends at a comma/dash/colon or a turn word (but, just, instead...), but a list of banned verbs ("change files, run tests, or propose fixes") stays one ban.
+const NEGATED_DEEP_RE = new RegExp(String.raw`\b(?:do\s+not|don['’]t|never|without)\s+${BAN_VERB}${BAN_ITEM}(?:,?\s*(?:(?:or|and)\s+)?${BAN_VERB}${BAN_ITEM})*`, 'gi');
 export function deepThinkingCue(text) {
   const t = str(text).replace(NOT_DIAGNOSE_RE, ' ').replace(NEGATED_DEEP_RE, ' ');
   const hit = DEEP_CUES.find(([, re]) => re.test(t));
