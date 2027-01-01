@@ -42,6 +42,7 @@ describe('deep cue: diagnosis, judgment and Vietnamese', () => {
     "Don't change anything, just tell me why checkout returns 500 sometimes",
     "Don't edit files, investigate why the checkout fails",
     "Don't change anything, run the profiler, or investigate why the API is slow",
+    "Don't change anything, run the profiler, or investigate the crash",
     "Don't change anything, evaluate whether we should move to Postgres",
     'Do not touch prod, diagnose the intermittent 500s',
     "Don't write code, assess the tradeoffs of Redis vs Postgres for the queue",

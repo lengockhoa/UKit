@@ -640,10 +640,12 @@ const DEEP_CUES = [
 ];
 // A ban is not a cue: "Do not change files, run tests, or propose fixes." carries no deep work.
 const BAN_VERB = String.raw`(?:change|touch|edit|modify|write|run|delete|remove|fix|implement|propos\w*|evaluat\w*|assess\w*|investigat\w*|diagnos\w*|design\w*|analy[sz]e|decide|make)\b`;
+// A later list item that investigates a named problem ("or investigate the crash") is a live instruction, not part of the ban; "fixes" is not a problem noun.
+const LIVE_DX = String.raw`(?!(?:investigat|diagnos|analy[sz]|debug|troubleshoot)\w*\s+(?:\w+\s+){0,3}?(?:crash\w*|errors?|bugs?|failures?|fail(?:s|ing)|leaks?|slow\w*|hang\w*|time-?outs?|500|regressions?|flaky|outages?|lỗi|sự\s+cố|treo|chậm)(?![\p{L}\p{N}_]))`;
 // A ban item never reaches a diagnosis object (why / what's causing / root cause): that part is a real instruction and keeps its cue.
 const BAN_ITEM = String.raw`(?:(?!(?<![\p{L}\p{N}_])(?:why|what['’]?s\s+causing|root\s+cause|vì\s+sao|tại\s+sao|nguyên\s+nhân)(?![\p{L}\p{N}_]))[^.;:,\n—–])*?(?=\s+(?:but|just|instead|yet|then|and|rather)\b|\s-\s|[.;:,\n—–]|$)`;
 // The span ends at a comma/dash/colon or a turn word (but, just, instead...), but a list of banned verbs closed by or/nor ("change files, run tests, or propose fixes") stays one ban; a comma clause without it ends the ban.
-const NEGATED_DEEP_RE = new RegExp(String.raw`\b(?:do\s+not|don['’]t|never|without)\s+${BAN_VERB}${BAN_ITEM}(?:(?:,\s*${BAN_VERB}${BAN_ITEM})*,?\s*(?:or|nor)\s+${BAN_VERB}${BAN_ITEM})?`, 'giu');
+const NEGATED_DEEP_RE = new RegExp(String.raw`\b(?:do\s+not|don['’]t|never|without)\s+${BAN_VERB}${BAN_ITEM}(?:(?:,\s*${LIVE_DX}${BAN_VERB}${BAN_ITEM})*,?\s*(?:or|nor)\s+${LIVE_DX}${BAN_VERB}${BAN_ITEM})?`, 'giu');
 export function deepThinkingCue(text) {
   const t = str(text).replace(NOT_DIAGNOSE_RE, ' ').replace(NEGATED_DEEP_RE, ' ');
   const hit = DEEP_CUES.find(([, re]) => re.test(t));
