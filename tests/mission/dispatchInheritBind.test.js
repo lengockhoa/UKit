@@ -95,6 +95,11 @@ describe('dispatchStep inherit bind (verdict)', () => {
     ['Fix the null check in src/a.js then commit and push', 'code'],
     ['Force push and reset --hard origin', null],
     ['Publish the release to npm and push the tag', null],
+    ['git push origin :main', null],
+    ['git push -d origin main', null],
+    ['git branch -D main and push', null],
+    ['commit with message wip force push to main', null],
+    ['git commit -n and push', null],
   ])('a git brief that is not a plain chore is not lite: %s', async (prompt, tier) => {
     const c = await setup();
     await dispatchStep({ projectRoot: c.projectRoot, config: {}, payload: payload(c, 'g2', { subagent_type: 'general-purpose', description: 'd', prompt }) });

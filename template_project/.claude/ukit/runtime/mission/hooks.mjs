@@ -532,19 +532,22 @@ function withoutLocation(text, projectRoot) {
 // branch/remote/tag name, filler). Quoted strings and a "message ..." clause are commit text and are not judged. Any other word
 // (fix, edit, release, publish, force, reset, amend, ...) keeps the normal lane: this only lowers the tier of a pure chore.
 const GIT_CHORE_VERB_RE = /\b(?:commit|push|pull|fetch|sync|upload|stage)\b/;
-const GIT_CHORE_BAN_RE = /\b(?:force|reset|hard|amend|rewrite|publish|release|npm|deploy|bump|squash|delete|remove|revert|cherry|filter)\b|--force|--hard|\s-f\b|\s\+\w/;
+const GIT_CHORE_BAN_RE = /\b(?:force|reset|hard|amend|rewrite|publish|release|npm|deploy|bump|squash|delete|remove|revert|cherry|filter)\b|--force|--hard|--delete|--mirror|\s-[fdn]\b|\s\+\w|(?:^|\s):[^\s]/;
 const GIT_CHORE_WORDS = new Set('git a an the all any current latest local staged unstaged pending my our changes work files everything and then to from on onto of with clear short descriptive commit message push pull fetch sync stage add upload origin upstream remote main master branch tag tags it them please in repo repository github up also after this that just once done now rebase'.split(' '));
 // The dispatch text is "<description>\n<prompt>": the free-form description is only checked for edit/risk words, the prompt is checked in full.
 const GIT_CHORE_EDIT_RE = /\b(?:fix\w*|edit\w*|implement\w*|refactor\w*|chang\w*|updat\w*|writ\w*|creat\w*|build\w*|debug\w*|resolv\w*|test\w*|repair\w*|migrat\w*|install\w*)\b/;
 function plainGitWords(raw) {
-  const t = str(raw).toLowerCase().replace(/(["'`]).*?\1/g, ' ').replace(/\bmessage\b[^,;.\n]*?(?=,|;|\.|\n|\band\b|\bthen\b|$)/g, ' message ');
+  const low = str(raw).toLowerCase();
+  // Judge the ban before the message clause is dropped: an unpunctuated "message wip force push" must not hide "force".
+  if (GIT_CHORE_BAN_RE.test(low.replace(/(["'`]).*?\1/g, ' '))) return null;
+  const t = low.replace(/(["'`]).*?\1/g, ' ').replace(/\bmessage\b[^,;.\n]*?(?=,|;|\.|\n|\band\b|\bthen\b|$)/g, ' message ');
   if (t.length > 400 || GIT_CHORE_BAN_RE.test(t)) return null;
   return t;
 }
-const DESTRUCTIVE_GIT_RE = /\bforce[- ]push|--force|\breset\s+--hard|\bpush\s+-f\b|\bamend\b|\bfilter-branch\b/i;
+const DESTRUCTIVE_GIT_RE = /\bforce[- ]push|--force|\breset\s+--hard|\bpush\s+-f\b|\bamend\b|\bfilter-branch\b|--delete|\bbranch\s+-d\b|\bpush\b[^\n]*\s-d\b|\bpush\b[^\n]*\s:[^\s]|--no-verify|\bcommit\b[^\n]*\s-n\b/i;
 export function isPlainGitChore(text) {
   const whole = str(text); const nl = whole.indexOf('\n');
-  const strict = (raw) => { const t = plainGitWords(raw); return t !== null && GIT_CHORE_VERB_RE.test(t) && t.split(/[\s,;:.!?]+/).filter(Boolean).every((w) => GIT_CHORE_WORDS.has(w) || /^-{1,2}[a-z]$|^--all$/.test(w)); };
+  const strict = (raw) => { const t = plainGitWords(raw); return t !== null && GIT_CHORE_VERB_RE.test(t) && t.split(/[\s,;:.!?]+/).filter(Boolean).every((w) => GIT_CHORE_WORDS.has(w) || /^-[amu]$|^--all$/.test(w)); };
   if (strict(whole)) return true;
   if (nl < 0) return false;
   const head = plainGitWords(whole.slice(0, nl));
