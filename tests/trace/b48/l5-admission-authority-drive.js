@@ -39,6 +39,8 @@ export function driveAuthority(base, prefix) {
   // the owner's session changes; the reservation still names its first session until that one ends it
   o.mission('controller', 'release'); const n = host(prefix, r2, 'owner-2'); n.hook('SessionStart', null, { source: 'startup' }); n.say('tiếp tục'); v.next = { mission: n.active(), reserve: nz(n, '--reserve'), intent: intent() };
   v.stored = nz(o, '--file', 'en.md'); v.second = nz(o, '--file', 'wrong.md'); v.view = fs.readdirSync(dir).filter((f) => /^[0-9a-f]+\.json$/.test(f)).map((f) => readJson(path.join(dir, f))); v.read = n.mission('normalize', '--prompt', 'P-1').out; v.raw = sha(o.mission('raw', 'P-1').stdout.replace(/\n$/, '')); v.detail = JSON.parse(o.mission('detail', 'P-1').stdout);
-  const d = n.agent('w1', 'Viết hàm retry trong src/retry.js.'); v.late = JSON.stringify([d.updated, d.raw]); // an inheriting dispatch also carries its bound model in updated, so the pointer is read from both v.dispatches = o.events().filter((e) => e.kind === 'dispatch').map((e) => ({ session: e.sessionKey, tool: e.data.toolUseId })); v.reqsAfter = Object.values(o.graph().reqs).map((r) => r.text); at.vi = v;
+  const d = n.agent('w1', 'Viết hàm retry trong src/retry.js.'); v.late = JSON.stringify([d.updated, d.raw]);
+  // an inheriting dispatch also carries its bound model in updated, so the pointer is read from both
+  v.dispatches = o.events().filter((e) => e.kind === 'dispatch').map((e) => ({ session: e.sessionKey, tool: e.data.toolUseId })); v.reqsAfter = Object.values(o.graph().reqs).map((r) => r.text); at.vi = v;
   return at;
 }
