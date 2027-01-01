@@ -690,8 +690,9 @@ async function baseAssignmentLane(projectRoot, text, requestedModel, config, sub
     // Deep thinking / high focus stays on Opus; when unsure whether work is routine, it is not.
     let deep = deepThinkingCue(text);
     // A read-only audit may ask "why/whether" without a diagnosis; a named failure or problem keeps it deep. Never lite either way.
+    // The role lane survives the ban unless it writes: a debugger keeps find-cause, a write lane becomes a read (same rule as below).
     if ((deep === 'whether' || deep === 'why') && banned && !WEAK_CUE_PROBLEM_RE.test(text)) {
-      return { lane: 'informational', tier: 'code', effort: 'medium', reason: 'read-only: weak deep cue', requestedTier };
+      return { lane: WRITE_LANES.has(mode) ? 'informational' : mode, tier: 'code', effort: 'medium', reason: 'read-only: weak deep cue', requestedTier };
     }
     if (deep) return { lane: mode, tier: 'smart', effort: 'high', reason: `deep: ${deep}`, requestedTier };
     // A plain git-sync chore (after the risk check, which keeps precedence) is a lite chore, not a code lane.
