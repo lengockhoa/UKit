@@ -103,7 +103,7 @@ Chỉ active khi task đi qua `docs/AI_HANDOFF/` ("execute task TASK-xxx" hoặc
 <!-- RULE: SUBAG-02 -->
 - `ukit-small-task-maintainer` (`subagents.smallTaskModel`, default `unic-lite`) = sidecar for safe/reversible UKit chores — never blocks the user task; risky work hands back.
 <!-- RULE: SUBAG-01 -->
-- Direct execution is default for trivial/simple work; delegate only on real context shrink or parallel gains. Never ask users to name agents or agent commands.
+- Direct execution is default for trivial/simple work; delegate only on real context shrink or parallel gains. Never ask users to name agents or agent commands. When the main session is Tier 3 (Opus) it orchestrates: multi-step mechanical work (git add/commit/push/sync, running scripts, collecting files/logs, bulk search/reads) and code changes go to a worker, dispatched as a built-in worker WITHOUT `model` so UKit binds the lane tier (lite for chores/git sync/reads, code for code changes); Opus keeps single-call answers, plan, root cause, review verdict and acceptance.
 - Subagents and delegated workers on any engine: without a `<ukit_project_important>` block in context, read the root `PROJECT_IMPORTANT.md` before project work — its rules bind delegated work exactly as the main session.
 
 ## Sol Advisor (cross-check)
@@ -136,7 +136,7 @@ Chỉ active khi task đi qua `docs/AI_HANDOFF/` ("execute task TASK-xxx" hoặc
 | code | `unic-code` | claude-sonnet |
 | smart | `unic-smart` | claude-opus |
 
-- A tier binds only via an agent's `model:` field (`.claude/agents/*.md`; omp `.omp/agents/*.md` via `modelRoles`) — the session model never changes mid-turn. Contract map: `tiny-fix` → lite · `local-fix`/`local-build`/`shared-edit`/`find-cause`/`map-impact` → code · `review-release` → smart; escalation: same file/symbol failing `debugLoopThreshold` (2) → one tier up, cap `smart`. `unic-vision` = capability lane (not cost) — never guess images; route to `ukit-vision-analyst`. Default main = Tier 3 (`opus`): it decides (plan, root cause, review verdict, acceptance); coding lanes go to Tier 2 workers (`unic-code`), lite chores to lite, small edits inline per lane policy; it briefs each worker, verifies its diff and tests itself, and does in-scope follow-up (callers/mirrors, docs, tests) without asking or growing scope; owners pin another main in `settings.local.json`.
+- A tier binds only via an agent's `model:` field (`.claude/agents/*.md`; omp `.omp/agents/*.md` via `modelRoles`) — the session model never changes mid-turn. Contract map: `tiny-fix` → lite · `local-fix`/`local-build`/`shared-edit`/`find-cause`/`map-impact` → code · `review-release` → smart; escalation: same file/symbol failing `debugLoopThreshold` (2) → one tier up, cap `smart`. `unic-vision` = capability lane (not cost) — never guess images; route to `ukit-vision-analyst`. Default main = Tier 3 (`opus`): it decides (plan, root cause, review verdict, acceptance); coding lanes go to Tier 2 workers (`unic-code`), lite chores (git sync, scripts, reads) to lite; unnamed built-in dispatches (no `model`) get their lane tier from UKit via `orchestration.bindInheritingDispatch` (default on), so Opus does only single-call edits inline; it briefs each worker, verifies its diff and tests itself, and does in-scope follow-up (callers/mirrors, docs, tests) without asking or growing scope; owners pin another main in `settings.local.json`.
 
 ## Project Owner Instructions — Codex
 

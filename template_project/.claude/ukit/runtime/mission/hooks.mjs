@@ -713,6 +713,19 @@ async function modelOrigin({ projectRoot, engine, agent, explicit, plan, config 
     return `agent-file:${classifyModelTier(model, config) || model}`;
   } catch { return 'host-default'; }
 }
+// Does a dispatch of this agent type run on the session's model? Built-in general-purpose/claude (or no type) inherit unless a
+// project agent file of that name pins a model; a project agent file with no/`inherit` model inherits too. fork, Explore, Plan,
+// claude-code-guide, statusline-setup and plugin `ns:name` types are never bound (they are not in the set and have no project file).
+const INHERIT_BUILTIN = new Set(['', 'general-purpose', 'claude']);
+export function agentInheritsModel(projectRoot, agent) {
+  const a = str(agent);
+  if (a && !/^[\w-]+$/.test(a)) return false;
+  let head = null;
+  if (a) { try { head = fs.readFileSync(path.join(projectRoot, '.claude', 'agents', `${a}.md`), 'utf8').split(/^---\s*$/m)[1] || ''; } catch { head = null; } }
+  if (head === null) return INHERIT_BUILTIN.has(a);
+  const model = (head.match(/^model:\s*["']?([^"'\s#]+)/m) || [])[1];
+  return !model || model === 'inherit';
+}
 async function availableMemory() {
   try { return (await import('../../index/test-batches.mjs')).availableMemoryMb(); } catch { return null; }
 }
@@ -817,7 +830,7 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       // C3: an escalated/fallback tier is applied to the host call on Claude Code only; a caller model below the lane tier is recorded as an explicit advisory (see planModelApplication for the contract).
       const fromTier = l?.escalatedFrom || routeFallback?.from || null;
       const agentRule = payload.hook_event_name === 'PreToolUse' ? agentPermissionRule(projectRoot, managedSettings) : 'ask';
-      const plan = !wr.blocked && l?.tier ? planModelApplication({ engine, tier: l.tier, fromTier, requestedTier: l.requestedTier, explicitModel: model, permissionMode: str(payload.permission_mode), permissionRule: agentRule, batch: Boolean(batch) || parts.length !== 1 }) : null;
+      const plan = !wr.blocked && l?.tier ? planModelApplication({ engine, tier: l.tier, fromTier, requestedTier: l.requestedTier, explicitModel: model, permissionMode: str(payload.permission_mode), permissionRule: agentRule, batch: Boolean(batch) || parts.length !== 1, inherits: engine === 'claude' && !model && it.known && agentInheritsModel(projectRoot, str(input.subagent_type) || str(input.agent)), bindInherit: cfg?.orchestration?.bindInheritingDispatch !== false }) : null;
       const effortPlan = wr.blocked ? null : planEffortApplication({ engine, effort: l?.effort, callerEffort: str(p.effort || input.effort), subagentType: str(input.subagent_type), hostVersion: engine === 'claude' && l?.effort === 'high' ? claudeHostVersion(payload) : '', permissionMode: str(payload.permission_mode), permissionRule: agentRule, batch: Boolean(batch) || parts.length !== 1 });
       res = await dispatchStart({ recordIfBusy: payload.hook_event_name === 'PreToolUse', projectRoot, missionId, sessionKey, engine, hostProc, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), criticalFreeMb: resolveCriticalFreeMb(cfg), memoryProbe: availableMemory, files: dFiles, worktree: launchDir(payload), hostLimit, isolated: isolatedWorktreeOf({ projectRoot, sessionKey, cwd: launchDir(payload) }) || (dFiles.length ? namedWorktreeOf({ projectRoot, sessionKey, text: it.text }) : null), parentAgent: str(payload.agent_id) || null, capBound, userOwnedDirty: userDirtyFiles(projectRoot, dFiles), pathProblems: declaredPathProblems(projectRoot, dFiles), resources: {}, director: resolveDirectorBinding(cfg), modelApplied: plan, effortApplied: effortPlan, modelFrom: await modelOrigin({ projectRoot, engine, agent: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : '', explicit: model, plan, config: cfg }), nativeGoal: nativeGoalProbe(engine, payload), invalidConfig: badConfig.length ? badConfig : null, packet: assignmentPacket({ supplied: { anchors: p.ukit_anchors || input.ukit_anchors, playbook: p.ukit_playbook || input.ukit_playbook, proof: p.ukit_proof || input.ukit_proof }, derived }), ...bound });
       if (res?.ok && res.pathProblems?.length) {
@@ -830,8 +843,8 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
         return res;
       }
       started.push(ids[i]);
-      if (plan?.applied === 'applied-host-input') applyInput = { set: { model: plan.model }, reason: `UKit applied the ${l.tier}-tier model (${plan.model}) to this dispatch: ${l.reason || 'tier change'}.` };
-      if (effortPlan?.applied === 'applied-host-input') applyInput = { set: { ...applyInput?.set, effort: effortPlan.effort }, reason: `${applyInput ? `${applyInput.reason} ` : ''}UKit applied high effort to this dispatch: ${l.reason || 'high-effort lane'}.` };
+      if (plan?.applied === 'applied-host-input') applyInput = { set: { model: plan.model }, bind: plan.bind || null, tier: l.tier, laneReason: l.reason, reason: `UKit applied the ${l.tier}-tier model (${plan.model}) to this dispatch: ${l.reason || 'tier change'}.` };
+      if (effortPlan?.applied === 'applied-host-input') applyInput = { set: { ...applyInput?.set, effort: effortPlan.effort }, bind: null, reason: `${applyInput ? `${applyInput.reason} ` : ''}UKit applied high effort to this dispatch: ${l.reason || 'high-effort lane'}.` };
       if (res?.ownerStop) {
         for (const id of started.slice(0, -1)) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
         res.verdict = { permissionDecision: 'deny', permissionDecisionReason: 'Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait.' };
@@ -877,6 +890,12 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
     if (viBrief) {
       const lang = englishBriefAdvisory(projectRoot, missionId, sessionKey);
       advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${lang}` : lang };
+    }
+    if (applyInput?.bind === 'inherit' && res && payload.hook_event_name === 'PreToolUse') {
+      // Inheriting dispatch: the host honours updatedInput.model alone; no permissionDecision is emitted (no permission is granted to route a model).
+      const note = `[lane] UKit bound this dispatch to the ${applyInput.tier} tier (${applyInput.set.model}): ${applyInput.laneReason || 'lane tier'}`;
+      res.verdict = { ...(advisory || {}), additionalContext: advisory?.additionalContext ? `${advisory.additionalContext}\n${note}` : note, updatedInput: { ...input, ...applyInput.set } };
+      return res;
     }
     if (applyInput && res && payload.hook_event_name === 'PreToolUse') {
       // Claude Code requires permissionDecision alongside updatedInput; 'allow' was gated in planModelApplication (no prompt skipped).

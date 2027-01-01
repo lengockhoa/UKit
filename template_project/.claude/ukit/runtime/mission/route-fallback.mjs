@@ -77,6 +77,7 @@ export function dispatchConfigProblems(config) {
   if (o === undefined) return [];
   if (!isObj(o)) return ['orchestration must be an object'];
   const out = [];
+  if (o.bindInheritingDispatch !== undefined && typeof o.bindInheritingDispatch !== 'boolean') out.push('orchestration.bindInheritingDispatch must be a boolean');
   if (o.modelTiers !== undefined && !isObj(o.modelTiers)) out.push('orchestration.modelTiers must be an object');
   const tiersCfg = isObj(o.modelTiers) ? o.modelTiers : {};
   for (const t of DEFAULT_ORDER) {
@@ -170,6 +171,10 @@ export function resolveDirectorBinding(config = null) {
 //   {applied:'advisory', why}                      Codex (no hooks), omp (bridge cannot rewrite input), or a guard held it back
 //   {applied:'advisory', why:'model-below-lane'}   no tier change, but the caller's model is a lower tier than the lane: the
 //                                                  mismatch is recorded explicitly (the caller's model is never overridden here)
+//   {applied:'applied-host-input', model, bind:'inherit'}  a dispatch that INHERITS the session model (no explicit model, built-in
+//                                                  or inherit-model agent) gets its final lane tier, up OR down, on Claude Code only
+//                                                  (single dispatch, alias known, caller passes bindInherit=true). No `allow` is
+//                                                  needed or granted: updatedInput.model alone is honoured by the host.
 //   null                                           no tier change to apply and no mismatch
 // Guards: never downgrade, never override an explicit caller model, only when the change is real (final tier outranks both the
 // pre-change tier and the tier the caller's model already is), and `allow` (required by Claude Code for updatedInput to take effect)
@@ -178,8 +183,9 @@ export function resolveDirectorBinding(config = null) {
 const TIER_ALIAS = { lite: 'haiku', code: 'sonnet', smart: 'opus' };
 const RANK = { lite: 1, code: 2, smart: 3 };
 const SAFE_MODES = new Set(['default', 'acceptEdits', 'bypassPermissions', 'dontAsk', 'auto']);
-export function planModelApplication({ engine = 'claude', tier = null, fromTier = null, requestedTier = null, explicitModel = '', permissionMode = '', permissionRule = null, askCovered = false, batch = false } = {}) {
+export function planModelApplication({ engine = 'claude', tier = null, fromTier = null, requestedTier = null, explicitModel = '', permissionMode = '', permissionRule = null, askCovered = false, batch = false, inherits = false, bindInherit = true } = {}) {
   if (!tier) return null;
+  if (inherits && bindInherit !== false && engine === 'claude' && !explicitModel && !batch && TIER_ALIAS[tier]) return { applied: 'applied-host-input', model: TIER_ALIAS[tier], bind: 'inherit' };
   if (!fromTier || tier === fromTier) return requestedTier && RANK[requestedTier] < RANK[tier] ? { applied: 'advisory', why: 'model-below-lane' } : null;
   if (engine !== 'claude') return { applied: 'advisory', why: engine === 'omp' ? 'omp-bridge-cannot-rewrite-input' : 'codex-no-hooks' };
   if (!(RANK[tier] > RANK[fromTier])) return { applied: 'advisory', why: 'would-downgrade' };

@@ -2,6 +2,12 @@
 
 All notable changes to UKit are documented here.
 
+## 5.3.4 - 2027-01-01
+
+### Fixes
+- **Unnamed subagents no longer inherit Opus**: a built-in subagent dispatched without a `model` (general-purpose, claude, or no `subagent_type`, and project agents whose `model:` is missing or `inherit`) used to run on the main session's model, so 82 general-purpose dispatches in 14 days ran on Opus. UKit already computed a lane tier for each dispatch; it now applies it. Chores (plain git sync/commit/push, scripts, reads) run on Haiku and code work on Sonnet, and Opus stays the orchestrator. The tier is set through `updatedInput.model` on Claude Code with no permission decision, so no permission is granted just to route a model. An explicit `model`, `fork`, `Explore`, `Plan`, `claude-code-guide`, `statusline-setup`, plugin agent types, omp/Codex and batch dispatches are left as before. Turn it off with `orchestration.bindInheritingDispatch: false` (default on).
+- **Doctrine**: the SUBAG-01 rule and the 3-Tier Model Routing section now say that a Tier 3 (Opus) main orchestrates: multi-step mechanical work and code changes go to a worker dispatched without `model`, and Opus keeps single-call answers, plan, root cause, review verdict and acceptance.
+
 ## 5.3.3 - 2026-12-31
 
 ### Fixes
