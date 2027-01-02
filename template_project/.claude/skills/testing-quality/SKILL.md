@@ -11,6 +11,8 @@ High-quality code starts with high-quality tests. This skill enforces Test-Drive
 
 **Full suite rule:** run the whole suite (or any run beyond a few targeted files) with `node .claude/ukit/index/test-batches.mjs run`; only a `PASS` verdict counts. Targeted 1-3 file runs use the bare runner.
 
+**Aggregating UVE/test output:** when the `ukit-codemode` `run` tool is listed, many run reports can be aggregated in one Code Mode program that returns every failure with its raw file and line; UVE's own evidence files and the runner's verdict are never replaced by a summary (`delegation-routing/references/code-mode.md`).
+
 **Core principle:** If you didn't watch the test fail, you don't know if it tests the right thing.
 
 **The Iron Law:**

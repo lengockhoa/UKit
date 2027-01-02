@@ -1537,6 +1537,18 @@ entries:
     archive_policy: never
     notes: Capability 23 task-pattern and unsuitable-task classification (qualitative, no measured data); maintainer-only, not shipped to user projects
 
+  - id: docs-design-code-mode-benchmark
+    path: docs/design/code-mode/BENCHMARK.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/design/code-mode/BENCHMARK.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Capability 23 benchmark numbers (simulated model latency, estimated tokens, real-tree read-only run); maintainer-only, not shipped to user projects
+
   - id: docs-release-v5-trace-summary
     path: docs/release/v5-trace-summary.md
     class: canonical

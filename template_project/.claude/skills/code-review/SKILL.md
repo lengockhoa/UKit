@@ -11,6 +11,8 @@ Review is not performance. Do not invent issues. Do not rubber-stamp code.
 
 **Core principle:** every finding must be grounded in codebase evidence.
 
+When the `ukit-codemode` `run` tool is listed, gather batch evidence (many reads, greps, comparisons, test-result aggregates) with one Code Mode program that returns `path:line` pointers; the verdict, scope and acceptance criteria stay yours, and raw evidence stays available to you and to Sol Review (`delegation-routing/references/code-mode.md`).
+
 ## Use This Skill For
 
 - review this change

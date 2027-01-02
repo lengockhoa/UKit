@@ -4,6 +4,7 @@
 // the policy uses to decide the auto arm.
 import fs from 'node:fs';
 import path from 'node:path';
+import { EXTRA_WORKLOADS, buildExtraFixture } from './workloads-extra.mjs';
 
 export const LABEL = 'local runtime measurement; model/provider latency simulated: not measured';
 
@@ -25,6 +26,7 @@ export function buildFixture(root, files = 60) {
     fs.writeFileSync(path.join(root, 'src', 'mod', `m${String(m).padStart(2, '0')}.js`), body);
     bytes += Buffer.byteLength(body);
   }
+  bytes += buildExtraFixture(root);
   fs.mkdirSync(path.join(root, '.ukit', 'storage'), { recursive: true });
   return { files, mods, bytes };
 }
@@ -34,7 +36,7 @@ export const writeConfig = (root, codeMode) => fs.writeFileSync(path.join(root, 
 const top3 = (sizes) => sizes.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 3);
 
 // `one(tool, args)` = one model round trip. Programs are the same logic in one round trip.
-export const WORKLOADS = Object.freeze([
+export const WORKLOADS = Object.freeze([...[
   {
     id: 'multi-file-summary', title: 'count lines and TODO markers in every txt file, report the 3 largest', suitable: true,
     taskShape: { expectedToolCalls: 40, intermediateBytesEstimate: 200_000 },
@@ -129,7 +131,7 @@ const top = Object.entries(by).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 :
 const fs = await Promise.all(tools.parallel(top.map(([p]) => ({ tool: 'read', args: { path: p, lines: 2 } }))));
 return { heads: top.map(([p, c], i) => [p, c, fs[i].text.split('\\n').slice(0, 2)]) };`,
   },
-]);
+], ...EXTRA_WORKLOADS]);
 
 const jsonBytes = (v) => Buffer.byteLength(JSON.stringify(v ?? null));
 

@@ -31,6 +31,7 @@ Delegate only when it makes the result **faster or better**:
 - **Keep inline**: a trivial mechanical edit, a single-call answer, work needing tight back-and-forth or shared context across steps, your own small fix after review — when a hand-off costs more time than the work.
 - Don't chop one coherent change into sequential worker steps; don't run dependent pieces in parallel.
 - Scale workers to the task: 1 for a focused job, 2-4 for independent areas, more only for genuinely wide work.
+- Code Mode, only when the `ukit-codemode` `run` tool is listed: a lane (analysis, implementation, testing, review, Sol Review) with 3+ read-only lookups whose raw output it does not need may use one `run` program. It changes no routing, ownership, priority or tier; see `references/code-mode.md`.
 
 ## 4. Splitting and briefing
 
