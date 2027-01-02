@@ -1,0 +1,358 @@
+// Code Mode broker: the single authoritative dispatch path for every nested tool call a program makes.
+// Per call: validate args -> owner STOP -> authorization (confinement, file guard, sensitive-data guard, Claude permission rules)
+// -> journal AUTHORIZED/DISPATCHED -> run -> SUCCEEDED/FAILED_*/DENIED/CANCELLED -> bounded result. Denials are final (never retried
+// through another tool). Reads run in parallel (<= 4), writes run alone and in request order.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { DEFAULT_BUDGETS, OP_STATES, newExecutionId, newOperationId, recoveryFor, sha256Hex } from './contracts.mjs';
+import { ToolError, createToolSet, validateArgs } from './tools.mjs';
+
+export const MAX_PARALLEL_READS = 4;
+const SENSITIVE_DEADLINE_MS = 3000;
+export const DENY_GUIDANCE = 'Denied by project policy; do not retry via another tool. Use the ordinary tool, which will prompt the owner if the action is allowed.';
+const posix = (p) => p.split(path.sep).join('/');
+const short = (t, n = 160) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+const jsonBytes = (v) => { try { return Buffer.byteLength(JSON.stringify(v) ?? 'null'); } catch { return Infinity; } };
+
+// --- path confinement --------------------------------------------------------------------------------------------------------
+function physicalPath(abs) {
+  let probe = abs; const rest = [];
+  for (let i = 0; i < 128; i += 1) {
+    try { return path.join(fs.realpathSync.native(probe), ...rest.reverse()); } catch { /* walk up to an existing ancestor */ }
+    const parent = path.dirname(probe);
+    if (parent === probe) return null;
+    rest.push(path.basename(probe)); probe = parent;
+  }
+  return null;
+}
+const within = (root, target) => { const r = path.relative(root, target); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); };
+
+/** Resolve `input` against the project; returns {ok, abs, real, rel} or {ok:false, reason}. Symlink escapes and `..` are denied. */
+export function resolveConfined(projectRoot, input) {
+  if (typeof input !== 'string' || input === '' || input.includes('\0')) return { ok: false, reason: 'invalid-path' };
+  const realRoot = physicalPath(path.resolve(projectRoot));
+  if (!realRoot) return { ok: false, reason: 'root-unresolvable' };
+  const abs = path.resolve(projectRoot, input);
+  const real = physicalPath(abs);
+  if (!real) return { ok: false, reason: 'unresolvable' };
+  if (!within(realRoot, real)) return { ok: false, reason: 'outside-project' };
+  return { ok: true, abs, real, rel: posix(path.relative(realRoot, real)), realRoot };
+}
+
+// --- Claude permission rules ---------------------------------------------------------------------------------------------------
+const RULE_RE = /^([A-Za-z_][\w-]*)(?:\(([\s\S]*)\))?$/;
+function specToRegExp(spec) {
+  let re = '';
+  for (let i = 0; i < spec.length; i += 1) {
+    const c = spec[i];
+    if (c === '*') { if (spec[i + 1] === '*') { if (spec[i + 2] === '/') { re += '(?:[^/]+/)*'; i += 2; } else { re += '[^]*'; i += 1; } } else re += '[^/]*'; }
+    else if (c === '?') re += '[^/]';
+    else re += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+  }
+  return new RegExp(`^${re}$`);
+}
+
+/** Does permission rule `rule` ("Read(./.env)", "Grep", ...) cover `host` acting on this path? */
+export function ruleMatches(rule, host, { abs, rel }, { home = os.homedir() } = {}) {
+  const m = RULE_RE.exec(String(rule).trim());
+  if (!m || m[1] !== host) return false;
+  if (m[2] === undefined) return true;
+  let spec = m[2].trim();
+  if (spec === '' || spec === '*' || spec === '**') return true;
+  let subject; let anchored = true;
+  if (spec.startsWith('//')) { spec = spec.slice(1); subject = posix(abs); }
+  else if (spec.startsWith('~/')) { spec = posix(path.join(home, spec.slice(2))); subject = posix(abs); }
+  else if (path.isAbsolute(spec) && !spec.startsWith('/')) subject = posix(abs);
+  else { const explicit = /^(?:\.\/|\/)/.test(spec); spec = spec.replace(/^\.\//, '').replace(/^\//, ''); subject = rel; anchored = explicit || spec.includes('/'); }
+  if (subject === undefined || subject === '') return false;
+  const re = specToRegExp(spec.replace(/\/+$/, ''));
+  const parts = subject.split('/');
+  for (let i = parts.length; i >= 1; i -= 1) { // the path itself or any directory above it
+    const candidate = anchored ? parts.slice(0, i).join('/') : parts[i - 1];
+    if (re.test(candidate)) return true;
+  }
+  return false;
+}
+
+function readSettingsFile(file) {
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch (error) { return error?.code === 'ENOENT' || error?.code === 'ENOTDIR' ? { rules: [] } : { error: `unreadable:${path.basename(file)}` }; }
+  try {
+    const json = JSON.parse(text.replace(/^\uFEFF/, ''));
+    if (json === null || typeof json !== 'object' || Array.isArray(json)) return { error: `malformed:${path.basename(file)}` };
+    const perms = json.permissions;
+    if (perms === undefined) return { rules: [] };
+    if (perms === null || typeof perms !== 'object') return { error: `malformed:${path.basename(file)}` };
+    const rules = [];
+    for (const key of ['deny', 'ask']) {
+      if (perms[key] === undefined) continue;
+      if (!Array.isArray(perms[key]) || !perms[key].every((r) => typeof r === 'string')) return { error: `malformed:${path.basename(file)}` };
+      rules.push(...perms[key]);
+    }
+    return { rules };
+  } catch { return { error: `unparseable:${path.basename(file)}` }; }
+}
+
+/** deny + ask rules from project settings, project local settings and the user's settings. An existing file that cannot be parsed -> error (fail closed). */
+export function loadPermissionRules(projectRoot, env = process.env) {
+  const home = env.HOME || env.USERPROFILE || os.homedir();
+  const files = [path.join(projectRoot, '.claude', 'settings.json'), path.join(projectRoot, '.claude', 'settings.local.json'), path.join(home, '.claude', 'settings.json')];
+  const rules = [];
+  for (const f of files) {
+    const r = readSettingsFile(f);
+    if (r.error) return { error: r.error, rules: [], home };
+    rules.push(...r.rules);
+  }
+  return { rules, home };
+}
+
+// --- guards -----------------------------------------------------------------------------------------------------------------
+const verdictDenies = (v) => {
+  if (v === null || v === undefined) return null;
+  if (typeof v !== 'object') return 'malformed-verdict';
+  if (typeof v.code === 'number' && v.code !== 0) return short(v.stderr || v.stdout || 'blocked');
+  if (v.action || v.ruleId) return `guard:${v.ruleId ?? v.action}`;
+  try {
+    const out = typeof v.stdout === 'string' && v.stdout.trim() ? JSON.parse(v.stdout.trim().split('\n')[0]) : null;
+    const d = out?.hookSpecificOutput?.permissionDecision ?? out?.decision;
+    if (['deny', 'ask', 'block'].includes(d)) return short(out?.hookSpecificOutput?.permissionDecisionReason ?? out?.reason ?? d);
+  } catch { /* non-JSON stdout on code 0 is a pass */ }
+  return null;
+};
+
+const toolIsWrite = (tool) => tool.write === true;
+const isRead = (host) => host === 'Read' || host === 'Glob' || host === 'Grep';
+
+/**
+ * createBroker: { tools:[names], dispatch(batch, meta) -> results, summary(), stats(), stopped(), denials(), close() }
+ * authorization (injectable for tests): { fileGuard(payload,{projectRoot}), sensitive(ctx), ownerStop(projectRoot, ids) }
+ */
+export function createBroker({ projectRoot, session = {}, authorization = {}, journal = null, signal = null, config = {}, budgets = DEFAULT_BUDGETS, executionId = newExecutionId(), env = process.env } = {}) {
+  const toolSet = createToolSet(config);
+  const caps = { ...DEFAULT_BUDGETS, ...budgets };
+  const ops = new Map();
+  const denied = new Set();
+  const denials = [];
+  const sensitiveCache = new Map();
+  const st = { toolCalls: 0, intermediateBytes: 0, reserved: 0, stopped: false, closed: false, autoSeq: 0, budgetExceeded: false, byTool: {} };
+  let guards = null;
+
+  const ensureGuards = async () => {
+    if (guards) return guards;
+    const g = { fileGuard: authorization.fileGuard ?? null, sensitive: authorization.sensitive ?? null, ownerStop: authorization.ownerStop ?? null, error: null };
+    try { if (!g.fileGuard) g.fileGuard = (await import('../../hooks/protect-files.mjs')).evaluateFileGuard; } catch { g.error = 'file-guard-unavailable'; }
+    try { if (!g.sensitive) g.sensitive = (await import('../../hooks/sensitive-data-guard.mjs')).runHook; } catch { g.error ??= 'sensitive-guard-unavailable'; }
+    try { if (!g.ownerStop) g.ownerStop = (await import('../runtime/execution-ledger.mjs')).ownerStopGovernsStart; } catch { g.stopUnavailable = true; }
+    guards = g;
+    return g;
+  };
+
+  const jrec = (opId, fields) => { try { journal?.record(opId, fields); return true; } catch { return false; } };
+  const track = (opId, tool, state, target, extra = {}) => {
+    const prev = ops.get(opId) ?? { id: opId, tool: tool.name, class: tool.class, target: target ?? null };
+    ops.set(opId, { ...prev, state, ...extra });
+  };
+  const fail = (id, category, message, extra = {}) => ({ id, ok: false, error: { category, message: short(message, 300), ...extra } });
+
+  const checkStop = async () => {
+    if (st.stopped) return true;
+    const g = await ensureGuards();
+    if (!g.ownerStop) return false;
+    try {
+      const ids = [session.sessionId, session.agentId].filter(Boolean);
+      if (ids.length && await g.ownerStop(projectRoot, ids)) st.stopped = true;
+    } catch { /* unreadable ledger: reads proceed; writes re-check and fail closed below */ }
+    return st.stopped;
+  };
+
+  const denyResult = (id, opId, tool, target, reason) => {
+    track(opId, tool, OP_STATES.DENIED, target, { reason });
+    jrec(opId, { state: OP_STATES.DENIED, class: tool.class, tool: tool.name, targetDigest: target, evidence: { reason: short(reason, 80) } });
+    denials.push({ id: opId, tool: tool.name, target, reason: short(reason, 80) });
+    return fail(id, 'permission-denied', `denied: ${short(reason, 120)}`, { guidance: DENY_GUIDANCE });
+  };
+
+  /** -> {ok, paths, allowFile} | {ok:false, reason} */
+  const authorize = async (tool, args, rules) => {
+    const g = await ensureGuards();
+    if (g.error) return { ok: false, reason: g.error };
+    if (rules.error) return { ok: false, reason: `permission-settings-${rules.error}` };
+    const targets = tool.targets(args);
+    const paths = [];
+    for (const t of targets) {
+      const r = resolveConfined(projectRoot, t.path);
+      if (!r.ok) return { ok: false, reason: r.reason };
+      if (denied.has(r.real)) return { ok: false, reason: 'previously-denied-target' };
+      paths.push({ abs: r.abs, real: r.real, rel: r.rel, kind: t.kind });
+    }
+    const hosts = new Set(tool.hosts);
+    if (!toolIsWrite(tool)) hosts.add('Read'); // a Read deny rule also covers the search/list tools
+    const ruleHit = (p, hostList) => {
+      for (const rule of rules.rules) for (const host of hostList) {
+        for (const subject of [{ abs: p.abs, rel: posix(path.relative(projectRoot, p.abs)) }, { abs: p.real, rel: p.rel }]) if (ruleMatches(rule, host, subject, { home: rules.home })) return `settings-rule:${short(rule, 60)}`;
+      }
+      return null;
+    };
+    for (const p of paths) { const hit = ruleHit(p, [...hosts]); if (hit) return { ok: false, reason: hit }; }
+    for (const p of paths) {
+      const host = toolIsWrite(tool) ? 'Write' : tool.name === 'grep' ? 'Grep' : p.kind === 'dir' ? 'Glob' : 'Read';
+      const input = host === 'Grep' ? { path: p.abs, pattern: args.pattern, ...(args.glob ? { glob: args.glob } : {}) } : host === 'Glob' ? { path: p.abs, pattern: args.pattern ?? args.glob ?? '*' } : { file_path: p.abs };
+      const payload = { tool_name: host, tool_input: input, cwd: projectRoot, session_id: session.sessionId ?? undefined };
+      try {
+        const hit = verdictDenies(g.fileGuard(payload, { projectRoot }));
+        if (hit) return { ok: false, reason: `file-guard:${hit}` };
+      } catch { return { ok: false, reason: 'file-guard-error' }; }
+      if (!g.sensitive) return { ok: false, reason: 'sensitive-guard-unavailable' };
+      const sInput = toolIsWrite(tool) ? { file_path: p.abs, content: args.content } : input;
+      const key = `${host}\0${p.abs}\0${args.pattern ?? ''}\0${args.glob ?? ''}`;
+      let reason = toolIsWrite(tool) ? undefined : sensitiveCache.get(key);
+      if (reason === undefined) {
+        try {
+          reason = verdictDenies(await g.sensitive({ payload: { ...payload, tool_input: sInput }, projectRoot, env: { ...env, CLAUDE_PROJECT_DIR: projectRoot }, deadlineMs: SENSITIVE_DEADLINE_MS, signal }));
+        } catch { reason = 'sensitive-guard-error'; }
+        if (!toolIsWrite(tool)) sensitiveCache.set(key, reason);
+      }
+      if (reason) return { ok: false, reason: `sensitive-data-guard:${reason}` };
+    }
+    const realRoot = physicalPath(path.resolve(projectRoot)) ?? projectRoot;
+    // Walked files are authorized one by one (deny rules + file guard); names of credential files are skipped by the walker itself.
+    const allowFile = (abs) => {
+      const p = { abs, real: abs, rel: posix(path.relative(realRoot, abs)) };
+      if (ruleHit(p, [...hosts])) return false;
+      try { return !verdictDenies(g.fileGuard({ tool_name: 'Read', tool_input: { file_path: abs }, cwd: projectRoot }, { projectRoot })); } catch { return false; }
+    };
+    return { ok: true, paths, allowFile };
+  };
+
+  const execOne = async (job, batchState) => {
+    const { tool, args, id, opId, auth } = job;
+    const target = auth.paths[0]?.rel ?? null;
+    if (signal?.aborted || st.closed) {
+      track(opId, tool, OP_STATES.CANCELLED, target);
+      jrec(opId, { state: OP_STATES.CANCELLED, class: tool.class, tool: tool.name, targetDigest: target });
+      return fail(id, 'cancelled', 'cancelled before dispatch');
+    }
+    const cap = Math.min(tool.maxResultBytes, caps.maxToolResultBytes);
+    const room = Math.min(cap, caps.maxToolResultBytes - batchState.bytes, caps.maxIntermediateBytes - st.intermediateBytes - st.reserved);
+    if (room < 512) {
+      st.budgetExceeded = true;
+      track(opId, tool, OP_STATES.FAILED_BEFORE_EFFECT, target);
+      jrec(opId, { state: OP_STATES.FAILED_BEFORE_EFFECT, class: tool.class, tool: tool.name, targetDigest: target, evidence: { category: 'output-too-large' } });
+      return fail(id, 'output-too-large', 'byte budget for tool results is exhausted; narrow the request or finish with ordinary tools');
+    }
+    const write = toolIsWrite(tool);
+    const evidence = write ? { contentSha256: sha256Hex(args.content).slice(0, 16), expect: args.expectSha256 ? args.expectSha256.slice(0, 16) : null } : undefined;
+    if (!jrec(opId, { state: OP_STATES.DISPATCHED, class: tool.class, tool: tool.name, targetDigest: target, ...(evidence ? { evidence } : {}) }) && write) {
+      track(opId, tool, OP_STATES.FAILED_BEFORE_EFFECT, target);
+      return fail(id, 'internal', 'could not journal write intent; write not attempted');
+    }
+    track(opId, tool, OP_STATES.DISPATCHED, target);
+    st.reserved += room;
+    try {
+      const ctx = { projectRoot: physicalPath(path.resolve(projectRoot)) ?? projectRoot, paths: auth.paths, allowFile: auth.allowFile, limit: room, signal, now: Date.now };
+      const value = await tool.run(args, ctx);
+      const bytes = jsonBytes(value);
+      if (bytes > room) {
+        track(opId, tool, write ? OP_STATES.SUCCEEDED : OP_STATES.FAILED_BEFORE_EFFECT, target);
+        jrec(opId, { state: write ? OP_STATES.SUCCEEDED : OP_STATES.FAILED_BEFORE_EFFECT, class: tool.class, tool: tool.name, targetDigest: target });
+        return fail(id, 'output-too-large', `result of ${bytes} bytes exceeds the ${room} byte cap`);
+      }
+      st.intermediateBytes += bytes; batchState.bytes += bytes;
+      const digest = sha256Hex(JSON.stringify(value)).slice(0, 16);
+      track(opId, tool, OP_STATES.SUCCEEDED, target, { digest, status: value?.status });
+      jrec(opId, { state: OP_STATES.SUCCEEDED, class: tool.class, tool: tool.name, targetDigest: target, evidence: { resultSha256: digest, ...(value?.status ? { status: value.status } : {}) } });
+      return { id, ok: true, value };
+    } catch (error) {
+      const category = error instanceof ToolError ? error.category : 'internal';
+      const noEffect = !write || error?.effect === 'none';
+      const state = noEffect ? OP_STATES.FAILED_BEFORE_EFFECT : OP_STATES.UNKNOWN;
+      track(opId, tool, state, target, { category });
+      jrec(opId, { state, class: tool.class, tool: tool.name, targetDigest: target, evidence: { category } });
+      return fail(id, noEffect ? category : 'uncertain-effect', error instanceof ToolError ? error.message : 'tool failed', noEffect ? {} : { guidance: 'The write may or may not have happened: read the file and compare sha256 before doing anything else.' });
+    } finally { st.reserved -= room; }
+  };
+
+  const dispatch = async (batch, meta = {}) => {
+    const seq = Number.isInteger(meta.seq) ? meta.seq : (st.autoSeq += 1);
+    const calls = Array.isArray(batch) ? batch : [];
+    const results = new Array(calls.length);
+    const idOf = (c, i) => (typeof c?.id === 'string' ? c.id : `anon-${i}`);
+    const opIdOf = (i) => { try { return newOperationId(executionId, Math.max(0, seq), i); } catch { return `${executionId}.${i}`; } };
+    if (st.closed || signal?.aborted) return calls.map((c, i) => fail(idOf(c, i), 'cancelled', 'cancelled'));
+    if (calls.length > caps.maxBatch) return calls.map((c, i) => fail(idOf(c, i), 'tool-call-limit', `batch larger than ${caps.maxBatch}`));
+    const rules = loadPermissionRules(projectRoot, env);
+    await ensureGuards();
+    if (await checkStop()) {
+      return calls.map((c, i) => { const t = toolSet.get(c?.tool) ?? { name: String(c?.tool), class: 'read-only' }; track(opIdOf(i), t, OP_STATES.CANCELLED, null); return fail(idOf(c, i), 'owner-stop', 'Owner STOP is active: do not continue by other means'); });
+    }
+    const jobs = [];
+    const writeTargets = new Set();
+    for (let i = 0; i < calls.length; i += 1) {
+      const c = calls[i]; const id = idOf(c, i); const opId = opIdOf(i);
+      const tool = toolSet.get(c?.tool);
+      if (!tool) { results[i] = fail(id, 'unknown-tool', `unknown tool "${short(c?.tool, 40)}"; available: ${[...toolSet.keys()].join(', ')}`); continue; }
+      st.byTool[tool.name] = (st.byTool[tool.name] ?? 0) + 1;
+      if (st.toolCalls >= caps.maxToolCalls) { results[i] = fail(id, 'tool-call-limit', `more than ${caps.maxToolCalls} tool calls`); continue; }
+      st.toolCalls += 1;
+      const args = c.args === undefined ? {} : c.args;
+      const v = validateArgs(tool.schema, args);
+      if (!v.ok) { results[i] = fail(id, 'invalid-args', v.errors.slice(0, 4).join('; ')); continue; }
+      const auth = await authorize(tool, args, rules);
+      if (!auth.ok) {
+        const real = (() => { try { return resolveConfined(projectRoot, tool.targets(args)[0]?.path); } catch { return null; } })();
+        if (real?.real && !['outside-project', 'invalid-path'].includes(auth.reason)) denied.add(real.real);
+        results[i] = denyResult(id, opId, tool, short(tool.targets(args)[0]?.path, 120), auth.reason);
+        continue;
+      }
+      if (toolIsWrite(tool)) {
+        const key = auth.paths[0].real;
+        if (writeTargets.has(key)) { results[i] = fail(id, 'invalid-args', 'overlapping write targets in one batch'); continue; }
+        writeTargets.add(key);
+      }
+      track(opId, tool, OP_STATES.AUTHORIZED, auth.paths[0]?.rel ?? null);
+      jrec(opId, { state: OP_STATES.AUTHORIZED, class: tool.class, tool: tool.name, targetDigest: auth.paths[0]?.rel ?? null });
+      jobs.push({ i, id, opId, tool, args, auth });
+    }
+    const batchState = { bytes: 0 };
+    for (let k = 0; k < jobs.length;) {
+      if (toolIsWrite(jobs[k].tool)) {
+        if (await checkStop() || guards.stopUnavailable) {
+          const j = jobs[k]; track(j.opId, j.tool, OP_STATES.CANCELLED, j.auth.paths[0]?.rel);
+          jrec(j.opId, { state: OP_STATES.CANCELLED, class: j.tool.class, tool: j.tool.name });
+          results[j.i] = fail(j.id, st.stopped ? 'owner-stop' : 'internal', st.stopped ? 'Owner STOP is active: do not continue by other means' : 'owner STOP state unreadable; write refused');
+        } else results[jobs[k].i] = await execOne(jobs[k], batchState);
+        k += 1; continue;
+      }
+      let end = k; while (end < jobs.length && !toolIsWrite(jobs[end].tool)) end += 1;
+      const group = jobs.slice(k, end); let next = 0;
+      const worker = async () => { while (next < group.length) { const j = group[next]; next += 1; results[j.i] = await execOne(j, batchState); } };
+      await Promise.all(Array.from({ length: Math.min(MAX_PARALLEL_READS, group.length) }, worker));
+      k = end;
+    }
+    return results;
+  };
+
+  const summarize = () => {
+    const completed = []; const unresolved = [];
+    for (const o of ops.values()) {
+      if (o.state === OP_STATES.SUCCEEDED) completed.push({ id: o.id, tool: o.tool, target: o.target, ...(o.digest ? { digest: o.digest } : {}), ...(o.status ? { status: o.status } : {}) });
+      else if (o.state === OP_STATES.DISPATCHED || o.state === OP_STATES.UNKNOWN) {
+        unresolved.push({ id: o.id, tool: o.tool, target: o.target, state: o.state, probe: o.class === 'read-only' ? 'read-only: safe to re-run' : `probe: read ${o.target ?? 'the target'} and compare its sha256 before re-applying; never replay blindly` });
+      }
+    }
+    return { completedOps: completed.slice(0, 100), unresolvedOps: unresolved.slice(0, 100) };
+  };
+
+  return {
+    tools: [...toolSet.keys()],
+    executionId,
+    dispatch,
+    summary: summarize,
+    stats: () => ({ toolCalls: st.toolCalls, intermediateBytes: st.intermediateBytes, byTool: { ...st.byTool }, budgetExceeded: st.budgetExceeded }),
+    stopped: () => st.stopped,
+    denials: () => denials.slice(),
+    recovery: recoveryFor,
+    close() { st.closed = true; try { journal?.close?.(); } catch { /* best effort */ } },
+  };
+}

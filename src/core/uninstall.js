@@ -16,6 +16,7 @@ import {
 } from './fileOps.js';
 import { readInstallMetadata } from './metadata.js';
 import { removeCodexDocLimit, removeCodexWindow } from './codexWindowConfig.js';
+import { unregisterCodeMode } from './codeModeRegistration.js';
 import { describeInterruption, readJournal } from './installJournal.js';
 import { OWNER_BACKUP_SUFFIX } from './applyPlan.js';
 import { cleanupOmpProjectConfig } from './ompProjectConfig.js';
@@ -853,6 +854,10 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
   });
   await removeCodexDocLimit(projectRoot).catch((error) => {
     console.warn(`[UKit] Could not take UKit's AGENTS.md size limit out of .codex/config.toml: ${error.message}`);
+  });
+  // Only the `ukit-codemode` entry goes; the legacy MCP clean-up above/below matches exact legacy paths and never this one.
+  await unregisterCodeMode({ projectRoot }).catch((error) => {
+    console.warn(`[UKit] Could not take the Code Mode MCP entry out of .mcp.json / .codex/config.toml: ${error.message}`);
   });
 
   // The rewrite is not part of safeEntries, so it needs its own symlinked-parent guard:

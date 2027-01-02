@@ -54,3 +54,17 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then need="$need a_job_has_the_limit_it_was_given_and_ends_what_is_in_it the_limits_of_an_enclosing_job_are_read"
           else need="$need a_process_over_its_limit_is_stopped_with_everything_it_started cancel_stops_what_runs_and_starts_nothing_more"; fi
           for t in $need; do grep -q "$t" "$RUNNER_TEMP/process.log" || { echo "[UVE:691] missing on $RUNNER_OS: $t"; exit 1; }; done
+      # Code Mode: the crate's tests ran above (`cargo test --workspace` includes ukit-codemode); here the real binary runs the
+      # JavaScript-side engine tests. UKIT_NATIVE_BIN points at the fresh build (the prebuild in the repo is not refreshed yet).
+      - name: Build ukit-native (release)
+        run: cargo build --release -p ukit-native
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Code Mode native engine tests
+        working-directory: .
+        env:
+          UKIT_NATIVE_BIN: ${{ github.workspace }}/native/target/release/ukit-native${{ runner.os == 'Windows' && '.exe' || '' }}
+        run: |
+          yarn install --frozen-lockfile
+          yarn vitest run tests/codemode/native-engine.test.js

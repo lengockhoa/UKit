@@ -14,3 +14,10 @@ disable-model-invocation: true
 - A subagent's job is to return compressed context, not a transcript.
 
 **Test:** The main thread holds conclusions and file:line references, not raw dumps.
+
+## Code Mode (only when the tool exists)
+
+If the `ukit-codemode` MCP tool `run` is available (it is off unless the owner ran `ukit codemode enable`):
+- Use it for 3 or more read-only lookups whose raw output you do not need: one async JS body that calls
+  `await tools.read({path})`, `tools.list/glob/grep/stat`, `await Promise.all(tools.parallel([{tool,args}]))` and returns a small JSON value.
+- Not for writes, single lookups, or output you must read yourself. On `fallback`, `denied` or `error`, continue with the ordinary Read/Grep/Glob tools; a denial is final.

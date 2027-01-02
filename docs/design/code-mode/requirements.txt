@@ -1,0 +1,802 @@
+# UKit V5 Capability 23 — Universal Code Mode: requirement identifiers (owner spec, 2027-01-02)
+# Format: ID|section|text. Source of truth for traceability (ledger.json references these IDs).
+001|01|Inventory the current UKit runtime architecture.
+002|01|Identify every supported coding-agent integration.
+003|01|Identify existing Claude Code integration points.
+004|01|Identify existing OMP integration points.
+005|01|Identify existing Codex integration points.
+006|01|Identify existing MCP integration mechanisms.
+007|01|Identify existing Rust-native components.
+008|01|Identify existing JavaScript execution environments.
+009|01|Identify existing subprocess management utilities.
+010|01|Identify existing background task supervisors.
+011|01|Identify current tool invocation abstractions.
+012|01|Identify current tool result serialization paths.
+013|01|Identify existing execution history storage.
+014|01|Identify existing resource monitoring capabilities.
+015|01|Identify current model routing abstractions.
+016|01|Identify current authorization enforcement points.
+017|01|Identify current STOP propagation mechanisms.
+018|01|Identify existing execution recovery mechanisms.
+019|01|Identify reusable components before adding dependencies.
+020|01|Produce an evidence-backed architecture inventory.
+021|02|Measure current model requests per representative task.
+022|02|Measure current input-token consumption.
+023|02|Measure current output-token consumption.
+024|02|Measure current intermediate tool-output volume.
+025|02|Measure current end-to-end task duration.
+026|02|Measure current tool dispatch latency.
+027|02|Measure current model response latency.
+028|02|Measure current gateway-related latency where observable.
+029|02|Measure current subprocess startup overhead.
+030|02|Measure current memory consumption during execution.
+031|02|Measure current temporary-file accumulation.
+032|02|Measure current retry frequency.
+033|02|Measure current tool failure frequency.
+034|02|Measure current task completion accuracy.
+035|02|Measure current context compaction frequency.
+036|02|Measure current concurrent-agent resource usage.
+037|02|Identify repetitive model-tool interaction patterns.
+038|02|Identify expensive intermediate data transfers.
+039|02|Identify tasks unsuitable for programmatic execution.
+040|02|Preserve a reproducible traditional-execution baseline.
+041|03|Preserve traditional tool calling as an independent pathway.
+042|03|Keep Universal Code Mode independently disableable.
+043|03|Preserve existing public UKit command behavior.
+044|03|Preserve existing user configuration semantics.
+045|03|Preserve existing authorization semantics.
+046|03|Preserve existing STOP semantics.
+047|03|Preserve existing supported agent integrations.
+048|03|Preserve existing verification guarantees.
+049|03|Preserve existing model routing preferences.
+050|03|Preserve existing project isolation boundaries.
+051|03|Prevent mandatory dependence on external gateways.
+052|03|Prevent mandatory dependence on one model family.
+053|03|Prevent mandatory dependence on one JavaScript engine.
+054|03|Prevent mandatory dependence on one operating system.
+055|03|Separate execution policy from runtime implementation.
+056|03|Separate tool authorization from script generation.
+057|03|Separate script lifecycle from conversation lifecycle.
+058|03|Separate recovery logic from model-specific behavior.
+059|03|Establish typed execution boundary contracts.
+060|03|Verify a fully disabled installation remains functional.
+061|04|Define a versioned execution-request contract.
+062|04|Define a versioned execution-result contract.
+063|04|Define a versioned execution-error contract.
+064|04|Define a versioned resource-budget contract.
+065|04|Define a versioned tool-invocation contract.
+066|04|Define a versioned cleanup-result contract.
+067|04|Define a versioned recovery-state contract.
+068|04|Define a versioned model-capability contract.
+069|04|Define a versioned execution-policy contract.
+070|04|Define a versioned verification-result contract.
+071|04|Assign unique execution identifiers.
+072|04|Assign unique logical operation identifiers.
+073|04|Preserve parent task identifiers.
+074|04|Preserve originating session identifiers.
+075|04|Preserve originating agent identifiers.
+076|04|Preserve project and workspace scope.
+077|04|Include deadlines in execution requests.
+078|04|Include cancellation references in execution requests.
+079|04|Validate contracts before crossing process boundaries.
+080|04|Reject incompatible contract versions safely.
+081|05|Introduce a model-capability registry.
+082|05|Distinguish configured aliases from observed models.
+083|05|Distinguish requested models from reported models.
+084|05|Distinguish reported models from verified capabilities.
+085|05|Track structured tool-calling support.
+086|05|Track JavaScript generation reliability.
+087|05|Track structured-output reliability.
+088|05|Track supported tool-schema complexity.
+089|05|Track observed tool-argument correctness.
+090|05|Track observed script syntax correctness.
+091|05|Track observed script execution success.
+092|05|Track observed fallback frequency.
+093|05|Track observed model-specific latency.
+094|05|Track observed model-specific context limitations.
+095|05|Track model-provider combinations independently.
+096|05|Track integration-specific capability differences.
+097|05|Support unknown model classifications.
+098|05|Support capability expiration and revalidation.
+099|05|Avoid hardcoded permanent capability assumptions.
+100|05|Keep registry storage bounded and maintainable.
+101|06|Inspect actual UKit usage of 9Router.
+102|06|Verify current 9Router API compatibility.
+103|06|Preserve existing gateway endpoint configuration.
+104|06|Preserve existing gateway authentication configuration.
+105|06|Preserve existing logical model names.
+106|06|Preserve unic-smart routing when configured.
+107|06|Preserve unic-code routing when configured.
+108|06|Preserve unic-lite routing when configured.
+109|06|Support gateway-managed account rotation.
+110|06|Support gateway-managed model fallback.
+111|06|Support gateway-managed round-robin selection.
+112|06|Support gateway-managed model aliases.
+113|06|Support gateway-managed provider translation.
+114|06|Avoid requiring gateway source modifications.
+115|06|Avoid requiring a private 9Router fork.
+116|06|Avoid duplicating gateway authentication logic.
+117|06|Avoid duplicating gateway quota management.
+118|06|Avoid duplicating gateway account selection.
+119|06|Preserve compatibility with future gateway updates.
+120|06|Document verified 9Router integration boundaries.
+121|07|Inspect available response model metadata.
+122|07|Inspect documented provider metadata where available.
+123|07|Detect an observable model identifier change.
+124|07|Detect an observable provider identifier change.
+125|07|Detect an observable deployment identifier change.
+126|07|Detect changes in tool-calling behavior.
+127|07|Detect changes in structured-output behavior.
+128|07|Detect changes in accepted tool schemas.
+129|07|Detect changes in effective context limitations.
+130|07|Detect repeated malformed program generation.
+131|07|Distinguish account rotation from capability changes.
+132|07|Handle opaque gateway routing conservatively.
+133|07|Avoid claiming hidden model identity without evidence.
+134|07|Mark uncertain identity observations explicitly.
+135|07|Invalidate outdated capability assumptions when necessary.
+136|07|Preserve task state across model changes.
+137|07|Preserve verified operation results across changes.
+138|07|Prevent model changes from restarting completed work.
+139|07|Record routing changes without sensitive credentials.
+140|07|Test hidden and visible model-switch scenarios.
+141|08|Prefer passive capability observation.
+142|08|Avoid unnecessary additional model requests.
+143|08|Support bounded active capability probes.
+144|08|Require authorization for billable external probes.
+145|08|Use harmless synthetic data for probes.
+146|08|Avoid exposing project source during probes.
+147|08|Verify basic tool invocation capability.
+148|08|Verify valid structured argument generation.
+149|08|Verify basic JavaScript syntax generation.
+150|08|Verify basic array processing reliability.
+151|08|Verify bounded loop generation reliability.
+152|08|Verify handling of structured tool results.
+153|08|Verify handling of partial tool failures.
+154|08|Verify result filtering capability.
+155|08|Cache relevant probe results safely.
+156|08|Expire probe results after material configuration changes.
+157|08|Avoid repeated probes during gateway instability.
+158|08|Apply conservative defaults to unknown models.
+159|08|Permit direct execution after unsuccessful probes.
+160|08|Demonstrate probe overhead remains proportionate.
+161|09|Support model selection before task execution.
+162|09|Support model changes between reasoning turns.
+163|09|Support model changes after program generation.
+164|09|Support model changes after partial program execution.
+165|09|Support model changes after successful program execution.
+166|09|Support model changes during recovery.
+167|09|Support model changes during verification.
+168|09|Preserve execution identifiers across model transitions.
+169|09|Preserve unresolved operation records across transitions.
+170|09|Preserve outstanding permission requirements.
+171|09|Preserve prior owner decisions.
+172|09|Preserve task acceptance criteria.
+173|09|Preserve remaining task dependencies.
+174|09|Preserve exact verified modifications.
+175|09|Revalidate assumptions affected by capability changes.
+176|09|Avoid replaying completed non-idempotent operations.
+177|09|Avoid model-specific hidden state dependencies.
+178|09|Support smaller-context replacement models.
+179|09|Produce compact recovery context when necessary.
+180|09|Verify continuity under heterogeneous routing.
+181|10|Introduce an adaptive execution selector.
+182|10|Evaluate expected model round-trip savings.
+183|10|Evaluate expected intermediate-output reduction.
+184|10|Evaluate expected local execution cost.
+185|10|Evaluate available local resources.
+186|10|Evaluate current runtime health.
+187|10|Evaluate observed model reliability.
+188|10|Evaluate tool authorization requirements.
+189|10|Evaluate operation reversibility.
+190|10|Evaluate operation dependency complexity.
+191|10|Evaluate external side-effect risk.
+192|10|Evaluate expected script generation complexity.
+193|10|Evaluate available execution time.
+194|10|Evaluate current system contention.
+195|10|Evaluate existing deterministic native alternatives.
+196|10|Prefer simpler execution when benefits are negligible.
+197|10|Select traditional execution when required.
+198|10|Select programmatic execution when beneficial.
+199|10|Select hybrid execution when appropriate.
+200|10|Record the principal execution-selection rationale.
+201|11|Evaluate repository-wide file filtering.
+202|11|Evaluate repeated file-reading operations.
+203|11|Evaluate source-code inventory operations.
+204|11|Evaluate dependency graph extraction.
+205|11|Evaluate structured configuration inspection.
+206|11|Evaluate repeated JSON transformation.
+207|11|Evaluate repeated log aggregation.
+208|11|Evaluate test-result aggregation.
+209|11|Evaluate deterministic comparison operations.
+210|11|Evaluate batch metadata extraction.
+211|11|Evaluate multiple independent read-only MCP calls.
+212|11|Evaluate repeated search-result filtering.
+213|11|Prefer direct tools for trivial single operations.
+214|11|Prefer existing native primitives for solved operations.
+215|11|Avoid unnecessary scripts for simple shell commands.
+216|11|Avoid batching unrelated authorization decisions.
+217|11|Avoid speculative irreversible operation batching.
+218|11|Avoid overly complex monolithic generated programs.
+219|11|Split suitable large jobs into bounded units.
+220|11|Validate suitability using real UKit workloads.
+221|12|Provide an automatic default execution mode.
+222|12|Provide a traditional-only execution mode.
+223|12|Provide an optimization-preferred execution mode.
+224|12|Preserve safety checks in every execution mode.
+225|12|Support temporary optimization suspension.
+226|12|Support per-session optimization suspension.
+227|12|Support per-model optimization suspension.
+228|12|Support per-provider optimization suspension.
+229|12|Support per-tool optimization suspension.
+230|12|Support project-level optimization preferences.
+231|12|Track consecutive execution failures.
+232|12|Track recent execution success rates.
+233|12|Track recent resource-budget violations.
+234|12|Track recent recovery success rates.
+235|12|Introduce bounded circuit-breaker behavior.
+236|12|Avoid repeated switching between unhealthy strategies.
+237|12|Support recovery after a healthy observation period.
+238|12|Avoid permanent disablement after transient failures.
+239|12|Respect explicit user disablement across restarts.
+240|12|Verify automatic strategy control under failure injection.
+241|13|Compare embedded QuickJS execution.
+242|13|Compare WebAssembly-hosted JavaScript execution.
+243|13|Compare suitable alternative bounded runtimes.
+244|13|Compare native and subprocess isolation approaches.
+245|13|Measure cold runtime initialization latency.
+246|13|Measure warm runtime initialization latency.
+247|13|Measure idle runtime memory consumption.
+248|13|Measure peak runtime memory consumption.
+249|13|Measure runtime destruction latency.
+250|13|Evaluate forced-interruption support.
+251|13|Evaluate deterministic resource accounting.
+252|13|Evaluate asynchronous tool integration.
+253|13|Evaluate runtime dependency maturity.
+254|13|Evaluate supported operating systems.
+255|13|Evaluate binary distribution requirements.
+256|13|Evaluate license compatibility.
+257|13|Evaluate vulnerability maintenance history.
+258|13|Evaluate isolation failure consequences.
+259|13|Select the best evidence-supported implementation.
+260|13|Document alternatives and selection evidence.
+261|14|Reuse existing UKit Rust infrastructure where suitable.
+262|14|Establish explicit execution ownership.
+263|14|Establish explicit runtime ownership.
+264|14|Establish explicit process ownership.
+265|14|Establish explicit temporary-resource ownership.
+266|14|Implement bounded execution scheduling.
+267|14|Implement cancellation propagation.
+268|14|Implement execution deadline enforcement.
+269|14|Implement structured execution-state transitions.
+270|14|Implement typed tool-dispatch boundaries.
+271|14|Implement bounded request serialization.
+272|14|Implement bounded response serialization.
+273|14|Implement safe runtime teardown.
+274|14|Implement abnormal termination detection.
+275|14|Implement supervisor health reporting.
+276|14|Prevent duplicated supervisor startup.
+277|14|Prevent cross-session state contamination.
+278|14|Avoid unnecessary process creation.
+279|14|Avoid unnecessary permanent background services.
+280|14|Verify supervisor behavior on supported platforms.
+281|15|Validate generated program encoding.
+282|15|Validate generated program size.
+283|15|Validate JavaScript syntax before execution.
+284|15|Validate supported language features.
+285|15|Validate tool references against available tools.
+286|15|Validate tool arguments at dispatch time.
+287|15|Reject unsupported runtime capabilities.
+288|15|Reject unauthorized module access.
+289|15|Reject unauthorized host-object access.
+290|15|Reject uncontrolled runtime extension mechanisms.
+291|15|Restrict dynamic code generation where unnecessary.
+292|15|Enforce runtime-level execution budgets.
+293|15|Detect unsupported asynchronous patterns.
+294|15|Detect obviously invalid return structures.
+295|15|Prevent uncontrolled output serialization.
+296|15|Handle validation errors without host crashes.
+297|15|Return concise actionable validation diagnostics.
+298|15|Avoid exposing sensitive runtime implementation details.
+299|15|Treat static analysis as supplementary protection.
+300|15|Verify malformed programs cannot destabilize UKit.
+301|16|Treat model-generated programs as untrusted instructions.
+302|16|Expose only explicitly approved runtime capabilities.
+303|16|Prevent direct unrestricted filesystem access.
+304|16|Prevent direct unrestricted network access.
+305|16|Prevent direct unrestricted process spawning.
+306|16|Prevent direct unrestricted environment access.
+307|16|Prevent direct credential-store access.
+308|16|Prevent cross-project filesystem access.
+309|16|Prevent cross-session execution-state access.
+310|16|Prevent cross-agent permission inheritance errors.
+311|16|Enforce existing tool authorization before dispatch.
+312|16|Enforce existing project path restrictions.
+313|16|Enforce existing sensitive-file restrictions.
+314|16|Enforce existing external-action restrictions.
+315|16|Enforce existing destructive-operation restrictions.
+316|16|Preserve mandatory permission prompts where required.
+317|16|Propagate explicit permission denials.
+318|16|Fail closed when authorization cannot be established.
+319|16|Verify isolation through independent negative tests.
+320|16|Document remaining platform-specific isolation limitations.
+321|17|Introduce one authoritative nested tool-dispatch pathway.
+322|17|Preserve original tool identity.
+323|17|Preserve original tool argument semantics.
+324|17|Preserve original tool result semantics.
+325|17|Preserve original authorization context.
+326|17|Preserve original calling-agent identity.
+327|17|Preserve original workspace identity.
+328|17|Preserve original cancellation context.
+329|17|Validate every nested tool invocation.
+330|17|Apply applicable hooks to every nested invocation.
+331|17|Apply existing operation-specific restrictions.
+332|17|Support bounded parallel read operations.
+333|17|Serialize conflicting write operations.
+334|17|Detect overlapping target modifications.
+335|17|Respect tool-specific concurrency restrictions.
+336|17|Respect MCP server capability restrictions.
+337|17|Avoid duplicated execution through multiple adapters.
+338|17|Apply deterministic result ordering where required.
+339|17|Record nested operation outcomes.
+340|17|Verify behavioral parity with direct tool calls.
+341|18|Enforce a configurable JavaScript heap limit.
+342|18|Enforce a configurable runtime stack limit.
+343|18|Bound host-side input buffers.
+344|18|Bound host-side output buffers.
+345|18|Bound structured serialization allocations.
+346|18|Bound concurrent tool-result allocations.
+347|18|Bound retained execution metadata.
+348|18|Account for native runtime allocations.
+349|18|Account for WebAssembly allocations when applicable.
+350|18|Account for child-process memory separately.
+351|18|Release completed program references.
+352|18|Release completed callback references.
+353|18|Release completed asynchronous execution handles.
+354|18|Release completed tool-result buffers.
+355|18|Destroy disposable execution contexts.
+356|18|Detect sustained memory growth.
+357|18|Detect abnormal allocation patterns.
+358|18|Respond safely to allocation failures.
+359|18|Reduce concurrency under memory pressure.
+360|18|Verify memory stability under prolonged execution.
+361|19|Enforce configurable wall-clock deadlines.
+362|19|Enforce CPU-time budgets where supported.
+363|19|Interrupt non-terminating JavaScript execution.
+364|19|Interrupt excessive computation.
+365|19|Bound nested tool-call counts.
+366|19|Bound tool-call concurrency.
+367|19|Bound queued execution requests.
+368|19|Bound unresolved asynchronous operations.
+369|19|Bound recursive execution depth.
+370|19|Prevent uncontrolled nested program execution.
+371|19|Prevent starvation of unrelated UKit operations.
+372|19|Prevent excessive background CPU consumption.
+373|19|Adapt concurrency to host CPU capacity.
+374|19|Adapt concurrency to current host contention.
+375|19|Support resource-aware scheduling across sessions.
+376|19|Preserve capacity for cancellation handling.
+377|19|Preserve capacity for cleanup operations.
+378|19|Avoid busy-wait polling.
+379|19|Measure scheduler overhead under contention.
+380|19|Verify resource-budget enforcement under stress.
+381|20|Execute generated programs from memory by default.
+382|20|Avoid creating persistent generated JavaScript files.
+383|20|Avoid writing program source into project directories.
+384|20|Avoid retaining successful program source in runtime logs.
+385|20|Avoid retaining successful program source in databases.
+386|20|Separate temporary artifacts from user-owned files.
+387|20|Use execution-scoped temporary directories when required.
+388|20|Apply restrictive temporary-file permissions.
+389|20|Generate collision-resistant temporary resource identifiers.
+390|20|Track temporary artifact ownership explicitly.
+391|20|Bound temporary artifact size.
+392|20|Bound temporary artifact count.
+393|20|Remove temporary files after normal completion.
+394|20|Remove temporary files after validation failure.
+395|20|Remove temporary files after runtime failure.
+396|20|Remove temporary files after cancellation.
+397|20|Remove temporary files after timeout.
+398|20|Recover abandoned owned temporary files after crashes.
+399|20|Prevent cleanup from following unsafe filesystem links.
+400|20|Verify user-owned files survive every cleanup pathway.
+401|21|Track runtime-owned child processes.
+402|21|Track runtime-owned process groups where available.
+403|21|Track runtime-owned file descriptors.
+404|21|Track runtime-owned network handles.
+405|21|Track runtime-owned timers.
+406|21|Track runtime-owned execution threads.
+407|21|Track runtime-owned asynchronous tasks.
+408|21|Track runtime-owned database connections.
+409|21|Close completed communication channels.
+410|21|Reap completed child processes.
+411|21|Cancel outstanding runtime-owned timers.
+412|21|Cancel outstanding runtime-owned asynchronous tasks.
+413|21|Terminate abandoned runtime-owned subprocesses safely.
+414|21|Escalate termination only within authorized ownership.
+415|21|Verify process identity before cleanup.
+416|21|Protect against reused process identifiers.
+417|21|Preserve intentionally authorized long-running processes.
+418|21|Preserve pre-existing unrelated processes.
+419|21|Detect orphaned runtime-owned resources.
+420|21|Verify resource counts return to stable levels.
+421|22|Classify invalid JavaScript syntax.
+422|22|Classify unsupported language features.
+423|22|Classify malformed tool arguments.
+424|22|Classify unavailable tool references.
+425|22|Classify unsupported model behavior.
+426|22|Classify ambiguous model output.
+427|22|Classify runtime initialization failure.
+428|22|Classify runtime infrastructure crashes.
+429|22|Classify execution deadline expiration.
+430|22|Classify memory-budget exhaustion.
+431|22|Classify CPU-budget exhaustion.
+432|22|Classify output-budget exhaustion.
+433|22|Classify unavailable MCP dependencies.
+434|22|Classify gateway transport failures.
+435|22|Classify permission denials separately.
+436|22|Classify explicit user cancellation separately.
+437|22|Classify actual product failures separately.
+438|22|Classify actual test failures separately.
+439|22|Classify uncertain external operation outcomes.
+440|22|Verify every failure category has a recovery policy.
+441|23|Preserve ordinary tool access during optimized execution.
+442|23|Automatically fallback after unrecoverable program errors.
+443|23|Automatically fallback after runtime startup failure.
+444|23|Automatically fallback after runtime infrastructure failure.
+445|23|Automatically fallback after unsupported model behavior.
+446|23|Automatically fallback after persistent validation failure.
+447|23|Automatically fallback after recoverable resource exhaustion.
+448|23|Automatically fallback after incompatible tool schemas.
+449|23|Automatically fallback when optimization becomes unavailable.
+450|23|Reconcile dispatched operations before retrying work.
+451|23|Preserve completed verified operations during fallback.
+452|23|Preserve task objectives during fallback.
+453|23|Preserve task acceptance criteria during fallback.
+454|23|Preserve existing permissions during fallback.
+455|23|Preserve applicable security hooks during fallback.
+456|23|Preserve outstanding user decisions during fallback.
+457|23|Avoid requiring the user to resend the prompt.
+458|23|Avoid requiring a session restart where supported.
+459|23|Avoid repeated fallback optimization oscillation.
+460|23|Verify fallback completes representative interrupted tasks.
+461|24|Introduce a minimal bounded execution journal.
+462|24|Record logical operation identifiers.
+463|24|Record authorized operation categories.
+464|24|Record operation dispatch state.
+465|24|Record operation completion state.
+466|24|Record operation verification state.
+467|24|Record operation recovery state.
+468|24|Record relevant operation dependencies.
+469|24|Record minimal evidence for changed resources.
+470|24|Distinguish confirmed completion from unknown completion.
+471|24|Persist necessary recovery intent before risky dispatch.
+472|24|Avoid storing unnecessary sensitive payloads.
+473|24|Support atomic journal-state transitions.
+474|24|Detect incomplete journal transactions.
+475|24|Reconcile actual filesystem state after interruption.
+476|24|Reconcile actual external state when authorized.
+477|24|Reconcile running processes before rescheduling.
+478|24|Retain unresolved operations until safely resolved.
+479|24|Compact completed journal history safely.
+480|24|Verify crash recovery from every dispatch boundary.
+481|25|Assign stable identities to retryable logical operations.
+482|25|Distinguish retries from new user requests.
+483|25|Classify read-only operations correctly.
+484|25|Classify deterministic pure computations correctly.
+485|25|Classify idempotent writes conservatively.
+486|25|Classify non-idempotent writes conservatively.
+487|25|Classify irreversible actions conservatively.
+488|25|Reuse provider idempotency controls where supported.
+489|25|Validate current file content before repeating edits.
+490|25|Detect already-applied source modifications.
+491|25|Detect already-created files.
+492|25|Detect already-completed version-control actions.
+493|25|Detect already-running test jobs.
+494|25|Detect already-completed build jobs.
+495|25|Detect already-issued external requests when observable.
+496|25|Avoid duplicate notifications and external submissions.
+497|25|Never blindly replay unresolved external writes.
+498|25|Preserve concurrent user changes during reconciliation.
+499|25|Require clarification for genuinely unresolved risky outcomes.
+500|25|Verify duplicate prevention under injected response loss.
+501|26|Limit automatic script repair attempts.
+502|26|Default to one automatic script repair attempt.
+503|26|Skip repair when direct execution is clearly preferable.
+504|26|Avoid repairing scripts after explicit cancellation.
+505|26|Avoid repairing scripts to bypass permission denial.
+506|26|Avoid retrying deterministic failures indefinitely.
+507|26|Track repeated failure signatures.
+508|26|Detect repeated equivalent script failures.
+509|26|Detect repeated equivalent tool failures.
+510|26|Distinguish model failures from runtime failures.
+511|26|Distinguish runtime failures from product failures.
+512|26|Suspend unhealthy optimization after consecutive failures.
+513|26|Default to two consecutive technical failures.
+514|26|Apply circuit-breaker scope proportionately.
+515|26|Keep ordinary execution available during suspension.
+516|26|Allow bounded recovery checks after stabilization.
+517|26|Prevent automatic reactivation during persistent failure.
+518|26|Provide concise recovery diagnostics.
+519|26|Verify termination of every recovery loop.
+520|26|Demonstrate continued task progress after optimization failure.
+521|27|Verify supported Claude Code integration surfaces.
+522|27|Verify supported Claude Code extension APIs.
+523|27|Verify supported Claude Code tool registration.
+524|27|Verify supported Claude Code permission propagation.
+525|27|Verify supported Claude Code hook behavior.
+526|27|Verify supported Claude Code session behavior.
+527|27|Verify supported Claude Code cancellation behavior.
+528|27|Support an independent local optimization pathway.
+529|27|Avoid requiring Anthropic native Code Mode.
+530|27|Detect native Code Mode availability where documented.
+531|27|Avoid conflicting native and independent execution modes.
+532|27|Avoid registering duplicate optimization tools.
+533|27|Preserve direct Claude Code tool availability.
+534|27|Preserve existing Claude Code configuration.
+535|27|Preserve existing Claude Code user customizations.
+536|27|Preserve existing Claude Code authentication.
+537|27|Handle unsupported Claude Code versions gracefully.
+538|27|Handle supported integration API changes gracefully.
+539|27|Verify actual supported Claude Code workflows.
+540|27|Document verified Claude Code compatibility limitations.
+541|28|Define a host-agent adapter interface.
+542|28|Separate host-agent adapters from runtime ownership.
+543|28|Evaluate existing OMP integration support.
+544|28|Evaluate existing Codex integration support.
+545|28|Evaluate existing MCP-based integration support.
+546|28|Reuse common program execution responsibilities.
+547|28|Reuse common recovery responsibilities.
+548|28|Reuse common resource accounting responsibilities.
+549|28|Preserve agent-specific permission handling.
+550|28|Preserve agent-specific cancellation handling.
+551|28|Preserve agent-specific result formatting.
+552|28|Preserve agent-specific session boundaries.
+553|28|Preserve agent-specific configuration conventions.
+554|28|Support agents without programmatic execution.
+555|28|Support agents with restricted tool exposure.
+556|28|Avoid requiring agent-specific runtime duplication.
+557|28|Detect adapter capability limitations.
+558|28|Disable incompatible adapters safely.
+559|28|Verify interoperability across available agents.
+560|28|Publish an evidence-based compatibility matrix.
+561|29|Integrate execution selection below task planning.
+562|29|Preserve Director ownership of task orchestration.
+563|29|Preserve existing lane responsibilities.
+564|29|Preserve existing lane dependency rules.
+565|29|Preserve existing task prioritization.
+566|29|Preserve existing agent allocation decisions.
+567|29|Preserve existing escalation mechanisms.
+568|29|Support programmatic execution in suitable analysis lanes.
+569|29|Support programmatic execution in suitable implementation lanes.
+570|29|Support programmatic execution in suitable testing lanes.
+571|29|Support programmatic execution in suitable review lanes.
+572|29|Support ordinary execution in every applicable lane.
+573|29|Avoid unnecessary lane creation.
+574|29|Avoid nested orchestration duplication.
+575|29|Avoid simultaneous conflicting execution strategies.
+576|29|Coordinate resource budgets across active lanes.
+577|29|Propagate lane cancellation to owned scripts.
+578|29|Preserve lane completion evidence after fallback.
+579|29|Verify multi-lane behavior during runtime failure.
+580|29|Verify Director operation with optimization disabled.
+581|30|Integrate optimized batch repository inspection.
+582|30|Integrate optimized repeated evidence extraction.
+583|30|Integrate optimized deterministic comparison.
+584|30|Integrate optimized test-result analysis.
+585|30|Preserve independent review judgment.
+586|30|Preserve review scope and acceptance criteria.
+587|30|Preserve review evidence provenance.
+588|30|Preserve reviewer access to relevant raw evidence.
+589|30|Prevent excessive result reduction from hiding defects.
+590|30|Detect incomplete review evidence.
+591|30|Reacquire missing evidence when necessary.
+592|30|Continue investigating related defects within scope.
+593|30|Automatically resolve verified related implementation defects.
+594|30|Automatically rerun relevant verification after corrections.
+595|30|Avoid delegating routine diagnostics to the owner.
+596|30|Avoid reporting completion after partial execution.
+597|30|Preserve unresolved material findings.
+598|30|Require evidence for final review conclusions.
+599|30|Verify Sol Review recovery after runtime interruption.
+600|30|Demonstrate complete autonomous task execution.
+601|31|Identify appropriate execution-policy placement.
+602|31|Identify appropriate playbook integration points.
+603|31|Identify appropriate specialized skill integration points.
+604|31|Keep enforceable runtime rules in executable code.
+605|31|Keep root agent instructions concise.
+606|31|Avoid permanently injecting all 800 requirements.
+607|31|Avoid permanently injecting runtime implementation details.
+608|31|Avoid permanently injecting extensive scripting examples.
+609|31|Load specialized guidance only when relevant.
+610|31|Provide concise generated-program API documentation.
+611|31|Provide concise examples for suitable workloads.
+612|31|Provide concise examples for unsuitable workloads.
+613|31|Teach agents to preserve direct execution alternatives.
+614|31|Teach agents to recognize partial operation outcomes.
+615|31|Teach agents to avoid unnecessary program generation.
+616|31|Avoid duplicated instructions across skills and playbooks.
+617|31|Measure added tool-schema token overhead.
+618|31|Measure added instruction-token overhead.
+619|31|Perform instruction ablation where practical.
+620|31|Retain guidance demonstrating measurable usefulness.
+621|32|Inspect the existing UVE architecture.
+622|32|Preserve UVE ownership of verification decisions.
+623|32|Preserve existing test-selection correctness.
+624|32|Preserve existing test-impact analysis.
+625|32|Preserve existing verification evidence requirements.
+626|32|Preserve existing regression coverage.
+627|32|Preserve existing full-suite execution options.
+628|32|Preserve existing incremental verification options.
+629|32|Reuse UVE scheduling facilities where appropriate.
+630|32|Reuse UVE native test primitives where appropriate.
+631|32|Optimize repeated test metadata processing.
+632|32|Optimize repeated test-result aggregation.
+633|32|Optimize large failure-output filtering.
+634|32|Preserve complete underlying failure evidence.
+635|32|Avoid executing duplicate test batches.
+636|32|Detect existing active verification jobs.
+637|32|Recover interrupted test orchestration safely.
+638|32|Avoid confusing test failure with runtime failure.
+639|32|Measure impact on UVE wall-clock duration.
+640|32|Demonstrate no regression in verification accuracy.
+641|33|Inspect the current Capability 22 implementation.
+642|33|Inspect relevant historical UKit 3.9.2 behavior.
+643|33|Preserve proven existing hook protections.
+644|33|Preserve legitimate path-guard behavior.
+645|33|Preserve legitimate sensitive-file protections.
+646|33|Preserve legitimate credential-handling protections.
+647|33|Preserve legitimate destructive-operation protections.
+648|33|Preserve legitimate user authorization boundaries.
+649|33|Preserve explicit owner STOP behavior.
+650|33|Propagate STOP to nested program execution.
+651|33|Prevent automatic fallback after owner STOP.
+652|33|Prevent optimized execution from bypassing hooks.
+653|33|Prevent ordinary fallback from bypassing hooks.
+654|33|Detect conflicting hook routing decisions.
+655|33|Detect duplicated hook execution.
+656|33|Detect mutually recursive forced-path behavior.
+657|33|Avoid continuation loops after task completion.
+658|33|Avoid false authorization blocks during cleanup.
+659|33|Verify historical hook regression scenarios.
+660|33|Verify combined runtime and hook failure behavior.
+661|34|Integrate with existing UKit telemetry facilities.
+662|34|Record selected execution strategy.
+663|34|Record strategy selection reason categories.
+664|34|Record execution duration.
+665|34|Record program validation duration.
+666|34|Record runtime initialization duration.
+667|34|Record nested tool-call count.
+668|34|Record reduced-result sizes.
+669|34|Record measured intermediate-data sizes.
+670|34|Record model round-trip counts where observable.
+671|34|Record fallback reason categories.
+672|34|Record cleanup outcome categories.
+673|34|Record recovery outcome categories.
+674|34|Record peak memory where observable.
+675|34|Record process ownership metrics.
+676|34|Redact sensitive information before telemetry persistence.
+677|34|Avoid persistent generated-program source by default.
+678|34|Enforce diagnostic retention limits.
+679|34|Enforce diagnostic storage ceilings.
+680|34|Verify telemetry remains bounded under sustained load.
+681|35|Test successful trivial program execution.
+682|35|Test successful multi-tool execution.
+683|35|Test successful parallel read operations.
+684|35|Test successful dependent operation sequences.
+685|35|Test successful deterministic data reduction.
+686|35|Test successful conditional program execution.
+687|35|Test successful bounded iteration.
+688|35|Test successful asynchronous tool results.
+689|35|Test mixed successful and failed read operations.
+690|35|Test malformed generated program recovery.
+691|35|Test unavailable runtime recovery.
+692|35|Test unavailable tool recovery.
+693|35|Test incompatible model recovery.
+694|35|Test provider-switch recovery.
+695|35|Test gateway fallback transitions.
+696|35|Test simultaneous agent executions.
+697|35|Test simultaneous workspace executions.
+698|35|Test optimized and ordinary execution together.
+699|35|Test complete execution with optimization disabled.
+700|35|Verify expected results against independent reference behavior.
+701|36|Inject failure before program validation.
+702|36|Inject failure after program validation.
+703|36|Inject failure during runtime initialization.
+704|36|Inject failure before tool authorization.
+705|36|Inject failure after tool authorization.
+706|36|Inject failure immediately before tool dispatch.
+707|36|Inject failure immediately after tool dispatch.
+708|36|Inject failure after an applied filesystem modification.
+709|36|Inject failure after an acknowledged external operation.
+710|36|Inject response loss after simulated external creation.
+711|36|Inject failure during result serialization.
+712|36|Inject failure during result reduction.
+713|36|Inject failure during journal persistence.
+714|36|Inject failure during state reconciliation.
+715|36|Inject failure during resource cleanup.
+716|36|Inject runtime-worker termination.
+717|36|Inject cancellation during parallel operations.
+718|36|Inject repeated equivalent execution failures.
+719|36|Verify no duplicated protected side effects.
+720|36|Verify recovery behavior at every tested boundary.
+721|37|Execute a 100-program initial stability run.
+722|37|Execute a 1,000-program intermediate stability run.
+723|37|Execute a 10,000-program extended stability run.
+724|37|Execute a 100,000-program bounded soak test.
+725|37|Include successful programs in soak workloads.
+726|37|Include malformed programs in soak workloads.
+727|37|Include timed-out programs in soak workloads.
+728|37|Include cancelled programs in soak workloads.
+729|37|Include interrupted programs in soak workloads.
+730|37|Include partial tool failures in soak workloads.
+731|37|Include representative bounded concurrency.
+732|37|Measure memory trends across execution windows.
+733|37|Measure descriptor trends across execution windows.
+734|37|Measure owned-process trends across execution windows.
+735|37|Measure temporary-file trends across execution windows.
+736|37|Measure diagnostic storage growth.
+737|37|Detect sustained resource accumulation.
+738|37|Verify recovery without application restart.
+739|37|Verify cleanup after abnormal soak-test termination.
+740|37|Publish reproducible long-running stability evidence.
+741|38|Benchmark traditional execution independently.
+742|38|Benchmark optimized execution independently.
+743|38|Benchmark automatic strategy selection independently.
+744|38|Benchmark trivial single-tool tasks.
+745|38|Benchmark repository inventory tasks.
+746|38|Benchmark repeated file-analysis tasks.
+747|38|Benchmark large structured-data filtering tasks.
+748|38|Benchmark large log-analysis tasks.
+749|38|Benchmark dependency-analysis tasks.
+750|38|Benchmark test-output processing tasks.
+751|38|Benchmark representative Sol Review tasks.
+752|38|Benchmark representative UVE tasks.
+753|38|Benchmark mixed analysis and modification tasks.
+754|38|Benchmark interrupted execution recovery.
+755|38|Compare median task duration.
+756|38|Compare high-percentile task duration.
+757|38|Compare total token consumption.
+758|38|Compare model request counts.
+759|38|Compare independently measured task correctness.
+760|38|Publish advantages, regressions and unsuitable workloads.
+761|39|Integrate with the existing UKit installation workflow.
+762|39|Integrate with the existing ukit update workflow.
+763|39|Preserve user-owned configuration during updates.
+764|39|Preserve user-owned skills during updates.
+765|39|Preserve user-owned playbooks during updates.
+766|39|Preserve project data during updates.
+767|39|Preserve existing authentication during updates.
+768|39|Preserve existing routing settings during updates.
+769|39|Preserve existing authorization settings during updates.
+770|39|Preserve existing historical execution evidence.
+771|39|Provide prebuilt native artifacts where appropriate.
+772|39|Avoid requiring end users to install Rust.
+773|39|Verify supported macOS installation behavior.
+774|39|Verify supported Linux installation behavior.
+775|39|Verify supported Windows installation behavior.
+776|39|Handle unsupported platforms through graceful degradation.
+777|39|Prevent duplicated managed runtime artifacts.
+778|39|Support idempotent installation and migration.
+779|39|Support safe rollback and interrupted-update recovery.
+780|39|Verify clean installation and existing-user upgrade paths.
+781|40|Complete an independent architecture review.
+782|40|Complete an independent authorization review.
+783|40|Complete an independent resource-lifecycle review.
+784|40|Complete an independent fallback-correctness review.
+785|40|Complete an independent model-compatibility review.
+786|40|Complete an independent integration review.
+787|40|Complete an independent migration review.
+788|40|Complete an independent benchmark-methodology review.
+789|40|Resolve confirmed critical implementation defects.
+790|40|Resolve confirmed high-severity regressions.
+791|40|Rerun affected verification after corrections.
+792|40|Complete relevant existing regression suites.
+793|40|Confirm ordinary execution remains independently operational.
+794|40|Confirm automatic cleanup remains independently operational.
+795|40|Confirm explicit STOP remains authoritative.
+796|40|Confirm no unsupported compatibility claims remain.
+797|40|Reconcile all 800 requirement statuses.
+798|40|Produce a reproducible release-evidence package.
+799|40|Produce a concise Vietnamese owner report.
+800|40|Demonstrate complete authorized end-to-end capability delivery.

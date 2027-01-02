@@ -1775,6 +1775,20 @@ items:
     packs:
       - core
 
+  # Code Mode runtime (contracts, policy, breaker, registry, journal, scheduler, telemetry, engine, broker, tools, run).
+  # Directory item: relative imports into ../runtime/ resolve because both directories ship.
+  - id: ukit-codemode-scripts
+    type: config
+    sourceTemplate: .claude/ukit/codemode
+    targetPath: .claude/ukit/codemode
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   # /ukit:security orchestrator + modules (directory item; new modules ship without a manifest edit).
   - id: ukit-security-scripts
     type: config

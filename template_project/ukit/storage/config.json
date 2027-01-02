@@ -15,6 +15,11 @@
     "staleMinutes": 20,
     "autoKillSelfMatchingLoops": true
   },
+  "codeMode": {
+    "enabled": false,
+    "mode": "auto",
+    "writes": false
+  },
   "updateCheck": {
     "enabled": true,
     "intervalHours": 24,

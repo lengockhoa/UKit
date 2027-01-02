@@ -20,12 +20,13 @@ const load = {
   advisor: () => import('./commands/advisor.js'),
   rescue: () => import('./commands/rescue.js'),
   mission: () => import('./commands/mission.js'),
+  codemode: () => import('./commands/codemode.js'),
 };
 const GLOBAL_FLAGS = new Set(['--help', '-h', '--version', '-v']);
 
 // Commands that read or write the state of an installed project: from a subfolder they use the project above it.
 const PROJECT_COMMANDS = new Set(['status', 'memory', 'intel', 'playbook', 'metrics', 'telemetry', 'feedback', 'self-improve',
-  'rescue', 'index', 'code', 'build', 'doctor', 'decision', 'marker-store']);
+  'rescue', 'index', 'code', 'build', 'doctor', 'decision', 'marker-store', 'codemode']);
 // These stay on the current folder and only say where the installed project is. `vm run` executes a stored plan.
 const HERE_COMMANDS = new Set(['install', 'diff', 'uninstall', 'update', 'vm']);
 
@@ -157,6 +158,11 @@ export async function runCli({ argv, packageRoot, projectRoot: cwd, packageVersi
     return;
   }
 
+  if (command === 'codemode') {
+    await (await load.codemode()).runCodeMode({ projectRoot, cwd, argv: commandArgv });
+    return;
+  }
+
   if (command === 'rescue') {
     await (await load.rescue()).runRescue({ projectRoot, argv: commandArgv });
     return;
@@ -204,6 +210,7 @@ export async function runCli({ argv, packageRoot, projectRoot: cwd, packageVersi
     console.log('  vm                 Agent VM driver (list/show/status/shadow-run/evidence)');
     console.log('  marker-store       Plan/apply the OMP bridge UNKNOWN marker-store migration (refuses unless writers are verified stopped)');
     console.log('  mission            Mission continuity (status/recall/detail/restore/checkpoint/capture)');
+    console.log('  codemode           Universal Code Mode (status/enable/disable/reset/run/bench)');
     console.log('  rescue             Context rescue (status/rebuild/resume/reset-breaker)');
     console.log('  advisor            Codex advisor: $ukit-advisor / ukit:advisor (status/install/uninstall/context)');
     console.log('  update             Upgrade the global UKit CLI to the latest version');

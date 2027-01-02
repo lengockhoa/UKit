@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/ukit-core", "crates/ukit-native"]
+members = ["crates/ukit-core", "crates/ukit-codemode", "crates/ukit-native"]
 
 [workspace.package]
 version = "0.1.0"

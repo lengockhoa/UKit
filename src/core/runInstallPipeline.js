@@ -24,6 +24,7 @@ import { cleanupEmptyParents, contentHashes, copyFileSafe, hasSymlinkedParent, r
 import { findOpencodeArtifacts, opencodeSteerMessage } from './opencodeSteer.js';
 import { loadRuntimeConfig, readUserWindow } from './runtimeConfig.js';
 import { applyCodexDocLimit, applyCodexWindow } from './codexWindowConfig.js';
+import { registerCodeMode } from './codeModeRegistration.js';
 import { deriveHostBudget, describeIgnoredWindow } from './compact/contextBudget.js';
 import { windowOverrides } from '../../template_project/.claude/ukit/runtime/context-capacity.mjs';
 import { installCodexPlugin } from './codexPlugin.js';
@@ -871,6 +872,16 @@ async function runPipeline({
       codexDoc: await applyCodexDocLimit({ projectRoot: pathConfig.projectRoot })
         .catch((error) => ({ status: 'failed', reason: error?.message ?? String(error), kept: [], bytes: 0, maxBytes: null })),
     };
+
+    // Code Mode is never registered by a fresh install (codeMode.enabled is false); an update re-registers only while the owner has it on.
+    // The server reads the project's own config only, so the project file (not the user-level layer) decides.
+    const projectCodeMode = await fs.readFile(path.join(pathConfig.projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')
+      .then((text) => JSON.parse(text.replace(/^\uFEFF/, ''))?.codeMode, () => null).catch(() => null);
+    if (projectCodeMode?.enabled === true) {
+      await registerCodeMode({ projectRoot: pathConfig.projectRoot }).catch((error) => {
+        console.warn(`[UKit] Could not register the Code Mode MCP server: ${error?.message ?? error}`);
+      });
+    }
 
     // C92-C-02: the obsolete-path prune is the only deletion lane for
     // .claude/skills/** — it must carry the same backup discipline as

@@ -4,6 +4,7 @@
 //! `{"type":"progress"}` frames and one final `{"type":"result"}` frame. While
 //! it runs a `{"type":"cancel"}` line on stdin cancels it (status `cancelled`);
 //! every other line, and the end of the input, goes to the op.
+//! The v2 `codemode` op (ukit-codemode, QuickJS) is routed here; everything else goes to ukit-core.
 //! Exit 0 when the response is `ok`, 2 otherwise. No algorithm lives here.
 
 use std::io::{BufRead, Read, Write};
@@ -70,10 +71,26 @@ fn main() {
                         let _ = o.flush();
                     }
                 };
-                ukit_core::handle_session(&raw, &Ctx { cancel, emit: &emit }, is_v2.then_some(&inbox))
+                let codemode = is_v2
+                    .then(|| serde_json::from_slice::<serde_json::Value>(&raw).ok())
+                    .flatten()
+                    .filter(ukit_codemode::wire::is_codemode);
+                match codemode {
+                    Some(req) => ukit_codemode::wire::handle_v2(&req, cancel, &emit, Some(&inbox)),
+                    None => ukit_core::handle_session(&raw, &Ctx { cancel, emit: &emit }, is_v2.then_some(&inbox)),
+                }
             }
         }
     };
+    // The handshake (`--handshake` and the stdin `{"op":"handshake"}` the JS loader sends) advertises the ops this binary
+    // routes beyond ukit-core's own list.
+    let mut response = response;
+    if let Some(caps) = response.get_mut("capabilities").and_then(|c| c.as_array_mut()) {
+        let cap = serde_json::json!(ukit_codemode::CAPABILITY);
+        if !caps.contains(&cap) {
+            caps.push(cap);
+        }
+    }
     let ok = response.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
     let mut o = out.lock().unwrap();
     let _ = serde_json::to_writer(&mut *o, &response);

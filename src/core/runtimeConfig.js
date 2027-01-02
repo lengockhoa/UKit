@@ -812,6 +812,27 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       maxOutputBytes: 6144,
       cache: { maxEntries: 64, maxBytes: 256 * 1024 * 1024, ttlDays: 30 },
     },
+    // Universal Code Mode (.claude/ukit/codemode). Off until `ukit codemode enable`; mirrors CODE_MODE_DEFAULTS in codemode/policy.mjs.
+    codeMode: {
+      enabled: false,
+      mode: 'auto',
+      writes: false,
+      budgets: {
+        heapBytes: 64 * 1024 * 1024,
+        stackBytes: 1024 * 1024,
+        deadlineMs: 60000,
+        maxToolCalls: 200,
+        maxBatch: 16,
+        maxResultBytes: 32768,
+        maxProgramBytes: 65536,
+        maxToolResultBytes: 1024 * 1024,
+        maxConcurrent: 4,
+        maxIntermediateBytes: 8 * 1024 * 1024,
+      },
+      breaker: { threshold: 2, cooldownMs: 60000, maxCooldownMs: 900000, halfOpenProbes: 1 },
+      registry: { ttlMs: 7 * 24 * 3600 * 1000, maxEntries: 200 },
+      diagnostics: { retentionHours: 24, maxBytes: 50 * 1024 * 1024 },
+    },
   }, safeOverrides);
 
   // learning.selfImprove.codeProposalsCommit is hard-false forever: writing an
@@ -861,6 +882,31 @@ export function validateRuntimeConfig(config) {
         pushPositiveNumberError(errors, t.cache.maxEntries, 'techIntel.cache.maxEntries');
         pushPositiveNumberError(errors, t.cache.maxBytes, 'techIntel.cache.maxBytes');
         pushPositiveNumberError(errors, t.cache.ttlDays, 'techIntel.cache.ttlDays');
+      }
+    }
+  }
+
+  if (config.codeMode !== undefined) {
+    const c = config.codeMode;
+    if (!isPlainObject(c)) {
+      errors.push('codeMode must be an object.');
+    } else {
+      if (c.enabled !== undefined) pushBooleanError(errors, c.enabled, 'codeMode.enabled');
+      if (c.writes !== undefined) pushBooleanError(errors, c.writes, 'codeMode.writes');
+      if (c.mode !== undefined && !['auto', 'traditional', 'prefer'].includes(c.mode)) {
+        errors.push('codeMode.mode must be one of: auto, traditional, prefer.');
+      }
+      const sections = { budgets: null, breaker: ['threshold', 'cooldownMs', 'maxCooldownMs'], registry: ['ttlMs', 'maxEntries'], diagnostics: ['retentionHours', 'maxBytes'] };
+      for (const [name, keys] of Object.entries(sections)) {
+        const section = c[name];
+        if (section === undefined) continue;
+        if (!isPlainObject(section)) {
+          errors.push(`codeMode.${name} must be an object.`);
+          continue;
+        }
+        for (const key of keys ?? Object.keys(section)) {
+          if (section[key] !== undefined) pushPositiveNumberError(errors, section[key], `codeMode.${name}.${key}`);
+        }
       }
     }
   }

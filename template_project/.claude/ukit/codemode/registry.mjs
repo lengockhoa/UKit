@@ -1,0 +1,175 @@
+// Code Mode capability registry. Keeps three things apart: the ALIAS the user configured, the model the host REPORTED,
+// and the capability we VERIFIED by running programs. Identity is never invented: a hidden model stays 'alias-only'/'unknown'
+// and gets conservative trust. Bounded (LRU), expiring (TTL + material-config hash), and free of credentials.
+import path from 'node:path';
+import { isTechnicalFailure as isTechnical } from './breaker.mjs';
+import { redactText } from '../runtime/sensitive-value-scanner.mjs';
+import { configHash, readCodeModeConfig, readJsonTolerant, storageDir, writeJsonAtomic } from './policy.mjs';
+
+export const REGISTRY_LIMITS = Object.freeze({ maxEntries: 200, ttlMs: 7 * 24 * 3600_000, maxSessions: 50, latencySamples: 15, trustStreak: 3 });
+const file = (projectRoot) => path.join(storageDir(projectRoot), 'registry.json');
+
+/** Strip anything that looks like a credential from an identity string; null when nothing safe is left. */
+export function sanitizeIdentityField(value) {
+  if (typeof value !== 'string') return null;
+  const v = value.trim().slice(0, 120);
+  if (!v) return null;
+  if (/(?:bearer\s|token|secret|passw|api[-_]?key|apikey|authorization|credential|[?&=@])/i.test(v)) return null;
+  if (/^(?:sk|pk|rk|ghp|gho|ghs|xox[a-z]|akia|eyj|aiza)[-_A-Za-z0-9]{8,}/i.test(v)) return null;
+  if (/[A-Za-z0-9+/]{32,}/.test(v)) return null; // long unbroken run: a key, not a model name
+  if (redactText(v).redacted) return null;
+  return v;
+}
+
+const part = (v) => (v == null ? '' : String(v).replace(/\|/g, '/'));
+export function modelKeyOf({ integration, provider = null, reportedModel = null, alias = null } = {}) {
+  return [part(integration), part(provider), part(reportedModel), part(alias)].join('|');
+}
+
+/** Inverse of modelKeyOf; a free-form key is treated as an alias (never as a verified model). */
+export function parseModelKey(key) {
+  const raw = String(key ?? '');
+  const p = raw.split('|');
+  if (p.length === 4) return describe({ integration: p[0] || null, provider: p[1] || null, reportedModel: p[2] || null, alias: p[3] || null });
+  return describe({ integration: null, provider: null, reportedModel: null, alias: raw && raw !== 'unknown' ? raw : null });
+}
+
+function describe({ integration, provider, reportedModel, alias }) {
+  const d = {
+    integration: sanitizeIdentityField(integration) || null, provider: sanitizeIdentityField(provider) || null,
+    reportedModel: sanitizeIdentityField(reportedModel) || null, alias: sanitizeIdentityField(alias) || null,
+  };
+  d.identity = d.reportedModel ? 'observed' : d.alias ? 'alias-only' : 'unknown';
+  d.key = modelKeyOf(d);
+  return d;
+}
+
+const blank = () => ({ v: 1, configHash: null, entries: {}, sessions: {} });
+function load(projectRoot, now, hash) {
+  const raw = readJsonTolerant(file(projectRoot), null);
+  const reg = raw && typeof raw === 'object' && raw.entries && typeof raw.entries === 'object' ? { ...blank(), ...raw } : blank();
+  if (!reg.sessions || typeof reg.sessions !== 'object') reg.sessions = {};
+  if (hash && reg.configHash && reg.configHash !== hash) { reg.entries = {}; reg.sessions = {}; } // material config change: capability evidence is stale
+  if (hash) reg.configHash = hash;
+  for (const [k, e] of Object.entries(reg.entries)) if (!e || typeof e !== 'object' || !(e.expiresAt > now)) delete reg.entries[k];
+  return reg;
+}
+function save(projectRoot, reg) {
+  const keys = Object.keys(reg.entries);
+  if (keys.length > REGISTRY_LIMITS.maxEntries) {
+    keys.sort((a, b) => (reg.entries[a].lastSeen || 0) - (reg.entries[b].lastSeen || 0)); // LRU
+    for (const k of keys.slice(0, keys.length - REGISTRY_LIMITS.maxEntries)) delete reg.entries[k];
+  }
+  const sess = Object.keys(reg.sessions);
+  if (sess.length > REGISTRY_LIMITS.maxSessions) {
+    sess.sort((a, b) => (reg.sessions[a].ts || 0) - (reg.sessions[b].ts || 0));
+    for (const s of sess.slice(0, sess.length - REGISTRY_LIMITS.maxSessions)) delete reg.sessions[s];
+  }
+  return writeJsonAtomic(file(projectRoot), reg);
+}
+
+const newEntry = (d, now, ttlMs) => ({
+  key: d.key, integration: d.integration, provider: d.provider, reportedModel: d.reportedModel, alias: d.alias, identity: d.identity,
+  uncertain: d.identity !== 'observed', streak: 0,
+  counters: { syntaxOk: 0, syntaxTotal: 0, execOk: 0, execTotal: 0, argsOk: 0, argsTotal: 0, fallbacks: 0 }, latency: [],
+  firstSeen: now, lastSeen: now, expiresAt: now + ttlMs,
+});
+const touch = (e, now, ttlMs) => { e.lastSeen = now; e.expiresAt = now + ttlMs; };
+const ctx = (projectRoot, now) => {
+  const cfg = readCodeModeConfig(projectRoot);
+  return { cfg, ttlMs: Number(cfg.registry?.ttlMs) > 0 ? cfg.registry.ttlMs : REGISTRY_LIMITS.ttlMs, hash: configHash(cfg), now: Number.isFinite(now) ? now : Date.now() };
+};
+
+export function getEntry(projectRoot, key, { now } = {}) {
+  const c = ctx(projectRoot, now);
+  return load(projectRoot, c.now, c.hash).entries[key] || null;
+}
+
+/** Trust used by the breaker: unknown/alias-only/uncertain models start conservative until REGISTRY_LIMITS.trustStreak successes. */
+export function trustOf(projectRoot, key, { now } = {}) {
+  const e = getEntry(projectRoot, key, { now });
+  const d = e || parseModelKey(key);
+  const identity = d.identity;
+  const conservative = (identity !== 'observed' || Boolean(e?.uncertain)) && (e?.streak || 0) < REGISTRY_LIMITS.trustStreak;
+  return { identity, conservative, streak: e?.streak || 0, entry: e };
+}
+
+/** Note the model a session reports. Detects a change of reported model/provider/alias; a hidden identity is never guessed. */
+export function observeModel({ projectRoot, sessionId = '-', integration, reportedModel = null, alias = null, provider = null, source = null, now } = {}) {
+  const c = ctx(projectRoot, now);
+  const reg = load(projectRoot, c.now, c.hash);
+  const reported = Array.isArray(reportedModel) ? [...new Set(reportedModel.map(sanitizeIdentityField).filter(Boolean))] : [sanitizeIdentityField(reportedModel)].filter(Boolean);
+  const conflict = reported.length > 1; // two sources disagreeing within one observation
+  const current = describe({ integration, provider, reportedModel: conflict ? null : reported[0] || null, alias });
+  const sid = String(sessionId);
+  const prevObs = reg.sessions[sid] || null;
+  const previous = prevObs ? { ...prevObs.desc } : null;
+
+  // the same alias seen earlier under another reported model = upstream may have changed behind an unchanged alias
+  const aliasDrift = Boolean(current.alias && current.reportedModel && Object.values(reg.entries).some((e) => e.key !== current.key && e.integration === current.integration
+    && (e.provider || null) === (current.provider || null) && e.alias === current.alias && e.reportedModel && e.reportedModel !== current.reportedModel));
+  let changed = false;
+  if (previous && current.identity !== 'unknown') { // hiding the identity is not evidence of a change
+    changed = ['reportedModel', 'provider', 'alias', 'integration'].some((f) => previous[f] !== current[f]);
+  }
+  const uncertain = conflict || current.identity !== 'observed' || (aliasDrift && (!previous || previous.alias === current.alias));
+
+  let entry = reg.entries[current.key];
+  if (!entry) entry = reg.entries[current.key] = newEntry(current, c.now, c.ttlMs);
+  entry.uncertain = uncertain ? (entry.streak || 0) < REGISTRY_LIMITS.trustStreak || current.identity === 'unknown' : false;
+  touch(entry, c.now, c.ttlMs);
+  reg.sessions[sid] = { desc: current.identity === 'unknown' && previous ? previous : pick(current), ts: c.now, source: sanitizeIdentityField(source) };
+  save(projectRoot, reg);
+  return { changed, previous, current: pick(current), uncertain, key: current.key };
+}
+const pick = (d) => ({ key: d.key, identity: d.identity, integration: d.integration, provider: d.provider, reportedModel: d.reportedModel, alias: d.alias });
+
+const INFRA = new Set(['bad-request', 'unavailable', 'runtime-init', 'permission-denied', 'owner-stop', 'cancelled', 'internal', 'mcp-unavailable', 'gateway']);
+/** Fold one program outcome into the verified-capability counters of a model key. */
+export function recordCapability(projectRoot, key, { category = null, durationMs = null, fallback = false, now } = {}) {
+  const c = ctx(projectRoot, now);
+  const reg = load(projectRoot, c.now, c.hash);
+  let e = reg.entries[key];
+  if (!e) { e = reg.entries[key] = newEntry(parseModelKey(key), c.now, c.ttlMs); }
+  const k = e.counters;
+  if (!INFRA.has(category)) {
+    const syntaxOk = category !== 'syntax' && category !== 'unsupported-feature';
+    k.syntaxTotal += 1; if (syntaxOk) k.syntaxOk += 1;
+    if (syntaxOk) {
+      const argsOk = category !== 'invalid-args' && category !== 'unknown-tool';
+      k.argsTotal += 1; if (argsOk) k.argsOk += 1;
+      if (argsOk) { k.execTotal += 1; if (category === null || category === undefined || !isTechnical(category)) k.execOk += 1; }
+    }
+  }
+  if (fallback) k.fallbacks += 1;
+  if (Number.isFinite(durationMs) && durationMs >= 0) { e.latency.push(Math.round(durationMs)); e.latency = e.latency.slice(-REGISTRY_LIMITS.latencySamples); }
+  e.streak = category === null || category === undefined ? (e.streak || 0) + 1 : 0;
+  if (e.streak >= REGISTRY_LIMITS.trustStreak && e.identity !== 'unknown') e.uncertain = false;
+  touch(e, c.now, c.ttlMs);
+  save(projectRoot, reg);
+  return summarize(e);
+}
+
+export function summarize(e) {
+  if (!e) return null;
+  const k = e.counters; const lat = [...(e.latency || [])].sort((a, b) => a - b);
+  const rate = (a, b) => (b ? a / b : null);
+  return {
+    key: e.key, identity: e.identity, uncertain: Boolean(e.uncertain), streak: e.streak || 0,
+    syntaxRate: rate(k.syntaxOk, k.syntaxTotal), execRate: rate(k.execOk, k.execTotal), argsRate: rate(k.argsOk, k.argsTotal),
+    execTotal: k.execTotal, fallbacks: k.fallbacks, latencyP50: lat.length ? lat[Math.floor((lat.length - 1) / 2)] : null,
+    firstSeen: e.firstSeen, lastSeen: e.lastSeen, expiresAt: e.expiresAt,
+  };
+}
+
+export function listEntries(projectRoot, { now } = {}) {
+  const c = ctx(projectRoot, now);
+  return Object.values(load(projectRoot, c.now, c.hash).entries).map(summarize);
+}
+
+/** Advice only: a probe is billable and needs owner authorization, so nothing here ever triggers one. */
+export function needsProbe(projectRoot, key, { now } = {}) {
+  const e = getEntry(projectRoot, key, { now });
+  const reason = !e ? 'no-evidence' : e.identity === 'unknown' ? 'identity-unknown' : e.uncertain ? 'identity-uncertain' : e.counters.execTotal < REGISTRY_LIMITS.trustStreak ? 'thin-evidence' : null;
+  return { needed: reason !== null, reason, billable: true, requiresOwnerAuthorization: true };
+}
