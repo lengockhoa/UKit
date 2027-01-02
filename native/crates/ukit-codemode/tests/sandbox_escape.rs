@@ -334,3 +334,68 @@ fn fuzz_inputs_that_are_not_programs_are_rejected_as_bad_requests() {
         assert_valid_frame(&r, "bad request");
     }
 }
+
+/// Every program below must end in a categorized error (or a plain ok for the benign control) well inside the wall bound.
+fn bounded(program: &str) -> Value {
+    let t = Instant::now();
+    let r = run_with(program, json!({ "deadlineMs": 3000 }));
+    assert!(t.elapsed().as_millis() < 15_000, "took {:?} for {program}: {r}", t.elapsed());
+    assert_valid_frame(&r, program);
+    r
+}
+
+fn assert_refused(r: &Value, program: &str) {
+    assert_eq!(r["status"], "error", "{program}: {r}");
+    assert!(["runtime-exception", "memory-limit", "timeout"].contains(&category(r)), "{program}: {r}");
+}
+
+#[test]
+fn length_getter_that_changes_between_reads_is_refused() {
+    for m in ["forEach(()=>{})", "indexOf(1)", "includes(1)", "join()", "fill(0)", "reduce((a)=>a, 0)", "slice(0)", "some(()=>false)"] {
+        let (name, args) = m.split_once('(').unwrap();
+        let sep = if args == ")" { "" } else { ", " };
+        let p = format!("let n=0; const o={{get length(){{ return n++===0 ? 2 : 2**53-1; }}}}; Array.prototype.{name}.call(o{sep}{args}; return 1;");
+        let r = bounded(&p);
+        // An accessor length is refused outright, so the native method can never re-read a different value.
+        assert_refused(&r, &p);
+    }
+}
+
+#[test]
+fn huge_array_like_receivers_are_refused_for_iterating_methods() {
+    for m in [
+        "forEach(()=>{})", "every(()=>true)", "some(()=>false)", "reduce((a,b)=>a)", "reduceRight((a,b)=>a)", "fill(0)",
+        "splice(0,1)", "copyWithin(0,1)", "indexOf(1)", "lastIndexOf(1)", "includes(1)", "find(()=>false)", "findLastIndex(()=>false)",
+        "join()", "map(x=>x)", "filter(x=>x)", "sort()", "shift()", "unshift(1)",
+    ] {
+        let (name, args) = m.split_once('(').unwrap();
+        let sep = if args == ")" { "" } else { ", " };
+        let p = format!("return Array.prototype.{name}.call({{length:2**53-1}}{sep}{args};");
+        assert_refused(&bounded(&p), &p);
+    }
+}
+
+#[test]
+fn proxy_concat_from_typed_array_and_string_growth_are_bounded() {
+    for p in [
+        "const o={length:{valueOf(){return 2**53-1}}}; return Array.prototype.forEach.call(o, ()=>{});",
+        "const o=Object.create({get length(){return 2**53-1}}); return Array.prototype.forEach.call(o, ()=>{});",
+        "return [].concat({length:2**53-1,[Symbol.isConcatSpreadable]:true});",
+        "return Array.from({length:2**53-1}).length;",
+        "return new Array(2**32-1).fill(0).length;",
+        "return new Uint8Array(2**40).length;",
+        "return 'x'.repeat(2**30).length;",
+        "return 'x'.padStart(2**30).length;",
+        "return 'x'.padEnd(2**30, 'ab').length;",
+    ] {
+        assert_refused(&bounded(p), p);
+    }
+}
+
+#[test]
+fn guarded_methods_keep_normal_semantics() {
+    let r = run("const o={0:'a',1:'b',length:2}; const out=[]; Array.prototype.forEach.call(o,(v,i)=>out.push(v+i)); \
+                 Array.prototype.fill.call(o,'z'); return [out, Array.prototype.join.call(o,'-'), Array.prototype.fill.call(o,1)===o, [3,1,2].sort().join()];");
+    assert_eq!(r["status"], "ok", "{r}");
+    assert_eq!(r["value"], "[[\"a0\",\"b1\"],\"z-z\",true,\"1,2,3\"]");
+}

@@ -8,7 +8,8 @@ publish = false
 
 [dependencies]
 # 0.15.0 fixes RUSTSEC-2026-0709.
-# disable-assertions (NDEBUG): the engine's C assert() messages embed the absolute build path (__FILE__), which breaks
-# "same bytes from two folders" (V5-16:163) for the Windows programs.
+# disable-assertions (NDEBUG): rquickjs-sys copies quickjs.c into OUT_DIR (inside the target folder), and with assertions on, the
+# Windows (clang-cl/xwin) build embeds that absolute __FILE__ in assert() messages, so two checkout folders give different bytes
+# (V5-16:163). macOS and Linux (zigbuild) stay identical either way. See docs/design/code-mode/README.md, Known limitations.
 rquickjs = { version = "0.15", default-features = false, features = ["std", "disable-assertions"] }
 serde_json = "1"
