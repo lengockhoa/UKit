@@ -181,7 +181,7 @@ const TOOL_SCOPED = new Set(['mcp-unavailable', 'gateway', 'unknown-tool']);
 /** Fold a finished run into the breaker and the capability registry. `category:null` = success. */
 export function recordOutcome({
   projectRoot, sessionId = '-', modelKey = null, tools = [], category = null, durationMs = null,
-  toolCalls = 0, resultBytes = 0, intermediateBytes = 0, message = null, recovery = null, now = Date.now(),
+  toolCalls = 0, resultBytes = 0, intermediateBytes = 0, message = null, recovery = null, schema = null, truncated = 0, now = Date.now(),
 } = {}) {
   const cfg = readCodeModeConfig(projectRoot);
   const key = modelKey || modelCircuit(null);
@@ -199,7 +199,7 @@ export function recordOutcome({
   if (category && message != null) Object.assign(out, breaker.recordSignature(state, sessionId, category, message, now));
   saveState(projectRoot, state);
   const action = category ? (registryPolicyAction(category)) : '';
-  registry.recordCapability(projectRoot, key, { category, durationMs, fallback: /fallback/.test(action), now });
+  registry.recordCapability(projectRoot, key, { category, durationMs, fallback: /fallback/.test(action), schema, truncated, resultBytes, now });
   if (r.tripped) out.suspended = { scope: 'model', until: r.until, ...(r.reason ? { reason: r.reason } : {}) };
   else if (toolTrip) out.suspended = toolTrip;
   out.stats = breaker.stats(mc);

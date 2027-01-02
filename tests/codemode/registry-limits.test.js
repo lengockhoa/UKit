@@ -74,3 +74,12 @@ describe('per-integration keys (96)', () => {
     expect(reg.listEntries(root, { now: T0 + 3 })).toHaveLength(2);
   });
 });
+
+describe('policy.recordOutcome feeds the registry schema and context counters (88, 94)', () => {
+  it('passes schema, truncation count and result bytes through to the capability entry', async () => {
+    const policy = await import('../../template_project/.claude/ukit/codemode/policy.mjs');
+    policy.recordOutcome({ projectRoot: root, modelKey: KEY, schema: { depth: 3, props: 6 }, truncated: 2, resultBytes: 1234, now: T0 });
+    policy.recordOutcome({ projectRoot: root, modelKey: KEY, category: 'invalid-args', schema: { depth: 5, props: 9 }, now: T0 + 1 });
+    expect(reg.getEntry(root, KEY, { now: T0 + 2 }).limits).toMatchObject({ schemaAccepted: 1, maxDepthOk: 3, maxPropsOk: 6, schemaRefused: 1, minDepthRefused: 5, truncations: 2, maxResultBytesOk: 1234 });
+  });
+});

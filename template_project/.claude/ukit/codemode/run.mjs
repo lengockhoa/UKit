@@ -3,6 +3,7 @@
 import { CONTRACT, CodeModeError, RECOVERY_POLICY, checkContract, makeCleanup, makeRecovery, makeRequest, makeResult, recoveryFor } from './contracts.mjs';
 import { createBroker } from './broker.mjs';
 import { createToolSet } from './tools.mjs';
+import { schemaComplexity } from './registry.mjs';
 
 const RUN_GRACE_MS = 5_000;
 const repairLedger = new Map(); // `${sessionId}|${parentTaskId}` -> true once the single repair was offered
@@ -77,6 +78,15 @@ function buildGuidance({ status, category, message, completedOps, unresolvedOps,
 }
 
 async function safeCall(fn, fallback = null) { try { return await fn(); } catch { return fallback; } }
+
+/** Schema surface offered to the program: the largest {depth, props} across the registered tool schemas (feeds the registry). */
+function toolSchemaSurface(config) {
+  let depth = 0; let props = 0;
+  for (const t of createToolSet(config).values()) {
+    const c = schemaComplexity(t.schema); depth = Math.max(depth, c.depth || 0); props = Math.max(props, c.props || 0);
+  }
+  return { depth, props };
+}
 
 export async function executeProgram(reqIn, deps = {}) {
   const started = Date.now();
@@ -207,7 +217,7 @@ export async function executeProgram(reqIn, deps = {}) {
       result = await finishFailure({ category, message: engineResult?.error?.message, engineResult, attempted: true });
     }
     const outcomeCategory = result.status === 'ok' ? null : result.status === 'stopped' ? 'owner-stop' : result.category;
-    await safeCall(() => d.policy?.recordOutcome?.({ projectRoot, sessionId, integration, modelKey, tools: toolNames, category: outcomeCategory, durationMs: Date.now() - started, toolCalls: stats.toolCalls, resultBytes: stats.resultBytes, intermediateBytes: stats.intermediateBytes, now: d.now() }));
+    await safeCall(() => d.policy?.recordOutcome?.({ projectRoot, sessionId, integration, modelKey, tools: toolNames, category: outcomeCategory, durationMs: Date.now() - started, toolCalls: stats.toolCalls, resultBytes: stats.resultBytes, intermediateBytes: stats.intermediateBytes, schema: toolSchemaSurface(config), truncated: (sum.truncatedOps ?? []).length, now: d.now() }));
     await emit({ strategy: result.status === 'ok' ? result.strategy : 'traditional', reasonCodes: [], validationMs: stats.validationMs, initUs: stats.initUs, runUs: stats.runUs, ...(result.status === 'ok' ? { roundTripsSaved: Math.max(0, stats.toolCalls - 1) } : {}), durationMs: Date.now() - started, toolCalls: stats.toolCalls, resultBytes: stats.resultBytes, intermediateBytes: stats.intermediateBytes, fallbackCategory: result.status === 'ok' ? null : result.category, cleanupOutcome: engineResult?.cleanup?.killed ? 'killed' : 'clean', recoveryOutcome: result.status, peakMemory: es.memoryUsedBytes ?? null, ownedProcesses: childPid ? 1 : 0 });
     return result;
   } catch (error) {
