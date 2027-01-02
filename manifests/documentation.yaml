@@ -1429,6 +1429,54 @@ entries:
     archive_policy: never
     notes: UVE trust-boundary threat model; maintainer-only, not shipped to user projects
 
+  - id: docs-design-code-mode-readme
+    path: docs/design/code-mode/README.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/design/code-mode/README.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Capability 23 Universal Code Mode overview (architecture, policy, tools, CLI); maintainer-only, not shipped to user projects
+
+  - id: docs-design-code-mode-interfaces
+    path: docs/design/code-mode/INTERFACES.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/design/code-mode/INTERFACES.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Capability 23 module contracts of template_project/.claude/ukit/codemode/*.mjs; maintainer-only, not shipped to user projects
+
+  - id: docs-design-code-mode-research
+    path: docs/design/code-mode/RESEARCH.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/design/code-mode/RESEARCH.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Capability 23 sources and the engine choice (QuickJS via rquickjs); maintainer-only, not shipped to user projects
+
+  - id: docs-design-code-mode-progress
+    path: docs/design/code-mode/PROGRESS.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/design/code-mode/PROGRESS.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Capability 23 build log (milestones, bench numbers, CI suite results); maintainer-only, not shipped to user projects
+
   - id: docs-release-v5-trace-summary
     path: docs/release/v5-trace-summary.md
     class: canonical

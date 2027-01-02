@@ -118,6 +118,11 @@
    "file": "src/cli/commands/vm.js",
    "fn": "runVm",
    "test": "tests/cli/vmCommand.test.js"
+  },
+  "codemode": {
+   "file": "src/cli/commands/codemode.js",
+   "fn": "runCodeMode",
+   "test": "tests/codemode/cli.test.js"
   }
  },
  "paths": {
@@ -241,6 +246,11 @@
    "fn": "detectUiTask",
    "test": "tests/uiux/detect.test.js"
   },
+  "template_project/.claude/ukit/codemode": {
+   "file": "template_project/.claude/ukit/codemode/breaker.mjs",
+   "fn": "admit",
+   "test": "tests/codemode/policy-breaker.test.js"
+  },
   "template_project/.omp": {
    "file": "template_project/.omp/hooks/pre/ukit-bridge.js",
    "fn": "mapToolName",
@@ -264,7 +274,7 @@
  },
  "wholeSuite": {
   "command": "node .claude/ukit/index/test-batches.mjs plan --json",
-  "files": 2436,
+  "files": 2450,
   "byPath": {
    "bin": 40,
    "src/decision": 71,
@@ -289,6 +299,7 @@
    "scripts/release": 80,
    "template_project/.omp": 38,
    "template_project/.claude/ukit/uiux": 10,
+   "template_project/.claude/ukit/codemode": 14,
    "template_user/codex": 2,
    "src/native": 39,
    "scripts/install": 8,
@@ -1398,6 +1409,10 @@
    {
     "index": 276,
     "files": ["tests/uiux/context-memory.test.js", "tests/uiux/debt.test.js", "tests/uiux/detect.test.js", "tests/uiux/inventory.test.js", "tests/uiux/perf-palette.test.js", "tests/uiux/research-route.test.js", "tests/uiux/review-perspectives.test.js", "tests/uiux/route.test.js", "tests/uiux/verify.test.js"]
+   },
+   {
+    "index": 277,
+    "files": ["tests/codemode/broker-auth.test.js", "tests/codemode/cli.test.js", "tests/codemode/config.test.js", "tests/codemode/contracts.test.js", "tests/codemode/journal.test.js", "tests/codemode/native-engine.test.js", "tests/codemode/policy-breaker.test.js", "tests/codemode/registration.test.js", "tests/codemode/registry-model-switch.test.js", "tests/codemode/run-fallback.test.js", "tests/codemode/scheduler.test.js", "tests/codemode/server-protocol.test.js", "tests/codemode/telemetry.test.js", "tests/codemode/tools.test.js"]
    }
   ]
  }

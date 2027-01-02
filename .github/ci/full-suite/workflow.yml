@@ -58,6 +58,12 @@ jobs:
           node .github/ci/full-suite/maven-kit.mjs "$kit/m2"
           for lock in $(git ls-files 'native/*Cargo.lock'); do cargo fetch --locked --manifest-path "${lock%.lock}.toml"; done
           (cd native && rustup target add x86_64-pc-windows-msvc aarch64-pc-windows-msvc)
+          # ukit-codemode embeds QuickJS (rquickjs-sys compiles C), so `cargo check --target <windows>` (tests/trace/b50/c8-2) needs a
+          # clang-cl and the Windows headers: the same environment `cargo xwin` builds the Windows programs with.
+          llvm=$(ls -d /usr/lib/llvm-*/bin | sort -V | tail -1); echo "$llvm" >> "$GITHUB_PATH"; export PATH="$llvm:$PATH"
+          cargo install --locked cargo-xwin
+          for t in x86_64-pc-windows-msvc aarch64-pc-windows-msvc; do eval "$(cd native && cargo xwin env --target $t)"; done
+          for v in $(compgen -e | grep -E '_(x86_64|aarch64)_pc_windows_msvc$|^CC_SHELL_ESCAPED_FLAGS$'); do echo "$v=${!v}" >> "$GITHUB_ENV"; done
           mkdir -p "$kit/node20" && (cd "$kit/node20" && echo '{"private":true}' > package.json && npm install --no-fund --no-audit node@20)
           "$kit/node20/node_modules/node/bin/node" --version | grep '^v20\.'
           {
