@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DEFAULT_BUDGETS, OP_STATES, newExecutionId, newOperationId, recoveryFor, sha256Hex } from './contracts.mjs';
+import { DEFAULT_BUDGETS, OP_STATES, isTestRuntime, newExecutionId, newOperationId, recoveryFor, sha256Hex } from './contracts.mjs';
 import { ToolError, createToolSet, validateArgs } from './tools.mjs';
 import { stopScopeIds } from './stop-scope.mjs';
 
@@ -43,7 +43,7 @@ export function resolveConfined(projectRoot, input) {
 
 // Nested writes may never touch what governs or executes the agent: permission settings, hooks, UKit runtime/agents/skills/commands/state,
 // MCP config, Codex/omp config, the root instruction files, git internals and CI workflows. Matched on '/'-normalised, lower-cased-by-flag paths.
-const CONTROL_PLANE_RE = /^(?:\.claude\/(?:settings[^/]*\.json|hooks(?:\/.*)?|ukit(?:\/.*)?|agents(?:\/.*)?|skills(?:\/.*)?|commands(?:\/.*)?)|\.ukit(?:\/.*)?|\.mcp\.json|\.codex(?:\/.*)?|\.omp(?:\/.*)?|claude\.md|agents\.md|\.git(?:\/.*)?|\.github\/workflows(?:\/.*)?)$/i;
+const CONTROL_PLANE_RE = /^(?:\.claude\/(?:settings[^/]*\.json|hooks(?:\/.*)?|ukit(?:\/.*)?|agents(?:\/.*)?|skills(?:\/.*)?|commands(?:\/.*)?)|\.ukit(?:\/.*)?|\.claude\/claude\.md|\.claude\/rules(?:\/.*)?|\.mcp\.json|\.codex(?:\/.*)?|\.omp(?:\/.*)?|claude\.md|claude\.local\.md|agents\.md|agents\.override\.md|project_important\.md|\.git(?:\/.*)?|\.github\/workflows(?:\/.*)?)$/i;
 export const isControlPlanePath = (rel) => CONTROL_PLANE_RE.test(String(rel ?? '').replace(/\\/g, '/').replace(/^(?:\.\/)+/, '').replace(/\/+$/, ''));
 
 // --- Claude permission rules ---------------------------------------------------------------------------------------------------
@@ -97,17 +97,17 @@ function readSettingsFile(file) {
       lists[key].push(...perms[key]);
     }
     if (perms.defaultMode !== undefined && typeof perms.defaultMode !== 'string') return { error: `malformed:${path.basename(file)}` };
-    return { rules: [...lists.deny, ...lists.ask], allow: lists.allow, ...(perms.defaultMode !== undefined ? { defaultMode: perms.defaultMode } : {}) };
+    return { rules: [...lists.deny, ...lists.ask], allow: lists.allow, ...(perms.disableBypassPermissionsMode === 'disable' ? { disableBypass: true } : {}), ...(perms.defaultMode !== undefined ? { defaultMode: perms.defaultMode } : {}) };
   } catch { return { error: `unparseable:${path.basename(file)}` }; }
 }
 
 /**
  * Claude Code managed policy settings (highest precedence, not overridable by the user): the platform file plus, where Claude Code
  * documents it, a `managed-settings.d/*.json` drop-in directory. Not read: MDM/registry-delivered policy (no portable file to read).
- * `UKIT_CLAUDE_MANAGED_SETTINGS` (a file path) replaces the platform locations; it exists for tests.
+ * `UKIT_CLAUDE_MANAGED_SETTINGS` (a file path) is a test seam: honoured only under a test runtime (real process env) and then read IN ADDITION
+ * to the platform files, never instead of them, so a user/project env can never drop managed deny/ask rules.
  */
 export function managedSettingsFiles(env = process.env, platform = process.platform) {
-  if (typeof env.UKIT_CLAUDE_MANAGED_SETTINGS === 'string' && env.UKIT_CLAUDE_MANAGED_SETTINGS) return [env.UKIT_CLAUDE_MANAGED_SETTINGS];
   const dirs = platform === 'darwin' ? ['/Library/Application Support/ClaudeCode']
     : platform === 'win32' ? [path.win32.join(env.ProgramData || 'C:\\ProgramData', 'ClaudeCode'), 'C:\\Program Files\\ClaudeCode']
       : ['/etc/claude-code'];
@@ -117,6 +117,7 @@ export function managedSettingsFiles(env = process.env, platform = process.platf
     files.push(j(dir, 'managed-settings.json'));
     try { for (const n of fs.readdirSync(j(dir, 'managed-settings.d')).filter((x) => x.endsWith('.json')).sort()) files.push(j(dir, 'managed-settings.d', n)); } catch { /* no drop-in directory */ }
   }
+  if (isTestRuntime() && typeof env.UKIT_CLAUDE_MANAGED_SETTINGS === 'string' && env.UKIT_CLAUDE_MANAGED_SETTINGS) files.push(env.UKIT_CLAUDE_MANAGED_SETTINGS);
   return files;
 }
 
@@ -170,15 +171,18 @@ export function loadCodexPolicy(projectRoot, env = process.env) {
 export function loadPermissionRules(projectRoot, env = process.env) {
   const home = env.HOME || env.USERPROFILE || os.homedir();
   const files = [...managedSettingsFiles(env).map((f) => [f, 'managed']), [path.join(projectRoot, '.claude', 'settings.local.json'), 'project'], [path.join(projectRoot, '.claude', 'settings.json'), 'project'], [path.join(home, '.claude', 'settings.json'), 'user']];
-  const rules = []; const allow = []; let defaultMode; let plan = false;
+  const rules = []; const allow = []; let defaultMode; let plan = false; let disableBypass = false;
   for (const [f, level] of files) {
     const r = readSettingsFile(f);
     if (r.error) return { error: r.error, rules: [], allow: [], home };
     rules.push(...r.rules); allow.push(...r.allow);
+    if (level === 'managed' && r.disableBypass) disableBypass = true;
     // Claude Code ignores `auto`/`bypassPermissions` from project files (a repository must not lift its own prompts).
     const mode = level === 'project' && (r.defaultMode === 'auto' || r.defaultMode === 'bypassPermissions') ? undefined : r.defaultMode;
     if (mode !== undefined) { defaultMode ??= mode; if (mode === 'plan') plan = true; }
   }
+  // managed `disableBypassPermissionsMode: "disable"`: bypassPermissions (from any level) behaves as `default` (an allow rule is required)
+  if (disableBypass && defaultMode === 'bypassPermissions') defaultMode = 'default';
   return { rules, allow, defaultMode: defaultMode ?? 'default', plan, home };
 }
 

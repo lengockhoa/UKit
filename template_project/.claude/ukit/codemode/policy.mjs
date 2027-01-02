@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { randomBytes, createHash } from 'node:crypto';
-import { DEFAULT_BUDGETS, RECOVERY_POLICY } from './contracts.mjs';
+import { DEFAULT_BUDGETS, RECOVERY_POLICY, isTestRuntime } from './contracts.mjs';
 import * as breaker from './breaker.mjs';
 import * as registry from './registry.mjs';
 import { withFileLock } from './filelock.mjs';
@@ -150,8 +150,8 @@ export async function decide({ projectRoot, sessionId = '-', integration = null,
   if (ts.nativeAlternative && !prefer) return deny(['native-alternative']);
   if (Number.isFinite(deadlineAt) && deadlineAt - now < MIN_REMAINING_MS) return deny(['deadline-too-close']);
   const cpuCount = Number.isFinite(cpus) ? cpus : os.cpus().length;
-  // UKIT_CODEMODE_LOADAVG: deterministic host-load seam for tests/CI (a number replaces the measured 1-minute load).
-  const envLoad = env?.UKIT_CODEMODE_LOADAVG != null && env.UKIT_CODEMODE_LOADAVG !== '' ? Number(env.UKIT_CODEMODE_LOADAVG) : NaN;
+  // UKIT_CODEMODE_LOADAVG: deterministic host-load seam, honoured only under a test runtime so a user env cannot mask overload (a number replaces the measured 1-minute load).
+  const envLoad = isTestRuntime() && env?.UKIT_CODEMODE_LOADAVG != null && env.UKIT_CODEMODE_LOADAVG !== '' ? Number(env.UKIT_CODEMODE_LOADAVG) : NaN;
   const load1 = Number.isFinite(loadavg) ? loadavg : Number.isFinite(envLoad) ? envLoad : (os.loadavg()[0] ?? 0);
   if (load1 > 4 * Math.max(1, cpuCount)) return deny(['host-overloaded'], { retryAfterMs: 30_000 });
   if (await authorizationBlocks(projectRoot, tools, env)) return deny(['authorization-required']);

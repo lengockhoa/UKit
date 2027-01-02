@@ -12,8 +12,9 @@ const PROTECTED = [
   '.claude/agents/reviewer.md', '.claude/skills/x/SKILL.md', '.claude/commands/go.md', '.mcp.json', '.codex/config.toml', '.codex/rules/default.rules',
   '.omp/agents/a.md', '.omp/settings.json', 'CLAUDE.md', 'AGENTS.md', 'claude.md', 'Agents.MD', '.git/config', '.git/hooks/pre-commit', '.github/workflows/ci.yml',
   '.ukit/storage/config.json',
+  'PROJECT_IMPORTANT.md', 'project_important.md', 'CLAUDE.local.md', 'claude.local.md', '.claude/CLAUDE.md', '.claude/rules/style.md', '.claude/rules/sub/deep.md', '.claude/rules', 'AGENTS.override.md',
 ];
-const ALLOWED = ['src/a.txt', 'docs/CLAUDE.md.bak', 'notes/AGENTS.md', '.github/CODEOWNERS', '.claude/notes.txt', 'gitignore.txt', 'CLAUDE.md.txt'];
+const ALLOWED = ['src/a.txt', 'docs/CLAUDE.md.bak', 'notes/AGENTS.md', 'notes/PROJECT_IMPORTANT.md', '.claude/rulesets.md', 'docs/CLAUDE.local.md', '.github/CODEOWNERS', '.claude/notes.txt', 'gitignore.txt', 'CLAUDE.md.txt'];
 
 describe('control-plane path matcher', () => {
   it.each(PROTECTED)('%s is protected', (f) => { expect(isControlPlanePath(f)).toBe(true); });
@@ -25,7 +26,7 @@ describe('control-plane path matcher', () => {
 
 describe('broker refuses nested writes to control-plane paths', () => {
   const mk = (p) => createBroker({ projectRoot: p.root, session: { sessionId: 's1' }, env: p.env, config: { writes: true } });
-  it.each(['.claude/ukit/x.mjs', '.claude/agents/a.md', '.mcp.json', '.codex/config.toml', '.omp/x.json', 'CLAUDE.md', 'agents.md', '.github/workflows/ci.yml', '.git/config'])('denies a write to %s', async (f) => {
+  it.each(['.claude/ukit/x.mjs', '.claude/agents/a.md', '.mcp.json', '.codex/config.toml', '.omp/x.json', 'CLAUDE.md', 'PROJECT_IMPORTANT.md', 'CLAUDE.local.md', '.claude/rules/r.md', 'AGENTS.override.md', 'agents.md', '.github/workflows/ci.yml', '.git/config'])('denies a write to %s', async (f) => {
     const p = mkProject({ '.keep': '' });
     const r = (await mk(p).dispatch([call('writeFile', { path: f, content: 'x' })]))[0];
     expect(r.ok).toBe(false);

@@ -22,12 +22,13 @@ export function ownerState(owner, probe) {
 const sleepSync = (ms) => { try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); } catch { /* no SharedArrayBuffer: spin is not worth it */ } };
 const readOwner = (f) => { try { if (!fs.lstatSync(f).isFile()) return null; return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 
+export const STALE_LOCK_MS = 30_000; // guarded sections last milliseconds: a lock this old is abandoned even if its pid was reused by a live process
 function reclaim(lock, probe) {
   let lst;
   try { lst = fs.lstatSync(lock); } catch { return true; }
   const rec = readOwner(lock);
   if (rec === null) { if (Date.now() - lst.mtimeMs < 5000) return false; } // a writer may be mid-create
-  else { const st = ownerState(rec.owner, probe); if (st !== 'dead' && st !== 'reused') return false; }
+  else if (Date.now() - lst.mtimeMs < STALE_LOCK_MS) { const st = ownerState(rec.owner, probe); if (st !== 'dead' && st !== 'reused') return false; }
   const moved = `${lock}.reclaim-${process.pid}-${randomBytes(3).toString('hex')}`;
   try { fs.renameSync(lock, moved); } catch { return false; } // someone else won the race
   if (rec !== null && JSON.stringify(readOwner(moved)?.owner) !== JSON.stringify(rec.owner)) { try { fs.linkSync(moved, lock); } catch { /* replaced meanwhile */ } }

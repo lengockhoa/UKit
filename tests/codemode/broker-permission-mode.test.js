@@ -48,7 +48,20 @@ describe('managed policy settings', () => {
     expect(managedSettingsFiles({}, 'darwin')[0]).toBe('/Library/Application Support/ClaudeCode/managed-settings.json');
     expect(managedSettingsFiles({}, 'linux')[0]).toBe('/etc/claude-code/managed-settings.json');
     expect(managedSettingsFiles({ ProgramData: 'C:\\ProgramData' }, 'win32')[0]).toBe('C:\\ProgramData\\ClaudeCode\\managed-settings.json');
-    expect(managedSettingsFiles({ UKIT_CLAUDE_MANAGED_SETTINGS: '/x/y.json' }, 'linux')).toEqual(['/x/y.json']);
+    // test seam: read IN ADDITION to the platform files, never instead of them
+    expect(managedSettingsFiles({ UKIT_CLAUDE_MANAGED_SETTINGS: '/x/y.json' }, 'linux')).toEqual(['/etc/claude-code/managed-settings.json', '/x/y.json']);
+  });
+  it('without a test runtime the override env is ignored and the platform files still apply', () => {
+    const saved = { v: process.env.VITEST, n: process.env.NODE_ENV };
+    delete process.env.VITEST; delete process.env.NODE_ENV;
+    try {
+      const files = managedSettingsFiles({ UKIT_CLAUDE_MANAGED_SETTINGS: '/x/y.json' }, 'linux');
+      expect(files).not.toContain('/x/y.json');
+      expect(files[0]).toBe('/etc/claude-code/managed-settings.json');
+    } finally {
+      if (saved.v !== undefined) process.env.VITEST = saved.v;
+      if (saved.n !== undefined) process.env.NODE_ENV = saved.n;
+    }
   });
 });
 
@@ -120,5 +133,32 @@ describe('project files cannot lift their own prompts', () => {
     expect((await run(p, ...W())).error.category).toBe('permission-denied');
     userSettings(p, { permissions: { defaultMode: 'acceptEdits' } });
     expect((await run(p, ...W())).ok).toBe(true);
+  });
+});
+
+describe('managed permissions.disableBypassPermissionsMode', () => {
+  it('turns a user-level bypassPermissions into default (an allow rule is required)', async () => {
+    const p = mkProject();
+    userSettings(p, { permissions: { defaultMode: 'bypassPermissions' } });
+    expect((await run(p, ...W())).ok).toBe(true);
+    managed(p, { permissions: { disableBypassPermissionsMode: 'disable' } });
+    expect(loadPermissionRules(p.root, p.env).defaultMode).toBe('default');
+    expect((await run(p, ...W())).error.category).toBe('permission-denied');
+  });
+  it('also downgrades a managed bypassPermissions and a local one', () => {
+    const p = mkProject();
+    writeSettings(p.root, { permissions: { defaultMode: 'bypassPermissions' } }, 'settings.local.json');
+    managed(p, { permissions: { disableBypassPermissionsMode: 'disable', defaultMode: 'bypassPermissions' } });
+    expect(loadPermissionRules(p.root, p.env).defaultMode).toBe('default');
+  });
+  it('leaves other modes and an allow rule alone; a non-managed flag has no effect', async () => {
+    const p = mkProject();
+    userSettings(p, { permissions: { defaultMode: 'bypassPermissions', disableBypassPermissionsMode: 'disable', allow: ['Write'] } });
+    expect(loadPermissionRules(p.root, p.env).defaultMode).toBe('bypassPermissions');
+    managed(p, { permissions: { disableBypassPermissionsMode: 'disable' } });
+    userSettings(p, { permissions: { defaultMode: 'bypassPermissions', allow: ['Write'] } });
+    expect((await run(p, ...W())).ok).toBe(true);
+    userSettings(p, { permissions: { defaultMode: 'acceptEdits' } });
+    expect(loadPermissionRules(p.root, p.env).defaultMode).toBe('acceptEdits');
   });
 });

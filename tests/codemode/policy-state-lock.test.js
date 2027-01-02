@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { withFileLock } from '../../template_project/.claude/ukit/codemode/filelock.mjs';
 import * as policy from '../../template_project/.claude/ukit/codemode/policy.mjs';
 
 let root; let tmp;
@@ -37,5 +38,32 @@ describe('policy-state lock', () => {
     policy.suspend({ projectRoot: root, scope: 'global', by: 'user' });
     expect(policy.listSuspensions(root)).toHaveLength(1);
     expect(fs.existsSync(path.join(dir, 'policy-state.json.lock'))).toBe(false);
+  });
+  it('a lock whose recorded pid is alive but whose file is older than the stale window is reclaimed (pid reuse)', () => {
+    const dir = path.join(root, '.ukit/storage/codemode'); fs.mkdirSync(dir, { recursive: true });
+    const lock = path.join(dir, 'policy-state.json.lock');
+    fs.writeFileSync(lock, JSON.stringify({ owner: { pid: process.pid, start: null }, token: 'reused' }));
+    const old = new Date(Date.now() - 120_000); fs.utimesSync(lock, old, old);
+    const t0 = Date.now();
+    policy.suspend({ projectRoot: root, scope: 'global', by: 'user' });
+    expect(Date.now() - t0).toBeLessThan(1500);
+    expect(policy.listSuspensions(root)).toHaveLength(1);
+    expect(fs.existsSync(lock)).toBe(false);
+  });
+  it('a fresh lock held by a live owner is not reclaimed by age', () => {
+    const dir = path.join(root, '.ukit/storage/codemode'); fs.mkdirSync(dir, { recursive: true });
+    const lock = path.join(dir, 'policy-state.json.lock');
+    fs.writeFileSync(lock, JSON.stringify({ owner: { pid: process.pid, start: null }, token: 'live' }));
+    let err; try { withFileLock(path.join(dir, 'policy-state.json'), () => 'ran', { timeoutMs: 100 }); } catch (e) { err = e; }
+    expect(err?.code).toBe('LOCK_TIMEOUT');
+  });
+  it('UKIT_CODEMODE_LOADAVG is honoured only under a test runtime', async () => {
+    const env = { UKIT_CODEMODE_LOADAVG: '9999' };
+    policy.setEnabled(root, true);
+    expect(await policy.decide({ projectRoot: root, env, cpus: 1000 })).toMatchObject({ allow: false, reasons: ['host-overloaded'] });
+    const saved = { v: process.env.VITEST, n: process.env.NODE_ENV };
+    delete process.env.VITEST; delete process.env.NODE_ENV;
+    try { expect((await policy.decide({ projectRoot: root, env, cpus: 1000 })).reasons ?? []).not.toContain('host-overloaded'); }
+    finally { if (saved.v !== undefined) process.env.VITEST = saved.v; if (saved.n !== undefined) process.env.NODE_ENV = saved.n; }
   });
 });
