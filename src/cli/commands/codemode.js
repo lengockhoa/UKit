@@ -3,7 +3,7 @@ import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { codeModeRegistrationState, registerCodeMode, unregisterCodeMode } from '../../core/codeModeRegistration.js';
+import { codeModeRegistrationState, detectNativeCodeMode, registerCodeMode, unregisterCodeMode } from '../../core/codeModeRegistration.js';
 import { typedPath } from '../../core/projectRoot.js';
 
 // `ukit codemode status|enable|disable|reset|run <file|->|bench` - Universal Code Mode (Capability 23).
@@ -53,6 +53,7 @@ export async function codeModeStatus(projectRoot) {
   const avail = await engineMod.nativeQuickJsEngine.available().catch((e) => ({ ok: false, reason: String(e?.message ?? e) }));
   const state = breaker.normalizeState(await fsReadJson(path.join(policy.storageDir(projectRoot), 'policy-state.json')));
   const now = Date.now();
+  const [native, codex] = await Promise.all([detectNativeCodeMode(), loadModule(dir, 'broker').then((b) => b.loadCodexPolicy(projectRoot)).catch(() => null)]);
   const circuits = Object.entries(state.circuits).map(([key, c]) => ({ key, ...breaker.stats(c) }));
   return {
     enabled: cfg.enabled,
@@ -63,6 +64,9 @@ export async function codeModeStatus(projectRoot) {
     breaker: { threshold: cfg.breaker.threshold, circuits },
     suspensions: state.suspensions.filter((s) => s.until === null || s.until > now),
     registration: await codeModeRegistrationState({ projectRoot }),
+    nativeCodeMode: native,
+    // adapter limits: Codex reads .codex/config.toml (and so our MCP entry) only in a project it trusts
+    hostCaveats: codex && fs.existsSync(path.join(projectRoot, '.codex')) && !codex.trusted ? ['codex: project is not trusted in ~/.codex/config.toml, so .codex/config.toml (the ukit-codemode entry) is ignored until you trust it'] : [],
   };
 }
 
@@ -73,6 +77,8 @@ function printStatus(s, log) {
   log(`Breaker: threshold ${s.breaker.threshold}; ${s.breaker.circuits.length} circuit(s), ${open.length} not closed`);
   log(`Suspensions: ${s.suspensions.length ? s.suspensions.map((x) => `${x.scope}${x.key === '*' ? '' : `:${x.key}`} (${x.by}${x.until ? ` until ${new Date(x.until).toISOString()}` : ''})`).join(', ') : 'none'}`);
   log(`MCP registration: .mcp.json ${s.registration.mcp}; .codex/config.toml ${s.registration.codex}`);
+  if (s.nativeCodeMode?.detected) log(`Claude Code native Code Mode looks enabled (${s.nativeCodeMode.key} in ${s.nativeCodeMode.source}): UKit does not register a second code mode in .mcp.json.`);
+  for (const c of s.hostCaveats ?? []) log(`Caveat: ${c}`);
 }
 
 async function readProgram(source, cwd, projectRoot) {
@@ -225,6 +231,7 @@ export async function runCodeMode({ projectRoot = process.cwd(), cwd = projectRo
     else policy.suspend({ projectRoot, scope: 'global', by: 'user' }); // the owner's choice survives a config reset
     const reg = on ? await registerCodeMode({ projectRoot }) : await unregisterCodeMode({ projectRoot });
     log(`Code Mode ${on ? 'enabled' : 'disabled'}. MCP registration: .mcp.json ${reg.mcp}; .codex/config.toml ${reg.codex}.`);
+    if (on && reg.nativeCodeMode) log(`Warning: Claude Code native Code Mode looks enabled (${reg.nativeCodeMode.key} in ${reg.nativeCodeMode.source}); the ukit-codemode .mcp.json entry was not added to avoid two code modes. Turn that flag off to use UKit Code Mode.`);
     log('Restart your AI tool so it starts (or stops) the `ukit-codemode` MCP server; Codex reads .codex/config.toml only in a trusted project.');
     return;
   }

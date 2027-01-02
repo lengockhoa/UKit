@@ -3,6 +3,7 @@
 //     execute({program, tools, budgets, signal, onToolCall(calls, meta) -> Promise<results>, onSpawn?, validateOnly?}) -> Promise<EngineResult> }
 // EngineResult: { status:'ok'|'error', value?, valueText?, error?:{category,message,line?}, logs, stats, engine, cleanup }
 // The shipped engine is QuickJS inside the ukit-native binary (op `codemode`, two-way session).
+import { loadNative as loadNativeBridge } from './native-bridge.mjs';
 import { CONTRACT, FAILURE_CATEGORIES, OPERATION_ID_RE, checkContract } from './contracts.mjs';
 
 export const WIRE = Object.freeze({ exec: 'ukit.codemode.exec/1' });
@@ -83,7 +84,7 @@ const mapDoneReason = (reason) => {
 };
 
 let nativeModule = null;
-const loadNative = async () => (nativeModule ??= await import('../index/lib/native.mjs'));
+const loadNative = async () => (nativeModule ??= await loadNativeBridge());
 
 /**
  * QuickJS through the ukit-native binary. `native` (module-shaped: resolveNativeBackend, getNativeCapabilities, openNativeSession)
@@ -118,6 +119,7 @@ export function createNativeQuickJsEngine({ native = null, env = process.env, na
       if (signal?.aborted) return failure(id, 'cancelled', 'cancelled before start');
       const wire = {};
       for (const k of BUDGET_WIRE_KEYS) wire[k] = budgets[k];
+      if (Number.isSafeInteger(budgets.cpuMs) && budgets.cpuMs > 0) wire.cpuMs = budgets.cpuMs;
       const payload = { contract: WIRE.exec, program, tools: [...tools], budgets: wire, ...(validateOnly ? { validateOnly: true } : {}) };
 
       let lastSeq = 0; let calls = 0; let violation = null; let killedFor = null; let cancelSent = false;

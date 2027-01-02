@@ -1,6 +1,6 @@
 // Code Mode orchestration: executeProgram(req, deps) -> result contract. Never throws; every exit path releases the scheduler
 // slot, stops the engine, closes the broker and removes listeners/timers. Only programSha256 is ever reported, never source.
-import { CONTRACT, CodeModeError, RECOVERY_POLICY, checkContract, makeRequest, makeResult, recoveryFor } from './contracts.mjs';
+import { CONTRACT, CodeModeError, RECOVERY_POLICY, checkContract, makeCleanup, makeRecovery, makeRequest, makeResult, recoveryFor } from './contracts.mjs';
 import { createBroker } from './broker.mjs';
 import { createToolSet } from './tools.mjs';
 
@@ -38,6 +38,7 @@ export function stripLiterals(src) {
   return out;
 }
 
+const PROSE = /^(?:sure|certainly|of course|here(?:'s| is| are)|i(?:'ll| will| can| would)|let me|the following|this (?:program|code|script)|below is)\b/i;
 const FORBIDDEN = [
   [/(?:^|[^\w$.])import\s*(?:\(|[\w${*"'])/m, 'import is not available in the sandbox'],
   [/(?:^|[^\w$.])require\s*\(/, 'require() is not available in the sandbox'],
@@ -50,12 +51,16 @@ export function precheckProgram(program, budgets) {
   if (typeof program !== 'string' || program.trim() === '') return { category: 'bad-request', message: 'empty program' };
   if (Buffer.byteLength(program) > budgets.maxProgramBytes) return { category: 'program-too-large', message: `program exceeds ${budgets.maxProgramBytes} bytes` };
   if (program.includes('\0')) return { category: 'bad-request', message: 'program contains a NUL byte' };
+  const trimmed = program.trimStart();
+  if (/^(?:```|~~~)/.test(trimmed) || /^\s*(?:```|~~~)[\w-]*\s*$/m.test(program)) return { category: 'model-output', message: 'the program is wrapped in a markdown code fence; send only the async function body' };
+  if (PROSE.test(trimmed) && !/[;{}=]|\bawait\b|\breturn\b|\btools\./.test(trimmed.split('\n')[0])) return { category: 'model-output', message: 'the input is prose, not JavaScript; send only the async function body' };
   const bare = stripLiterals(program);
   for (const [re, message] of FORBIDDEN) if (re.test(bare)) return { category: 'unsupported-feature', message };
   return null;
 }
 
 const completedText = (ops) => (ops.length ? ` Completed operations (do not redo): ${ops.slice(0, 20).map((o) => `${o.tool}:${o.target ?? '-'}`).join(', ')}${ops.length > 20 ? ', ...' : ''}.` : '');
+const truncatedText = (ops) => (ops?.length ? ` Truncated results (incomplete evidence; re-read these with the ordinary tools before relying on them): ${ops.slice(0, 10).map((o) => `${o.tool}:${o.target ?? '-'}`).join(', ')}.` : '');
 const unresolvedText = (ops) => (ops.length ? ` Unresolved operations (verify by reading the target before acting): ${ops.slice(0, 10).map((o) => `${o.tool}:${o.target ?? '-'}`).join(', ')}.` : '');
 
 function buildGuidance({ status, category, message, completedOps, unresolvedOps, repairAllowed }) {
@@ -63,7 +68,9 @@ function buildGuidance({ status, category, message, completedOps, unresolvedOps,
   if (status === 'denied') return 'Denied by project policy; do not retry via another tool. Use the ordinary tool, which will prompt if the action is allowed.';
   const tail = `${completedText(completedOps)}${unresolvedText(unresolvedOps)}`;
   const head = `Code Mode could not run this program (${category}${message ? `: ${String(message).slice(0, 160)}` : ''}).`;
-  const next = repairAllowed ? ' You may fix it once, or continue with ordinary Read/Grep/Glob tools;' : ' Continue with ordinary Read/Grep/Glob tools;';
+  const split = category === 'tool-call-limit' ? ' Split the work into several bounded runs (fewer calls each) or continue with ordinary tools;' : '';
+  const verify = unresolvedOps.length ? ' Read each unresolved target and compare it with what you intended before acting.' : '';
+  const next = `${repairAllowed ? ' You may fix it once, or continue with ordinary Read/Grep/Glob tools;' : ' Continue with ordinary Read/Grep/Glob tools;'}${split}${verify}`;
   return `${head}${next}${tail}`.replace(/;$/, '.').trim();
 }
 
@@ -76,6 +83,7 @@ export async function executeProgram(reqIn, deps = {}) {
   let outerTimer = null; let linked = null;
   const stats = { initUs: 0, runUs: 0, validationMs: 0, toolCalls: 0, resultBytes: 0, intermediateBytes: 0, engine: null };
   const reasonCodes = [];
+  let prior = { resolved: [], unknown: [] }; // ops of earlier runs of this session settled (or not) before this run
   let result;
   try {
     d = await resolveDeps(deps);
@@ -91,7 +99,8 @@ export async function executeProgram(reqIn, deps = {}) {
     const { projectRoot, sessionId, integration, modelKey } = req;
     const config = d.config ?? (d.policy?.readCodeModeConfig ? await safeCall(() => d.policy.readCodeModeConfig(projectRoot), {}) : {}) ?? {};
     const toolNames = [...createToolSet(config).keys()];
-    const base = { executionId: req.executionId, programSha256: req.programSha256 };
+    const base = { executionId: req.executionId, programSha256: req.programSha256, ...(req.agentId ? { agentId: req.agentId } : {}), ...(req.parentTaskId ? { parentTaskId: req.parentTaskId } : {}) };
+    const priorText = () => (prior.unknown.length ? ` Earlier operations of this session are still unresolved (ids: ${prior.unknown.slice(0, 5).join(', ')}): read their targets and compare before acting.` : '');
     const emit = (extra) => d.telemetry?.emitCodeMode ? safeCall(() => d.telemetry.emitCodeMode(projectRoot, { programSha256: req.programSha256, ...extra })) : null;
 
     // 1. policy
@@ -99,7 +108,7 @@ export async function executeProgram(reqIn, deps = {}) {
     let decision = reasonCodes.length ? { allow: false, strategy: 'traditional', reasons: reasonCodes } : null;
     if (!decision) {
       decision = d.policy?.decide
-        ? await safeCall(() => d.policy.decide({ projectRoot, sessionId, integration, modelKey, tools: toolNames, now: d.now(), ...(req.taskShape ? { taskShape: req.taskShape } : {}) }), { allow: false, strategy: 'traditional', reasons: ['policy-error'] })
+        ? await safeCall(() => d.policy.decide({ projectRoot, sessionId, integration, modelKey, tools: toolNames, now: d.now(), deadlineAt: req.deadlineAt, env: d.env ?? process.env, ...(req.taskShape ? { taskShape: req.taskShape } : {}) }), { allow: false, strategy: 'traditional', reasons: ['policy-error'] })
         : { allow: false, strategy: 'traditional', reasons: ['policy-unavailable'] };
     }
     if (!decision?.allow) {
@@ -134,8 +143,8 @@ export async function executeProgram(reqIn, deps = {}) {
         if (repairAllowed) { if (d.repairs.size >= MAX_LEDGER) d.repairs.delete(d.repairs.keys().next().value); d.repairs.set(lineage, true); }
       }
       const unresolvedOps = sum.unresolvedOps; const completedOps = sum.completedOps;
-      const guidance = buildGuidance({ status, category: cat, message, completedOps, unresolvedOps, repairAllowed });
-      return makeResult({ status, category: cat, strategy: 'traditional', guidance, repairAllowed, completedOps, unresolvedOps, denials: broker ? broker.denials().length : 0, logs: engineResult?.logs ?? [], stats, attempted, ...base });
+      const guidance = buildGuidance({ status, category: cat, message, completedOps, unresolvedOps, repairAllowed }) + truncatedText(sum.truncatedOps) + priorText();
+      return makeResult({ status, category: cat, strategy: 'traditional', guidance, repairAllowed, completedOps, unresolvedOps, truncatedOps: sum.truncatedOps ?? [], priorUnresolvedOps: prior.unknown, recovery: makeRecovery(cat), cleanup: makeCleanup({ slotReleased: true, childKilled: Boolean(engineResult?.cleanup?.killed), listenersRemoved: true, timersCleared: true }), denials: broker ? broker.denials().length : 0, logs: engineResult?.logs ?? [], stats, attempted, ...base });
     };
     if (pre) { result = await finishFailure({ category: pre.category, message: pre.message }); return result; }
 
@@ -158,9 +167,16 @@ export async function executeProgram(reqIn, deps = {}) {
         return result;
       }
     }
+    // A retry after a crash: settle what earlier runs of this session left in flight before anything new is dispatched.
+    if (d.journalApi?.reconcileSession && d.journal === undefined) {
+      const probe = d.probe ?? d.journalApi.createFsProbe?.(projectRoot) ?? null;
+      prior = await safeCall(() => d.journalApi.reconcileSession({ projectRoot, sessionId: sessionId ?? 'nosession', probe, exceptExecutionId: req.executionId }), prior) ?? prior;
+    }
     if (d.journal !== undefined) journal = d.journal;
     else if (d.journalApi?.openJournal) journal = await safeCall(() => d.journalApi.openJournal({ projectRoot, sessionId: sessionId ?? 'nosession', executionId: req.executionId }));
-    broker = (d.createBroker ?? createBroker)({ projectRoot, session: { sessionId, agentId: req.agentId }, authorization: d.authorization ?? {}, journal, signal: ac.signal, config, budgets: req.budgets, executionId: req.executionId, env: d.env ?? process.env });
+    const hybrid = decision.strategy === 'hybrid'; // the program only reads; every write goes through the ordinary tools
+    const brokerConfig = hybrid ? { ...config, writes: false } : config;
+    broker = (d.createBroker ?? createBroker)({ projectRoot, session: { sessionId, agentId: req.agentId, integration }, authorization: d.authorization ?? {}, journal, signal: ac.signal, config: brokerConfig, budgets: req.budgets, executionId: req.executionId, env: d.env ?? process.env, writeLock: d.scheduler?.acquireWriteLock ? (target) => d.scheduler.acquireWriteLock({ projectRoot, target, executionId: req.executionId }) : null });
 
     // 5. execute
     const hardMs = Math.max(1, req.deadlineAt - d.now()) + RUN_GRACE_MS + 4_000;
@@ -182,14 +198,14 @@ export async function executeProgram(reqIn, deps = {}) {
     if (engineResult?.status === 'ok' && !broker.stopped()) {
       stats.resultBytes = Buffer.byteLength(engineResult.valueText ?? JSON.stringify(engineResult.value ?? null));
       d.repairs.delete(`${sessionId ?? ''}|${req.parentTaskId ?? ''}`);
-      result = makeResult({ status: 'ok', value: engineResult.value, category: null, strategy: 'programmatic', guidance: '', repairAllowed: false, completedOps: sum.completedOps, unresolvedOps: sum.unresolvedOps, denials: broker.denials().length, logs: engineResult.logs ?? [], stats, ...base });
+      result = makeResult({ status: 'ok', value: engineResult.value, category: null, strategy: hybrid ? 'hybrid' : 'programmatic', guidance: (hybrid ? 'Hybrid run: this program only read. Perform the writes with the ordinary Edit/Write tools, then continue (another run is fine for the next read phase).' : '') + truncatedText(sum.truncatedOps) + priorText(), repairAllowed: false, completedOps: sum.completedOps, unresolvedOps: sum.unresolvedOps, truncatedOps: sum.truncatedOps ?? [], priorUnresolvedOps: prior.unknown, denials: broker.denials().length, logs: engineResult.logs ?? [], stats, ...base });
     } else {
       const category = engineResult?.error?.category ?? 'internal';
       result = await finishFailure({ category, message: engineResult?.error?.message, engineResult, attempted: true });
     }
     const outcomeCategory = result.status === 'ok' ? null : result.status === 'stopped' ? 'owner-stop' : result.category;
     await safeCall(() => d.policy?.recordOutcome?.({ projectRoot, sessionId, integration, modelKey, tools: toolNames, category: outcomeCategory, durationMs: Date.now() - started, toolCalls: stats.toolCalls, resultBytes: stats.resultBytes, intermediateBytes: stats.intermediateBytes, now: d.now() }));
-    await emit({ strategy: result.status === 'ok' ? 'programmatic' : 'traditional', reasonCodes: [], durationMs: Date.now() - started, toolCalls: stats.toolCalls, resultBytes: stats.resultBytes, intermediateBytes: stats.intermediateBytes, fallbackCategory: result.status === 'ok' ? null : result.category, cleanupOutcome: engineResult?.cleanup?.killed ? 'killed' : 'clean', recoveryOutcome: result.status, peakMemory: es.memoryUsedBytes ?? null, ownedProcesses: childPid ? 1 : 0 });
+    await emit({ strategy: result.status === 'ok' ? result.strategy : 'traditional', reasonCodes: [], validationMs: stats.validationMs, initUs: stats.initUs, runUs: stats.runUs, ...(result.status === 'ok' ? { roundTripsSaved: Math.max(0, stats.toolCalls - 1) } : {}), durationMs: Date.now() - started, toolCalls: stats.toolCalls, resultBytes: stats.resultBytes, intermediateBytes: stats.intermediateBytes, fallbackCategory: result.status === 'ok' ? null : result.category, cleanupOutcome: engineResult?.cleanup?.killed ? 'killed' : 'clean', recoveryOutcome: result.status, peakMemory: es.memoryUsedBytes ?? null, ownedProcesses: childPid ? 1 : 0 });
     return result;
   } catch (error) {
     return makeResult({ status: 'error', category: 'internal', guidance: 'Code Mode failed internally. Continue with ordinary Read/Grep/Glob tools.', repairAllowed: false, completedOps: broker?.summary().completedOps ?? [], unresolvedOps: broker?.summary().unresolvedOps ?? [], stats, detail: String(error?.message ?? error).slice(0, 200), executionId: req?.executionId });

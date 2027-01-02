@@ -1477,6 +1477,54 @@ entries:
     archive_policy: never
     notes: Capability 23 build log (milestones, bench numbers, CI suite results); maintainer-only, not shipped to user projects
 
+  - id: docs-design-code-mode-architecture-inventory
+    path: docs/design/code-mode/ARCHITECTURE-INVENTORY.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/design/code-mode/ARCHITECTURE-INVENTORY.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Capability 23 evidence-backed inventory of the existing UKit runtime (integrations, MCP, Rust, JS, supervisors, auth, STOP, recovery); maintainer-only, not shipped to user projects
+
+  - id: docs-design-code-mode-compatibility
+    path: docs/design/code-mode/COMPATIBILITY.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/design/code-mode/COMPATIBILITY.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Capability 23 compatibility matrix for Claude Code, Codex, omp and OS targets with verified/simulated/upstream/unverified tags; maintainer-only, not shipped to user projects
+
+  - id: docs-design-code-mode-gateway
+    path: docs/design/code-mode/GATEWAY.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/design/code-mode/GATEWAY.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Capability 23 gateway (9Router, UNIC) boundaries and model metadata sources; maintainer-only, not shipped to user projects
+
+  - id: docs-design-code-mode-baseline
+    path: docs/design/code-mode/BASELINE.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/design/code-mode/BASELINE.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Capability 23 task-pattern and unsuitable-task classification (qualitative, no measured data); maintainer-only, not shipped to user projects
+
   - id: docs-release-v5-trace-summary
     path: docs/release/v5-trace-summary.md
     class: canonical

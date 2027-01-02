@@ -8,7 +8,7 @@ pub mod wire;
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -36,6 +36,8 @@ pub struct Budgets {
     pub max_result_bytes: usize,
     pub max_program_bytes: usize,
     pub max_tool_result_bytes: usize,
+    /// Interpreter CPU budget in ms (wall time minus time spent waiting for the host's tool results); 0 = no CPU budget.
+    pub cpu_ms: u64,
 }
 
 impl Default for Budgets {
@@ -49,6 +51,7 @@ impl Default for Budgets {
             max_result_bytes: 32 * 1024,
             max_program_bytes: 64 * 1024,
             max_tool_result_bytes: 1 << 20,
+            cpu_ms: 0,
         }
     }
 }
@@ -77,6 +80,7 @@ const HALT_NONE: u8 = 0;
 const HALT_CANCEL: u8 = 1;
 const HALT_TIMEOUT: u8 = 2;
 const HALT_INTERNAL: u8 = 3;
+const HALT_CPU: u8 = 4;
 
 struct Request {
     program: String,
@@ -139,6 +143,7 @@ fn parse_request(payload: &Json) -> Result<Request, Json> {
         let mut res = b.max_result_bytes as u64;
         let mut prog = b.max_program_bytes as u64;
         let mut tres = b.max_tool_result_bytes as u64;
+        let mut cpu = b.cpu_ms;
         let r = (|| {
             get("heapBytes", 1 << 20, 1 << 30, &mut heap)?;
             get("stackBytes", 64 << 10, 4 << 20, &mut stack)?; // the host thread stack is >= 8 MiB
@@ -147,7 +152,8 @@ fn parse_request(payload: &Json) -> Result<Request, Json> {
             get("maxBatch", 1, 1024, &mut batch)?;
             get("maxResultBytes", 1, 64 << 20, &mut res)?;
             get("maxProgramBytes", 1, 16 << 20, &mut prog)?;
-            get("maxToolResultBytes", 1, 256 << 20, &mut tres)
+            get("maxToolResultBytes", 1, 256 << 20, &mut tres)?;
+            get("cpuMs", 1, 3_600_000, &mut cpu)
         })();
         if let Err(m) = r {
             return bad(&m);
@@ -161,6 +167,7 @@ fn parse_request(payload: &Json) -> Result<Request, Json> {
             max_result_bytes: res as usize,
             max_program_bytes: prog as usize,
             max_tool_result_bytes: tres as usize,
+            cpu_ms: cpu,
         };
     }
     if program.len() > b.max_program_bytes {
@@ -200,6 +207,8 @@ struct Shared {
     calls: Cell<u64>,
     batches: Cell<u64>,
     deadline: Instant,
+    /// Nanoseconds spent blocked on the host (not interpreter CPU); subtracted from the CPU budget.
+    waited_ns: Arc<AtomicU64>,
     logs: RefCell<Logs>,
     /// Tool batches go to the thread that called `execute`, which owns the host's dispatch closure.
     to_host: Sender<HostBatch>,
@@ -235,7 +244,9 @@ impl Shared {
             self.seq.set(seq);
             self.batches.set(self.batches.get() + 1);
             let just: Vec<Call> = calls.iter().map(|(_, c)| c.clone()).collect();
+            let wait_start = Instant::now();
             let answer = if self.to_host.send((seq, just.clone(), self.deadline)).is_ok() { self.from_host.recv().unwrap_or(Dispatch::Cancelled) } else { Dispatch::Cancelled };
+            self.waited_ns.fetch_add(wait_start.elapsed().as_nanos() as u64, Ordering::Relaxed);
             match answer {
                 Dispatch::Cancelled => {
                     self.halt.store(HALT_CANCEL, Ordering::SeqCst);
@@ -349,6 +360,8 @@ fn classify<'a>(ctx: &Ctx<'a>, v: Value<'a>, halt: u8, cancel_flag: bool, compil
     let mut tool_cat = None;
     let category = if lower.contains("out of memory") {
         "memory"
+    } else if halt == HALT_CPU {
+        "cpu"
     } else if lower.contains("interrupted") || halt == HALT_TIMEOUT || halt == HALT_CANCEL {
         if halt == HALT_CANCEL || (halt == HALT_NONE && cancel_flag) { "cancelled" } else { "timeout" }
     } else if lower.contains("stack size") {
@@ -425,10 +438,28 @@ fn run_engine(payload: &Json, cancel: &'static AtomicBool, to_host: Sender<HostB
     rt.set_max_stack_size(b.stack_bytes);
     let deadline = t0 + Duration::from_millis(b.deadline_ms);
     let halt = Arc::new(AtomicU8::new(HALT_NONE));
+    let waited_ns = Arc::new(AtomicU64::new(0));
     {
         let halt = halt.clone();
+        let waited = waited_ns.clone();
+        let cpu_budget = Duration::from_millis(b.cpu_ms);
+        let cpu_on = b.cpu_ms > 0;
         rt.set_interrupt_handler(Some(Box::new(move || {
-            halt.load(Ordering::Relaxed) != HALT_NONE || cancel.load(Ordering::Relaxed) || Instant::now() >= deadline
+            if halt.load(Ordering::Relaxed) != HALT_NONE || cancel.load(Ordering::Relaxed) {
+                return true;
+            }
+            let now = Instant::now();
+            if now >= deadline {
+                return true;
+            }
+            if cpu_on {
+                let busy = now.duration_since(t0).saturating_sub(Duration::from_nanos(waited.load(Ordering::Relaxed)));
+                if busy >= cpu_budget {
+                    let _ = halt.compare_exchange(HALT_NONE, HALT_CPU, Ordering::SeqCst, Ordering::SeqCst);
+                    return true;
+                }
+            }
+            false
         })));
     }
     // No Eval-free compile path exists in QuickJS (the host's own compile needs the Eval
@@ -456,6 +487,7 @@ fn run_engine(payload: &Json, cancel: &'static AtomicBool, to_host: Sender<HostB
         calls: Cell::new(0),
         batches: Cell::new(0),
         deadline,
+        waited_ns,
         logs: RefCell::new(Logs { lines: Vec::new(), bytes: 0, truncated: false }),
         to_host,
         from_host,
@@ -541,6 +573,7 @@ fn run_engine(payload: &Json, cancel: &'static AtomicBool, to_host: Sender<HostB
             }
             r
         }
+        Ok(_) if h == HALT_CPU => err_result("cpu", "run stopped: the CPU budget was exhausted", None),
         Ok(_) if h == HALT_CANCEL || h == HALT_TIMEOUT || is_cancelled(&halt, cancel) => {
             err_result(if is_cancelled(&halt, cancel) { "cancelled" } else { "timeout" }, "run stopped before the program finished", None)
         }

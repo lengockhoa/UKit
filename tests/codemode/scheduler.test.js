@@ -91,11 +91,11 @@ describe('slots', () => {
 describe('adaptive limit', () => {
   it('is min(maxConcurrent, cpus/2, memory) and never below 1', () => {
     const G = 1024 ** 3;
-    expect(S.adaptiveLimit({ maxConcurrent: 4, cpus: 16, freemem: 64 * G })).toBe(4);
-    expect(S.adaptiveLimit({ maxConcurrent: 4, cpus: 4, freemem: 64 * G })).toBe(2);
-    expect(S.adaptiveLimit({ maxConcurrent: 4, cpus: 16, freemem: G })).toBe(4);
-    expect(S.adaptiveLimit({ maxConcurrent: 16, cpus: 64, freemem: G })).toBe(4);
-    expect(S.adaptiveLimit({ maxConcurrent: 4, cpus: 1, freemem: 1 })).toBe(1);
+    expect(S.adaptiveLimit({ maxConcurrent: 4, cpus: 16, freemem: 64 * G, loadavg: 0 })).toBe(4);
+    expect(S.adaptiveLimit({ maxConcurrent: 4, cpus: 4, freemem: 64 * G, loadavg: 0 })).toBe(2);
+    expect(S.adaptiveLimit({ maxConcurrent: 4, cpus: 16, freemem: G, loadavg: 0 })).toBe(4);
+    expect(S.adaptiveLimit({ maxConcurrent: 16, cpus: 64, freemem: G, loadavg: 0 })).toBe(4);
+    expect(S.adaptiveLimit({ maxConcurrent: 4, cpus: 1, freemem: 1, loadavg: 0 })).toBe(1);
   });
 });
 

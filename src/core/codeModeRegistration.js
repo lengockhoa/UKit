@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { hostJsonText, linkedFileInProject, parseHostJson, writeFileAtomic } from './fileOps.js';
 
@@ -96,14 +97,33 @@ async function editFile(projectRoot, rel, merge, { mustHaveDir = null } = {}) {
   return { status: out.status, created, emptied: false, file };
 }
 
-/** Add our entry to .mcp.json and .codex/config.toml. Idempotent; never throws for one file's failure. */
-export async function registerCodeMode({ projectRoot }) {
+// Claude Code's own Code Mode is experimental and switched on through an env flag in the user's settings (or the shell). The exact
+// flag name is not documented, so any CLAUDE_CODE_*CODE_MODE* variable with a truthy value counts; a false positive only means
+// UKit does not add its own .mcp.json entry (Codex/omp registration and `ukit codemode run` are unaffected).
+const NATIVE_FLAG = /^CLAUDE_CODE_.*CODE_?MODE/i;
+const truthy = (v) => v !== undefined && v !== null && !['', '0', 'false', 'off', 'no'].includes(String(v).trim().toLowerCase());
+/** -> {detected, source: 'env'|'settings'|null, key}. Reads the process env and <home>/.claude/settings.json `env`; never throws. */
+export async function detectNativeCodeMode({ env = process.env, home = env.HOME || env.USERPROFILE || os.homedir() } = {}) {
+  for (const [k, v] of Object.entries(env)) if (NATIVE_FLAG.test(k) && truthy(v)) return { detected: true, source: 'env', key: k };
+  try {
+    const doc = JSON.parse((await fs.readFile(path.join(home, '.claude', 'settings.json'), 'utf8')).replace(/^\uFEFF/, ''));
+    if (isPlain(doc?.env)) for (const [k, v] of Object.entries(doc.env)) if (NATIVE_FLAG.test(k) && truthy(v)) return { detected: true, source: 'settings', key: k };
+  } catch { /* no settings file: not enabled */ }
+  return { detected: false, source: null, key: null };
+}
+
+/**
+ * Add our entry to .mcp.json and .codex/config.toml. Idempotent; never throws for one file's failure. When Claude Code's native
+ * Code Mode is on, the .mcp.json entry (the Claude Code / omp surface) is not added, so the model is never offered two code modes.
+ */
+export async function registerCodeMode({ projectRoot, env = process.env, home } = {}) {
   const state = await readState(projectRoot);
-  const mcp = await editFile(projectRoot, MCP_FILE, (t) => mergeMcpJson(t, true)).catch((e) => ({ status: 'failed', reason: e.message }));
+  const native = await detectNativeCodeMode({ env, ...(home ? { home } : {}) });
+  const mcp = native.detected ? { status: 'skipped-native-code-mode', created: false } : await editFile(projectRoot, MCP_FILE, (t) => mergeMcpJson(t, true)).catch((e) => ({ status: 'failed', reason: e.message }));
   if (mcp.created) state.mcpJsonCreated = true;
   const codex = await editFile(projectRoot, CODEX_FILE, (t) => mergeCodexToml(t, true), { mustHaveDir: '.codex' }).catch((e) => ({ status: 'failed', reason: e.message }));
   await writeState(projectRoot, state).catch(() => {});
-  return { mcp: mcp.status, codex: codex.status, ...(mcp.reason || codex.reason ? { reason: mcp.reason ?? codex.reason } : {}) };
+  return { mcp: mcp.status, codex: codex.status, ...(native.detected ? { nativeCodeMode: native } : {}), ...(mcp.reason || codex.reason ? { reason: mcp.reason ?? codex.reason } : {}) };
 }
 
 /** Take our entry out again. .mcp.json is deleted only when nothing else is in it and UKit created it. */

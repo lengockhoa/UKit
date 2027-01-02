@@ -94,6 +94,48 @@ function readSettingsFile(file) {
   } catch { return { error: `unparseable:${path.basename(file)}` }; }
 }
 
+// --- Codex / omp host policy ------------------------------------------------------------------------------------------------
+// Codex documents `approval_policy`, `sandbox_mode` and `[projects."<path>"] trust_level` in config.toml (user file, and the
+// project's .codex/config.toml only while the project is trusted). Its `rules/*.rules` (execpolicy) govern shell commands, not file
+// access, so they cannot map onto Code Mode tools and are deliberately ignored. omp has no documented permission file of its own:
+// it reads `.claude/settings.json` through its claude provider, so the Claude deny/ask rules above already cover it, and any
+// omp-specific file is ignored rather than guessed. Only the top-level keys are read; an unparseable value is ignored (the
+// Claude rules and every guard still apply), except that a read-only sandbox is honoured, so the reading only ever narrows.
+const tomlTopLevel = (text) => {
+  const out = {};
+  for (const raw of String(text).replace(/^\uFEFF/, '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line.startsWith('[')) break; // tables end the top-level section
+    const m = /^([A-Za-z_][\w-]*)\s*=\s*"([^"]*)"\s*(?:#.*)?$/.exec(line);
+    if (m) out[m[1]] = m[2];
+  }
+  return out;
+};
+const tomlTrust = (text, projectRoot) => {
+  const re = /^\s*\[\s*projects\s*\.\s*(?:"([^"]+)"|'([^']+)')\s*\]\s*$/;
+  const lines = String(text).split(/\r?\n/);
+  for (let i = 0; i < lines.length; i += 1) {
+    const m = re.exec(lines[i]);
+    if (!m || path.resolve(m[1] ?? m[2]) !== path.resolve(projectRoot)) continue;
+    for (let j = i + 1; j < lines.length && !lines[j].trim().startsWith('['); j += 1) {
+      const t = /^\s*trust_level\s*=\s*"([^"]*)"/.exec(lines[j]);
+      if (t) return t[1] === 'trusted';
+    }
+    return false;
+  }
+  return false;
+};
+/** -> {sandboxMode, approvalPolicy, trusted, readOnly, source}; nothing is read unless the file exists. Never throws. */
+export function loadCodexPolicy(projectRoot, env = process.env) {
+  const home = env.HOME || env.USERPROFILE || os.homedir();
+  const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
+  const user = read(path.join(home, '.codex', 'config.toml'));
+  const trusted = user !== null && tomlTrust(user, projectRoot);
+  const project = trusted ? read(path.join(projectRoot, '.codex', 'config.toml')) : null; // Codex ignores project config in an untrusted project
+  const merged = { ...(user !== null ? tomlTopLevel(user) : {}), ...(project !== null ? tomlTopLevel(project) : {}) };
+  return { sandboxMode: merged.sandbox_mode ?? null, approvalPolicy: merged.approval_policy ?? null, trusted, readOnly: merged.sandbox_mode === 'read-only', projectConfigRead: project !== null };
+}
+
 /** deny + ask rules from project settings, project local settings and the user's settings. An existing file that cannot be parsed -> error (fail closed). */
 export function loadPermissionRules(projectRoot, env = process.env) {
   const home = env.HOME || env.USERPROFILE || os.homedir();
@@ -128,7 +170,7 @@ const isRead = (host) => host === 'Read' || host === 'Glob' || host === 'Grep';
  * createBroker: { tools:[names], dispatch(batch, meta) -> results, summary(), stats(), stopped(), denials(), close() }
  * authorization (injectable for tests): { fileGuard(payload,{projectRoot}), sensitive(ctx), ownerStop(projectRoot, ids) }
  */
-export function createBroker({ projectRoot, session = {}, authorization = {}, journal = null, signal = null, config = {}, budgets = DEFAULT_BUDGETS, executionId = newExecutionId(), env = process.env } = {}) {
+export function createBroker({ projectRoot, session = {}, authorization = {}, journal = null, signal = null, config = {}, budgets = DEFAULT_BUDGETS, executionId = newExecutionId(), env = process.env, writeLock = null } = {}) {
   const toolSet = createToolSet(config);
   const caps = { ...DEFAULT_BUDGETS, ...budgets };
   const ops = new Map();
@@ -178,6 +220,7 @@ export function createBroker({ projectRoot, session = {}, authorization = {}, jo
     const g = await ensureGuards();
     if (g.error) return { ok: false, reason: g.error };
     if (rules.error) return { ok: false, reason: `permission-settings-${rules.error}` };
+    if (toolIsWrite(tool) && session.integration === 'codex' && loadCodexPolicy(projectRoot, env).readOnly) return { ok: false, reason: 'codex-sandbox-read-only' };
     const targets = tool.targets(args);
     const paths = [];
     for (const t of targets) {
@@ -242,9 +285,20 @@ export function createBroker({ projectRoot, session = {}, authorization = {}, jo
       return fail(id, 'output-too-large', 'byte budget for tool results is exhausted; narrow the request or finish with ordinary tools');
     }
     const write = toolIsWrite(tool);
-    const evidence = write ? { contentSha256: sha256Hex(args.content).slice(0, 16), expect: args.expectSha256 ? args.expectSha256.slice(0, 16) : null } : undefined;
+    let lock = null;
+    if (write && writeLock) {
+      lock = writeLock(auth.paths[0]?.real ?? target);
+      if (!lock) {
+        track(opId, tool, OP_STATES.FAILED_BEFORE_EFFECT, target);
+        jrec(opId, { state: OP_STATES.FAILED_BEFORE_EFFECT, class: tool.class, tool: tool.name, targetDigest: target, evidence: { category: 'unavailable', reason: 'write-target-locked' } });
+        return fail(id, 'unavailable', 'another run holds this write target; retry later or use the ordinary Write tool');
+      }
+    }
+    // a string (not an object): the journal keeps strings verbatim but only hashes objects, and the filesystem probe needs the digests back
+    const evidence = write ? `write;content=${sha256Hex(args.content).slice(0, 16)};expect=${args.expectSha256 ? args.expectSha256.slice(0, 16) : 'none'}` : undefined;
     if (!jrec(opId, { state: OP_STATES.DISPATCHED, class: tool.class, tool: tool.name, targetDigest: target, ...(evidence ? { evidence } : {}) }) && write) {
       track(opId, tool, OP_STATES.FAILED_BEFORE_EFFECT, target);
+      try { lock?.release(); } catch { /* best effort */ }
       return fail(id, 'internal', 'could not journal write intent; write not attempted');
     }
     track(opId, tool, OP_STATES.DISPATCHED, target);
@@ -260,7 +314,7 @@ export function createBroker({ projectRoot, session = {}, authorization = {}, jo
       }
       st.intermediateBytes += bytes; batchState.bytes += bytes;
       const digest = sha256Hex(JSON.stringify(value)).slice(0, 16);
-      track(opId, tool, OP_STATES.SUCCEEDED, target, { digest, status: value?.status });
+      track(opId, tool, OP_STATES.SUCCEEDED, target, { digest, status: value?.status, ...(value?.truncated === true ? { truncated: true } : {}) });
       jrec(opId, { state: OP_STATES.SUCCEEDED, class: tool.class, tool: tool.name, targetDigest: target, evidence: { resultSha256: digest, ...(value?.status ? { status: value.status } : {}) } });
       return { id, ok: true, value };
     } catch (error) {
@@ -268,9 +322,9 @@ export function createBroker({ projectRoot, session = {}, authorization = {}, jo
       const noEffect = !write || error?.effect === 'none';
       const state = noEffect ? OP_STATES.FAILED_BEFORE_EFFECT : OP_STATES.UNKNOWN;
       track(opId, tool, state, target, { category });
-      jrec(opId, { state, class: tool.class, tool: tool.name, targetDigest: target, evidence: { category } });
+      jrec(opId, { state, class: tool.class, tool: tool.name, targetDigest: target, evidence: write ? `${evidence};category=${category}` : { category } });
       return fail(id, noEffect ? category : 'uncertain-effect', error instanceof ToolError ? error.message : 'tool failed', noEffect ? {} : { guidance: 'The write may or may not have happened: read the file and compare sha256 before doing anything else.' });
-    } finally { st.reserved -= room; }
+    } finally { st.reserved -= room; try { lock?.release(); } catch { /* best effort */ } }
   };
 
   const dispatch = async (batch, meta = {}) => {
@@ -336,12 +390,12 @@ export function createBroker({ projectRoot, session = {}, authorization = {}, jo
   const summarize = () => {
     const completed = []; const unresolved = [];
     for (const o of ops.values()) {
-      if (o.state === OP_STATES.SUCCEEDED) completed.push({ id: o.id, tool: o.tool, target: o.target, ...(o.digest ? { digest: o.digest } : {}), ...(o.status ? { status: o.status } : {}) });
+      if (o.state === OP_STATES.SUCCEEDED) completed.push({ id: o.id, tool: o.tool, target: o.target, ...(o.digest ? { digest: o.digest } : {}), ...(o.status ? { status: o.status } : {}), ...(o.truncated ? { truncated: true } : {}) });
       else if (o.state === OP_STATES.DISPATCHED || o.state === OP_STATES.UNKNOWN) {
         unresolved.push({ id: o.id, tool: o.tool, target: o.target, state: o.state, probe: o.class === 'read-only' ? 'read-only: safe to re-run' : `probe: read ${o.target ?? 'the target'} and compare its sha256 before re-applying; never replay blindly` });
       }
     }
-    return { completedOps: completed.slice(0, 100), unresolvedOps: unresolved.slice(0, 100) };
+    return { completedOps: completed.slice(0, 100), unresolvedOps: unresolved.slice(0, 100), truncatedOps: completed.filter((o) => o.truncated).map((o) => ({ id: o.id, tool: o.tool, target: o.target })).slice(0, 100) };
   };
 
   return {

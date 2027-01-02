@@ -10,7 +10,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { processIdentity, processLiveness } from '../runtime/mission/hostproc.mjs';
 import { storageDir } from './policy.mjs';
-import { NATIVE_BINARY_NAME } from '../index/lib/native.mjs';
+import { NATIVE_BINARY_NAME } from './native-bridge.mjs';
 
 const MiB = 1024 * 1024;
 const MAX_SLOTS = 32;
@@ -21,10 +21,17 @@ const safe = (s) => String(s ?? '').replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 64
 const projectHash = (root) => createHash('sha256').update(String(root)).digest('hex').slice(0, 10);
 
 /** min(maxConcurrent, max(1, floor(cpus/2)), memory-based). Memory: one slot per 256 MiB free, at least 1. */
-export function adaptiveLimit({ maxConcurrent = 4, cpus = os.cpus().length, freemem = os.freemem() } = {}) {
+export function adaptiveLimit({ maxConcurrent = 4, cpus = os.cpus().length, freemem = os.freemem(), loadavg = null } = {}) {
   const byCpu = Math.max(1, Math.floor((cpus || 1) / 2));
   const byMem = Math.max(1, Math.floor(freemem / (256 * MiB)));
-  return Math.max(1, Math.min(Math.max(1, Math.floor(maxConcurrent)), byCpu, byMem, MAX_SLOTS));
+  const base = Math.max(1, Math.min(Math.max(1, Math.floor(maxConcurrent)), byCpu, byMem, MAX_SLOTS));
+  // Host load: a one-minute load above the core count halves the limit; above twice the core count it drops to one.
+  // (os.loadavg() is always [0,0,0] on Windows, which simply never triggers this.)
+  const load1 = Number.isFinite(loadavg) ? loadavg : (os.loadavg()[0] ?? 0);
+  const c = Math.max(1, cpus || 1);
+  if (load1 > 2 * c) return 1;
+  if (load1 > c) return Math.max(1, Math.floor(base / 2));
+  return base;
 }
 
 let selfIdentity = null;
@@ -206,4 +213,32 @@ export async function sweepOrphans({ projectRoot, platform = process.platform, p
     out.killed += 1;
   }
   return out;
+}
+
+// ---- cross-process write-target lock ----
+// Two lanes (separate processes) must not write the same target at once. A lock is a file created atomically in the project's
+// codemode storage, named by the sha256 of the real target path; it is reclaimed only when its owner is provably dead.
+const lockDir = (projectRoot) => path.join(storageDir(projectRoot), 'write-locks');
+const MAX_WRITE_LOCKS = 256;
+
+/** -> {release()} when acquired, or null when another live run holds the target (callers fail the write, never wait). Never throws. */
+export function acquireWriteLock({ projectRoot, target, executionId = '', probe = null } = {}) {
+  try {
+    const dir = lockDir(projectRoot);
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const name = `w-${createHash('sha256').update(String(target)).digest('hex').slice(0, 24)}.json`;
+    const file = path.join(dir, name);
+    if (fs.readdirSync(dir).length >= MAX_WRITE_LOCKS) return null;
+    const token = randomBytes(8).toString('hex');
+    const rec = { owner: { pid: process.pid, start: ownIdentity().start }, token, executionId: safe(executionId), at: Date.now() };
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      if (exclusiveWrite(file, rec)) {
+        held.add(file); hookExit();
+        let released = false;
+        return { file, release() { if (released) return; released = true; held.delete(file); if (readJson(file)?.token === token) { try { fs.unlinkSync(file); } catch { /* gone */ } } } };
+      }
+      if (!reclaimIfStale(dir, name, probe)) return null; // a live owner holds it
+    }
+    return null;
+  } catch { return null; }
 }

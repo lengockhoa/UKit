@@ -1,0 +1,65 @@
+# Code Mode soak (Capability 23): a seeded mix of programs through the real ukit-native QuickJS engine with checkpoints and
+# zero-accumulation assertions (memory, open fds, child processes, temp/slot files, storage caps). Report is uploaded as an artifact.
+# MANUAL ONLY: workflow_dispatch. Read-only token, no secrets. Scales: 100 / 1000 / 10000 / 100000 (100000 takes hours).
+name: codemode-soak
+
+on:
+  workflow_dispatch:
+    inputs:
+      scale:
+        description: Number of programs per OS
+        type: choice
+        options: ['100', '1000', '10000', '100000']
+        default: '1000'
+      seed:
+        description: Generator seed
+        type: string
+        default: '1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codemode-soak-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  soak:
+    name: soak ${{ inputs.scale }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]  # windows builds the MSVC native binary
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo --version
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build ukit-native (release)
+        working-directory: native
+        run: cargo build --release -p ukit-native
+      - name: Soak
+        env:
+          UKIT_NATIVE_BIN: ${{ github.workspace }}/native/target/release/ukit-native${{ runner.os == 'Windows' && '.exe' || '' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/soak"
+          node scripts/codemode/soak.mjs "${{ inputs.scale }}" --seed "${{ inputs.seed }}" --out "$RUNNER_TEMP/soak/soak-${{ inputs.scale }}-${{ runner.os }}.json" | tee "$RUNNER_TEMP/soak/verdict.txt"
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: codemode-soak-${{ inputs.scale }}-${{ runner.os }}
+          path: ${{ runner.temp }}/soak/
+          if-no-files-found: warn

@@ -14,6 +14,8 @@ export const LEGACY_VERSIONS = Object.freeze(['2025-11-25', '2025-06-18', '2025-
 export const STATELESS_VERSION = '2026-07-28';
 export const MAX_LINE_BYTES = 1024 * 1024;
 const EOF_GRACE_MS = 3000;
+export const MAX_PENDING_RUNS = 8; // accepted-but-unfinished `run` calls; more are refused with a busy fallback (the scheduler bounds actual executions)
+const idEnv = (env, k) => (typeof env[k] === 'string' && env[k].trim() && env[k].length <= 200 && !/[\0\r\n]/.test(env[k]) ? env[k].trim() : null);
 
 const SESSION_ENV = ['CLAUDE_SESSION_ID', 'CLAUDE_CODE_SESSION_ID', 'OMP_SESSION_ID', 'CODEX_SESSION_ID'];
 const MODEL_ENV = ['ANTHROPIC_MODEL', 'CLAUDE_MODEL', 'OMP_MODEL', 'CODEX_MODEL', 'OPENAI_MODEL'];
@@ -117,6 +119,9 @@ export function createServer({ projectRoot, env = process.env, write, deps = {},
   }
 
   async function callRun(args, key, id) {
+    if (inflight.size >= (deps.maxPendingRuns ?? MAX_PENDING_RUNS)) {
+      return { result: { contract: 'ukit.codemode.result/1', status: 'fallback', category: 'unavailable', strategy: 'traditional', reasons: ['busy'], guidance: 'Code Mode is busy with other runs. Continue with ordinary Read/Grep/Glob tools.', repairAllowed: false, completedOps: [], unresolvedOps: [] }, cancelled: false };
+    }
     const exec = deps.executeProgram ?? (await load('run')).executeProgram;
     const ac = new AbortController();
     inflight.set(key, ac);
@@ -125,6 +130,7 @@ export function createServer({ projectRoot, env = process.env, write, deps = {},
       const cfg = await config();
       const request = {
         program: args.program, projectRoot, sessionId, integration, modelKey: await resolveModelKey(),
+        agentId: idEnv(env, 'UKIT_AGENT_ID'), parentTaskId: idEnv(env, 'UKIT_PARENT_TASK_ID'),
         ...(cfg.budgets ? { budgets: cfg.budgets } : {}),
         cancelRef: `mcp:${id}`, ...(expected !== null ? { taskShape: { expectedToolCalls: expected } } : {}),
       };

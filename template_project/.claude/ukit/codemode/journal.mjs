@@ -173,3 +173,29 @@ export async function reconcileSession({ projectRoot, sessionId, probe = null, e
   j.close();
   return result;
 }
+
+const MAX_PROBE_BYTES = 8 * 1024 * 1024;
+/**
+ * Real filesystem probe for reconcileSession: what state is a write target in now? Looks only at the target the journal recorded
+ * (a project-relative path; absolute/`..` targets were never journaled) with stat + sha256, and compares it with the digests the
+ * broker journaled before dispatching (`write;content=<sha16>;expect=<sha16|none>`). Reads never reach a probe (no-effect class).
+ * -> 'SUCCEEDED' (target holds the intended content) | 'FAILED_BEFORE_EFFECT' (target is still as it was before) | 'UNKNOWN'.
+ */
+export function createFsProbe(projectRoot) {
+  return (op) => {
+    try {
+      const m = /^write;content=([0-9a-f]{16});expect=([0-9a-f]{16}|none)(?:;.*)?$/.exec(String(op.evidence ?? ''));
+      if (!m || !op.target) return 'UNKNOWN';
+      const abs = path.resolve(projectRoot, op.target);
+      const rel = path.relative(path.resolve(projectRoot), abs);
+      if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) return 'UNKNOWN';
+      let st;
+      try { st = fs.lstatSync(abs); } catch (e) { return e?.code === 'ENOENT' && m[2] === 'none' ? 'FAILED_BEFORE_EFFECT' : 'UNKNOWN'; }
+      if (!st.isFile() || st.size > MAX_PROBE_BYTES) return 'UNKNOWN'; // a symlink, directory or huge file is never trusted
+      const digest = createHash('sha256').update(fs.readFileSync(abs)).digest('hex').slice(0, 16);
+      if (digest === m[1]) return 'SUCCEEDED';
+      if (m[2] !== 'none' && digest === m[2]) return 'FAILED_BEFORE_EFFECT';
+      return 'UNKNOWN'; // someone else changed it: we cannot tell whether our write ran
+    } catch { return 'UNKNOWN'; }
+  };
+}

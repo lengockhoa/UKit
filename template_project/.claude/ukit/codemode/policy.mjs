@@ -3,6 +3,7 @@
 // programmatic execution is chosen. Code Mode is OFF by default; an explicit `codeMode.enabled:true` turns it on and an
 // explicit `enabled:false` (or a user suspension) always wins and survives restarts.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { randomBytes, createHash } from 'node:crypto';
 import { DEFAULT_BUDGETS, RECOVERY_POLICY } from './contracts.mjs';
@@ -96,21 +97,54 @@ async function ownerStopActive(projectRoot, sessionId) {
 
 const deny = (reasons, extra = {}) => ({ allow: false, strategy: 'traditional', reasons, ...extra });
 
+// A settings rule that names a tool with no (or a match-everything) specifier denies/asks for every target of it.
+const BLANKET = /^([A-Za-z_][\w-]*)(?:\((?:\*{1,2})?\))?$/;
+async function authorizationBlocks(projectRoot, tools, env) {
+  if (!tools.length) return false;
+  try {
+    const [{ loadPermissionRules }, { createToolSet }] = await Promise.all([import('./broker.mjs'), import('./tools.mjs')]);
+    const rules = loadPermissionRules(projectRoot, env);
+    if (rules.error) return true; // the broker fails closed on unreadable settings; a program would only be denied call by call
+    const set = createToolSet({ writes: false });
+    const blanket = new Set(rules.rules.map((r) => BLANKET.exec(String(r).trim())?.[1]).filter(Boolean));
+    const covered = (name) => { const t = set.get(name); if (!t) return false; const hosts = new Set(t.hosts ?? []); if (!t.write) hosts.add('Read'); return [...hosts].some((h) => blanket.has(h)); };
+    return tools.every(covered);
+  } catch { return false; }
+}
+
+const MAX_DEPENDENCY_DEPTH = 6;
+const MIN_REMAINING_MS = 250; // below this the engine start-up alone would eat the budget
 /**
  * Should this call run as a program? Order: owner STOP, disabled, traditional mode, task shape, suspensions, trust+breaker.
- * `taskShape` {expectedToolCalls, intermediateBytesEstimate, risk, writes} is optional advice from the caller.
+ * `taskShape` {expectedToolCalls, intermediateBytesEstimate, expectedResultBytes, risk, writes, reads, dependsOnDepth, nativeAlternative}
+ * is optional advice from the caller. Modes: `auto` needs >= 3 expected calls and defers to a native alternative (e.g. query-index);
+ * `prefer` admits >= 2 calls and still uses the program when a native alternative exists. A task that mixes reads and writes
+ * runs as `hybrid`: reads in a program, every write through the ordinary tools (traditional -> program -> traditional).
+ * Seams: deadlineAt (epoch ms), loadavg, cpus, env.
  */
-export async function decide({ projectRoot, sessionId = '-', integration = null, modelKey = null, provider = null, tools = [], taskShape = null, now = Date.now() } = {}) {
+export async function decide({ projectRoot, sessionId = '-', integration = null, modelKey = null, provider = null, tools = [], taskShape = null, now = Date.now(), deadlineAt = null, loadavg = null, cpus = null, env = process.env } = {}) {
   const stop = await ownerStopActive(projectRoot, sessionId);
   if (stop.stop) return deny(['owner-stop'], { scope: 'session' });
   const cfg = readCodeModeConfig(projectRoot);
   if (!cfg.enabled) return deny(['disabled'], { scope: 'global' });
   if (cfg.mode === 'traditional') return deny(['mode-traditional']);
+  const prefer = cfg.mode === 'prefer';
 
   const ts = taskShape && typeof taskShape === 'object' ? taskShape : {};
-  if (ts.writes === true || ts.risk === 'high') return deny(['risky-effects']);
-  if (Number.isFinite(ts.expectedToolCalls) && ts.expectedToolCalls < 3) return deny(['too-few-calls']); // a program only adds overhead
+  let hybrid = false;
+  if (ts.risk === 'high') return deny(['risky-effects']);
+  if (ts.writes === true) { if (ts.reads === true) hybrid = true; else return deny(['risky-effects']); }
+  if (Number.isFinite(ts.expectedToolCalls) && ts.expectedToolCalls < (prefer ? 2 : 3)) return deny(['too-few-calls']); // a program only adds overhead
   if (Number.isFinite(ts.intermediateBytesEstimate) && ts.intermediateBytesEstimate > cfg.budgets.maxIntermediateBytes) return deny(['intermediate-over-budget']);
+  // the program must shrink what enters the context; a result about as large as its inputs saves nothing
+  if (Number.isFinite(ts.intermediateBytesEstimate) && Number.isFinite(ts.expectedResultBytes) && ts.intermediateBytesEstimate < ts.expectedResultBytes * (prefer ? 1 : 2)) return deny(['low-reduction']);
+  if (Number.isFinite(ts.dependsOnDepth) && ts.dependsOnDepth > MAX_DEPENDENCY_DEPTH) return deny(['dependency-complexity']);
+  if (ts.nativeAlternative && !prefer) return deny(['native-alternative']);
+  if (Number.isFinite(deadlineAt) && deadlineAt - now < MIN_REMAINING_MS) return deny(['deadline-too-close']);
+  const cpuCount = Number.isFinite(cpus) ? cpus : os.cpus().length;
+  const load1 = Number.isFinite(loadavg) ? loadavg : (os.loadavg()[0] ?? 0);
+  if (load1 > 4 * Math.max(1, cpuCount)) return deny(['host-overloaded'], { retryAfterMs: 30_000 });
+  if (await authorizationBlocks(projectRoot, tools, env)) return deny(['authorization-required']);
 
   const state = loadState(projectRoot);
   let dirty = breaker.pruneSuspensions(state, now);
@@ -140,7 +174,7 @@ export async function decide({ projectRoot, sessionId = '-', integration = null,
   let probe = false;
   for (const id of ids) { const a = breaker.admit(state, id, now, cfg, true); if (a.probe) { probe = true; dirty = true; } }
   if (dirty) saveState(projectRoot, state);
-  return { allow: true, strategy: 'programmatic', reasons: [`mode-${cfg.mode}`, ...(probe ? ['half-open-probe'] : [])] };
+  return { allow: true, strategy: hybrid ? 'hybrid' : 'programmatic', reasons: [`mode-${cfg.mode}`, ...(hybrid ? ['hybrid-writes-outside-program'] : []), ...(probe ? ['half-open-probe'] : [])] };
 }
 
 const TOOL_SCOPED = new Set(['mcp-unavailable', 'gateway', 'unknown-tool']);

@@ -71,7 +71,7 @@ function save(projectRoot, reg) {
 const newEntry = (d, now, ttlMs) => ({
   key: d.key, integration: d.integration, provider: d.provider, reportedModel: d.reportedModel, alias: d.alias, identity: d.identity,
   uncertain: d.identity !== 'observed', streak: 0,
-  counters: { syntaxOk: 0, syntaxTotal: 0, execOk: 0, execTotal: 0, argsOk: 0, argsTotal: 0, fallbacks: 0 }, latency: [],
+  counters: { syntaxOk: 0, syntaxTotal: 0, execOk: 0, execTotal: 0, argsOk: 0, argsTotal: 0, fallbacks: 0, shapeOk: 0, shapeTotal: 0 }, latency: [], recent: [], deployment: null,
   firstSeen: now, lastSeen: now, expiresAt: now + ttlMs,
 });
 const touch = (e, now, ttlMs) => { e.lastSeen = now; e.expiresAt = now + ttlMs; };
@@ -95,7 +95,7 @@ export function trustOf(projectRoot, key, { now } = {}) {
 }
 
 /** Note the model a session reports. Detects a change of reported model/provider/alias; a hidden identity is never guessed. */
-export function observeModel({ projectRoot, sessionId = '-', integration, reportedModel = null, alias = null, provider = null, source = null, now } = {}) {
+export function observeModel({ projectRoot, sessionId = '-', integration, reportedModel = null, alias = null, provider = null, deployment = null, source = null, now } = {}) {
   const c = ctx(projectRoot, now);
   const reg = load(projectRoot, c.now, c.hash);
   const reported = Array.isArray(reportedModel) ? [...new Set(reportedModel.map(sanitizeIdentityField).filter(Boolean))] : [sanitizeIdentityField(reportedModel)].filter(Boolean);
@@ -112,15 +112,19 @@ export function observeModel({ projectRoot, sessionId = '-', integration, report
   if (previous && current.identity !== 'unknown') { // hiding the identity is not evidence of a change
     changed = ['reportedModel', 'provider', 'alias', 'integration'].some((f) => previous[f] !== current[f]);
   }
+  const dep = sanitizeIdentityField(deployment);
+  // a new deployment id behind an unchanged alias/model is a change too (deployments are swapped silently); hiding it is not
+  if (previous && dep && (previous.deployment ?? null) !== dep && previous.deployment !== undefined && previous.deployment !== null) changed = true;
   const uncertain = conflict || current.identity !== 'observed' || (aliasDrift && (!previous || previous.alias === current.alias));
 
   let entry = reg.entries[current.key];
   if (!entry) entry = reg.entries[current.key] = newEntry(current, c.now, c.ttlMs);
   entry.uncertain = uncertain ? (entry.streak || 0) < REGISTRY_LIMITS.trustStreak || current.identity === 'unknown' : false;
+  if (dep) entry.deployment = dep;
   touch(entry, c.now, c.ttlMs);
-  reg.sessions[sid] = { desc: current.identity === 'unknown' && previous ? previous : pick(current), ts: c.now, source: sanitizeIdentityField(source) };
+  reg.sessions[sid] = { desc: current.identity === 'unknown' && previous ? previous : { ...pick(current), deployment: dep ?? previous?.deployment ?? null }, ts: c.now, source: sanitizeIdentityField(source) };
   save(projectRoot, reg);
-  return { changed, previous, current: pick(current), uncertain, key: current.key };
+  return { changed, previous, current: { ...pick(current), deployment: dep ?? null }, uncertain, key: current.key };
 }
 const pick = (d) => ({ key: d.key, identity: d.identity, integration: d.integration, provider: d.provider, reportedModel: d.reportedModel, alias: d.alias });
 
@@ -135,9 +139,13 @@ export function recordCapability(projectRoot, key, { category = null, durationMs
   if (!INFRA.has(category)) {
     const syntaxOk = category !== 'syntax' && category !== 'unsupported-feature';
     k.syntaxTotal += 1; if (syntaxOk) k.syntaxOk += 1;
+    if (!syntaxOk) e.recent = [...(e.recent || []), { s: 0, a: 1, r: 1 }].slice(-RECENT_WINDOW);
     if (syntaxOk) {
       const argsOk = category !== 'invalid-args' && category !== 'unknown-tool';
       k.argsTotal += 1; if (argsOk) k.argsOk += 1;
+      const shapeOk = category !== 'model-output'; // the program threw / returned something that is not a program result
+      k.shapeTotal = (k.shapeTotal || 0) + 1; if (shapeOk) k.shapeOk = (k.shapeOk || 0) + 1;
+      e.recent = [...(e.recent || []), { s: 1, a: argsOk ? 1 : 0, r: shapeOk ? 1 : 0 }].slice(-RECENT_WINDOW);
       if (argsOk) { k.execTotal += 1; if (category === null || category === undefined || !isTechnical(category)) k.execOk += 1; }
     }
   }
@@ -156,10 +164,28 @@ export function summarize(e) {
   const rate = (a, b) => (b ? a / b : null);
   return {
     key: e.key, identity: e.identity, uncertain: Boolean(e.uncertain), streak: e.streak || 0,
+    deployment: e.deployment ?? null, resultShapeRate: rate(k.shapeOk || 0, k.shapeTotal || 0),
     syntaxRate: rate(k.syntaxOk, k.syntaxTotal), execRate: rate(k.execOk, k.execTotal), argsRate: rate(k.argsOk, k.argsTotal),
     execTotal: k.execTotal, fallbacks: k.fallbacks, latencyP50: lat.length ? lat[Math.floor((lat.length - 1) / 2)] : null,
     firstSeen: e.firstSeen, lastSeen: e.lastSeen, expiresAt: e.expiresAt,
   };
+}
+
+const RECENT_WINDOW = 20;
+/**
+ * Did this key's behaviour shift? Compares the older half of the sliding window of executed programs with the newer half:
+ * a drop of >= 0.4 in args-ok or result-shape-ok rate (with >= 3 samples per half) is a shift. Syntax failures are in the window as
+ * `s:0` samples and are compared the same way. Advice only; nothing is switched off here.
+ */
+export function behaviourShift(projectRoot, key, { now } = {}) {
+  const e = getEntry(projectRoot, key, { now });
+  const w = e?.recent || [];
+  if (w.length < 6) return { shifted: false, reason: 'thin-evidence', samples: w.length, fields: [] };
+  const half = Math.floor(w.length / 2);
+  const old = w.slice(0, half); const cur = w.slice(half);
+  const avg = (arr, f) => arr.reduce((n, x) => n + x[f], 0) / arr.length;
+  const fields = ['s', 'a', 'r'].filter((f) => avg(old, f) - avg(cur, f) >= 0.4).map((f) => ({ s: 'syntax', a: 'args', r: 'result-shape' }[f]));
+  return { shifted: fields.length > 0, reason: fields.length ? 'rate-drop' : 'stable', samples: w.length, fields };
 }
 
 export function listEntries(projectRoot, { now } = {}) {

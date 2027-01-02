@@ -43,3 +43,10 @@ Tests run on GitHub Actions only (suite.mjs), never locally. Ship only via GH Ac
 8. Vietnamese owner report A–V.
 - Owner goal P-5980 (2027-01-02): all ~800 requirements complete with full tests; every test must pass before 'done'.
 - Gap-analysis agent: writes /tmp/cap23-gap.json + /tmp/cap23-gap-summary.md (800 reqs -> PASS-READY/GAP-*/BLOCKED/NA, <=8 work packages). Next: dispatch packages, rerun suite, ledger CAP23.json.
+
+## Gap analysis (2027-01-02): 335 PASS-READY, 157 GAP-TEST, 133 GAP-IMPL, 120 GAP-CI, 38 BLOCKED-CANDIDATE, 17 NA. Files: .ukit/storage/cap23/cap23-gap.json + cap23-gap-summary.md (8 packages).
+- Suite #2 running on GH run 53250372213 (commit 850a30184), log /tmp/cap23-suite2.log.
+- Running agents: P2 runtime gaps, P1 inventory/compat docs, P5+P6 soak+bench. Pending after: P3 failure-injection, P4 model-switch matrix, P7 prebuild/CI, P8 ledger+reviews+release. Agents don't commit; coordinator commits.
+- P5+P6 DONE (uncommitted): scripts/codemode/{growth,soak,baseline,bench}.mjs, workflows codemode-soak.yml + codemode-bench.yml, tests soak-growth(7)+bench-method(5), suite map 2452. Local soak 100 PASS, 1000 PASS (RSS 67->114 MiB drift, heap flat ~10 MiB — WATCH at 10k/100k on CI; suspect per-run parent-side retention). Bench: 1 round trip vs 2-92, bytes-to-context cut 100-1000x, local wall +6-10 ms (spawn); auto picks traditional for single lookup; disabled overhead 0.07 ms.
+- P1 DONE (uncommitted): ARCHITECTURE-INVENTORY.md, COMPATIBILITY.md, GATEWAY.md, BASELINE.md (+RESEARCH/README appends), docs-evidence.test.js (8), suite map 2453. Re-verify cited file:line after P2 lands (drift risk).
+- Suite #2 (850a30184): FAIL 1/36824 — l5-continue.test.js:65 callers of native.mjs capped at 5, codemode importers push index-core out. Fix delegated to P2 agent: single native boundary (only engine.mjs / native-bridge imports native.mjs).

@@ -256,3 +256,37 @@ fn wire_rejects_unknown_contract_major() {
     assert_eq!(f["ok"], true);
     assert_eq!(f["payload"]["value"], "2");
 }
+
+#[test]
+fn cpu_budget_interrupts_busy_loop() {
+    let started = std::time::Instant::now();
+    let r = run_with("while (true) {}", &[], json!({ "cpuMs": 50, "deadlineMs": 30000 }), flag());
+    assert_eq!(r["status"], "error", "{r}");
+    assert_eq!(category(&r), "cpu", "{r}");
+    assert!(started.elapsed().as_secs() < 10, "cpu budget must stop the loop long before the wall deadline");
+}
+
+#[test]
+fn wall_timeout_stays_distinct_from_cpu() {
+    let r = run_with("while (true) {}", &[], json!({ "deadlineMs": 100 }), flag());
+    assert_eq!(category(&r), "timeout", "{r}");
+}
+
+#[test]
+fn cpu_budget_is_validated() {
+    let r = run_with("return 1;", &[], json!({ "cpuMs": 0 }), flag());
+    assert_eq!(r["status"], "error", "{r}");
+    let ok = run_with("return 1;", &[], json!({ "cpuMs": 5000 }), flag());
+    assert_eq!(ok["status"], "ok", "{ok}");
+}
+
+#[test]
+fn stats_report_memory_and_timing_fields() {
+    let small = run("return 1;", &[]);
+    let big = run("const a = []; for (let i = 0; i < 20000; i++) a.push('x'.repeat(50) + i); return a.length;", &[]);
+    assert_eq!(big["status"], "ok", "{big}");
+    let s = small["stats"]["memoryUsedBytes"].as_u64().unwrap();
+    let b = big["stats"]["memoryUsedBytes"].as_u64().unwrap();
+    assert!(b >= s, "{s} {b}");
+    assert!(big["stats"]["initUs"].is_u64() && big["stats"]["runUs"].is_u64(), "{big}");
+}

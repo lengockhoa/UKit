@@ -9,7 +9,7 @@ import { readCodeModeConfig, storageDir } from './policy.mjs';
 
 export const TELEMETRY_SEGMENT_BYTES = 1024 * 1024;
 const CODE = /^[A-Za-z0-9._:/-]{1,64}$/;
-const NUMERIC = ['durationMs', 'queueMs', 'toolCalls', 'resultBytes', 'intermediateBytes', 'peakMemory', 'ownedProcesses', 'programBytes'];
+const NUMERIC = ['durationMs', 'queueMs', 'toolCalls', 'resultBytes', 'intermediateBytes', 'peakMemory', 'ownedProcesses', 'programBytes', 'validationMs', 'initUs', 'runUs', 'roundTripsSaved'];
 const CODES = ['event', 'strategy', 'fallbackCategory', 'cleanupOutcome', 'recoveryOutcome', 'executionId'];
 export const TELEMETRY_FIELDS = Object.freeze(['ts', ...CODES, 'sessionHash', 'reasonCodes', ...NUMERIC, 'programSha256']);
 

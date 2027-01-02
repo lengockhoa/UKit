@@ -84,3 +84,12 @@ ukit codemode bench --json   # local A/B: sequential tool calls vs one program
 `ukit install` registers nothing; `ukit install`/update re-registers only while `codeMode.enabled` is true. `ukit uninstall` removes the entry.
 Restart the AI tool after enable/disable. The benchmark reports round trips, bytes to context and wall time of the local runtime only:
 model/provider latency is simulated, not measured. Whether to enable it by default is decided from that A/B evidence, not assumed.
+
+## Playbook integration points (requirement 602)
+
+Code Mode adds no playbook and changes no playbook step. Where playbooks and Code Mode meet (all existing, unchanged):
+playbooks are selected by the router (`src/index/playbookRegistry.js:2`, files in `~/.ukit/playbooks/`), and the playbooks that start with wide read-only
+discovery (`investigation`, `bug-fix`, `session-pickup`, `verification`) are the natural place for the model to choose `run` over many reads;
+that choice is the model's, guided only by the `run` tool description (`template_project/.claude/ukit/codemode/server.mjs`). Write-producing playbook steps never go through Code Mode. Status: points identified; no playbook text edited.
+
+Compatibility and evidence: `COMPATIBILITY.md`, `GATEWAY.md`, `ARCHITECTURE-INVENTORY.md`, `BASELINE.md`.

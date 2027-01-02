@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { CodeModeError, OP_CLASSES } from './contracts.mjs';
+import { loadNative } from './native-bridge.mjs';
 
 export class ToolError extends CodeModeError {
   constructor(category, message, extra = {}) { super(category, message, extra); this.name = 'ToolError'; }
@@ -251,7 +252,7 @@ async function grepRun(args, ctx) {
   // A large literal search asks the native binary which files contain the text at all; the scan below still reads only those.
   if (args.regex !== true && !flags.includes('i') && candidates.length > 300) {
     try {
-      const native = await import('../index/lib/native.mjs');
+      const native = await loadNative();
       const rels = candidates.map((c) => relOf(ctx, c));
       const hits = await native.nativeGrepFiles(ctx.projectRoot, rels, [args.pattern], { maxBytes: GREP_MAX_FILE_BYTES, maxMatchesPerFile: 1, signal: ctx.signal });
       if (Array.isArray(hits)) list = candidates.filter((_, i) => hits[i] === null || hits[i].lines.length > 0);

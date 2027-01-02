@@ -1,0 +1,63 @@
+# Code Mode benchmark (Capability 23): traditional-simulated vs code-mode vs auto on UKit-like workloads, p50/p95 over N runs after
+# warmups, correctness equality between arms, not-activated overhead. Model/provider latency is SIMULATED, not measured; no tokens.
+# MANUAL ONLY: workflow_dispatch. Read-only token, no secrets.
+name: codemode-bench
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Measured runs per arm and workload
+        type: string
+        default: '30'
+      files:
+        description: Fixture size (text files)
+        type: string
+        default: '60'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codemode-bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    name: bench (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build ukit-native (release)
+        working-directory: native
+        run: cargo build --release -p ukit-native
+      - name: Bench
+        env:
+          UKIT_NATIVE_BIN: ${{ github.workspace }}/native/target/release/ukit-native${{ runner.os == 'Windows' && '.exe' || '' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bench"
+          node scripts/codemode/bench.mjs --runs "${{ inputs.runs }}" --files "${{ inputs.files }}" --out "$RUNNER_TEMP/bench/bench-${{ runner.os }}.json" | tee "$RUNNER_TEMP/bench/summary.txt"
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: codemode-bench-${{ runner.os }}
+          path: ${{ runner.temp }}/bench/
+          if-no-files-found: warn
