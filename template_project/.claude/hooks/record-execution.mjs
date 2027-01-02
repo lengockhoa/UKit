@@ -173,13 +173,25 @@ async function releaseDelegatedClaims(payload, projectRoot) {
       || (response?.async?.type === 'task' && response?.async?.state === 'running')
       || /^\s*Async agent launched successfully/i.test(typeof response === 'string' ? response : response?.output ?? response?.stdout ?? '')) return;
     // Worker handback: record the worker's own observed model on the dispatch record (advisory).
+    let rec = null;
+    let state = null;
+    const agentId = response?.agentId;
     try {
-      const agentId = response?.agentId;
-      const state = JSON.parse(await fsp.readFile(path.join(projectRoot, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
+      state = JSON.parse(await fsp.readFile(path.join(projectRoot, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
       if (state?.requestKey) {
-        const rec = await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'dispatch-record.mjs')).href);
+        rec = await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'dispatch-record.mjs')).href);
         await rec.recordWorkerObservedModel(projectRoot, { requestKey: state.requestKey, parentTranscriptPath: payload.transcript_path, agentId });
       }
+    } catch { /* advisory */ }
+    // Review attestation: independent of requestKey; a row is written only when a single verdict line exists.
+    try {
+      rec ??= await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'dispatch-record.mjs')).href);
+      await rec.recordWorkerReview(projectRoot, {
+        requestKey: state?.requestKey ?? null,
+        parentTranscriptPath: payload.transcript_path,
+        agentId,
+        subagentType: payload.tool_input?.subagent_type,
+      });
     } catch { /* advisory */ }
     try {
       const dispatch = await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'plan-dispatch.mjs')).href);
