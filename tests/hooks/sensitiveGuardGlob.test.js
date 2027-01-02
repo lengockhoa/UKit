@@ -23,7 +23,16 @@ describe('sensitive-data-guard Glob', () => {
     expect(grep).toBe(2);
   });
   it('blocks Glob on a secret file path like Grep does', () => {
-    expect(run('Glob', { pattern: '*', path: '.env' })).toBe(run('Grep', { pattern: '*', path: '.env' }));
+    expect(run('Glob', { pattern: '*', path: '.env' })).toBe(2);
+    expect(run('Grep', { pattern: '*', path: '.env' })).toBe(2);
+  });
+  it('keeps the directory of a path-dependent secret', () => {
+    expect(run('Glob', { pattern: '**/.aws/credentials' })).toBe(2);
+    expect(run('Grep', { pattern: 'x', glob: '**/.aws/credentials' })).toBe(2);
+  });
+  it('does not read a leading * as a dotfile', () => {
+    expect(run('Glob', { pattern: '**/*.env.ts' })).toBe(0);
+    expect(run('Glob', { pattern: '*.pem' })).toBe(2);
   });
   it('allows a benign Glob', () => {
     expect(run('Glob', { pattern: 'src/**/*.ts' })).toBe(0);

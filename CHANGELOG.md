@@ -5,8 +5,9 @@ All notable changes to UKit are documented here.
 ## 5.3.7 - 2027-01-02
 
 ### Fixes
-- The verification-order advisory now also recognises test and lint commands inside compound commands such as `cd app && yarn test`, ignoring the leading `cd` and anything inside quotes.
-- The sensitive-data guard now checks the Glob tool's `pattern` and `path` the same way it checks Grep, so `**/.env*` gets the same decision.
+- The verification-order advisory now also recognises test and lint commands inside compound or multi-line commands such as `cd app && yarn test`: each part between unquoted `;`, `&`, `|` or a newline is checked, and leading `cd` parts are skipped. A broad test run next to a targeted one now gets the broad-run advice.
+- The sensitive-data guard now checks the Glob tool's `pattern` and `path` the same way it checks a Grep `glob`, so `**/.env*` is blocked.
+- Globs in the sensitive-data guard (Grep `glob` and Glob `pattern`) keep the literal directory part, so `**/.aws/credentials` is blocked, and a leading `*` is no longer read as a dotfile, so `*.env.ts` is allowed.
 
 ## 5.3.6 - 2027-01-02
 

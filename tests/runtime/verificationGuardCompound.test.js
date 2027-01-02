@@ -19,6 +19,14 @@ describe('verification guard compound command detection', () => {
   it('ignores test text inside quotes', () => {
     expect(core.isVerificationCommand('echo "a && yarn test"')).toBe(false);
   });
+  it('splits on newlines and collapses extra spaces', () => {
+    expect(core.isBroadTestCommand('cd app\nyarn test')).toBe(true);
+    expect(core.isBroadTestCommand('cd app  &&  yarn   test 2>&1 | tail')).toBe(true);
+  });
+  it('flags a broad run next to a targeted one', () => {
+    expect(core.isBroadTestCommand('yarn test tests/a.test.js && yarn test')).toBe(true);
+    expect(core.isBroadTestCommand('yarn test tests/a.test.js')).toBe(false);
+  });
   it('still detects a plain command', () => {
     expect(core.isBroadTestCommand('yarn test')).toBe(true);
   });

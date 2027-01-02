@@ -1927,9 +1927,16 @@ async function evaluate({ rawInput, projectRoot, env }) {
       const included = glob.replace(/\{[^{}]*\}/g, (group) => group.replace(/[\s,]+/g, '{'))
         .split(/[\s,]+/).filter((part) => !/^!(?!!)/.test(part));
       for (const piece of included.join(' ').split(/[\s{}]+/)) {
-        const bare = piece.replace(/^!+/, '').split('/').pop().replace(/[*?[\]]/g, '');
+        const segments = piece.replace(/^!+/, '').split('/');
+        const name = segments[segments.length - 1];
+        // `*` never matches a leading dot: `*.env.ts` selects `x.env.ts`, not the dotfile `.env.ts`.
+        const bare = name.replace(/^[*?]+(?=\.)/, 'x').replace(/[*?[\]]/g, '');
         if (bare) filePathChannels.push(bare);
-        const name = piece.replace(/^!+/, '').split('/').pop();
+        // Keep the literal directory tail (`**/.aws/credentials` -> `.aws/credentials`) for path-dependent secrets.
+        let lit = segments.length;
+        while (lit > 0 && !/[*?[\]]/.test(segments[lit - 1])) lit -= 1;
+        const tail = segments.slice(lit).join('/');
+        if (tail.includes('/')) filePathChannels.push(tail);
         const hit = name.startsWith('.') && /[*?[]/.test(name) ? expandedSecret(name) : null;
         if (hit) filePathChannels.push(hit.value);
       }

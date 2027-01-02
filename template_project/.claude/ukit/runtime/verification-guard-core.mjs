@@ -96,7 +96,7 @@ function commandParts(command) {
     else cur += ch;
   }
   parts.push(cur);
-  return parts.map((part) => part.trim()).filter((part) => part && !/^cd(?:\s|$)/.test(part));
+  return parts.map((part) => part.trim().replace(/\s+/g, ' ')).filter((part) => part && !/^cd(?:\s|$)/.test(part));
 }
 
 function looksTargetedTestCommand(command) {
@@ -307,7 +307,9 @@ export async function evaluateVerificationGuard({ payload, projectRoot, runtimeD
   payload = payload && typeof payload === 'object' ? payload : {};
   projectRoot = projectRoot || process.cwd();
   try {
-  const command = normalizeCommand(payload?.tool_input?.command || payload?.command || '');
+  const rawCommand = String(payload?.tool_input?.command || payload?.command || '');
+  // Classify on the raw text: normalizing first turns `cd app\nyarn test` into one `cd` part.
+  const command = normalizeCommand(rawCommand);
   if (!command) {
     return '';
   }
@@ -683,8 +685,8 @@ export async function evaluateVerificationGuard({ payload, projectRoot, runtimeD
   const isPrimaryCommand = primaryCommands.includes(command);
   const explicitBroadRequested = hasRecentExplicitBroadVerificationRequest(state, routeCache, STATE_FRESH_MS);
   const isFallbackCommand = fallbackCommands.includes(command);
-  const isTargetedVerification = looksTargetedTestCommand(command);
-  if (!isPrimaryCommand && !isFallbackCommand && !isVerificationCommand(command)) {
+  const isTargetedVerification = looksTargetedTestCommand(rawCommand);
+  if (!isPrimaryCommand && !isFallbackCommand && !isVerificationCommand(rawCommand)) {
     return '';
   }
   
@@ -703,12 +705,12 @@ export async function evaluateVerificationGuard({ payload, projectRoot, runtimeD
   const preferredText = formatCompactCommandList(preferredOrder, { separator: ' -> ' });
   const missingPrimaryText = formatCompactCommandList(missingPrimary);
   
-  if (isTargetedVerification) {
+  if (isTargetedVerification && !isBroadTestCommand(rawCommand)) {
     await persistAttempt(command);
     return '';
   }
   
-  if (policyMode === 'confirm-then-broad' && isBroadTestCommand(command) && !explicitBroadRequested && !recentTargetedLaneCompleted) {
+  if (policyMode === 'confirm-then-broad' && isBroadTestCommand(rawCommand) && !explicitBroadRequested && !recentTargetedLaneCompleted) {
     return advise(
       `BLOCKED: Ask the user before broad verification. Routed policy is confirm-then-broad because the index could not localize related tests confidently.${helperCommand}`,
     );
@@ -726,13 +728,13 @@ export async function evaluateVerificationGuard({ payload, projectRoot, runtimeD
     );
   }
   
-  if (policyMode === 'auto-run-targeted-then-fallback' && !explicitBroadRequested && isVerificationCommand(command) && !isPrimaryCommand && !isFallbackCommand) {
+  if (policyMode === 'auto-run-targeted-then-fallback' && !explicitBroadRequested && isVerificationCommand(rawCommand) && !isPrimaryCommand && !isFallbackCommand) {
     return advise(
       `BLOCKED: Follow the routed verification order. This command is outside the recommended fallback lane. Preferred order: ${preferredText}.${helperCommand}`,
     );
   }
   
-  if (policyMode === 'docs-light' && !explicitBroadRequested && isBroadTestCommand(command)) {
+  if (policyMode === 'docs-light' && !explicitBroadRequested && isBroadTestCommand(rawCommand)) {
     return advise(
       `BLOCKED: Docs-focused change detected. Broad test runs are not the default for docs-light verification. Ask first if a full suite is still required.${helperCommand}`,
     );
@@ -743,7 +745,7 @@ export async function evaluateVerificationGuard({ payload, projectRoot, runtimeD
     return '';
   }
   
-  if (isFallbackCommand || isVerificationCommand(command)) {
+  if (isFallbackCommand || isVerificationCommand(rawCommand)) {
     await persistAttempt(command);
   }
   
