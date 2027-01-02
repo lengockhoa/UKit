@@ -542,15 +542,16 @@ export function runNativeOpV2(op, payload, { requestId = crypto.randomUUID(), ca
  * like runNativeOpV2. There is no overall time limit: the program holds the limits of what it runs, and the caller has `kill`.
  * It starts outside this process's group and job on every platform, so a Ctrl-C reaches it as a cancel and not as a kill; the end of
  * its input, which the system also closes when this process dies, tells it that nobody is left.
+ * `childEnv` (optional) is the complete environment of the child; without it the child inherits this process's (existing callers).
  */
-export function openNativeSession(op, payload, { requestId = crypto.randomUUID(), candidateId = 'adhoc', projectId = null, snapshotId = null, onFrame = () => {}, env = process.env, nativeDir = DEFAULT_NATIVE_DIR } = {}) {
+export function openNativeSession(op, payload, { requestId = crypto.randomUUID(), candidateId = 'adhoc', projectId = null, snapshotId = null, onFrame = () => {}, env = process.env, nativeDir = DEFAULT_NATIVE_DIR, childEnv = null, spawnImpl = spawn } = {}) {
   const none = (reason, detail = null) => ({ send() {}, kill() {}, pid: null, done: Promise.resolve({ ok: false, reason, detail }) });
   const backend = resolveNativeBackend({ env, nativeDir });
   if (!backend.ok) return none(backend.reason, backend.detail);
   const request = JSON.stringify({ v: 2, requestId, projectId, snapshotId, candidateId, op, payload });
   if (Buffer.byteLength(request) > MAX_V2_REQUEST_BYTES) return none('payload-too-large');
   let child;
-  try { child = spawn(backend.bin, [], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true, detached: true }); } catch (error) { return none('spawn-failed', error?.code ?? String(error)); }
+  try { child = spawnImpl(backend.bin, [], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true, detached: true, ...(childEnv ? { env: childEnv } : {}) }); } catch (error) { return none('spawn-failed', error?.code ?? String(error)); }
   let result = null; let bad = null; let rest = ''; const text = new StringDecoder('utf8');
   const kill = () => { try { child.kill('SIGKILL'); } catch { /* already gone */ } };
   const line = (l) => {

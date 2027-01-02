@@ -15,7 +15,11 @@ export function mkProject(files = {}) {
     fs.mkdirSync(path.dirname(abs), { recursive: true });
     fs.writeFileSync(abs, content);
   }
-  return { root, home, env: { ...process.env, HOME: home, USERPROFILE: home } };
+  // Code Mode never writes where the owner would be prompted, so the isolated user settings allow edits by default; a test that
+  // exercises the prompt/plan semantics overwrites this file (or passes its own settings).
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.claude', 'settings.json'), JSON.stringify({ permissions: { allow: ['Write', 'Edit'] } }));
+  return { root, home, env: { ...process.env, HOME: home, USERPROFILE: home, UKIT_CLAUDE_MANAGED_SETTINGS: path.join(home, 'no-managed-settings.json') } };
 }
 
 export function cleanTemp() {

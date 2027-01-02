@@ -5,6 +5,7 @@
 // There is deliberately no tool that runs code, a shell or another program (nested execution is impossible).
 import crypto from 'node:crypto';
 
+import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { CodeModeError, OP_CLASSES } from './contracts.mjs';
@@ -112,6 +113,20 @@ async function* walk(rootAbs, ctx, { skipDirs = DEFAULT_SKIP_DIRS, maxFiles = WA
   }
 }
 
+/**
+ * TOCTOU guard: the broker authorized `file` by its real path a moment ago. True only when `file` still resolves to itself (no symlink
+ * was swapped into it or any ancestor since) and stays inside the project. Call again after opening and before a rename.
+ */
+export function stillConfined(projectRoot, file) {
+  try {
+    const real = fs.realpathSync.native(file);
+    if (real !== file) return false;
+    const rel = path.relative(projectRoot, real);
+    return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+  } catch { return false; }
+}
+const NOFOLLOW = fs.constants.O_NOFOLLOW ?? 0; // undefined on Windows; the real-path re-check below covers it there
+
 const relOf = (ctx, abs) => posix(path.relative(ctx.projectRoot, abs));
 
 // --- read -----------------------------------------------------------------------------------------------------------------
@@ -127,8 +142,11 @@ async function readRun(args, ctx) {
   if (!st.isFile()) throw new ToolError('invalid-args', 'not a regular file');
   const hardMax = Math.max(0, Math.min(args.maxBytes ?? 262_144, 524_288, ctx.limit - 512));
   if (hardMax <= 0) throw new ToolError('output-too-large', 'intermediate byte budget exhausted');
-  const handle = await fsp.open(target.real, 'r').catch(mapFsError);
+  const handle = await fsp.open(target.real, fs.constants.O_RDONLY | NOFOLLOW).catch(mapFsError);
   try {
+    // the path was authorized before it was opened: make sure the opened file is that file and the path still resolves inside the project
+    const opened = await handle.stat();
+    if (!opened.isFile() || opened.ino !== st.ino || opened.dev !== st.dev || !stillConfined(ctx.projectRoot, target.real)) throw new ToolError('permission-denied', 'path changed while it was being read; read denied');
     let buf; let truncated; let total = st.size;
     const lineMode = args.offset !== undefined || args.lines !== undefined;
     if (!lineMode) {
@@ -301,11 +319,13 @@ async function writeRun(args, ctx) {
   const tmp = path.join(dir, `.${path.basename(target.real)}.ukit-cx-${crypto.randomBytes(5).toString('hex')}.tmp`);
   let handle = null; let renamed = false;
   try {
+    if (!stillConfined(ctx.projectRoot, dir)) throw Object.assign(new Error('confinement-changed'), { code: 'ECONFINE' });
     handle = await fsp.open(tmp, 'wx', mode);
     await handle.writeFile(data); await handle.sync(); await handle.close(); handle = null;
+    if (!stillConfined(ctx.projectRoot, dir) || !stillConfined(ctx.projectRoot, tmp)) throw Object.assign(new Error('confinement-changed'), { code: 'ECONFINE' }); // a swapped directory: fail closed, nothing is renamed
     await fsp.rename(tmp, target.real); renamed = true;
   } catch (error) {
-    if (!renamed) throw new ToolError(error?.code === 'ENOENT' ? 'invalid-args' : 'internal', `write failed before effect: ${error?.code ?? error?.message}`, { effect: 'none' });
+    if (!renamed) throw new ToolError(error?.code === 'ENOENT' ? 'invalid-args' : error?.code === 'ECONFINE' ? 'permission-denied' : 'internal', `write failed before effect: ${error?.code ?? error?.message}`, { effect: 'none' });
     throw error;
   } finally {
     if (handle) await handle.close().catch(() => {});

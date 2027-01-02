@@ -7,6 +7,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { OP_CLASSES, OP_STATES } from './contracts.mjs';
 import { storageDir } from './policy.mjs';
+import { ownIdentity, ownerState, withFileLock } from './filelock.mjs';
 import { redactText } from '../runtime/sensitive-value-scanner.mjs';
 
 export const JOURNAL_SEGMENT_BYTES = 1024 * 1024;
@@ -86,8 +87,14 @@ function appendLine(file, obj, durable) {
   } finally { fs.closeSync(fd); }
 }
 
-/** Rewrite keeping one (latest) line per op: every unresolved op always survives; the newest resolved ones fill the rest. */
+/**
+ * Rewrite keeping one (latest) line per op: every unresolved op always survives; the newest resolved ones fill the rest.
+ * Runs under the same per-file lock every append takes, so a concurrent append can neither be lost to the rename nor interleave.
+ */
 export function compactJournal(file, { cap = JOURNAL_SEGMENT_BYTES } = {}) {
+  return withFileLock(file, () => compactLocked(file, cap));
+}
+function compactLocked(file, cap) {
   const ops = [...readFolded(file).values()];
   const line = (o) => { const { first, ...r } = o; return JSON.stringify(r); };
   const keep = ops.filter((o) => UNRESOLVED.has(o.state));
@@ -103,12 +110,13 @@ export function compactJournal(file, { cap = JOURNAL_SEGMENT_BYTES } = {}) {
   return { kept: kept.size, dropped: ops.length - kept.size };
 }
 
-export function openJournal({ projectRoot, sessionId, executionId = null, segmentBytes = JOURNAL_SEGMENT_BYTES, now = () => Date.now() }) {
+export function openJournal({ projectRoot, sessionId, executionId = null, trackOwner = false, segmentBytes = JOURNAL_SEGMENT_BYTES, now = () => Date.now() }) {
   const file = journalFile(projectRoot, sessionId);
   let view = null; let stamp = '';
   const sig = () => { try { const s = fs.statSync(file); return `${s.size}:${s.mtimeMs}`; } catch { return ''; } };
   const current = () => { const s = sig(); if (!view || s !== stamp) { view = readFolded(file); stamp = s; } return view; };
   let closed = false;
+  const own = trackOwner ? (() => { const i = ownIdentity(); return { pid: i.pid, start: i.start ?? null }; })() : null; // who runs this execution, so reconcile can prove it dead
 
   return {
     file,
@@ -119,16 +127,19 @@ export function openJournal({ projectRoot, sessionId, executionId = null, segmen
       const prev = current().get(opId);
       if (!legal(prev?.state, state)) return { ok: false, reason: 'regress', from: prev.state };
       const rec = {
-        v: 1, t: now(), exec: executionId, op: opId, state, class: CLASSES.has(opClass) ? opClass : 'external',
+        v: 1, t: now(), exec: executionId, ...(own ? { own } : {}), op: opId, state, class: CLASSES.has(opClass) ? opClass : 'external',
         ...(tool ? { tool: String(tool).slice(0, 80) } : {}), ...cleanTarget(targetDigest),
         ...(evidence !== undefined ? { evidence: cleanEvidence(evidence) } : {}),
         ...(Array.isArray(dependsOn) && dependsOn.length ? { deps: dependsOn.slice(0, 16).map(String) } : {}),
       };
       let wrote;
       try {
-        if (fs.existsSync(file) && fs.statSync(file).size >= segmentBytes) compactJournal(file, { cap: segmentBytes });
-        const stampBefore = sig();
-        wrote = { stampBefore, ...appendLine(file, rec, DURABLE.has(state) && rec.class !== 'read-only' && rec.class !== 'pure') }; // a read has no effect to recover: no fsync
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        wrote = withFileLock(file, () => {
+          if (fs.existsSync(file) && fs.statSync(file).size >= segmentBytes) compactLocked(file, segmentBytes);
+          const stampBefore = sig();
+          return { stampBefore, ...appendLine(file, rec, DURABLE.has(state) && rec.class !== 'read-only' && rec.class !== 'pure') }; // a read has no effect to recover: no fsync
+        });
       } catch (e) { return { ok: false, reason: 'io', error: e?.code || 'io' }; }
       // Keep the folded view when the file grew by exactly our record (nobody else wrote): re-reading it per record is quadratic.
       const grown = sig();
@@ -148,10 +159,11 @@ export function openJournal({ projectRoot, sessionId, executionId = null, segmen
 
 /**
  * Settle operations a crashed run left behind. `probe(op)` (sync or async) -> 'SUCCEEDED' | 'FAILED_BEFORE_EFFECT' | 'UNKNOWN'.
+ * `requireDeadOwner` (what a run uses): settle only ops whose recorded owner process (pid + start identity) is provably gone (records without an owner, written outside a run, are settled as before).
  * Nothing is ever replayed. Without probe evidence a DISPATCHED op becomes UNKNOWN, never SUCCEEDED.
  * An op that never reached DISPATCHED cannot have had an effect (the record precedes the effect) and is CANCELLED.
  */
-export async function reconcileSession({ projectRoot, sessionId, probe = null, exceptExecutionId = null }) {
+export async function reconcileSession({ projectRoot, sessionId, probe = null, exceptExecutionId = null, requireDeadOwner = false, ownerProbe = null }) {
   const j = openJournal({ projectRoot, sessionId, executionId: null });
   const result = { resolved: [], unknown: [], untouched: 0, blocked: [] };
   const settle = async (op) => {
@@ -175,6 +187,8 @@ export async function reconcileSession({ projectRoot, sessionId, probe = null, e
   const mine = [];
   for (const op of j.unresolved()) {
     if (exceptExecutionId && op.exec === exceptExecutionId) { result.untouched += 1; continue; }
+    // Concurrent runs of one session share this journal: an op belongs to a live run unless its owner is provably dead (or unknown = not provable).
+    if (requireDeadOwner && op.own) { const st = ownerState(op.own, ownerProbe); if (st !== 'dead' && st !== 'reused') { result.untouched += 1; continue; } } // no `own` = written outside a run (legacy/tooling): not attributable to a live run
     mine.push(op);
   }
   const open = new Set(j.unresolved().map((o) => o.op));

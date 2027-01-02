@@ -9,6 +9,7 @@ import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { processIdentity, processLiveness } from '../runtime/mission/hostproc.mjs';
+import { kill0, ownIdentity, ownerState } from './filelock.mjs';
 import { storageDir } from './policy.mjs';
 import { NATIVE_BINARY_NAME } from './native-bridge.mjs';
 
@@ -34,19 +35,7 @@ export function adaptiveLimit({ maxConcurrent = 4, cpus = os.cpus().length, free
   return base;
 }
 
-let selfIdentity = null;
-function ownIdentity() { return (selfIdentity ||= processIdentity(process.pid) || { pid: process.pid, start: null, status: 'unknown' }); }
-
-function kill0(pid) { try { process.kill(pid, 0); return 'alive'; } catch (e) { return e?.code === 'ESRCH' ? 'dead' : 'alive'; } }
-/** 'dead' | 'reused' | 'alive' | 'unknown' — verified identity when present, else signal-0 (only ESRCH proves death). */
-export function ownerState(owner, probe) {
-  if (!owner || !Number.isInteger(owner.pid)) return 'dead'; // unreadable/foreign record: not a live owner of anything
-  if (owner.start) {
-    const l = processLiveness({ pid: owner.pid, start: owner.start, status: 'verified' }, probe ? { probe } : undefined);
-    if (l !== 'unknown') return l;
-  }
-  return kill0(owner.pid) === 'dead' ? 'dead' : 'unknown';
-}
+export { ownerState };
 
 // Records are read only when they are regular files: a symlink planted in a runtime directory is never followed.
 const readJson = (f) => { try { if (!fs.lstatSync(f).isFile()) return null; return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };

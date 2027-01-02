@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DEFAULT_BUDGETS, OP_STATES, newExecutionId, newOperationId, recoveryFor, sha256Hex } from './contracts.mjs';
 import { ToolError, createToolSet, validateArgs } from './tools.mjs';
+import { stopScopeIds } from './stop-scope.mjs';
 
 export const MAX_PARALLEL_READS = 4;
 const SENSITIVE_DEADLINE_MS = 3000;
@@ -40,7 +41,10 @@ export function resolveConfined(projectRoot, input) {
   return { ok: true, abs, real, rel: posix(path.relative(realRoot, real)), realRoot };
 }
 
-const CONTROL_PLANE_RE = /^(?:\.claude\/(?:settings[^/]*\.json|hooks\/.*)|\.ukit\/.*)$/i;
+// Nested writes may never touch what governs or executes the agent: permission settings, hooks, UKit runtime/agents/skills/commands/state,
+// MCP config, Codex/omp config, the root instruction files, git internals and CI workflows. Matched on '/'-normalised, lower-cased-by-flag paths.
+const CONTROL_PLANE_RE = /^(?:\.claude\/(?:settings[^/]*\.json|hooks(?:\/.*)?|ukit(?:\/.*)?|agents(?:\/.*)?|skills(?:\/.*)?|commands(?:\/.*)?)|\.ukit(?:\/.*)?|\.mcp\.json|\.codex(?:\/.*)?|\.omp(?:\/.*)?|claude\.md|agents\.md|\.git(?:\/.*)?|\.github\/workflows(?:\/.*)?)$/i;
+export const isControlPlanePath = (rel) => CONTROL_PLANE_RE.test(String(rel ?? '').replace(/\\/g, '/').replace(/^(?:\.\/)+/, '').replace(/\/+$/, ''));
 
 // --- Claude permission rules ---------------------------------------------------------------------------------------------------
 const RULE_RE = /^([A-Za-z_][\w-]*)(?:\(([\s\S]*)\))?$/;
@@ -79,21 +83,41 @@ export function ruleMatches(rule, host, { abs, rel }, { home = os.homedir() } = 
 
 function readSettingsFile(file) {
   let text;
-  try { text = fs.readFileSync(file, 'utf8'); } catch (error) { return error?.code === 'ENOENT' || error?.code === 'ENOTDIR' ? { rules: [] } : { error: `unreadable:${path.basename(file)}` }; }
+  try { text = fs.readFileSync(file, 'utf8'); } catch (error) { return error?.code === 'ENOENT' || error?.code === 'ENOTDIR' ? { rules: [], allow: [] } : { error: `unreadable:${path.basename(file)}` }; }
   try {
     const json = JSON.parse(text.replace(/^\uFEFF/, ''));
     if (json === null || typeof json !== 'object' || Array.isArray(json)) return { error: `malformed:${path.basename(file)}` };
     const perms = json.permissions;
-    if (perms === undefined) return { rules: [] };
+    if (perms === undefined) return { rules: [], allow: [] };
     if (perms === null || typeof perms !== 'object') return { error: `malformed:${path.basename(file)}` };
-    const rules = [];
-    for (const key of ['deny', 'ask']) {
+    const lists = { deny: [], ask: [], allow: [] };
+    for (const key of ['deny', 'ask', 'allow']) {
       if (perms[key] === undefined) continue;
       if (!Array.isArray(perms[key]) || !perms[key].every((r) => typeof r === 'string')) return { error: `malformed:${path.basename(file)}` };
-      rules.push(...perms[key]);
+      lists[key].push(...perms[key]);
     }
-    return { rules };
+    if (perms.defaultMode !== undefined && typeof perms.defaultMode !== 'string') return { error: `malformed:${path.basename(file)}` };
+    return { rules: [...lists.deny, ...lists.ask], allow: lists.allow, ...(perms.defaultMode !== undefined ? { defaultMode: perms.defaultMode } : {}) };
   } catch { return { error: `unparseable:${path.basename(file)}` }; }
+}
+
+/**
+ * Claude Code managed policy settings (highest precedence, not overridable by the user): the platform file plus, where Claude Code
+ * documents it, a `managed-settings.d/*.json` drop-in directory. Not read: MDM/registry-delivered policy (no portable file to read).
+ * `UKIT_CLAUDE_MANAGED_SETTINGS` (a file path) replaces the platform locations; it exists for tests.
+ */
+export function managedSettingsFiles(env = process.env, platform = process.platform) {
+  if (typeof env.UKIT_CLAUDE_MANAGED_SETTINGS === 'string' && env.UKIT_CLAUDE_MANAGED_SETTINGS) return [env.UKIT_CLAUDE_MANAGED_SETTINGS];
+  const dirs = platform === 'darwin' ? ['/Library/Application Support/ClaudeCode']
+    : platform === 'win32' ? [path.win32.join(env.ProgramData || 'C:\\ProgramData', 'ClaudeCode'), 'C:\\Program Files\\ClaudeCode']
+      : ['/etc/claude-code'];
+  const files = [];
+  for (const dir of dirs) {
+    const j = platform === 'win32' ? path.win32.join : path.join;
+    files.push(j(dir, 'managed-settings.json'));
+    try { for (const n of fs.readdirSync(j(dir, 'managed-settings.d')).filter((x) => x.endsWith('.json')).sort()) files.push(j(dir, 'managed-settings.d', n)); } catch { /* no drop-in directory */ }
+  }
+  return files;
 }
 
 // --- Codex / omp host policy ------------------------------------------------------------------------------------------------
@@ -138,17 +162,37 @@ export function loadCodexPolicy(projectRoot, env = process.env) {
   return { sandboxMode: merged.sandbox_mode ?? null, approvalPolicy: merged.approval_policy ?? null, trusted, readOnly: merged.sandbox_mode === 'read-only', projectConfigRead: project !== null };
 }
 
-/** deny + ask rules from project settings, project local settings and the user's settings. An existing file that cannot be parsed -> error (fail closed). */
+/**
+ * Claude settings, highest precedence first: managed policy, project local, project, user.
+ * -> { rules: deny+ask (blocking), allow, defaultMode (first level that sets it wins), plan (any level sets `plan`), home } | { error }.
+ * An existing file that cannot be read or parsed -> error (fail closed); a missing file is fine.
+ */
 export function loadPermissionRules(projectRoot, env = process.env) {
   const home = env.HOME || env.USERPROFILE || os.homedir();
-  const files = [path.join(projectRoot, '.claude', 'settings.json'), path.join(projectRoot, '.claude', 'settings.local.json'), path.join(home, '.claude', 'settings.json')];
-  const rules = [];
+  const files = [...managedSettingsFiles(env), path.join(projectRoot, '.claude', 'settings.local.json'), path.join(projectRoot, '.claude', 'settings.json'), path.join(home, '.claude', 'settings.json')];
+  const rules = []; const allow = []; let defaultMode; let plan = false;
   for (const f of files) {
     const r = readSettingsFile(f);
-    if (r.error) return { error: r.error, rules: [], home };
-    rules.push(...r.rules);
+    if (r.error) return { error: r.error, rules: [], allow: [], home };
+    rules.push(...r.rules); allow.push(...r.allow);
+    if (r.defaultMode !== undefined) { defaultMode ??= r.defaultMode; if (r.defaultMode === 'plan') plan = true; }
   }
-  return { rules, home };
+  return { rules, allow, defaultMode: defaultMode ?? 'default', plan, home };
+}
+
+/**
+ * Would a write to `p` run without an owner prompt? Code Mode cannot prompt, so anything that would prompt is refused (the model then uses
+ * the ordinary Edit/Write, which does). Deny/ask rules are checked separately and always win. Rules: `plan` at any level -> no writes;
+ * `acceptEdits`/`bypassPermissions` -> edits need no prompt; otherwise (`default`, `dontAsk`, unknown) an allow rule for Write or Edit
+ * must cover the target. Reads are never affected by defaultMode.
+ */
+export function writeNeedsNoPrompt(rules, p, { home = os.homedir() } = {}) {
+  if (rules.plan || rules.defaultMode === 'plan') return { ok: false, reason: 'permission-mode-plan' };
+  if (rules.defaultMode === 'acceptEdits' || rules.defaultMode === 'bypassPermissions') return { ok: true };
+  for (const rule of rules.allow ?? []) for (const host of ['Write', 'Edit']) {
+    for (const subject of [{ abs: p.abs, rel: p.relAbs }, { abs: p.real, rel: p.rel }]) if (ruleMatches(rule, host, subject, { home })) return { ok: true };
+  }
+  return { ok: false, reason: 'write-would-prompt' };
 }
 
 // --- guards -----------------------------------------------------------------------------------------------------------------
@@ -205,7 +249,8 @@ export function createBroker({ projectRoot, session = {}, authorization = {}, jo
     const g = await ensureGuards();
     if (!g.ownerStop) return false;
     try {
-      const ids = [session.sessionId, session.agentId].filter(Boolean);
+      // an unverified session id (no host env var) cannot be matched to a STOP by id: any active STOP in the project governs it
+      const ids = stopScopeIds(projectRoot, [session.sessionId, session.agentId], session.verified);
       if (ids.length && await g.ownerStop(projectRoot, ids)) st.stopped = true;
     } catch { /* unreadable ledger: reads proceed; writes re-check and fail closed below */ }
     return st.stopped;
@@ -223,6 +268,7 @@ export function createBroker({ projectRoot, session = {}, authorization = {}, jo
     const g = await ensureGuards();
     if (g.error) return { ok: false, reason: g.error };
     if (rules.error) return { ok: false, reason: `permission-settings-${rules.error}` };
+    if (toolIsWrite(tool) && session.verified === false) return { ok: false, reason: 'unverified-session' }; // cannot attribute the run to a session: no writes
     if (toolIsWrite(tool) && session.integration === 'codex' && loadCodexPolicy(projectRoot, env).readOnly) return { ok: false, reason: 'codex-sandbox-read-only' };
     const targets = tool.targets(args);
     const paths = [];
@@ -233,7 +279,13 @@ export function createBroker({ projectRoot, session = {}, authorization = {}, jo
       paths.push({ abs: r.abs, real: r.real, rel: r.rel, kind: t.kind });
     }
     // A script must not rewrite the rules that bind it: permission settings, hooks and UKit state are read-only to nested writes.
-    if (toolIsWrite(tool) && paths.some((p) => CONTROL_PLANE_RE.test(posix(p.rel ?? '')) || CONTROL_PLANE_RE.test(posix(path.relative(projectRoot, p.real))))) return { ok: false, reason: 'control-plane-path' };
+    if (toolIsWrite(tool) && paths.some((p) => isControlPlanePath(posix(p.rel ?? '')) || isControlPlanePath(posix(path.relative(projectRoot, p.real))) || isControlPlanePath(posix(path.relative(projectRoot, p.abs))))) return { ok: false, reason: 'control-plane-path' };
+    if (toolIsWrite(tool)) {
+      for (const p of paths) {
+        const m = writeNeedsNoPrompt(rules, { ...p, relAbs: posix(path.relative(projectRoot, p.abs)) }, { home: rules.home });
+        if (!m.ok) return { ok: false, reason: m.reason };
+      }
+    }
     const hosts = new Set(tool.hosts);
     if (!toolIsWrite(tool)) hosts.add('Read'); // a Read deny rule also covers the search/list tools
     const ruleHit = (p, hostList) => {

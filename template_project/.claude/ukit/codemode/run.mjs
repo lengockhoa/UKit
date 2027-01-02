@@ -120,7 +120,7 @@ export async function executeProgram(reqIn, deps = {}) {
     let decision = reasonCodes.length ? { allow: false, strategy: 'traditional', reasons: reasonCodes } : null;
     if (!decision) {
       decision = d.policy?.decide
-        ? await safeCall(() => d.policy.decide({ projectRoot, sessionId, integration, modelKey, tools: toolNames, now: d.now(), deadlineAt: req.deadlineAt, env: d.env ?? process.env, ...(req.taskShape ? { taskShape: req.taskShape } : {}) }), { allow: false, strategy: 'traditional', reasons: ['policy-error'] })
+        ? await safeCall(() => d.policy.decide({ projectRoot, sessionId, integration, modelKey, tools: toolNames, now: d.now(), deadlineAt: req.deadlineAt, ...(d.sessionVerified === false ? { sessionVerified: false } : {}), env: d.env ?? process.env, ...(req.taskShape ? { taskShape: req.taskShape } : {}) }), { allow: false, strategy: 'traditional', reasons: ['policy-error'] })
         : { allow: false, strategy: 'traditional', reasons: ['policy-unavailable'] };
     }
     if (!decision?.allow) {
@@ -182,14 +182,14 @@ export async function executeProgram(reqIn, deps = {}) {
     // A retry after a crash: settle what earlier runs of this session left in flight before anything new is dispatched.
     if (d.journalApi?.reconcileSession && d.journal === undefined) {
       const probe = d.probe ?? d.journalApi.createFsProbe?.(projectRoot) ?? null;
-      prior = await safeCall(() => d.journalApi.reconcileSession({ projectRoot, sessionId: sessionId ?? 'nosession', probe, exceptExecutionId: req.executionId }), prior) ?? prior;
+      prior = await safeCall(() => d.journalApi.reconcileSession({ projectRoot, sessionId: sessionId ?? 'nosession', probe, exceptExecutionId: req.executionId, requireDeadOwner: true }), prior) ?? prior;
     }
     if (d.journal !== undefined) journal = d.journal;
-    else if (d.journalApi?.openJournal) journal = await safeCall(() => d.journalApi.openJournal({ projectRoot, sessionId: sessionId ?? 'nosession', executionId: req.executionId }));
+    else if (d.journalApi?.openJournal) journal = await safeCall(() => d.journalApi.openJournal({ projectRoot, sessionId: sessionId ?? 'nosession', executionId: req.executionId, trackOwner: true }));
     const hybrid = decision.strategy === 'hybrid'; // the program only reads; every write goes through the ordinary tools
     const noJournal = d.journal === undefined && d.journalApi?.openJournal && !journal; // the intent record must precede every write: without a journal nothing may write
     const brokerConfig = hybrid || noJournal ? { ...config, writes: false } : config;
-    broker = (d.createBroker ?? createBroker)({ projectRoot, session: { sessionId, agentId: req.agentId, integration }, authorization: d.authorization ?? {}, journal, signal: ac.signal, config: brokerConfig, budgets: req.budgets, executionId: req.executionId, env: d.env ?? process.env, writeLock: d.scheduler?.acquireWriteLock ? (target) => d.scheduler.acquireWriteLock({ projectRoot, target, executionId: req.executionId }) : null });
+    broker = (d.createBroker ?? createBroker)({ projectRoot, session: { sessionId, agentId: req.agentId, integration, ...(d.sessionVerified === false ? { verified: false } : {}) }, authorization: d.authorization ?? {}, journal, signal: ac.signal, config: brokerConfig, budgets: req.budgets, executionId: req.executionId, env: d.env ?? process.env, writeLock: d.scheduler?.acquireWriteLock ? (target) => d.scheduler.acquireWriteLock({ projectRoot, target, executionId: req.executionId }) : null });
 
     // 5. execute
     const hardMs = Math.max(1, req.deadlineAt - d.now()) + RUN_GRACE_MS + 4_000;

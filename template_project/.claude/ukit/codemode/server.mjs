@@ -137,7 +137,7 @@ export function createServer({ projectRoot, env = process.env, write, deps = {},
         cancelRef: `mcp:${id}`, ...(expected !== null ? { taskShape: { expectedToolCalls: expected } } : {}),
       };
       const engineDeps = deps.engine ? { engine: deps.engine } : {};
-      const result = await exec(request, { ...engineDeps, signal: ac.signal, env });
+      const result = await exec(request, { ...engineDeps, signal: ac.signal, env, sessionVerified: verified });
       return { result: { ...result, ...(verified ? {} : { session: 'unverified' }) }, cancelled: ac.signal.aborted };
     } finally {
       active -= 1;

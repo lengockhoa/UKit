@@ -4,7 +4,7 @@
 // EngineResult: { status:'ok'|'error', value?, valueText?, error?:{category,message,line?}, logs, stats, engine, cleanup }
 // The shipped engine is QuickJS inside the ukit-native binary (op `codemode`, two-way session).
 import { execFile } from 'node:child_process';
-import { loadNative as loadNativeBridge } from './native-bridge.mjs';
+import { loadNative as loadNativeBridge, minimalChildEnv } from './native-bridge.mjs';
 import { CONTRACT, FAILURE_CATEGORIES, OPERATION_ID_RE, checkContract } from './contracts.mjs';
 
 export const WIRE = Object.freeze({ exec: 'ukit.codemode.exec/1' });
@@ -173,7 +173,7 @@ export function createNativeQuickJsEngine({ native = null, env = process.env, na
 
       const started = Date.now();
       try {
-        session = n.openNativeSession('codemode', payload, { onFrame, candidateId: 'codemode', ...opts() });
+        session = n.openNativeSession('codemode', payload, { onFrame, candidateId: 'codemode', ...opts(), childEnv: minimalChildEnv(env) });
         try { onSpawn?.(session.pid ?? null); } catch { /* observer only */ }
         deadlineTimer = setTimeout(() => kill('deadline'), budgets.deadlineMs + graceMs);
         const rssLimit = rssLimitBytes(budgets.heapBytes);

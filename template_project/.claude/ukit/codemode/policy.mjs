@@ -9,6 +9,8 @@ import { randomBytes, createHash } from 'node:crypto';
 import { DEFAULT_BUDGETS, RECOVERY_POLICY } from './contracts.mjs';
 import * as breaker from './breaker.mjs';
 import * as registry from './registry.mjs';
+import { withFileLock } from './filelock.mjs';
+import { stopScopeIds } from './stop-scope.mjs';
 
 const MiB = 1024 * 1024;
 export const MODES = Object.freeze(['auto', 'traditional', 'prefer']);
@@ -83,15 +85,21 @@ export function setEnabled(projectRoot, enabled) {
 const stateFile = (projectRoot) => path.join(storageDir(projectRoot), 'policy-state.json');
 const loadState = (projectRoot) => breaker.normalizeState(readJsonTolerant(stateFile(projectRoot), null));
 const saveState = (projectRoot, state) => writeJsonAtomic(stateFile(projectRoot), state);
+/** load -> fn(state, ctl) -> save (unless fn sets ctl.dirty=false) under a cross-process lock, so concurrent outcomes cannot drop each other's changes (e.g. a user suspension). fn is sync. */
+function mutateState(projectRoot, fn) {
+  const run = () => { const state = loadState(projectRoot); const ctl = { dirty: true }; const r = fn(state, ctl); if (ctl.dirty) saveState(projectRoot, state); return r; };
+  try { fs.mkdirSync(storageDir(projectRoot), { recursive: true }); return withFileLock(stateFile(projectRoot), run); }
+  catch (e) { if (e?.code === 'LOCK_TIMEOUT') return run(); throw e; } // a wedged live owner must not stop outcomes from being recorded
+}
 const providerOf = (modelKey, provider) => provider || registry.parseModelKey(modelKey).provider || null;
 const modelCircuit = (modelKey) => `model:${modelKey || 'unknown'}`;
 const toolCircuit = (t) => `tool:${t}`;
 
 let stopModule = null;
-async function ownerStopActive(projectRoot, sessionId) {
+async function ownerStopActive(projectRoot, sessionId, verified = true) {
   try {
     stopModule ||= await import('../runtime/execution-ledger.mjs');
-    return { stop: Boolean(await stopModule.ownerStopGovernsStart(projectRoot, [sessionId])), checked: true };
+    return { stop: Boolean(await stopModule.ownerStopGovernsStart(projectRoot, stopScopeIds(projectRoot, [sessionId], verified))), checked: true };
   } catch { return { stop: false, checked: false }; }
 }
 
@@ -122,8 +130,8 @@ const MIN_REMAINING_MS = 250; // below this the engine start-up alone would eat 
  * runs as `hybrid`: reads in a program, every write through the ordinary tools (traditional -> program -> traditional).
  * Seams: deadlineAt (epoch ms), loadavg, cpus, env.
  */
-export async function decide({ projectRoot, sessionId = '-', integration = null, modelKey = null, provider = null, tools = [], taskShape = null, now = Date.now(), deadlineAt = null, loadavg = null, cpus = null, env = process.env } = {}) {
-  const stop = await ownerStopActive(projectRoot, sessionId);
+export async function decide({ projectRoot, sessionId = '-', integration = null, modelKey = null, provider = null, tools = [], taskShape = null, now = Date.now(), deadlineAt = null, loadavg = null, cpus = null, env = process.env, sessionVerified = true } = {}) {
+  const stop = await ownerStopActive(projectRoot, sessionId, sessionVerified);
   if (stop.stop) return deny(['owner-stop'], { scope: 'session' });
   const cfg = readCodeModeConfig(projectRoot);
   if (!cfg.enabled) return deny(['disabled'], { scope: 'global' });
@@ -146,12 +154,12 @@ export async function decide({ projectRoot, sessionId = '-', integration = null,
   if (load1 > 4 * Math.max(1, cpuCount)) return deny(['host-overloaded'], { retryAfterMs: 30_000 });
   if (await authorizationBlocks(projectRoot, tools, env)) return deny(['authorization-required']);
 
-  const state = loadState(projectRoot);
+  return mutateState(projectRoot, (state, ctl) => {
   let dirty = breaker.pruneSuspensions(state, now);
   const key = modelKey || modelCircuit(null);
   const sus = breaker.activeSuspension(state, { sessionId, modelKey, provider: providerOf(modelKey, provider), tools, now });
   if (sus) {
-    if (dirty) saveState(projectRoot, state);
+    ctl.dirty = dirty;
     return deny([`suspended-${sus.scope}`, sus.by === 'user' ? 'user-disabled' : 'auto-suspended'], { scope: sus.scope, ...(sus.until ? { retryAfterMs: Math.max(0, sus.until - now) } : {}) });
   }
 
@@ -160,6 +168,7 @@ export async function decide({ projectRoot, sessionId = '-', integration = null,
   const e = trust.entry;
   const lowRate = e && e.counters.execTotal >= 5 && e.counters.execOk / e.counters.execTotal < 0.5;
   if ((trust.conservative || lowRate) && mc && mc.state === 'closed' && mc.consecutive >= (trust.conservative ? 1 : cfg.breaker.threshold)) {
+    ctl.dirty = false;
     return deny(['low-trust', `identity-${trust.identity}`], { scope: 'model' });
   }
 
@@ -168,13 +177,15 @@ export async function decide({ projectRoot, sessionId = '-', integration = null,
   for (const id of ids) {
     const a = breaker.admit(state, id, now, cfg, false);
     if (!a.allow) {
+      ctl.dirty = false;
       return deny([a.reason], { scope: id.startsWith('tool:') ? 'tool' : 'model', retryAfterMs: a.retryAfterMs });
     }
   }
   let probe = false;
   for (const id of ids) { const a = breaker.admit(state, id, now, cfg, true); if (a.probe) { probe = true; dirty = true; } }
-  if (dirty) saveState(projectRoot, state);
-  return { allow: true, strategy: hybrid ? 'hybrid' : 'programmatic', reasons: [`mode-${cfg.mode}`, ...(hybrid ? ['hybrid-writes-outside-program'] : []), ...(probe ? ['half-open-probe'] : [])] };
+  ctl.dirty = dirty;
+  return { allow: true, strategy: hybrid ? 'hybrid' : 'programmatic', reasons: [`mode-${cfg.mode}`, ...(stop.checked ? [] : ['stop-unverified']), ...(hybrid ? ['hybrid-writes-outside-program'] : []), ...(probe ? ['half-open-probe'] : [])] };
+  });
 }
 
 const TOOL_SCOPED = new Set(['mcp-unavailable', 'gateway', 'unknown-tool']);
@@ -186,41 +197,42 @@ export function recordOutcome({
   const cfg = readCodeModeConfig(projectRoot);
   const key = modelKey || modelCircuit(null);
   const trust = registry.trustOf(projectRoot, key, { now });
-  const state = loadState(projectRoot);
-  breaker.pruneSuspensions(state, now);
-  const r = breaker.observe(state, modelCircuit(key), { category, now, cfg, conservative: trust.conservative, recovery });
-  let toolTrip = null;
-  if (category && TOOL_SCOPED.has(category)) {
-    for (const t of tools) { const tr = breaker.observe(state, toolCircuit(t), { category, now, cfg }); if (tr.tripped) toolTrip = { scope: 'tool', until: tr.until, key: t }; }
-  }
-  const b = cfg.budgets; const mc = state.circuits[modelCircuit(key)];
-  if (!category && (toolCalls >= b.maxToolCalls || resultBytes > b.maxResultBytes || intermediateBytes > b.maxIntermediateBytes)) mc.budgetViolations += 1;
-  const out = {};
-  if (category && message != null) Object.assign(out, breaker.recordSignature(state, sessionId, category, message, now));
-  saveState(projectRoot, state);
+  const { r, toolTrip, mc, out } = mutateState(projectRoot, (state) => {
+    breaker.pruneSuspensions(state, now);
+    const r = breaker.observe(state, modelCircuit(key), { category, now, cfg, conservative: trust.conservative, recovery });
+    let toolTrip = null;
+    if (category && TOOL_SCOPED.has(category)) {
+      for (const t of tools) { const tr = breaker.observe(state, toolCircuit(t), { category, now, cfg }); if (tr.tripped) toolTrip = { scope: 'tool', until: tr.until, key: t }; }
+    }
+    const b = cfg.budgets; const mc = state.circuits[modelCircuit(key)];
+    if (!category && (toolCalls >= b.maxToolCalls || resultBytes > b.maxResultBytes || intermediateBytes > b.maxIntermediateBytes)) mc.budgetViolations += 1;
+    const out = {};
+    if (category && message != null) Object.assign(out, breaker.recordSignature(state, sessionId, category, message, now));
+    return { r, toolTrip, mc: { ...mc, stats: breaker.stats(mc) }, out };
+  });
   const action = category ? (registryPolicyAction(category)) : '';
   registry.recordCapability(projectRoot, key, { category, durationMs, fallback: /fallback/.test(action), schema, truncated, resultBytes, now });
   if (r.tripped) out.suspended = { scope: 'model', until: r.until, ...(r.reason ? { reason: r.reason } : {}) };
   else if (toolTrip) out.suspended = toolTrip;
-  out.stats = breaker.stats(mc);
+  out.stats = mc.stats;
   return out;
 }
 const registryPolicyAction = (c) => RECOVERY_POLICY?.[c]?.action || '';
 
 /** `scope`: session|model|provider|tool|global ('project' is an alias of global). by:'user' persists until resume. */
 export function suspend({ projectRoot, scope, key = null, untilMs = null, by = 'auto', now = Date.now() }) {
-  const state = loadState(projectRoot);
-  const s = breaker.suspend(state, { scope, key, untilMs, by, now });
-  if (by !== 'user' && s.scope === 'model' && s.until) breaker.forceOpen(state, modelCircuit(s.key), now, s.until, readCodeModeConfig(projectRoot));
-  saveState(projectRoot, state);
-  return s;
+  return mutateState(projectRoot, (state) => {
+    const s = breaker.suspend(state, { scope, key, untilMs, by, now });
+    if (by !== 'user' && s.scope === 'model' && s.until) breaker.forceOpen(state, modelCircuit(s.key), now, s.until, readCodeModeConfig(projectRoot));
+    return s;
+  });
 }
 export function resume({ projectRoot, scope, key = null }) {
-  const state = loadState(projectRoot);
-  const had = breaker.resume(state, { scope, key });
-  if (scope === 'model' && state.circuits[modelCircuit(key)]) delete state.circuits[modelCircuit(key)];
-  saveState(projectRoot, state);
-  return had;
+  return mutateState(projectRoot, (state) => {
+    const had = breaker.resume(state, { scope, key });
+    if (scope === 'model' && state.circuits[modelCircuit(key)]) delete state.circuits[modelCircuit(key)];
+    return had;
+  });
 }
 export function listSuspensions(projectRoot, { now = Date.now() } = {}) {
   return loadState(projectRoot).suspensions.filter((s) => s.until === null || s.until > now);

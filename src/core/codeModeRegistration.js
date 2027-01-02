@@ -49,6 +49,20 @@ const withoutBlock = (text) => {
   return { own: head + tail, found: true };
 };
 const namesTable = (text) => new RegExp(`^[ \\t]*\\[[ \\t]*mcp_servers[ \\t]*\\.[ \\t]*["']?${CODEMODE_SERVER}["']?[ \\t]*\\]`, 'm').test(text);
+// The owner's own entry can also be an inline value (`ukit-codemode = { ... }` under `[mcp_servers]`) or a dotted key
+// (`mcp_servers.ukit-codemode = ...`); appending a table then would define the key twice and break the file.
+const namesInline = (text) => {
+  const key = `["']?${CODEMODE_SERVER}["']?[ \\t]*=`;
+  const dotted = new RegExp(`^[ \\t]*mcp_servers[ \\t]*\\.[ \\t]*${key}`);
+  const bare = new RegExp(`^[ \\t]*${key}`);
+  let inServers = false;
+  for (const line of text.split(/\r?\n/)) {
+    const header = /^[ \t]*\[([^\]]*)\]/.exec(line);
+    if (header) { inServers = /^[ \t]*mcp_servers[ \t]*$/.test(header[1]); continue; }
+    if (dotted.test(line) || (inServers && bare.test(line))) return true;
+  }
+  return false;
+};
 
 /** .codex/config.toml text with our block set or taken out; everything outside the block is untouched. */
 export function mergeCodexToml(current, enable) {
@@ -56,7 +70,7 @@ export function mergeCodexToml(current, enable) {
   const { own, found } = withoutBlock((current ?? '').slice(bom.length));
   const eol = own.includes('\r\n') ? '\r\n' : '\n';
   if (!enable) return { status: found ? 'removed' : 'absent', text: bom + own };
-  if (namesTable(own)) return { status: 'kept', text: current }; // the owner's own table of that name
+  if (namesTable(own) || namesInline(own)) return { status: 'kept', text: current }; // the owner's own table of that name
   const block = [START, `[mcp_servers.${CODEMODE_SERVER}]`, `command = "${CODEMODE_ENTRY.command}"`, `args = [${CODEMODE_ENTRY.args.map((a) => JSON.stringify(a)).join(', ')}]`, END, ''].join(eol);
   const lead = own === '' ? '' : (own.endsWith('\n') ? eol : eol + eol);
   const text = bom + own + lead + block;
