@@ -115,6 +115,7 @@ export async function readWorkerFinalMessage(transcriptPath, { maxBytes = 512 * 
 
 // `Final verdict: X` (release review) or `VERDICT: X` (code-reviewer agent, incl. its snake_case self-report).
 const VERDICT_LINE = /^\s*(?:\*\*)?(?:Final verdict|VERDICT)(?::\*\*|\*\*:|:)\s*(?:\*\*|`)?(APPROVED-WITH-MINOR|APPROVED_MINOR|APPROVED|CHANGES-REQUESTED|CHANGES_REQUESTED|CRITICAL_BLOCK|CRITICAL)(?:\*\*|`)?\s*\.?\s*$/i;
+const VERDICT_LABEL = /^\s*(?:\*\*)?(?:Final verdict|VERDICT)\b/i;
 const VERDICT_CANON = { APPROVED_MINOR: 'APPROVED-WITH-MINOR', CHANGES_REQUESTED: 'CHANGES-REQUESTED', CRITICAL_BLOCK: 'CRITICAL' };
 
 // Fail closed: exactly one verdict line whose whole value is one verdict, else null.
@@ -122,8 +123,12 @@ const VERDICT_CANON = { APPROVED_MINOR: 'APPROVED-WITH-MINOR', CHANGES_REQUESTED
 export function parseReviewVerdict(text) {
   if (typeof text !== 'string' || !text) return null;
   const lines = text.split(/\r?\n/);
-  const hits = lines.map((l) => (l.includes('|') ? null : VERDICT_LINE.exec(l))).filter(Boolean);
-  if (hits.length !== 1) return null;
+  // Count every verdict-labelled line (valid or not) first: one valid line next to a malformed one is ambiguous.
+  const labelled = lines.filter((l) => !l.includes('|') && VERDICT_LABEL.test(l));
+  if (labelled.length !== 1) return null;
+  const hit = VERDICT_LINE.exec(labelled[0]);
+  if (!hit) return null;
+  const hits = [hit];
   const pick = (re) => { for (const l of lines) { const m = re.exec(l); if (m) return m[1]; } return null; };
   const raw = hits[0][1].toUpperCase();
   return {

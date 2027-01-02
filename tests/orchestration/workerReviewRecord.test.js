@@ -62,6 +62,8 @@ describe('worker review record', () => {
       'Final verdict: APPROVED is not justified', 'VERDICTAPPROVED', 'Final verdict APPROVED']) {
       expect(parseReviewVerdict(bad)).toBeNull();
     }
+    expect(parseReviewVerdict('VERDICT: APPROVED\nFinal verdict: CHANGES-REQUESTED — unresolved regression')).toBeNull();
+    expect(parseReviewVerdict('Final verdict: APPROVED\nVERDICT - approved?')).toBeNull();
     expect(parseReviewVerdict('**Final verdict**: APPROVED').verdict).toBe('APPROVED');
     expect(parseReviewVerdict('Final verdict: **APPROVED**.').verdict).toBe('APPROVED');
   });
