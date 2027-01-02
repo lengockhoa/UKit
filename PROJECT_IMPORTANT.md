@@ -76,7 +76,8 @@ quality > token savings
 
 1. Update version/changelog, commit, and **push Git** (`git push origin <branch>` + `git push --tags`); create a tag matching the version.
 2. Create/publish the **GitHub Release** from that tag (`gh release create v<x.y.z>` or the existing release process).
-3. Run `npm publish` in the same cycle; run `npm publish --dry-run` first.
+3. Publish to npm in the same cycle **only through GitHub Actions using npm Trusted Publishing (OIDC)**. After both quality gates in §4.4 pass on the exact candidate, run the release publish guard with their receipts and compute the package SHA-256 with `.github/ci/npm-publish.mjs sum`. Dispatch `.github/workflows/registry-consumer.yml` with `mode=publish`, the exact release tag (`package`), and that hash (`sum`). Run it with `dry=true` first; after it passes, dispatch the same candidate with `dry=false`.
+4. Do not publish from the owner's machine or use npm keys, access tokens, or OTPs for releases. If Trusted Publishing fails, diagnose the GitHub Actions job and its OIDC configuration; do not fall back to local `npm publish`.
 
 ### 4.3 Post-publish verification
 
@@ -88,7 +89,7 @@ quality > token savings
 
 - When the work is finished, bump the version and run the whole ship chain in the same cycle. Do not wait for, or ask for, a publish confirmation: to the owner a release is only a new version number that lets users tell builds apart and check the change.
 - There is no owner-approval step for publishing, and none may be added again.
-- The two quality gates are mandatory and must be kept: release verification (`yarn release:verify`) PASS and an independent review with final verdict APPROVED, both on the exact candidate. Stop only when one of them fails or a credential is missing.
+- The two quality gates are mandatory and must be kept: release verification (`yarn release:verify`) PASS and an independent review with final verdict APPROVED, both on the exact candidate. If a gate fails or the Trusted Publishing workflow cannot authenticate, report the exact blocker without requesting an npm key, token, or OTP.
 
 ### 4.5 Tests run on GitHub Actions only (owner rule 2026-12-26)
 
