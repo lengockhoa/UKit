@@ -102,9 +102,14 @@ describe('AUTOMATIC FALLBACK ACCEPTANCE MATRIX', () => {
     expect(r.guidance).toMatch(ORDINARY); // fallback
     const again = await go(T + 1);
     expect(again.repairAllowed).toBe(false); // the unhealthy program is not repaired into another loop
+    expect(again.suspended).toBeUndefined();
+    await go(T + 2); // third consecutive budget violation -> temporary suspension
+    const susp = JSON.parse(fs.readFileSync(path.join(p.root, '.ukit/storage/codemode/policy-state.json'), 'utf8'));
+    expect(Object.values(susp.circuits)[0]).toMatchObject({ state: 'open', budgetStreak: 3 });
+    expect(await policy.decide({ projectRoot: p.root, sessionId: 's1', modelKey: reg.modelKeyOf(m), tools: ['Read'], taskShape: { expectedToolCalls: 5 }, now: T + 3 })).toMatchObject({ allow: false, reasons: ['breaker-open'] });
     const state = JSON.parse(fs.readFileSync(path.join(p.root, '.ukit/storage/codemode/policy-state.json'), 'utf8'));
-    expect(Object.values(state.circuits)[0].budgetViolations).toBe(2); // the violation is recorded against the model's circuit
-    expect(runs).toBe(2);
+    expect(Object.values(state.circuits)[0].budgetViolations).toBe(3); // the violation is recorded against the model's circuit
+    expect(runs).toBe(3);
   });
 
   it('Output too large: use bounded reduction, streaming or ordinary execution', async () => {

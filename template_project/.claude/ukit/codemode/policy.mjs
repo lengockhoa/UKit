@@ -17,7 +17,7 @@ export const CODE_MODE_DEFAULTS = Object.freeze({
   mode: 'auto',
   writes: false,
   budgets: Object.freeze({ ...DEFAULT_BUDGETS, maxIntermediateBytes: 8 * MiB }),
-  breaker: Object.freeze({ threshold: 2, cooldownMs: 60_000, maxCooldownMs: 15 * 60_000, halfOpenProbes: 1 }),
+  breaker: Object.freeze({ threshold: 2, cooldownMs: 60_000, maxCooldownMs: 15 * 60_000, halfOpenProbes: 1, budgetViolationThreshold: 3 }),
   registry: Object.freeze({ ttlMs: 7 * 24 * 3600_000, maxEntries: 200 }),
   diagnostics: Object.freeze({ retentionHours: 24, maxBytes: 50 * MiB }),
 });
@@ -57,7 +57,7 @@ export function readCodeModeConfig(projectRoot) {
     budgets,
     breaker: {
       threshold: int(br.threshold, D.breaker.threshold, 1, 10), cooldownMs,
-      maxCooldownMs: Math.max(cooldownMs, int(br.maxCooldownMs, D.breaker.maxCooldownMs, 1000, 24 * 3600_000)), halfOpenProbes: 1,
+      maxCooldownMs: Math.max(cooldownMs, int(br.maxCooldownMs, D.breaker.maxCooldownMs, 1000, 24 * 3600_000)), halfOpenProbes: 1, budgetViolationThreshold: int(br.budgetViolationThreshold, D.breaker.budgetViolationThreshold, 1, 10),
     },
     registry: { ttlMs: int(rg.ttlMs, D.registry.ttlMs, 60_000, 90 * 24 * 3600_000), maxEntries: int(rg.maxEntries, D.registry.maxEntries, 1, 200) },
     diagnostics: { retentionHours: int(dg.retentionHours, D.diagnostics.retentionHours, 1, 24 * 7), maxBytes: int(dg.maxBytes, D.diagnostics.maxBytes, MiB, 50 * MiB) },
@@ -200,7 +200,7 @@ export function recordOutcome({
   saveState(projectRoot, state);
   const action = category ? (registryPolicyAction(category)) : '';
   registry.recordCapability(projectRoot, key, { category, durationMs, fallback: /fallback/.test(action), now });
-  if (r.tripped) out.suspended = { scope: 'model', until: r.until };
+  if (r.tripped) out.suspended = { scope: 'model', until: r.until, ...(r.reason ? { reason: r.reason } : {}) };
   else if (toolTrip) out.suspended = toolTrip;
   out.stats = breaker.stats(mc);
   return out;

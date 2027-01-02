@@ -31,7 +31,7 @@ export function isBudgetViolation(category) { return BUDGET_CATEGORIES.has(categ
 
 const newCircuit = (now) => ({
   state: 'closed', consecutive: 0, cooldownMs: 0, until: 0, probeAt: 0, trips: 0, total: 0, ok: 0,
-  window: '', budgetViolations: 0, recoveryAttempts: 0, recovered: 0, touched: now,
+  window: '', budgetViolations: 0, budgetStreak: 0, recoveryAttempts: 0, recovered: 0, touched: now,
 });
 
 export function circuitFor(state, key, now = 0) {
@@ -78,7 +78,11 @@ export function observe(state, key, { category = null, now, cfg, conservative = 
   const success = category === null || category === undefined;
   c.total += 1; if (success) c.ok += 1;
   c.window = (c.window + (success ? '1' : '0')).slice(-BREAKER_LIMITS.window);
+  const budget = isBudgetViolation(category) && category !== 'program-too-large';
   if (isBudgetViolation(category)) c.budgetViolations += 1;
+  if (budget) c.budgetStreak = num(c.budgetStreak) + 1; else if (success) c.budgetStreak = 0;
+  const budgetLimit = Math.max(1, Math.floor(num(cfg?.breaker?.budgetViolationThreshold, 3)));
+  let reason = null;
   if (recovery === 'repaired' || recovery === 'failed') { c.recoveryAttempts += 1; if (recovery === 'repaired') c.recovered += 1; }
   const threshold = conservative ? 1 : Math.max(1, Math.floor(num(cfg?.breaker?.threshold, 2)));
   let tripped = false;
@@ -96,10 +100,14 @@ export function observe(state, key, { category = null, now, cfg, conservative = 
     } else if (c.consecutive >= threshold) {
       c.cooldownMs = baseCooldown(cfg); c.state = 'open'; c.until = now + c.cooldownMs; c.probeAt = 0; c.trips += 1; tripped = true;
     }
+  } else if (budget && c.state !== 'open' && (c.state === 'half-open' || c.budgetStreak >= budgetLimit)) {
+    // N consecutive budget violations (cpu/timeout/memory/output/tool-call-limit) = unhealthy execution: temporary suspension, same cooldown mechanics.
+    c.cooldownMs = c.state === 'half-open' ? Math.min(capCooldown(cfg), Math.max(baseCooldown(cfg), (c.cooldownMs || baseCooldown(cfg)) * 2)) : baseCooldown(cfg);
+    c.state = 'open'; c.until = now + c.cooldownMs; c.probeAt = 0; c.trips += 1; tripped = true; reason = 'budget-violations';
   } else if (c.state === 'half-open') {
     c.probeAt = 0; // non-technical outcome proves nothing about the backend: release the probe slot, stay half-open
   }
-  return { tripped, until: tripped ? c.until : 0, state: c.state };
+  return { tripped, until: tripped ? c.until : 0, state: c.state, ...(reason ? { reason } : {}) };
 }
 
 export function stats(c) {

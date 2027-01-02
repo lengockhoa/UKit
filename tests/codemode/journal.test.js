@@ -26,6 +26,12 @@ describe('records', () => {
     expect(r.target).toBeUndefined(); expect(r.digest).toMatch(/^[a-f0-9]{32}$/);
     expect(fs.readFileSync(j.file, 'utf8')).not.toContain(t.replace(/\\/g, '\\\\'));
   });
+  it('redacts Bearer tokens and JWT-looking strings in string evidence', () => {
+    const jwt = ['eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiIxMjM0NTY3ODkwIn0', 'abcdefghijk'].join('.');
+    const j = open(); rec(j, 'o', 'AUTHORIZED', { evidence: `auth Bearer abc123def456ghi789 and ${jwt}` });
+    const raw = fs.readFileSync(j.file, 'utf8');
+    expect(raw).not.toContain('abc123def456ghi789'); expect(raw).not.toContain(jwt); expect(j.get('o').evidence).toContain('Bearer <redacted>');
+  });
   it('keeps an existing digest and redacts/digests evidence, never payloads', () => {
     const j = open(); rec(j, 'o', 'AUTHORIZED', { targetDigest: 'sha256:' + 'ab'.repeat(16), evidence: { body: 'file content SECRET' } });
     const raw = fs.readFileSync(j.file, 'utf8');

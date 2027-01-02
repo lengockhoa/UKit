@@ -96,7 +96,7 @@ describe('circuit breaker', () => {
   });
   it.each(['permission-denied', 'owner-stop', 'cancelled', 'product-failure', 'test-failure', 'timeout', 'syntax', 'invalid-args'])('%s never trips the breaker', async (category) => {
     trust();
-    for (let i = 0; i < 5; i += 1) expect(fail(category, T0 + i).suspended).toBeUndefined();
+    for (let i = 0; i < (category === 'timeout' ? 2 : 5); i += 1) expect(fail(category, T0 + i).suspended).toBeUndefined(); // budget categories only trip at budgetViolationThreshold (3)
     expect((await decide({ now: T0 + 10 })).allow).toBe(true);
   });
   it('unknown identity is conservative: one failure opens until three successes', async () => {
@@ -209,5 +209,36 @@ describe('tracking and signatures', () => {
     for (let i = 0; i < 300; i += 1) { breaker.observe(st, `model:${i}`, { category: 'gateway', now: T0 + i, cfg: cfgOf() }); breaker.recordSignature(st, `s${i}`, 'syntax', `m${i}`, T0 + i); }
     expect(Object.keys(st.circuits).length).toBeLessThanOrEqual(breaker.BREAKER_LIMITS.maxCircuits);
     expect(Object.keys(st.signatures).length).toBeLessThanOrEqual(breaker.BREAKER_LIMITS.maxSessions);
+  });
+});
+
+describe('budget-violation suspension', () => {
+  const BUDGET = ['cpu', 'timeout', 'memory', 'output-too-large', 'tool-call-limit'];
+  it('3 consecutive budget violations suspend with reason budget-violations; fewer do not', async () => {
+    trust();
+    expect(fail('cpu', T0).suspended).toBeUndefined();
+    expect(fail('timeout', T0 + 1).suspended).toBeUndefined();
+    expect(fail('memory', T0 + 2).suspended).toMatchObject({ scope: 'model', reason: 'budget-violations' });
+    expect(await decide({ now: T0 + 3, taskShape: { expectedToolCalls: 5 } })).toMatchObject({ allow: false, reasons: ['breaker-open'] });
+  });
+  it.each(BUDGET)('%s counts toward the budget threshold', (c) => {
+    trust(); fail(c, T0); fail(c, T0 + 1);
+    expect(fail(c, T0 + 2).suspended?.reason).toBe('budget-violations');
+  });
+  it('a success resets the counter', () => {
+    trust(); fail('cpu', T0); fail('cpu', T0 + 1); ok(T0 + 2);
+    expect(fail('cpu', T0 + 3).suspended).toBeUndefined();
+  });
+  it('threshold is configurable and non-budget failures never count', () => {
+    cfg({ enabled: true, breaker: { budgetViolationThreshold: 1 } }); trust();
+    for (const c of ['permission-denied', 'owner-stop', 'cancelled', 'product-failure', 'test-failure']) expect(fail(c, T0).suspended).toBeUndefined();
+    expect(fail('cpu', T0 + 1).suspended?.reason).toBe('budget-violations');
+  });
+  it('half-open probe failing on budget re-suspends with a longer cooldown', async () => {
+    trust(); fail('cpu', T0); fail('cpu', T0 + 1); fail('cpu', T0 + 2);
+    const later = T0 + 2 + 61_000;
+    expect((await decide({ now: later, taskShape: { expectedToolCalls: 5 } })).reasons).toContain('half-open-probe');
+    const r = fail('cpu', later + 1);
+    expect(r.suspended.until - (later + 1)).toBe(120_000);
   });
 });

@@ -12,7 +12,7 @@ describe('codeMode defaults', () => {
   it('is off, auto, read-only by default', () => {
     const c = buildDefaultRuntimeConfig().codeMode;
     expect(c).toMatchObject({ enabled: false, mode: 'auto', writes: false });
-    expect(c.breaker).toEqual({ threshold: 2, cooldownMs: 60000, maxCooldownMs: 900000, halfOpenProbes: 1 });
+    expect(c.breaker).toEqual({ threshold: 2, cooldownMs: 60000, maxCooldownMs: 900000, halfOpenProbes: 1, budgetViolationThreshold: 3 });
     expect(c.budgets.maxIntermediateBytes).toBe(8 * 1024 * 1024);
   });
   it('matches the runtime policy defaults', () => {
@@ -47,6 +47,8 @@ describe('codeMode validator', () => {
     expect(errorsFor({ budgets: { maxToolCalls: 0 } })).toHaveLength(1);
     expect(errorsFor({ budgets: { deadlineMs: -1 } })).toHaveLength(1);
     expect(errorsFor({ breaker: { threshold: 0 } })).toHaveLength(1);
+    expect(errorsFor({ breaker: { budgetViolationThreshold: 0 } })).toHaveLength(1);
+    expect(errorsFor({ breaker: { budgetViolationThreshold: 3 } })).toHaveLength(0);
     expect(errorsFor({ registry: { ttlMs: 'x' } })).toHaveLength(1);
     expect(errorsFor({ diagnostics: { maxBytes: -5 } })).toHaveLength(1);
   });

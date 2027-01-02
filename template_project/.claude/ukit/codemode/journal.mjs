@@ -38,7 +38,7 @@ function cleanTarget(t) {
 }
 function cleanEvidence(e) {
   if (e == null) return undefined;
-  if (typeof e === 'string') return redactText(e.slice(0, 120)).text;
+  if (typeof e === 'string') return redactText(e.slice(0, 120)).text.replace(/\bBearer\s+[A-Za-z0-9._~+\/=-]{8,}/gi, 'Bearer <redacted>').replace(/\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}(?:\.[A-Za-z0-9_-]*)?/g, '<jwt-redacted>');
   return `sha256:${sha(JSON.stringify(e)).slice(0, 16)}`;
 }
 

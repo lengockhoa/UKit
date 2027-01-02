@@ -829,7 +829,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
         maxConcurrent: 4,
         maxIntermediateBytes: 8 * 1024 * 1024,
       },
-      breaker: { threshold: 2, cooldownMs: 60000, maxCooldownMs: 900000, halfOpenProbes: 1 },
+      breaker: { threshold: 2, cooldownMs: 60000, maxCooldownMs: 900000, halfOpenProbes: 1, budgetViolationThreshold: 3 },
       registry: { ttlMs: 7 * 24 * 3600 * 1000, maxEntries: 200 },
       diagnostics: { retentionHours: 24, maxBytes: 50 * 1024 * 1024 },
     },
@@ -896,7 +896,7 @@ export function validateRuntimeConfig(config) {
       if (c.mode !== undefined && !['auto', 'traditional', 'prefer'].includes(c.mode)) {
         errors.push('codeMode.mode must be one of: auto, traditional, prefer.');
       }
-      const sections = { budgets: null, breaker: ['threshold', 'cooldownMs', 'maxCooldownMs'], registry: ['ttlMs', 'maxEntries'], diagnostics: ['retentionHours', 'maxBytes'] };
+      const sections = { budgets: null, breaker: ['threshold', 'cooldownMs', 'maxCooldownMs', 'budgetViolationThreshold'], registry: ['ttlMs', 'maxEntries'], diagnostics: ['retentionHours', 'maxBytes'] };
       for (const [name, keys] of Object.entries(sections)) {
         const section = c[name];
         if (section === undefined) continue;
