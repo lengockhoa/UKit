@@ -68,3 +68,19 @@ jobs:
         run: |
           yarn install --frozen-lockfile
           yarn vitest run tests/codemode/native-engine.test.js
+
+  # Advisories for the native workspace's locked dependencies (ukit-codemode brings rquickjs). Lockfile only: no build needed.
+  audit:
+    name: cargo audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: cargo audit
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo install cargo-audit --locked
+          cargo audit --file native/Cargo.lock
