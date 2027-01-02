@@ -50,6 +50,11 @@ jobs:
       - name: Build ukit-native (release)
         working-directory: native
         run: cargo build --release -p ukit-native
+      # policy.decide refuses Code Mode above a 1-minute load of 4 x cpus (host-overloaded). The macOS runner is still hot from the
+      # build above (observed: every run declined), so wait for it to cool, at most 10 minutes, and print the load as evidence.
+      - name: Let the host settle
+        run: |
+          node -e "const os=require('os');const lim=2*os.cpus().length;const t=Date.now();(async()=>{while(os.loadavg()[0]>=lim&&Date.now()-t<600000)await new Promise(r=>setTimeout(r,10000));console.log('load1',os.loadavg()[0].toFixed(2),'cpus',os.cpus().length,'waited',Math.round((Date.now()-t)/1000)+'s')})()"
       - name: Soak
         env:
           UKIT_NATIVE_BIN: ${{ github.workspace }}/native/target/release/ukit-native${{ runner.os == 'Windows' && '.exe' || '' }}
