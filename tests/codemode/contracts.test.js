@@ -108,7 +108,8 @@ describe('budgets and makeRequest', () => {
   });
   it('normalizes the optional taskShape hint', () => {
     const r = C.makeRequest({ program: 'x', projectRoot: root, taskShape: { expectedToolCalls: 7, risk: 'low', writes: true, junk: 1 } }, { now: 1 });
-    expect(r.taskShape).toEqual({ expectedToolCalls: 7, intermediateBytesEstimate: null, risk: 'low', writes: true });
+    expect(r.taskShape).toEqual({ expectedToolCalls: 7, intermediateBytesEstimate: null, risk: 'low', writes: true, reads: false, expectedResultBytes: null, dependsOnDepth: null, nativeAlternative: null });
+    expect(r.taskShape).not.toHaveProperty('junk');
     expect(C.makeRequest({ program: 'x', projectRoot: root }, { now: 1 }).taskShape).toBeNull();
   });
   it('exposes operation states and classes', () => {
