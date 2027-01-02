@@ -49,7 +49,8 @@ function talk(messages) {
 
 beforeAll(async () => {
   savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
-  base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-cm-smoke-')));
+  // .native expands a Windows 8.3 short name (RUNNER~1): the `~` of it breaks vite's import of a file URL
+  base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-cm-smoke-')));
   fs.mkdirSync(path.join(base, 'home'));
   process.env.HOME = path.join(base, 'home');
   process.env.USERPROFILE = path.join(base, 'home');
