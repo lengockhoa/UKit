@@ -148,8 +148,8 @@ export function newOperationId(executionId, seq, i) {
   return `${executionId}.${seq}.${i}`;
 }
 
-/** True only inside a test runner (vitest / NODE_ENV=test) of the REAL process env; test seams that could weaken policy honour only this. */
-export const isTestRuntime = () => Boolean(process.env.VITEST) || process.env.NODE_ENV === 'test';
+/** True only inside vitest (REAL process env; NODE_ENV=test is too common in user shells); test seams that could weaken policy honour only this. */
+export const isTestRuntime = () => Boolean(process.env.VITEST);
 export const sha256Hex = (data) => crypto.createHash('sha256').update(data).digest('hex');
 export const programDigest = (program) => sha256Hex(String(program)).slice(0, 16);
 

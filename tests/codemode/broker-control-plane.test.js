@@ -12,9 +12,9 @@ const PROTECTED = [
   '.claude/agents/reviewer.md', '.claude/skills/x/SKILL.md', '.claude/commands/go.md', '.mcp.json', '.codex/config.toml', '.codex/rules/default.rules',
   '.omp/agents/a.md', '.omp/settings.json', 'CLAUDE.md', 'AGENTS.md', 'claude.md', 'Agents.MD', '.git/config', '.git/hooks/pre-commit', '.github/workflows/ci.yml',
   '.ukit/storage/config.json',
-  'PROJECT_IMPORTANT.md', 'project_important.md', 'CLAUDE.local.md', 'claude.local.md', '.claude/CLAUDE.md', '.claude/rules/style.md', '.claude/rules/sub/deep.md', '.claude/rules', 'AGENTS.override.md',
+  'PROJECT_IMPORTANT.md', 'project_important.md', 'CLAUDE.local.md', 'claude.local.md', '.claude/CLAUDE.md', '.claude/rules/style.md', '.claude/rules/sub/deep.md', '.claude/rules', 'AGENTS.override.md', 'src/CLAUDE.md', 'pkg/AGENTS.md', 'docs/CLAUDE.local.md',
 ];
-const ALLOWED = ['src/a.txt', 'docs/CLAUDE.md.bak', 'notes/AGENTS.md', 'notes/PROJECT_IMPORTANT.md', '.claude/rulesets.md', 'docs/CLAUDE.local.md', '.github/CODEOWNERS', '.claude/notes.txt', 'gitignore.txt', 'CLAUDE.md.txt'];
+const ALLOWED = ['src/a.txt', 'docs/CLAUDE.md.bak', 'notes/AGENTS.md.txt', 'notes/PROJECT_IMPORTANT.md', '.claude/rulesets.md', '.github/CODEOWNERS', '.claude/notes.txt', 'gitignore.txt', 'CLAUDE.md.txt'];
 
 describe('control-plane path matcher', () => {
   it.each(PROTECTED)('%s is protected', (f) => { expect(isControlPlanePath(f)).toBe(true); });

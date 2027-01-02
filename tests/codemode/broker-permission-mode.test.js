@@ -151,10 +151,10 @@ describe('managed permissions.disableBypassPermissionsMode', () => {
     managed(p, { permissions: { disableBypassPermissionsMode: 'disable', defaultMode: 'bypassPermissions' } });
     expect(loadPermissionRules(p.root, p.env).defaultMode).toBe('default');
   });
-  it('leaves other modes and an allow rule alone; a non-managed flag has no effect', async () => {
+  it('leaves other modes and an allow rule alone; the flag in user settings also disables bypass', async () => {
     const p = mkProject();
     userSettings(p, { permissions: { defaultMode: 'bypassPermissions', disableBypassPermissionsMode: 'disable', allow: ['Write'] } });
-    expect(loadPermissionRules(p.root, p.env).defaultMode).toBe('bypassPermissions');
+    expect(loadPermissionRules(p.root, p.env).defaultMode).toBe('default');
     managed(p, { permissions: { disableBypassPermissionsMode: 'disable' } });
     userSettings(p, { permissions: { defaultMode: 'bypassPermissions', allow: ['Write'] } });
     expect((await run(p, ...W())).ok).toBe(true);

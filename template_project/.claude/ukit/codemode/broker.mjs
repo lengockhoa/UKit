@@ -42,8 +42,8 @@ export function resolveConfined(projectRoot, input) {
 }
 
 // Nested writes may never touch what governs or executes the agent: permission settings, hooks, UKit runtime/agents/skills/commands/state,
-// MCP config, Codex/omp config, the root instruction files, git internals and CI workflows. Matched on '/'-normalised, lower-cased-by-flag paths.
-const CONTROL_PLANE_RE = /^(?:\.claude\/(?:settings[^/]*\.json|hooks(?:\/.*)?|ukit(?:\/.*)?|agents(?:\/.*)?|skills(?:\/.*)?|commands(?:\/.*)?)|\.ukit(?:\/.*)?|\.claude\/claude\.md|\.claude\/rules(?:\/.*)?|\.mcp\.json|\.codex(?:\/.*)?|\.omp(?:\/.*)?|claude\.md|claude\.local\.md|agents\.md|agents\.override\.md|project_important\.md|\.git(?:\/.*)?|\.github\/workflows(?:\/.*)?)$/i;
+// MCP config, Codex/omp config, instruction files (CLAUDE/AGENTS at any depth: both hosts load nested ones), git internals and CI workflows. Matched on '/'-normalised, lower-cased-by-flag paths.
+const CONTROL_PLANE_RE = /^(?:\.claude\/(?:settings[^/]*\.json|hooks(?:\/.*)?|ukit(?:\/.*)?|agents(?:\/.*)?|skills(?:\/.*)?|commands(?:\/.*)?)|\.ukit(?:\/.*)?|\.claude\/claude\.md|\.claude\/rules(?:\/.*)?|\.mcp\.json|\.codex(?:\/.*)?|\.omp(?:\/.*)?|(?:.*\/)?(?:claude\.md|claude\.local\.md|agents\.md|agents\.override\.md)|project_important\.md|\.git(?:\/.*)?|\.github\/workflows(?:\/.*)?)$/i;
 export const isControlPlanePath = (rel) => CONTROL_PLANE_RE.test(String(rel ?? '').replace(/\\/g, '/').replace(/^(?:\.\/)+/, '').replace(/\/+$/, ''));
 
 // --- Claude permission rules ---------------------------------------------------------------------------------------------------
@@ -176,7 +176,7 @@ export function loadPermissionRules(projectRoot, env = process.env) {
     const r = readSettingsFile(f);
     if (r.error) return { error: r.error, rules: [], allow: [], home };
     rules.push(...r.rules); allow.push(...r.allow);
-    if (level === 'managed' && r.disableBypass) disableBypass = true;
+    if (r.disableBypass) disableBypass = true; // stricter-only key: honoured from every settings level, as Claude Code does
     // Claude Code ignores `auto`/`bypassPermissions` from project files (a repository must not lift its own prompts).
     const mode = level === 'project' && (r.defaultMode === 'auto' || r.defaultMode === 'bypassPermissions') ? undefined : r.defaultMode;
     if (mode !== undefined) { defaultMode ??= mode; if (mode === 'plan') plan = true; }
