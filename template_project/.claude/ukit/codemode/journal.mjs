@@ -186,6 +186,7 @@ export function createFsProbe(projectRoot) {
     try {
       const m = /^write;content=([0-9a-f]{16});expect=([0-9a-f]{16}|none)(?:;.*)?$/.exec(String(op.evidence ?? ''));
       if (!m || !op.target) return 'UNKNOWN';
+      if (op.class && op.class !== 'idempotent-write') return 'UNKNOWN'; // the file is evidence only for a write whose whole effect is that file
       const abs = path.resolve(projectRoot, op.target);
       const rel = path.relative(path.resolve(projectRoot), abs);
       if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) return 'UNKNOWN';

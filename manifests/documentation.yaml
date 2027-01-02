@@ -1477,6 +1477,18 @@ entries:
     archive_policy: never
     notes: Capability 23 build log (milestones, bench numbers, CI suite results); maintainer-only, not shipped to user projects
 
+  - id: docs-design-code-mode-spec-directives
+    path: docs/design/code-mode/SPEC-DIRECTIVES.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/design/code-mode/SPEC-DIRECTIVES.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Capability 23 owner spec directive sections verbatim (recovery examples A-H, M01-M30, matrices, DoD); maintainer-only, not shipped
+
   - id: docs-design-code-mode-architecture-inventory
     path: docs/design/code-mode/ARCHITECTURE-INVENTORY.md
     class: canonical

@@ -40,6 +40,8 @@ export function resolveConfined(projectRoot, input) {
   return { ok: true, abs, real, rel: posix(path.relative(realRoot, real)), realRoot };
 }
 
+const CONTROL_PLANE_RE = /^(?:\.claude\/(?:settings[^/]*\.json|hooks\/.*)|\.ukit\/.*)$/i;
+
 // --- Claude permission rules ---------------------------------------------------------------------------------------------------
 const RULE_RE = /^([A-Za-z_][\w-]*)(?:\(([\s\S]*)\))?$/;
 function specToRegExp(spec) {
@@ -170,8 +172,8 @@ const isRead = (host) => host === 'Read' || host === 'Glob' || host === 'Grep';
  * createBroker: { tools:[names], dispatch(batch, meta) -> results, summary(), stats(), stopped(), denials(), close() }
  * authorization (injectable for tests): { fileGuard(payload,{projectRoot}), sensitive(ctx), ownerStop(projectRoot, ids) }
  */
-export function createBroker({ projectRoot, session = {}, authorization = {}, journal = null, signal = null, config = {}, budgets = DEFAULT_BUDGETS, executionId = newExecutionId(), env = process.env, writeLock = null } = {}) {
-  const toolSet = createToolSet(config);
+export function createBroker({ projectRoot, session = {}, authorization = {}, journal = null, signal = null, config = {}, budgets = DEFAULT_BUDGETS, executionId = newExecutionId(), env = process.env, writeLock = null, tools = null } = {}) {
+  const toolSet = tools instanceof Map ? tools : createToolSet(config); // `tools`: injectable tool table (fault-injection tests)
   const caps = { ...DEFAULT_BUDGETS, ...budgets };
   const ops = new Map();
   const denied = new Set();
@@ -190,7 +192,8 @@ export function createBroker({ projectRoot, session = {}, authorization = {}, jo
     return g;
   };
 
-  const jrec = (opId, fields) => { try { journal?.record(opId, fields); return true; } catch { return false; } };
+  // journal.record reports I/O failure (disk full, EIO) by returning {ok:false}, not by throwing: both mean "not journaled"
+  const jrec = (opId, fields) => { try { return journal?.record(opId, fields)?.ok !== false; } catch { return false; } };
   const track = (opId, tool, state, target, extra = {}) => {
     const prev = ops.get(opId) ?? { id: opId, tool: tool.name, class: tool.class, target: target ?? null };
     ops.set(opId, { ...prev, state, ...extra });
@@ -229,6 +232,8 @@ export function createBroker({ projectRoot, session = {}, authorization = {}, jo
       if (denied.has(r.real)) return { ok: false, reason: 'previously-denied-target' };
       paths.push({ abs: r.abs, real: r.real, rel: r.rel, kind: t.kind });
     }
+    // A script must not rewrite the rules that bind it: permission settings, hooks and UKit state are read-only to nested writes.
+    if (toolIsWrite(tool) && paths.some((p) => CONTROL_PLANE_RE.test(posix(p.rel ?? '')) || CONTROL_PLANE_RE.test(posix(path.relative(projectRoot, p.real))))) return { ok: false, reason: 'control-plane-path' };
     const hosts = new Set(tool.hosts);
     if (!toolIsWrite(tool)) hosts.add('Read'); // a Read deny rule also covers the search/list tools
     const ruleHit = (p, hostList) => {

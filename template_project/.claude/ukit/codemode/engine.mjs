@@ -3,6 +3,7 @@
 //     execute({program, tools, budgets, signal, onToolCall(calls, meta) -> Promise<results>, onSpawn?, validateOnly?}) -> Promise<EngineResult> }
 // EngineResult: { status:'ok'|'error', value?, valueText?, error?:{category,message,line?}, logs, stats, engine, cleanup }
 // The shipped engine is QuickJS inside the ukit-native binary (op `codemode`, two-way session).
+import { execFile } from 'node:child_process';
 import { loadNative as loadNativeBridge } from './native-bridge.mjs';
 import { CONTRACT, FAILURE_CATEGORIES, OPERATION_ID_RE, checkContract } from './contracts.mjs';
 
@@ -13,6 +14,29 @@ const CALL_ID_RE = /^[A-Za-z0-9._:\-]{1,96}$/;
 const TOOL_NAME_RE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 const BUDGET_WIRE_KEYS = ['heapBytes', 'stackBytes', 'deadlineMs', 'maxToolCalls', 'maxBatch', 'maxResultBytes', 'maxProgramBytes', 'maxToolResultBytes'];
 const MAX_RESULT_TEXT = 4 * 1024 * 1024;
+export const RSS_OVERHEAD_BYTES = 96 * 1024 * 1024; // the binary + QuickJS runtime + IPC buffers on top of the script heap
+export const RSS_POLL_MS = 1_000;
+const RSS_MAX_PROBE_FAILURES = 3;
+
+/** Child memory ceiling (requirement 350): the QuickJS heap cap does not bound the native process, so the parent enforces 2x heap + overhead. */
+export const rssLimitBytes = (heapBytes) => (Number.isFinite(heapBytes) ? heapBytes * 2 : 0) + RSS_OVERHEAD_BYTES;
+
+/** Resident set size of `pid` in bytes, or null when it cannot be read. ps on unix, PowerShell on Windows; no dependency, async, one short-lived probe. */
+export function readChildRssBytes(pid, { platform = process.platform, exec = execFile } = {}) {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return Promise.resolve(null);
+  const [cmd, args] = platform === 'win32'
+    ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${pid} -ErrorAction Stop).WorkingSet64`]]
+    : ['ps', ['-o', 'rss=', '-p', String(pid)]];
+  return new Promise((resolve) => {
+    try {
+      exec(cmd, args, { timeout: 3_000, windowsHide: true }, (err, stdout) => {
+        const n = Number.parseInt(String(stdout ?? '').trim(), 10);
+        if (err || !Number.isFinite(n) || n <= 0) return resolve(null);
+        resolve(platform === 'win32' ? n : n * 1024);
+      });
+    } catch { resolve(null); }
+  });
+}
 
 const ERROR_ALIASES = Object.freeze({
   exception: 'model-output', 'runtime-error': 'model-output', uncaught: 'model-output', 'type-error': 'model-output',
@@ -90,7 +114,7 @@ const loadNative = async () => (nativeModule ??= await loadNativeBridge());
  * QuickJS through the ukit-native binary. `native` (module-shaped: resolveNativeBackend, getNativeCapabilities, openNativeSession)
  * is injectable for tests. Availability is cached per engine instance (one handshake per process); a crash marks it unhealthy.
  */
-export function createNativeQuickJsEngine({ native = null, env = process.env, nativeDir, graceMs = DEFAULT_GRACE_MS } = {}) {
+export function createNativeQuickJsEngine({ native = null, env = process.env, nativeDir, graceMs = DEFAULT_GRACE_MS, rssProbe = readChildRssBytes, rssPollMs = RSS_POLL_MS } = {}) {
   let availability = null;
   let unhealthy = null;
   const opts = () => ({ env, ...(nativeDir ? { nativeDir } : {}) });
@@ -125,6 +149,7 @@ export function createNativeQuickJsEngine({ native = null, env = process.env, na
       let lastSeq = 0; let calls = 0; let violation = null; let killedFor = null; let cancelSent = false;
       let queue = Promise.resolve();
       let deadlineTimer = null; let cancelTimer = null; let abortListener = null; let session = null;
+      let rssTimer = null; let rssPeak = 0; let rssStopped = false;
       const cleanup = { killed: false, listenersRemoved: false, timersCleared: false };
       const kill = (why) => { killedFor ??= why; cleanup.killed = true; try { session?.kill(); } catch { /* gone */ } };
       const fail = (category, message) => { violation ??= { category, message }; kill('violation'); };
@@ -151,6 +176,22 @@ export function createNativeQuickJsEngine({ native = null, env = process.env, na
         session = n.openNativeSession('codemode', payload, { onFrame, candidateId: 'codemode', ...opts() });
         try { onSpawn?.(session.pid ?? null); } catch { /* observer only */ }
         deadlineTimer = setTimeout(() => kill('deadline'), budgets.deadlineMs + graceMs);
+        const rssLimit = rssLimitBytes(budgets.heapBytes);
+        if (session.pid && rssPollMs > 0 && typeof rssProbe === 'function') { // low-frequency, sequential (never overlapping), only while the child runs
+          let misses = 0;
+          const poll = async () => {
+            if (rssStopped || violation || killedFor) return;
+            let rss = null;
+            try { rss = await rssProbe(session.pid); } catch { rss = null; }
+            if (rssStopped || violation || killedFor) return;
+            if (Number.isFinite(rss) && rss > 0) {
+              misses = 0; rssPeak = Math.max(rssPeak, rss);
+              if (rss > rssLimit) { fail('memory', `child process memory ${rss} bytes exceeds the ${rssLimit} byte ceiling`); return; }
+            } else if ((misses += 1) >= RSS_MAX_PROBE_FAILURES) return; // unreadable on this host: the heap limit and frame cap remain the bound
+            rssTimer = setTimeout(poll, rssPollMs); rssTimer.unref?.();
+          };
+          rssTimer = setTimeout(poll, Math.min(rssPollMs, 250)); rssTimer.unref?.();
+        }
         abortListener = () => {
           if (cancelSent) return;
           cancelSent = true;
@@ -163,7 +204,7 @@ export function createNativeQuickJsEngine({ native = null, env = process.env, na
         if (killedFor) { // make sure a killed child is really gone before we report
           done = done ?? { ok: false, reason: 'crashed' };
         }
-        const wall = { wallMs: Date.now() - started };
+        const wall = { wallMs: Date.now() - started, ...(rssPeak ? { childRssBytes: rssPeak } : {}) };
         if (violation) { if (violation.category === 'runtime-crash') engine.markUnhealthy('bad-frames'); return failure(id, violation.category, violation.message, { stats: wall, cleanup }); }
         if (killedFor === 'deadline') return failure(id, 'timeout', 'hard-killed after deadline plus grace', { stats: wall, cleanup });
         if (!done?.ok) {
@@ -177,7 +218,7 @@ export function createNativeQuickJsEngine({ native = null, env = process.env, na
         kill('exception');
         return failure(id, 'internal', `engine adapter error: ${error?.message ?? error}`, { cleanup });
       } finally {
-        clearTimeout(deadlineTimer); clearTimeout(cancelTimer);
+        rssStopped = true; clearTimeout(rssTimer); clearTimeout(deadlineTimer); clearTimeout(cancelTimer);
         if (signal && abortListener) signal.removeEventListener('abort', abortListener);
         cleanup.listenersRemoved = true; cleanup.timersCleared = true;
         if (!cleanup.killed) { try { session?.kill(); } catch { /* already exited */ } } // child is done or about to be; kill is idempotent

@@ -175,7 +175,8 @@ export async function executeProgram(reqIn, deps = {}) {
     if (d.journal !== undefined) journal = d.journal;
     else if (d.journalApi?.openJournal) journal = await safeCall(() => d.journalApi.openJournal({ projectRoot, sessionId: sessionId ?? 'nosession', executionId: req.executionId }));
     const hybrid = decision.strategy === 'hybrid'; // the program only reads; every write goes through the ordinary tools
-    const brokerConfig = hybrid ? { ...config, writes: false } : config;
+    const noJournal = d.journal === undefined && d.journalApi?.openJournal && !journal; // the intent record must precede every write: without a journal nothing may write
+    const brokerConfig = hybrid || noJournal ? { ...config, writes: false } : config;
     broker = (d.createBroker ?? createBroker)({ projectRoot, session: { sessionId, agentId: req.agentId, integration }, authorization: d.authorization ?? {}, journal, signal: ac.signal, config: brokerConfig, budgets: req.budgets, executionId: req.executionId, env: d.env ?? process.env, writeLock: d.scheduler?.acquireWriteLock ? (target) => d.scheduler.acquireWriteLock({ projectRoot, target, executionId: req.executionId }) : null });
 
     // 5. execute
