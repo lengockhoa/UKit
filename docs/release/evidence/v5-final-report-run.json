@@ -1,9 +1,9 @@
 {
  "kind": "ukit-v5-final-report-run",
- "candidate": "deb0f5421e2928ac0d524677efb0628687ffb7c8",
- "githubRun": 53155831462,
- "startedAt": "2027-01-01T15:03:46.319Z",
- "endedAt": "2027-01-01T15:29:50.531Z",
+ "candidate": "2e9e39bdffabcf8134810e5daace67781b17e060",
+ "githubRun": 53267254110,
+ "startedAt": "2027-01-02T07:38:52.116Z",
+ "endedAt": "2027-01-02T07:53:35.713Z",
  "platform": "GitHub Actions (darwin arm64 và linux x64, Node v22.24.0)",
  "passed": 2560,
  "failed": 0,
@@ -516,7 +516,7 @@
    "file": "tests/native/nativeBoundaryDecision.test.js",
    "passed": 8,
    "failed": 0,
-   "sha256": "4743f77bde6aaf6370cce97113c7dab7895b12744f99a3de163617426b6b65be"
+   "sha256": "fe625d98026c0bd5e1fcc6066153e21c29816f9c5360936c5b98107f12ed44ef"
   },
   {
    "file": "tests/native/nativeGrep.test.js",
