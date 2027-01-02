@@ -29,6 +29,9 @@ export const cfgWrites = { enabled: true, mode: 'auto', writes: true };
 export const cfgReads = { enabled: true, mode: 'auto', writes: false };
 
 /** Full deps with doubles. `exec` is the engine's execute(). Real journal (journalApi) unless `journalApi: null`. */
+// Every "next run" in these suites is the same test process, whose pid is alive; the scenario being simulated is a run that DIED
+// (journal-owner.test.js covers the live-owner skip), so the default journal settles ops whatever their recorded owner.
+const diedOwnerJournal = { ...journalApi, reconcileSession: (a) => journalApi.reconcileSession({ ...a, requireDeadOwner: false }) };
 export function harness(p, exec, over = {}) {
   const engine = { id: 'double', available: async () => ({ ok: true }), execute: exec };
   const sched = over.scheduler ?? scheduler();
@@ -38,7 +41,7 @@ export function harness(p, exec, over = {}) {
     recordOutcome: async (o) => { calls.recordOutcome.push(o.category); return {}; },
   };
   const telemetry = { emitCodeMode: async (_root, rec) => { calls.emit.push(rec); } };
-  const deps = { engine, policy, telemetry, scheduler: sched, journalApi, env: p.env, repairs: new Map(), config: cfgWrites, ...over };
+  const deps = { engine, policy, telemetry, scheduler: sched, journalApi: diedOwnerJournal, env: p.env, repairs: new Map(), config: cfgWrites, ...over };
   return { deps, sched, calls, engine };
 }
 export const req = (p, extra = {}) => ({ program: 'return await tools.read({path:"a.txt"})', projectRoot: p.root, sessionId: 's1', ...extra });

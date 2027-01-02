@@ -69,6 +69,8 @@ function installedProject(extra = {}) {
   fs.mkdirSync(path.join(p.root, '.claude/ukit/runtime'), { recursive: true });
   fs.cpSync(TEMPLATE, path.join(p.root, '.claude/ukit/codemode'), { recursive: true });
   fs.copyFileSync(path.resolve('template_project/.claude/ukit/runtime/sensitive-value-scanner.mjs'), path.join(p.root, '.claude/ukit/runtime/sensitive-value-scanner.mjs'));
+  fs.mkdirSync(path.join(p.root, '.claude/ukit/runtime/mission'), { recursive: true });
+  fs.copyFileSync(path.resolve('template_project/.claude/ukit/runtime/mission/hostproc.mjs'), path.join(p.root, '.claude/ukit/runtime/mission/hostproc.mjs')); // filelock.mjs imports it
   return p;
 }
 const snapshot = (root, rels) => Object.fromEntries(rels.map((r) => [r, fs.existsSync(path.join(root, r)) ? fs.readFileSync(path.join(root, r), 'utf8') : null]));

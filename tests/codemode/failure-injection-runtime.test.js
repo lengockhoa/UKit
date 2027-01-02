@@ -345,7 +345,9 @@ describe('breaker counting under injected failures (240, 519)', () => {
     expect(later.reasons).toContain('half-open-probe');
   });
   it('240 resource, model and owner failures never count toward the breaker', async () => {
-    const p = proj(); enable(p); await registerTrusted(p); let calls = 0;
+    // Budget categories are not technical failures, but N consecutive ones is a separate, intended suspension (budget-violations);
+    // raise that limit here so this case isolates the technical breaker count.
+    const p = proj(); enable(p, { breaker: { threshold: 2, cooldownMs: 60000, budgetViolationThreshold: 99 } }); await registerTrusted(p); let calls = 0;
     for (const c of ['timeout', 'memory', 'cpu', 'output-too-large', 'syntax', 'cancelled', 'model-output']) {
       await run(p, async () => { calls += 1; return failResult(c); });
     }
