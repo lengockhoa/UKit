@@ -109,12 +109,16 @@ export async function acquireSlot({ projectRoot = '', executionId = '', deadline
   const me = owner || { pid: process.pid, start: ownIdentity().start };
   const token = randomBytes(8).toString('hex');
   let delay = 25;
+  // In-process FIFO: waiters of this process take a free slot in arrival order. Without it a poller whose backoff has grown to 500 ms
+  // keeps losing to fresh arrivals that find the slot the instant it frees (seen as "no execution slot (timeout)" on a 1-slot host).
+  const q = waitQueue(dir); const ticket = { token }; q.push(ticket);
+  try {
   for (;;) {
     if (signal?.aborted) throw schedErr('cancelled', 'cancelled');
     if (now() >= deadlineAt) throw schedErr('timeout', 'timeout');
     const max = limit || adaptiveLimit({ maxConcurrent });
-    const live = snapshot(dir, probe);
-    if (live.length < max) {
+    const live = q[0] === ticket ? snapshot(dir, probe) : null;
+    if (live && live.length < max) {
       for (let i = 0; i < max; i += 1) {
         const name = `slot-${i}.json`;
         if (live.includes(name)) continue;
@@ -128,24 +132,41 @@ export async function acquireSlot({ projectRoot = '', executionId = '', deadline
               if (released) return; released = true; held.delete(file);
               const cur = readJson(file);
               if (cur?.token === token) { try { fs.unlinkSync(file); } catch { /* already gone */ } }
+              notify(dir);
             },
           };
         }
       }
     }
     await waitForChange(dir, Math.min(delay, Math.max(1, deadlineAt - now())), signal);
-    delay = Math.min(500, Math.ceil(delay * 1.6) + Math.floor(Math.random() * 10));
+    delay = Math.min(POLL_CAP_MS, Math.ceil(delay * 1.6) + Math.floor(Math.random() * 10));
+  }
+  } finally {
+    const at = q.indexOf(ticket); if (at !== -1) q.splice(at, 1);
+    if (q.length === 0) queues.delete(dir);
+    notify(dir); // the next waiter in line re-checks now
   }
 }
+
+export const WATCH_DIR = process.platform !== 'darwin';
+const POLL_CAP_MS = WATCH_DIR ? 500 : 100; // without a directory watcher, cross-process releases are noticed by polling
+const queues = new Map(); // slot dir -> FIFO of this process's waiters
+const wakers = new Map(); // slot dir -> Set of in-process wake callbacks
+const waitQueue = (dir) => { let q = queues.get(dir); if (!q) { q = []; queues.set(dir, q); } return q; };
+function notify(dir) { const w = wakers.get(dir); if (w) for (const f of [...w]) f(); }
 
 /** Resolve on a directory event, the timeout, or abort — whichever comes first; never spins. */
 function waitForChange(dir, ms, signal) {
   return new Promise((resolve) => {
     let watcher = null; let timer = null;
-    const done = () => { clearTimeout(timer); try { watcher?.close(); } catch { /* closed */ } signal?.removeEventListener?.('abort', done); resolve(); };
+    let set = wakers.get(dir); if (!set) { set = new Set(); wakers.set(dir, set); }
+    const done = () => { clearTimeout(timer); set.delete(done); if (set.size === 0) wakers.delete(dir); try { watcher?.close(); } catch { /* closed */ } signal?.removeEventListener?.('abort', done); resolve(); };
+    set.add(done);
     timer = setTimeout(done, ms);
     signal?.addEventListener?.('abort', done, { once: true });
-    try { watcher = fs.watch(dir, { persistent: false }, done); watcher.on('error', done); } catch { /* timer only */ }
+    // macOS: fs.watch is libuv FSEvents, which leaks a CFString/CFArray pair per watcher (measured with MallocStackLogging: uv__cf_loop_cb,
+    // ~1.7 KB of resident memory per contended run). Darwin polls instead (release is also signalled in-process through notify()).
+    if (WATCH_DIR) { try { watcher = fs.watch(dir, { persistent: false }, done); watcher.on('error', done); } catch { /* timer only */ } }
   });
 }
 

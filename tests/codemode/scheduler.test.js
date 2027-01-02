@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as S from '../../template_project/.claude/ukit/codemode/scheduler.mjs';
 
 let root; let slotDir; const held = [];
@@ -36,6 +36,30 @@ describe('slots', () => {
     setTimeout(() => a.release(), 50);
     const b = await waiting; held.push(b);
     expect(slotFiles()).toHaveLength(1);
+  });
+  it('is FIFO within a process: a waiter is never starved by later arrivals on a 1-slot host', async () => {
+    const order = [];
+    const first = await take({ limit: 1, executionId: 'first' });
+    const waiters = ['a', 'b', 'c', 'd'].map((id) => acquire({ limit: 1, executionId: id, deadlineAt: Date.now() + 5000 }).then(async (s) => { order.push(id); await new Promise((r) => setTimeout(r, 15)); s.release(); }));
+    await new Promise((r) => setTimeout(r, 40)); // all four are queued behind `first`
+    first.release();
+    // late arrivals keep churning the slot while the queued four drain
+    const late = Array.from({ length: 6 }, (_, i) => acquire({ limit: 1, executionId: `late${i}`, deadlineAt: Date.now() + 5000 }).then(async (s) => { order.push(`late${i}`); await new Promise((r) => setTimeout(r, 15)); s.release(); }));
+    await Promise.all([...waiters, ...late]);
+    expect(order.slice(0, 4)).toEqual(['a', 'b', 'c', 'd']);
+    expect(slotFiles()).toHaveLength(0);
+  });
+  it('macOS never creates an fs.watch (libuv FSEvents leaks CF objects per watcher); a contended waiter still gets the slot', async () => {
+    const watch = vi.spyOn(fs, 'watch');
+    try {
+      const first = await take({ limit: 1, executionId: 'first' });
+      const waiter = acquire({ limit: 1, executionId: 'w', deadlineAt: Date.now() + 5000 });
+      await new Promise((r) => setTimeout(r, 120));
+      first.release();
+      held.push(await waiter);
+      expect(S.WATCH_DIR).toBe(process.platform !== 'darwin');
+      if (process.platform === 'darwin') expect(watch).not.toHaveBeenCalled();
+    } finally { watch.mockRestore(); }
   });
   it('release is idempotent and only removes its own slot', async () => {
     const a = await take({ limit: 1 }); a.release(); a.release();
