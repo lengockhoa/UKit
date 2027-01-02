@@ -94,6 +94,7 @@ export function apiDoc(tools) {
 export function createServer({ projectRoot, env = process.env, write, deps = {}, now = Date.now } = {}) {
   const inflight = new Map(); // key(request id) -> AbortController
   const pending = new Set();
+  let active = 0; // accepted-but-unfinished runs; reserved synchronously (before any await) so a burst cannot overshoot the cap
   const started = now();
   const { sessionId, verified } = detectSession(env, process.pid, started);
   const integration = detectIntegration(env);
@@ -119,13 +120,14 @@ export function createServer({ projectRoot, env = process.env, write, deps = {},
   }
 
   async function callRun(args, key, id) {
-    if (inflight.size >= (deps.maxPendingRuns ?? MAX_PENDING_RUNS)) {
+    if (active >= (deps.maxPendingRuns ?? MAX_PENDING_RUNS)) {
       return { result: { contract: 'ukit.codemode.result/1', status: 'fallback', category: 'unavailable', strategy: 'traditional', reasons: ['busy'], guidance: 'Code Mode is busy with other runs. Continue with ordinary Read/Grep/Glob tools.', repairAllowed: false, completedOps: [], unresolvedOps: [] }, cancelled: false };
     }
-    const exec = deps.executeProgram ?? (await load('run')).executeProgram;
+    active += 1;
     const ac = new AbortController();
     inflight.set(key, ac);
     try {
+      const exec = deps.executeProgram ?? (await load('run')).executeProgram;
       const expected = Number.isInteger(args.expectedToolCalls) && args.expectedToolCalls >= 0 ? args.expectedToolCalls : null;
       const cfg = await config();
       const request = {
@@ -138,7 +140,8 @@ export function createServer({ projectRoot, env = process.env, write, deps = {},
       const result = await exec(request, { ...engineDeps, signal: ac.signal, env });
       return { result: { ...result, ...(verified ? {} : { session: 'unverified' }) }, cancelled: ac.signal.aborted };
     } finally {
-      inflight.delete(key);
+      active -= 1;
+      if (inflight.get(key) === ac) inflight.delete(key);
     }
   }
 
@@ -223,9 +226,11 @@ export function createServer({ projectRoot, env = process.env, write, deps = {},
     return job;
   }
 
+  /** Startup reconciliation: sweep native children recorded by servers that are gone. Never throws, never blocks requests. */
+  const start = () => load('scheduler').then((s) => s.sweepOrphans({ projectRoot })).catch(() => null);
   const abortAll = () => { for (const ac of inflight.values()) ac.abort(); };
   const rejectLong = () => write(fail(null, -32600, `line exceeds ${MAX_LINE_BYTES} bytes`));
-  return { handleLine, abortAll, rejectLong, pending: () => Promise.allSettled([...pending]), sessionId, verified, integration };
+  return { handleLine, abortAll, rejectLong, start, pending: () => Promise.allSettled([...pending]), sessionId, verified, integration };
 }
 
 export async function main(argv = process.argv.slice(2), env = process.env) {
@@ -238,7 +243,7 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
   }
   const write = (obj) => { try { process.stdout.write(`${JSON.stringify(obj)}\n`); } catch { /* client gone */ } };
   const server = createServer({ projectRoot: root, env, write, deps });
-  import('./scheduler.mjs').then((s) => s.sweepOrphans({ projectRoot: root })).catch(() => {}); // bounded, never blocks requests
+  server.start(); // reconcile children a dead server left behind (bounded, never blocks requests)
 
   const decoder = new StringDecoder('utf8');
   let buffer = ''; let bytes = 0; let skipping = false; let closing = false;

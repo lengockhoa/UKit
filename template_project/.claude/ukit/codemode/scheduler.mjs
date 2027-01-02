@@ -48,20 +48,31 @@ export function ownerState(owner, probe) {
   return kill0(owner.pid) === 'dead' ? 'dead' : 'unknown';
 }
 
-const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
+// Records are read only when they are regular files: a symlink planted in a runtime directory is never followed.
+const readJson = (f) => { try { if (!fs.lstatSync(f).isFile()) return null; return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
+const FILE_MODE = 0o600; const DIR_MODE = 0o700; // owner-only runtime artifacts (POSIX; Windows ignores modes)
+/** mkdir -p with owner-only mode; an existing directory that is a symlink or not ours is refused, and a loose mode is tightened. */
+function ensurePrivateDir(dir) {
+  fs.mkdirSync(dir, { recursive: true, mode: DIR_MODE });
+  if (process.platform === 'win32') return;
+  const st = fs.lstatSync(dir);
+  if (st.isSymbolicLink() || !st.isDirectory() || (typeof process.getuid === 'function' && st.uid !== process.getuid())) throw schedErr('internal', 'runtime directory is not private to this user');
+  if ((st.mode & 0o077) !== 0) fs.chmodSync(dir, DIR_MODE);
+}
 function exclusiveWrite(file, obj) {
   const tmp = `${file}.${process.pid}.${randomBytes(3).toString('hex')}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(obj));
   try {
+    fs.writeFileSync(tmp, JSON.stringify(obj), { mode: FILE_MODE, flag: 'wx' });
     try { fs.linkSync(tmp, file); return true; } catch (e) {
       if (e.code === 'EEXIST') return false;
-      const fd = fs.openSync(file, 'wx'); // filesystems without hard links
+      const fd = fs.openSync(file, 'wx', FILE_MODE); // filesystems without hard links
       try { fs.writeSync(fd, JSON.stringify(obj)); } finally { fs.closeSync(fd); }
       return true;
     }
   } catch (e) { if (e.code === 'EEXIST') return false; throw e; } finally { try { fs.unlinkSync(tmp); } catch { /* gone */ } }
 }
 
+const schedErr = (code, message) => Object.assign(new Error(message), { code, category: code });
 const held = new Set();
 let exitHooked = false;
 function hookExit() {
@@ -69,13 +80,15 @@ function hookExit() {
   process.on('exit', () => { for (const f of held) { try { fs.unlinkSync(f); } catch { /* best effort */ } } });
 }
 
-const schedErr = (code, message) => Object.assign(new Error(message), { code, category: code });
 
 function reclaimIfStale(dir, name, probe) {
   const f = path.join(dir, name);
+  let lst;
+  try { lst = fs.lstatSync(f); } catch { return true; }
+  if (lst.isSymbolicLink()) { try { fs.unlinkSync(f); return true; } catch { return false; } } // removes the link itself, never its target
   const rec = readJson(f);
   if (rec === null) { // empty/corrupt: a writer may be mid-link; only old files are reclaimed
-    try { if (Date.now() - fs.statSync(f).mtimeMs < 5000) return false; } catch { return true; }
+    if (Date.now() - lst.mtimeMs < 5000) return false;
   } else {
     const st = ownerState(rec.owner, probe);
     if (st !== 'dead' && st !== 'reused') return false;
@@ -103,7 +116,7 @@ function snapshot(dir, probe) {
  */
 export async function acquireSlot({ projectRoot = '', executionId = '', deadlineAt = Infinity, signal = null, maxConcurrent = 4, slotDir = null, limit = null, owner = null, probe = null, now = Date.now } = {}) {
   const dir = slotDir || slotDirFor();
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  ensurePrivateDir(dir);
   const me = owner || { pid: process.pid, start: ownIdentity().start };
   const token = randomBytes(8).toString('hex');
   let delay = 25;
@@ -155,13 +168,13 @@ const childFile = (projectRoot, executionId, pid) => path.join(childDir(projectR
 export function registerChild({ projectRoot, executionId, pid, parent = null, match = NATIVE_BINARY_NAME, identity = processIdentity }) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
-    fs.mkdirSync(childDir(projectRoot), { recursive: true });
+    fs.mkdirSync(childDir(projectRoot), { recursive: true, mode: DIR_MODE });
     const names = fs.readdirSync(childDir(projectRoot));
     if (names.length >= MAX_CHILD_RECORDS) return false;
     const child = identity(pid); const par = parent || ownIdentity();
     fs.writeFileSync(childFile(projectRoot, executionId, pid), JSON.stringify({
       v: 1, executionId: safe(executionId), pid, start: child?.start || null, parent: { pid: par.pid, start: par.start || null }, match, at: Date.now(),
-    }));
+    }), { mode: FILE_MODE });
     return true;
   } catch { return false; }
 }
@@ -225,7 +238,7 @@ const MAX_WRITE_LOCKS = 256;
 export function acquireWriteLock({ projectRoot, target, executionId = '', probe = null } = {}) {
   try {
     const dir = lockDir(projectRoot);
-    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    ensurePrivateDir(dir);
     const name = `w-${createHash('sha256').update(String(target)).digest('hex').slice(0, 24)}.json`;
     const file = path.join(dir, name);
     if (fs.readdirSync(dir).length >= MAX_WRITE_LOCKS) return null;

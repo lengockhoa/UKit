@@ -380,7 +380,7 @@ fn classify<'a>(ctx: &Ctx<'a>, v: Value<'a>, halt: u8, cancel_flag: bool, compil
         || lower.contains("export")
     {
         "unsupported-feature"
-    } else if compile || name == "SyntaxError" {
+    } else if name == "SyntaxError" || (compile && name.is_empty()) {
         "syntax"
     } else {
         tool_cat = cat;
@@ -566,6 +566,10 @@ fn run_engine(payload: &Json, cancel: &'static AtomicBool, to_host: Sender<HostB
         Err((category, message, line, tool_cat)) => {
             // Static import/export is a syntax error inside a function body; name it for what it is.
             let category = if category == "syntax" && has_module_syntax(&req.program) { "unsupported-feature".to_string() } else { category };
+            // An allocation failure can surface as a null/empty exception value (no message to classify): with the heap at its
+            // limit that is memory exhaustion, not a program error.
+            let exhausted = usage.malloc_size.max(usage.memory_used_size) as u64 * 10 >= b.heap_bytes as u64 * 8;
+            let category = if category == "runtime-exception" && exhausted && matches!(message.trim(), "" | "null" | "undefined") { "memory".to_string() } else { category };
             // A cancel/timeout that the program swallowed still stops the run.
             let mut r = err_result(&category, message, line);
             if let Some(tc) = tool_cat {

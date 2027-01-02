@@ -153,9 +153,8 @@ export function openJournal({ projectRoot, sessionId, executionId = null, segmen
  */
 export async function reconcileSession({ projectRoot, sessionId, probe = null, exceptExecutionId = null }) {
   const j = openJournal({ projectRoot, sessionId, executionId: null });
-  const result = { resolved: [], unknown: [], untouched: 0 };
-  for (const op of j.unresolved()) {
-    if (exceptExecutionId && op.exec === exceptExecutionId) { result.untouched += 1; continue; }
+  const result = { resolved: [], unknown: [], untouched: 0, blocked: [] };
+  const settle = async (op) => {
     let next; let evidence;
     if (op.state === 'NOT_STARTED' || op.state === 'AUTHORIZED') { next = 'CANCELLED'; evidence = 'crash-before-dispatch'; }
     else if (NO_EFFECT.has(op.class)) { next = 'FAILED_BEFORE_EFFECT'; evidence = 'no-effect-class'; }
@@ -165,11 +164,32 @@ export async function reconcileSession({ projectRoot, sessionId, probe = null, e
       next = verdict === 'SUCCEEDED' || verdict === 'FAILED_BEFORE_EFFECT' ? verdict : 'UNKNOWN';
       evidence = `probe:${next}`;
     } else { next = 'UNKNOWN'; evidence = 'no-probe'; }
-    if (next === op.state) { result.unknown.push(op.op); continue; }
+    if (next === op.state) { result.unknown.push(op.op); return false; }
     const r = j.record(op.op, { state: next, class: op.class, tool: op.tool, targetDigest: op.target ?? op.digest, evidence });
-    if (!r.ok) { result.untouched += 1; continue; }
+    if (!r.ok) { result.untouched += 1; return false; }
     (next === 'UNKNOWN' ? result.unknown : result.resolved).push(next === 'UNKNOWN' ? op.op : { op: op.op, state: next });
+    return next !== 'UNKNOWN';
+  };
+  // An operation that depends on one still unresolved is never settled on its own: its premise is unverified, so it stays
+  // unresolved (reported in `blocked`) until the dependency is resolved by evidence. Dependencies settle first (fixpoint).
+  const mine = [];
+  for (const op of j.unresolved()) {
+    if (exceptExecutionId && op.exec === exceptExecutionId) { result.untouched += 1; continue; }
+    mine.push(op);
   }
+  const open = new Set(j.unresolved().map((o) => o.op));
+  let queue = mine;
+  for (let progress = true; progress && queue.length;) {
+    progress = false;
+    const later = [];
+    for (const op of queue) {
+      if (Array.isArray(op.deps) && op.deps.some((d) => d !== op.op && open.has(d))) { later.push(op); continue; }
+      progress = true;
+      if (await settle(op)) open.delete(op.op);
+    }
+    queue = later;
+  }
+  for (const op of queue) { result.blocked.push(op.op); result.untouched += 1; }
   j.close();
   return result;
 }

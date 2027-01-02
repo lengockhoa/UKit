@@ -1,6 +1,7 @@
 (function (call, log, names, MAX_BATCH) {
   "use strict";
   const g = globalThis;
+  const Reflect_apply = Function.prototype.call.bind(Function.prototype.apply);
   const mk = (category, message) => { const e = new Error(message); e.category = category; return e; };
   const blocked = function () { throw mk("unsupported-feature", "code generation from strings is disabled"); };
   delete g.eval;
@@ -8,6 +9,17 @@
     Object.defineProperty(Object.getPrototypeOf(f), "constructor", { value: blocked, writable: false, configurable: false });
   }
   Object.defineProperty(g, "Function", { value: blocked, writable: false, configurable: false });
+  // Native O(length) array methods never reach the interpreter's interrupt check, so a sparse array of length 2**31 would run
+  // for minutes past the deadline. Refuse them above 2**24 elements (dense arrays that large already exceed the heap budget).
+  const MAX_SCAN = 1 << 24;
+  for (const name of ["join", "toString", "indexOf", "lastIndexOf", "includes", "reverse", "slice", "copyWithin"]) {
+    const orig = Array.prototype[name];
+    const guarded = { [name](...args) {
+      if (this != null && this.length > MAX_SCAN) throw new RangeError("array too long for Array.prototype." + name);
+      return Reflect_apply(orig, this, args);
+    } }[name];
+    Object.defineProperty(Array.prototype, name, { value: guarded, writable: false, configurable: false });
+  }
   const settle = (r) => {
     if (r.ok) return r.value;
     throw mk(r.error.category, r.error.message);
