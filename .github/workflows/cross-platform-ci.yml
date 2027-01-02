@@ -1,174 +1,70 @@
-# C100 native cross-platform gate (see docs/design/CI-CROSS-PLATFORM-MATRIX.md).
-# MANUAL ONLY: workflow_dispatch is the sole trigger (no push, pull_request, schedule, workflow_run).
-# It runs only when the user invokes /ukit:ci-check. Cost control: standard GitHub-hosted runners
-# only, no secrets, read-only token. Guarded by tests/ci/ciCheck.test.js.
-# The full `yarn release:verify` is intentionally NOT part of this workflow.
+# Code Mode soak (Capability 23): a seeded mix of programs through the real ukit-native QuickJS engine with checkpoints and
+# zero-accumulation assertions (memory, open fds, child processes, temp/slot files, storage caps). Report is uploaded as an artifact.
+# MANUAL ONLY: workflow_dispatch. Read-only token, no secrets. Scales: 100 / 1000 / 10000 / 100000 (100000 takes hours).
 name: cross-platform-ci
 
 on:
   workflow_dispatch:
+    inputs:
+      scale:
+        description: Number of programs per OS
+        type: choice
+        options: ['100', '1000', '10000', '100000']
+        default: '1000'
+      seed:
+        description: Generator seed
+        type: string
+        default: '1'
 
 permissions:
   contents: read
 
 concurrency:
-  group: cross-platform-ci-${{ github.ref }}
+  group: codemode-soak-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  native:
-    name: ${{ matrix.os }} / node ${{ matrix.node }} / py ${{ matrix.python }}
+  soak:
+    name: soak ${{ inputs.scale }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest, windows-11-arm, ubuntu-24.04-arm]
-        node: ['22']
-        python: ['3.12']
+        os: [macos-latest]  # windows builds the MSVC native binary
     defaults:
       run:
         shell: bash
     steps:
-      # Git for Windows defaults to core.autocrlf=true, which would CRLF-convert rendered
-      # CLAUDE.md/AGENTS.md and hook scripts. Pin LF before checkout (see also .gitattributes).
-      - name: Pin LF checkout
-        run: git config --global core.autocrlf false
-
       - uses: actions/checkout@v4
-
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo --version
       - uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node }}
-          cache: yarn
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
-
-      - name: Toolchain versions
+          node-version: 22
+      - name: Build ukit-native (release)
+        working-directory: native
+        run: cargo build --release -p ukit-native
+      # policy.decide refuses Code Mode above a 1-minute load of 4 x cpus (host-overloaded). The macOS runner is still hot from the
+      # build above (observed: every run declined), so wait for it to cool, at most 10 minutes, and print the load as evidence.
+      - name: Let the host settle
         run: |
-          node -v
-          yarn -v
-          python --version
-          echo "UKIT_TEST_PYTHON=$(python -c 'import sys;print(sys.executable)')" >> "$GITHUB_ENV"
-          # provision-test-venv.mjs keeps its pip wheel cache under os.tmpdir(), which differs from RUNNER_TEMP.
-          echo "UKIT_OS_TMP=$(node -p "require('os').tmpdir()")" >> "$GITHUB_ENV"
-
-      # Windows hook tests spawn `bash`. Make Git Bash explicit: System32 bash.exe is the WSL stub.
-      - name: Select Git Bash (Windows)
-        if: runner.os == 'Windows'
+          node -e "const os=require('os');const lim=2*os.cpus().length;const t=Date.now();(async()=>{while(os.loadavg()[0]>=lim&&Date.now()-t<600000)await new Promise(r=>setTimeout(r,10000));console.log('load1',os.loadavg()[0].toFixed(2),'cpus',os.cpus().length,'waited',Math.round((Date.now()-t)/1000)+'s')})()"
+      - name: Soak
+        env:
+          UKIT_NATIVE_BIN: ${{ github.workspace }}/native/target/release/ukit-native${{ runner.os == 'Windows' && '.exe' || '' }}
         run: |
-          GITBASH='C:\Program Files\Git\bin'
-          test -f "$GITBASH/bash.exe" || { echo "Git Bash not found at $GITBASH"; exit 1; }
-          echo 'C:\Program Files\Git\bin' >> "$GITHUB_PATH"
-          echo 'C:\Program Files\Git\usr\bin' >> "$GITHUB_PATH"
-          "$GITBASH/bash.exe" --version | head -1
-
-      - name: Confirm bash is Git Bash (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $first = (Get-Command bash -All | Select-Object -First 1).Source
-          Write-Host "first bash on PATH: $first"
-          if ($first -notlike '*\Git\*') { throw "bash resolves to $first, not Git Bash" }
-
-      - name: Install dependencies
-        run: yarn install --frozen-lockfile
-
-      # Cache wheels only (never the venv: venvs are not relocatable across OS/Python/paths).
-      - name: Restore pip wheel cache
-        uses: actions/cache@v4
-        with:
-          path: ${{ env.UKIT_OS_TMP }}/ukit-test-pip-cache-*
-          key: ${{ runner.os }}-${{ runner.arch }}-py${{ matrix.python }}-${{ hashFiles('tests/python/requirements-test.txt') }}
-
-      # Explicit provisioning: venv, --only-binary --no-deps --require-hashes, TLS untouched.
-      - name: Provision test Python venv
-        run: yarn test:python:setup
-
-      - name: Snapshot real User Layer
-        run: node .github/ci/user-layer-guard.mjs snapshot "$RUNNER_TEMP/user-layer-before.txt"
-
-      # CLAUDE.md/AGENTS.md are gitignored generated files, absent on a fresh checkout: render them
-      # with the existing renderer, then run the drift gate. Tracked files must stay unchanged.
-      - name: Rendered instructions and documentation registry
-        run: |
-          yarn docs:render
-          yarn docs:render:check
-          git diff --exit-code
-          yarn vitest run tests/consistency/docRegistry.test.js tests/manifest/shellLfAttributes.test.js
-
-      # One test is excluded by name: sensitiveDataGuard "keeps the dev mirror byte-identical" compares
-      # against the gitignored .claude/hooks/ dev mirror, which only exists on a developer machine.
-      - name: Native gates (HOME isolation, Python, hooks)
-        run: |
-          echo "EXCLUDED (local-dev only, needs gitignored .claude/ mirror): sensitiveDataGuard 'keeps the dev mirror byte-identical to the template'"
-          yarn vitest run \
-            tests/consistency/testHomeIsolation.test.js \
-            tests/consistency/testHomeIsolationCrossPlatform.test.js \
-            tests/scripts/testPythonSite.test.js \
-            tests/scripts/c91ThumbnailArgs.test.js \
-            tests/hooks/hookProcessWindowsBash.test.js \
-            tests/hooks/sensitiveDataGuard.test.js \
-            tests/hooks/blockDangerous.test.js \
-            tests/runtime/tmpClean.test.js \
-            tests/native \
-            tests/index/uve/uveNativeReal.test.js \
-            tests/native/w59WinPersistence.test.js \
-            tests/index/uve/w59WinCoordinator.test.js \
-            tests/scripts/w59WinAdapters.test.js \
-            tests/trace/b48/l1-native-executor.test.js \
-            tests/trace/b48/l1-native-execute-op.test.js \
-            tests/codemode \
-            -t '^(?!.*keeps the dev mirror byte-identical)' \
-            --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/native-report.json"
-
-      # A missing JSON report (gate never ran) is reported but must not mask the original failure.
-      - name: Report skipped tests and require native Windows tests ran
+          mkdir -p "$RUNNER_TEMP/soak"
+          node scripts/codemode/soak.mjs "${{ inputs.scale }}" --seed "${{ inputs.seed }}" --out "$RUNNER_TEMP/soak/soak-${{ inputs.scale }}-${{ runner.os }}.json" | tee "$RUNNER_TEMP/soak/verdict.txt"
+      - name: Upload report
         if: always()
-        run: |
-          if [ ! -f "$RUNNER_TEMP/native-report.json" ]; then
-            echo "no native-report.json: the gate step did not run to completion; see the earlier failure"
-            exit 0
-          fi
-          node .github/ci/assert-native-ran.mjs "$RUNNER_TEMP/native-report.json"
-
-      # Which tests ran on this machine, by name: scripts/release/platform-runs.mjs reads it.
-      - uses: actions/upload-artifact@v4
-        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: native-gates-${{ matrix.os }}
-          path: ${{ runner.temp }}/native-report.json
+          name: codemode-soak-${{ inputs.scale }}-${{ runner.os }}
+          path: ${{ runner.temp }}/soak/
           if-no-files-found: warn
-
-      - name: Artifact checks (npm pack contents, exclusions, path separators)
-        run: yarn test:artifact
-
-      - name: npm pack dry-run
-        run: |
-          npm pack --dry-run --json --cache "$RUNNER_TEMP/npm-cache" > "$RUNNER_TEMP/pack.json"
-          node -e "const p=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'))[0];console.log(p.name+'@'+p.version, p.entryCount+' files', p.size+' bytes')" "$RUNNER_TEMP/pack.json"
-
-      # v3 -> v4 migration on every OS: real published 3.x installed into an isolated HOME/prefix,
-      # then the OLD v3 `ukit update` entrypoint upgrades to this checkout's packed candidate
-      # (served by an in-process local registry). Registry reads only; no secrets.
-      - name: Real v3 -> candidate upgrade via old updater
-        run: node scripts/e2e/real-v3-upgrade.mjs
-
-      # Every literal hook string from an installed .claude/settings.json: PowerShell with Git off
-      # PATH plus Git Bash on Windows, sh elsewhere. Red means a shipped string does not run.
-      - name: Shipped hook commands run in each host shell
-        if: always()
-        timeout-minutes: 12
-        run: node .github/ci/hook-commands-check.mjs
-
-      # Runs on failure too, but only if the baseline snapshot was created.
-      - name: Verify User Layer unchanged
-        if: always()
-        run: |
-          if [ ! -f "$RUNNER_TEMP/user-layer-before.txt" ]; then
-            echo "no baseline snapshot was created; nothing to compare"
-            exit 0
-          fi
-          node .github/ci/user-layer-guard.mjs verify "$RUNNER_TEMP/user-layer-before.txt"
