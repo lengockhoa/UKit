@@ -31,7 +31,8 @@ function reclaim(lock, probe) {
   else if (Date.now() - lst.mtimeMs < STALE_LOCK_MS) { const st = ownerState(rec.owner, probe); if (st !== 'dead' && st !== 'reused') return false; }
   const moved = `${lock}.reclaim-${process.pid}-${randomBytes(3).toString('hex')}`;
   try { fs.renameSync(lock, moved); } catch { return false; } // someone else won the race
-  if (rec !== null && JSON.stringify(readOwner(moved)?.token ?? readOwner(moved)?.owner) !== JSON.stringify(rec.token ?? rec.owner)) { try { fs.linkSync(moved, lock); } catch { /* replaced meanwhile */ } }
+  const now = readOwner(moved);
+  if (rec !== null && JSON.stringify(now?.token ?? now?.owner) !== JSON.stringify(rec.token ?? rec.owner)) { try { fs.linkSync(moved, lock); } catch { /* replaced meanwhile */ } }
   try { fs.unlinkSync(moved); } catch { /* best effort */ }
   return true;
 }

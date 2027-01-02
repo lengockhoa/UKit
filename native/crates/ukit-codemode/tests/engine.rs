@@ -307,3 +307,12 @@ fn stats_report_memory_and_timing_fields() {
     assert!(b >= s, "{s} {b}");
     assert!(big["stats"]["initUs"].is_u64() && big["stats"]["runUs"].is_u64(), "{big}");
 }
+
+// Heap that peaked near the budget and was freed again is not exhaustion: a later bare `throw null` is a program error.
+#[test]
+fn throwing_null_after_freeing_a_large_heap_is_not_memory() {
+    let src = "let a = []; for (let i = 0; i < 2; i++) { a.push(new Array(200000).fill(i)); } a = null; throw null;";
+    let r = run_with(src, &[], json!({ "heapBytes": 8 << 20 }), flag());
+    assert_ne!(category(&r), "memory", "{r}");
+    assert!(r["stats"]["peakApprox"].as_u64().unwrap() > (8u64 << 20) / 10 * 8, "the program must have pushed the heap past 80%: {r}");
+}

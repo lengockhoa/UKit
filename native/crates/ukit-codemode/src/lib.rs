@@ -429,10 +429,21 @@ pub fn execute(payload: &Json, cancel: &'static AtomicBool, dispatch: &mut Dispa
 /// program's promise rejects with a bare null and no message (seen on macOS); the peak is what still shows the heap was full.
 struct PeakAllocator {
     live: usize,
+    limit: usize,
     peak: Arc<AtomicUsize>,
+    refused: Arc<AtomicBool>,
 }
 
 impl PeakAllocator {
+    /// Refuse (and remember that we did) an allocation that would take the live bytes past the heap budget.
+    fn over(&self, extra: usize) -> bool {
+        if self.live.saturating_add(extra) > self.limit {
+            self.refused.store(true, Ordering::SeqCst);
+            return true;
+        }
+        false
+    }
+
     fn grew(&mut self, p: *mut u8) -> *mut u8 {
         if !p.is_null() {
             self.live += unsafe { RustAllocator::usable_size(p) };
@@ -444,11 +455,17 @@ impl PeakAllocator {
 
 unsafe impl Allocator for PeakAllocator {
     fn alloc(&mut self, size: usize) -> *mut u8 {
+        if self.over(size) {
+            return std::ptr::null_mut();
+        }
         let p = RustAllocator.alloc(size);
         self.grew(p)
     }
 
     fn calloc(&mut self, count: usize, size: usize) -> *mut u8 {
+        if self.over(count.saturating_mul(size)) {
+            return std::ptr::null_mut();
+        }
         let p = RustAllocator.calloc(count, size);
         self.grew(p)
     }
@@ -466,6 +483,9 @@ unsafe impl Allocator for PeakAllocator {
             return self.alloc(new_size);
         }
         let old = RustAllocator::usable_size(ptr);
+        if self.over(new_size.saturating_sub(old)) {
+            return std::ptr::null_mut(); // the old block is untouched
+        }
         let p = RustAllocator.realloc(ptr, new_size);
         if p.is_null() {
             return p; // the old block is untouched
@@ -487,11 +507,14 @@ fn run_engine(payload: &Json, cancel: &'static AtomicBool, to_host: Sender<HostB
     };
     let b = req.budgets.clone();
     let peak = Arc::new(AtomicUsize::new(0));
-    let rt = match Runtime::new_with_alloc(PeakAllocator { live: 0, peak: peak.clone() }) {
+    let refused = Arc::new(AtomicBool::new(false));
+    let rt = match Runtime::new_with_alloc(PeakAllocator { live: 0, limit: b.heap_bytes, peak: peak.clone(), refused: refused.clone() }) {
         Ok(rt) => rt,
         Err(e) => return err_result("internal", format!("runtime: {e}"), None),
     };
-    rt.set_memory_limit(b.heap_bytes);
+    // The allocator enforces the budget (and records a refusal); QuickJS's own limit sits a little higher so it never refuses first
+    // and the refusal stays observable. QuickJS's bookkeeping counts a few bytes more per block than the allocator's usable size.
+    rt.set_memory_limit(b.heap_bytes.saturating_add(b.heap_bytes / 8 + (256 << 10)));
     rt.set_max_stack_size(b.stack_bytes);
     let deadline = t0 + Duration::from_millis(b.deadline_ms);
     let halt = Arc::new(AtomicU8::new(HALT_NONE));
@@ -623,11 +646,9 @@ fn run_engine(payload: &Json, cancel: &'static AtomicBool, to_host: Sender<HostB
         Err((category, message, line, tool_cat)) => {
             // Static import/export is a syntax error inside a function body; name it for what it is.
             let category = if category == "syntax" && has_module_syntax(&req.program) { "unsupported-feature".to_string() } else { category };
-            // An allocation failure can surface as a null/empty exception value (no message to classify): with the heap at its
-            // limit that is memory exhaustion, not a program error. The peak, not the usage now: the program's frames (and what
-            // they held) are already freed when the rejection is read.
-            let high = (usage.malloc_size.max(usage.memory_used_size) as u64).max(peak.load(Ordering::Relaxed) as u64);
-            let exhausted = high * 10 >= b.heap_bytes as u64 * 8;
+            // An allocation failure can surface as a null/empty exception value (no message to classify): that is memory
+            // exhaustion only when the allocator actually refused an allocation, not when the heap merely peaked high once.
+            let exhausted = refused.load(Ordering::SeqCst);
             let category = if category == "runtime-exception" && exhausted && matches!(message.trim(), "" | "null" | "undefined") { "memory".to_string() } else { category };
             // A cancel/timeout that the program swallowed still stops the run.
             let mut r = err_result(&category, message, line);
@@ -662,7 +683,7 @@ fn run_engine(payload: &Json, cancel: &'static AtomicBool, to_host: Sender<HostB
         "batches": shared.batches.get(),
         "memoryUsedBytes": usage.memory_used_size,
         "mallocBytes": usage.malloc_size,
-        "peakApprox": usage.malloc_size.max(usage.memory_used_size),
+        "peakApprox": (usage.malloc_size.max(usage.memory_used_size)).max(peak.load(Ordering::Relaxed) as i64),
     });
     // Teardown: context first, then the runtime, before the caller writes the result.
     drop(shared);
