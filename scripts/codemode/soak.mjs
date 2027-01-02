@@ -75,8 +75,8 @@ function openFds() {
 
 function childCount() {
   try {
-    if (process.platform === 'win32') {
-      const out = execFileSync('powershell', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter "ParentProcessId=${process.pid}" | Measure-Object).Count`], { encoding: 'utf8', timeout: 15000 });
+    if (process.platform === 'win32') { // the PowerShell that asks is our child while it asks: not counted
+      const out = execFileSync('powershell', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter "ParentProcessId=${process.pid}" | Where-Object { $_.Name -notmatch '^(powershell|pwsh|conhost)' } | Measure-Object).Count`], { encoding: 'utf8', timeout: 15000 });
       return { value: Number.parseInt(out.trim(), 10) || 0 };
     }
     const out = execFileSync('ps', ['-A', '-o', 'pid=,ppid='], { encoding: 'utf8', timeout: 10000 });
