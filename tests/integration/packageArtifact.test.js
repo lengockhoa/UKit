@@ -562,7 +562,9 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     //   files; no new packed file). Ceiling 13,560,000 -> 13,680,000. No safety code removed to fit.
     // 2027-01-02 Capability 23 Universal Code Mode (new shipped runtime, see the packed ceiling above): measured 13,835,278;
     //   ceiling 13,680,000 -> 13,860,000. No safety code removed to fit.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(13_860_000);
+    // 2027-01-02 Cap23 review fixes since 1dbf5aa62 (codemode probe/broker/registry guards, scripts/codemode soak/bench/baseline
+    //   workloads, +2.1k lines): CI measured 13,973,855; ceiling 13,860,000 -> 14,000,000. No safety code removed to fit.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(14_000_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

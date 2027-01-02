@@ -16,7 +16,10 @@ const strList = (name) => {
 describe('JS loader constants mirror the Rust protocol source', () => {
   // V5-16 #146
   it('V5-16 #146 NATIVE_OPS equals the Rust CAPABILITIES list in order', () => {
-    expect([...NATIVE_OPS]).toEqual(strList('CAPABILITIES'));
+    // ukit-native appends the ukit-codemode op to ukit-core's list in its handshake (native/crates/ukit-native/src/main.rs).
+    const codemode = /pub const CAPABILITY: &str = "([^"]+)"/.exec(fs.readFileSync(path.join(root, 'native/crates/ukit-codemode/src/lib.rs'), 'utf8'))[1];
+    expect(fs.readFileSync(path.join(root, 'native/crates/ukit-native/src/main.rs'), 'utf8')).toContain('caps.push(cap)');
+    expect([...NATIVE_OPS]).toEqual([...strList('CAPABILITIES'), codemode]);
   });
 
   // V5-16 #146
