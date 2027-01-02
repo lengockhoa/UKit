@@ -65,9 +65,10 @@ const canon = (v) => JSON.stringify(v, (k, x) => (x === undefined ? null : x && 
   for (const [name, files, more, code] of [['passes', ['Ok', 'Fine'], [], 0], ['fails', ['Ok', 'Bad'], [], 1], ['first-failure', ['Bad', 'Ok'], ['--fail-fast', '--focus', 'src/test/java/BadTest.java'], 1], ['no-report', ['Gone'], [], 1], ['over-time', ['Slow'], ['--timeout-ms', '3000'], 2]]) {
     const a = run(false, files, more); const b = run(true, files, more); seen.push([name, a.by === 'native' && b.by === 'js' && a.code === code && b.code === code && eq(a.said, b.said) && a.said.batches.length > 0]); }
   put('execute', seen.map((s) => s[0]), seen.filter((s) => !s[1]).map((s) => s[0])); }
-const missing = n.NATIVE_OPS.filter((op) => !out[op]?.cases.length); const wrong = n.NATIVE_OPS.filter((op) => out[op]?.bad.length);
+const OPS = n.NATIVE_OPS.filter((op) => op !== 'codemode'); // codemode (QuickJS, ukit-codemode crate) is driven by tests/codemode/native-engine.test.js
+const missing = OPS.filter((op) => !out[op]?.cases.length); const wrong = OPS.filter((op) => out[op]?.bad.length);
 fs.mkdirSync('.cache', { recursive: true }); fs.writeFileSync('.cache/ops.json', JSON.stringify(out));
-console.log([...n.NATIVE_OPS.map((op) => op + ' ' + (out[op]?.cases.length ?? 0)), 'missing ' + missing.join('+'), 'wrong ' + wrong.join('+')].join(', ')); process.exit(missing.length || wrong.length ? 1 : 0);
+console.log([...OPS.map((op) => op + ' ' + (out[op]?.cases.length ?? 0)), 'missing ' + missing.join('+'), 'wrong ' + wrong.join('+')].join(', ')); process.exit(missing.length || wrong.length ? 1 : 0);
 `;
 const EDGE = {
   'edge/a.test.js': 'const keep = 1; // c\n', 'edge/b.js': "import './a.test.js';\nconst re = /\\/\\/[/]x/g; // Keep\n",

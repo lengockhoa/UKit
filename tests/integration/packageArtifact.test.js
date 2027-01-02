@@ -359,7 +359,9 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // 2027-01-02 Capability 23 Universal Code Mode: a new shipped runtime (template_project/.claude/ukit/codemode, 12 modules,
     //   ~169 KB raw / ~58 KB gz) + src/cli/commands/codemode.js + src/core/codeModeRegistration.js. docs/design/code-mode, tests and
     //   native/ sources are not packed. CI measured 4,142,832; ceiling 4,100,000 -> 4,160,000. No safety code removed to fit.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(4_160_000);
+    // 2027-01-02 Capability 23 prebuilds re-pinned: the QuickJS codemode op grew the eight native programs (linux-x64-musl 2.73 MB).
+    //   CI measured 4,182,872; ceiling 4,160,000 -> 4,220,000. No safety code removed to fit.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(4_220_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling

@@ -288,7 +288,7 @@ export async function getNativeCapabilities(options = {}) {
   return list;
 }
 
-export const NATIVE_OPS = Object.freeze(['discover', 'hash', 'grep', 'strip', 'impact', 'schedule', 'select', 'judge', 'execute', 'mentions', 'closure']);
+export const NATIVE_OPS = Object.freeze(['discover', 'hash', 'grep', 'strip', 'impact', 'schedule', 'select', 'judge', 'execute', 'mentions', 'closure', 'codemode']);
 
 /**
  * Sync, spawn-free description of native capability for the ExecutionPlan.

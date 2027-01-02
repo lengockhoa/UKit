@@ -49,6 +49,9 @@ const ALLOWLIST = {
   '.ukit/storage/learning/tuned.json': 'runtime-generated self-improve overlay written by src/learning/tunedOverlay.js (TUNED_REL), never shipped',
 
   // Consumer-project docs referenced as conventions, not shipped/owned by ukit
+  'src/a.js': 'delegation-routing code-mode.md example program (files of the consumer project it runs in), never shipped',
+  'src/b.js': 'delegation-routing code-mode.md example program (files of the consumer project it runs in), never shipped',
+  'src/c.js': 'delegation-routing code-mode.md example program (files of the consumer project it runs in), never shipped',
   'docs/TASKS.md': 'consumer-project local AI task queue doc, seeded/managed at runtime not shipped',
   'docs/CHANGELOG.md': 'consumer-project changelog convention (root CHANGELOG.md is shipped, docs/CHANGELOG.md is not)',
   'docs/WORKLOG_ARCHIVE.md': 'created in consumer project by the WORKLOG archive workflow',

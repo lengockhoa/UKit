@@ -21,7 +21,7 @@ export function buildFixture(root, files = 60) {
   const mods = Math.max(8, Math.floor(files / 2));
   fs.mkdirSync(path.join(root, 'src', 'mod'), { recursive: true });
   for (let m = 0; m < mods; m += 1) {
-    const imports = [1, 2, 3].map((k) => `import { v${k} } from './m${String((m * k + k) % mods).padStart(2, '0')}.js';`);
+    const imports = [1, 2, 3].map((k) => { const spec = `./m${String((m * k + k) % mods).padStart(2, '0')}.js`; return `import { v${k} } from '${spec}';`; }); // spec built first: the text is generated fixture code, not an import of this file
     const body = `${imports.join('\n')}\nexport const v1 = ${m};\nexport const v2 = ${m * 2};\nexport const v3 = ${m * 3};\n${'// filler '.repeat(40)}\n`;
     fs.writeFileSync(path.join(root, 'src', 'mod', `m${String(m).padStart(2, '0')}.js`), body);
     bytes += Buffer.byteLength(body);

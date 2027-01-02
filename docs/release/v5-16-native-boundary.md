@@ -3,7 +3,7 @@
 Decision: keep the prebuilt standalone CLI (`ukit-native`, one JSON request per batch, protocol 1/2) and do not add a
 Node-API binding. Rust is not asserted to be faster in general; it is used for the batch ops discover, hash, grep,
 strip and mentions, where one spawn replaces many per-file reads, and for the five decisions of a verification run (impact, select, schedule, judge, closure),
-and the op `execute` runs the test processes of such a run. The five decisions are native at every size because one program has to own the decision, not because they are faster; what they cost is in
+and the op `execute` runs the test processes of such a run. The op `codemode` runs the QuickJS engine of Code Mode (Capability 23), which is why the binary grew to 2.1-2.73 MB per target. The five decisions are native at every size because one program has to own the decision, not because they are faster; what they cost is in
 `docs/design/UVE-KERNEL-DECISIONS.md`. `execute` is native so that one program starts, limits, stops and repeats the test processes and ends
 them when its caller dies; no speed is claimed for it. Cargo workflows themselves stay JS-planned (the hot path
 there is I/O and subprocess cost, not compute).
@@ -15,7 +15,7 @@ there is I/O and subprocess cost, not compute).
 | Process startup | One spawn per batch (handshake measured about 1-2 ms on darwin-arm64, no per-file spawn) | No spawn, but a dynamic-library load into the host process |
 | Marshaling and copying | JSON over stdin/stdout, bounded request (`MAX_V2_REQUEST_BYTES`) and response caps | Zero-copy possible, but ties to the engine's Node ABI |
 | ABI and runtime compatibility | Independent of the Node version and of the host (Claude Code, Codex, omp each run Node differently) | One addon per Node ABI x platform x libc; breaks on Node upgrades |
-| Package size | One executable of at most 1.6 MB per target (8 targets, sizes pinned in `prebuilds/manifest.json`) | Per-ABI matrix multiplies the artifacts |
+| Package size | One executable of at most 2.8 MB per target (8 targets, sizes pinned in `prebuilds/manifest.json`) | Per-ABI matrix multiplies the artifacts |
 | Isolated failure | A crash, hang or bad answer kills only the child; the loader falls back to JS and disables the backend for the process | A native crash takes the host process down |
 | Observability | Distinct reason codes (`protocol-mismatch`, `checksum-mismatch`, ...) in `getLastNativeStatus` | Opaque load errors |
 | Maintenance | No napi toolchain; `cargo test` plus handshake per target | napi-rs build chain and ABI testing |

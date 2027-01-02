@@ -251,6 +251,12 @@
    "fn": "admit",
    "test": "tests/codemode/policy-breaker.test.js"
   },
+  "scripts/codemode": {
+   "file": "scripts/codemode/growth.mjs",
+   "fn": "linearRegression",
+   "test": "tests/codemode/soak-growth.test.js",
+   "solo": true
+  },
   "template_project/.omp": {
    "file": "template_project/.omp/hooks/pre/ukit-bridge.js",
    "fn": "mapToolName",
@@ -300,6 +306,7 @@
    "template_project/.omp": 38,
    "template_project/.claude/ukit/uiux": 10,
    "template_project/.claude/ukit/codemode": 14,
+   "scripts/codemode": 5,
    "template_user/codex": 2,
    "src/native": 39,
    "scripts/install": 8,

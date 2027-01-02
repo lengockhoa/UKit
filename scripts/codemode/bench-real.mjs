@@ -24,7 +24,7 @@ export const BYTES_PER_TOKEN = 4;
 export const ESTIMATE_LABEL = `estimate: ceil(bytes / ${BYTES_PER_TOKEN}); not a tokenizer count and not measured on a live model`;
 export const tokenEstimate = (bytes, ratio = BYTES_PER_TOKEN) => Math.ceil(bytes / ratio);
 
-const gitState = (root) => { try { return execFileSync('git', ['status', '--porcelain=v1', '--untracked-files=all'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); } catch { return null; } };
+const gitState = (root) => { try { return execFileSync('git', ['status', '--porcelain=v1', '--untracked-files=all'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 60000 }); } catch { return null; } };
 
 export async function runRealTree({ root = ROOT, runs = 5, warmups = 1, workloads = REAL_WORKLOADS } = {}) {
   if (!process.env.UKIT_NATIVE_BIN) {
