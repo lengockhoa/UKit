@@ -10,6 +10,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { processIdentity, processLiveness } from '../runtime/mission/hostproc.mjs';
 import { storageDir } from './policy.mjs';
+import { NATIVE_BINARY_NAME } from '../index/lib/native.mjs';
 
 const MiB = 1024 * 1024;
 const MAX_SLOTS = 32;
@@ -144,7 +145,7 @@ const childDir = (projectRoot) => path.join(storageDir(projectRoot), 'children')
 const childFile = (projectRoot, executionId, pid) => path.join(childDir(projectRoot), `${safe(executionId)}.${pid}.json`);
 
 /** Record a native child this runtime started (pid + start identity) and its parent server, so a later sweep can prove it orphaned. */
-export function registerChild({ projectRoot, executionId, pid, parent = null, match = 'ukit-native', identity = processIdentity }) {
+export function registerChild({ projectRoot, executionId, pid, parent = null, match = NATIVE_BINARY_NAME, identity = processIdentity }) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
     fs.mkdirSync(childDir(projectRoot), { recursive: true });

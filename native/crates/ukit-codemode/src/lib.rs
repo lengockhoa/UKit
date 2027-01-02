@@ -9,6 +9,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -67,6 +68,8 @@ pub enum Dispatch {
     Cancelled,
     TimedOut,
 }
+
+type HostBatch = (u64, Vec<Call>, Instant);
 
 pub type DispatchFn<'a> = dyn FnMut(u64, &[Call], Instant) -> Dispatch + 'a;
 
@@ -198,8 +201,9 @@ struct Shared {
     batches: Cell<u64>,
     deadline: Instant,
     logs: RefCell<Logs>,
-    // SAFETY: the pointee outlives the runtime (see `execute`); only touched on the runtime thread.
-    dispatch: *mut DispatchFn<'static>,
+    /// Tool batches go to the thread that called `execute`, which owns the host's dispatch closure.
+    to_host: Sender<HostBatch>,
+    from_host: Receiver<Dispatch>,
 }
 
 fn call_error(category: &str, message: &str) -> Json {
@@ -231,9 +235,8 @@ impl Shared {
             self.seq.set(seq);
             self.batches.set(self.batches.get() + 1);
             let just: Vec<Call> = calls.iter().map(|(_, c)| c.clone()).collect();
-            // SAFETY: see the field comment.
-            let dispatch = unsafe { &mut *self.dispatch };
-            match dispatch(seq, &just, self.deadline) {
+            let answer = if self.to_host.send((seq, just.clone(), self.deadline)).is_ok() { self.from_host.recv().unwrap_or(Dispatch::Cancelled) } else { Dispatch::Cancelled };
+            match answer {
                 Dispatch::Cancelled => {
                     self.halt.store(HALT_CANCEL, Ordering::SeqCst);
                     return throw("cancelled");
@@ -387,6 +390,27 @@ fn is_cancelled(halt: &AtomicU8, cancel: &AtomicBool) -> bool {
 /// Run one `ukit.codemode.exec/1` payload. Program failure is data: the return value is
 /// always a `ukit.codemode.result/1` object. `dispatch` answers tool batches.
 pub fn execute(payload: &Json, cancel: &'static AtomicBool, dispatch: &mut DispatchFn<'_>) -> Json {
+    // The engine runs on its own thread and asks this one (which owns `dispatch`) to answer each tool batch, so no borrow has to
+    // outlive its scope. The thread's stack covers the QuickJS stack limit the request may raise (budgets.stackBytes).
+    let stack = parse_request(payload).map_or(Budgets::default().stack_bytes, |r| r.budgets.stack_bytes);
+    let (to_host, batches) = channel::<HostBatch>();
+    let (answer, from_host) = channel::<Dispatch>();
+    let owned = payload.clone();
+    let worker = std::thread::Builder::new()
+        .name("codemode-engine".into())
+        .stack_size(stack.saturating_add(8 << 20))
+        .spawn(move || run_engine(&owned, cancel, to_host, from_host));
+    let Ok(worker) = worker else { return err_result("internal", "engine thread could not start".to_string(), None) };
+    while let Ok((seq, calls, deadline)) = batches.recv() {
+        if answer.send(dispatch(seq, &calls, deadline)).is_err() {
+            break;
+        }
+    }
+    drop(answer);
+    worker.join().unwrap_or_else(|_| err_result("internal", "engine thread panicked".to_string(), None))
+}
+
+fn run_engine(payload: &Json, cancel: &'static AtomicBool, to_host: Sender<HostBatch>, from_host: Receiver<Dispatch>) -> Json {
     let t0 = Instant::now();
     let req = match parse_request(payload) {
         Ok(r) => r,
@@ -424,8 +448,6 @@ pub fn execute(payload: &Json, cancel: &'static AtomicBool, dispatch: &mut Dispa
         Ok(c) => c,
         Err(e) => return err_result("internal", format!("context: {e}"), None),
     };
-    // SAFETY: the shared state holding this pointer is dropped (with ctx and rt) before `execute` returns.
-    let dptr: *mut DispatchFn<'static> = unsafe { std::mem::transmute::<*mut DispatchFn<'_>, *mut DispatchFn<'static>>(dispatch as *mut _) };
     let shared = Rc::new(Shared {
         tools: req.tools.iter().cloned().collect(),
         budgets: b.clone(),
@@ -435,7 +457,8 @@ pub fn execute(payload: &Json, cancel: &'static AtomicBool, dispatch: &mut Dispa
         batches: Cell::new(0),
         deadline,
         logs: RefCell::new(Logs { lines: Vec::new(), bytes: 0, truncated: false }),
-        dispatch: dptr,
+        to_host,
+        from_host,
     });
     let mut run_started = Instant::now();
     let init_us = t0.elapsed().as_micros() as u64;

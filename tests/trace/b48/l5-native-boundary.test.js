@@ -139,7 +139,7 @@ describe.skipIf(!available)('b48 l5: native boundary', () => {
     // shipped workspace; the binary crate has no Rust dependents
     expect({ core: owners(rs('ukit-core')), native: owners(rs('ukit-native')) }).toEqual({ core: ['ukit-boundary-napi', 'ukit-core', 'ukit-native'], native: ['ukit-native'] });
     const meta = JSON.parse(spawnSync(TOPOLOGY, { cwd: p.root, shell: true, encoding: 'utf8' }).stdout);
-    expect(meta.packages.map((x) => [x.name, x.publish, x.targets.map((t) => t.kind[0]).filter((k) => k !== 'test')]).sort()).toEqual([['ukit-core', [], ['lib']], ['ukit-native', [], ['bin']]]);
+    expect(meta.packages.map((x) => [x.name, x.publish, x.targets.map((t) => t.kind[0]).filter((k) => k !== 'test')]).sort()).toEqual([['ukit-codemode', [], ['lib']], ['ukit-core', [], ['lib']], ['ukit-native', [], ['bin']]]); // ukit-codemode: the QuickJS engine of the `codemode` op (Capability 23), a library linked into the binary
     // the interface every caller uses: what the binary answers is what the installed loader offers
     const hs = JSON.parse(spawnSync(path.join(p.root, NATIVE, NAME), ['--handshake'], { encoding: 'utf8' }).stdout);
     const loader = spawnSync(process.execPath, ['--input-type=module', '-e', "const n = await import('./.claude/ukit/index/lib/native.mjs'); console.log(JSON.stringify([n.NATIVE_PROTOCOL_VERSION, n.NATIVE_OPS]))"], { cwd: p.root, encoding: 'utf8' });

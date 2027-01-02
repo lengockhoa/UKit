@@ -95,9 +95,9 @@ describe('kept small on purpose', () => {
 
   it('UVE:544 the engine is one file graph with a hash and a serialisation library, not a framework for incremental computation', () => {
     const cargo = ['ukit-core', 'ukit-native'].map((c) => read(`native/crates/${c}/Cargo.toml`));
-    expect(fs.readdirSync(path.join(ROOT, 'native/crates')).filter((d) => !d.startsWith('.')).sort()).toEqual(['ukit-core', 'ukit-native']);
+    expect(fs.readdirSync(path.join(ROOT, 'native/crates')).filter((d) => !d.startsWith('.')).sort()).toEqual(['ukit-codemode', 'ukit-core', 'ukit-native']); // ukit-codemode (Capability 23) is the QuickJS engine of the `codemode` op; it is not part of the file-graph kernel checked below
     const deps = cargo.flatMap((t) => t.split(/^\[dependencies\]$/m)[1].split(/^\[/m)[0].match(/^[\w-]+(?= *=)/gm));
-    expect([...new Set(deps)].sort()).toEqual(['serde', 'serde_json', 'sha2', 'ukit-core']);
+    expect([...new Set(deps)].sort()).toEqual(['serde', 'serde_json', 'sha2', 'ukit-codemode', 'ukit-core']); // the binary crate links the code-mode engine; the kernel crates take no other library
     const src = fs.readdirSync(path.join(ROOT, 'native/crates/ukit-core/src')).map((f) => read(`native/crates/ukit-core/src/${f}`)).join('\n');
     expect(src).not.toMatch(/^\s*(pub )?trait |macro_rules!/m); // no general query layer: plain functions over plain data
     expect(src.split('\n').length).toBeLessThan(8000);
