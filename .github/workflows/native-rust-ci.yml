@@ -18,7 +18,7 @@ jobs:
   cargo:
     name: cargo (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -55,19 +55,27 @@ jobs:
           else need="$need a_process_over_its_limit_is_stopped_with_everything_it_started cancel_stops_what_runs_and_starts_nothing_more"; fi
           for t in $need; do grep -q "$t" "$RUNNER_TEMP/process.log" || { echo "[UVE:691] missing on $RUNNER_OS: $t"; exit 1; }; done
       # Code Mode: the crate's tests ran above (`cargo test --workspace` includes ukit-codemode); here the real binary runs the
-      # JavaScript-side engine tests. UKIT_NATIVE_BIN points at the fresh build (the prebuild in the repo is not refreshed yet).
+      # whole JavaScript-side tests/codemode suite, so the real-engine cases (skipped in the full suite, which builds no binary)
+      # execute on every OS. UKIT_NATIVE_BIN points at the fresh build of this commit, never at the pinned prebuilds.
       - name: Build ukit-native (release)
         run: cargo build --release -p ukit-native
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Code Mode native engine tests
+      - name: Code Mode tests with the real engine
         working-directory: .
         env:
           UKIT_NATIVE_BIN: ${{ github.workspace }}/native/target/release/ukit-native${{ runner.os == 'Windows' && '.exe' || '' }}
         run: |
           yarn install --frozen-lockfile
-          yarn vitest run tests/codemode/native-engine.test.js
+          "$UKIT_NATIVE_BIN" --handshake | grep -q '"codemode"' || { echo "built binary does not advertise codemode"; exit 1; }
+          yarn vitest run tests/codemode --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/codemode.json"
+      # Evidence: counts by status, and a hard failure if any case was skipped for lack of the binary (the reason is in its name).
+      - name: Code Mode real-engine evidence
+        if: always()
+        working-directory: .
+        run: |
+          node -e "const r=require(process.argv[1]);const t=r.testResults.flatMap(f=>f.assertionResults);const c={};for(const a of t)c[a.status]=(c[a.status]||0)+1;const miss=t.filter(a=>a.status!=='passed'&&/ukit-native binary/.test(a.fullName||a.title));console.log('[CAP23] codemode on '+process.env.RUNNER_OS+' '+process.env.GITHUB_SHA+': '+JSON.stringify(c)+', skipped-for-missing-binary '+miss.length);for(const a of miss)console.log('  '+a.fullName);if(miss.length)process.exit(1)" "$RUNNER_TEMP/codemode.json"
 
   # Advisories for the native workspace's locked dependencies (ukit-codemode brings rquickjs). Lockfile only: no build needed.
   audit:
