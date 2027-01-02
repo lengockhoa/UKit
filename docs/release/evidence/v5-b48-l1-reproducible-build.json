@@ -1,8 +1,8 @@
 {
  "kind": "live",
  "recordedAt": "2027-01-02",
- "commit": "1dbf5aa6286cfc7ad170c2dcaf36309d21eb0f67",
- "load": "{ 3.27 3.94 3.54 }",
+ "commit": "139d4025f95e5ebbb0de181a54480b832021cf91",
+ "load": "{ 4.20 3.60 3.04 }",
  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
  "command": "git archive <commit> native, unpacked in two folders; in each: cargo build (macOS), cargo zigbuild (Linux), cargo xwin build (Windows), --release --locked --offline -p ukit-native --target <triple>",
  "configs": {
@@ -20,253 +20,253 @@
    "folder": "aa",
    "config": "with",
    "target": "aarch64-apple-darwin",
-   "sha256": "4b0b85a1cc1e04ac755fb84452e716c641b4df82d186b131e669bb0dbe215cc5",
+   "sha256": "bf08b8d34539ff19d38589c23780345601421bb2adcf89d43626a7477d3f8560",
    "bytes": 2281840
   },
   {
    "folder": "another-longer-folder",
    "config": "with",
    "target": "aarch64-apple-darwin",
-   "sha256": "4b0b85a1cc1e04ac755fb84452e716c641b4df82d186b131e669bb0dbe215cc5",
+   "sha256": "bf08b8d34539ff19d38589c23780345601421bb2adcf89d43626a7477d3f8560",
    "bytes": 2281840
   },
   {
    "folder": "aa",
    "config": "with",
    "target": "aarch64-pc-windows-msvc",
-   "sha256": "d4f76235322ff6b5a54916bf525744fdb5c5af711fe97e6a5553e2532b302881",
-   "bytes": 2208768
+   "sha256": "720cd9af7b1f3df57ef529a0a3297a534c51e881348864766cc5a642a495e5bd",
+   "bytes": 2212864
   },
   {
    "folder": "another-longer-folder",
    "config": "with",
    "target": "aarch64-pc-windows-msvc",
-   "sha256": "d4f76235322ff6b5a54916bf525744fdb5c5af711fe97e6a5553e2532b302881",
-   "bytes": 2208768
+   "sha256": "720cd9af7b1f3df57ef529a0a3297a534c51e881348864766cc5a642a495e5bd",
+   "bytes": 2212864
   },
   {
    "folder": "aa",
    "config": "with",
    "target": "aarch64-unknown-linux-gnu",
-   "sha256": "677449c6c89e58d92395121339d4cbb0a884ea8dfeb732001b8915d078d6e4f0",
-   "bytes": 2368512
+   "sha256": "d9dd76af252b4e557156e379898b6d45fd9edf4b16ceb1978bbb4afbcbd262ec",
+   "bytes": 2372336
   },
   {
    "folder": "another-longer-folder",
    "config": "with",
    "target": "aarch64-unknown-linux-gnu",
-   "sha256": "677449c6c89e58d92395121339d4cbb0a884ea8dfeb732001b8915d078d6e4f0",
-   "bytes": 2368512
+   "sha256": "d9dd76af252b4e557156e379898b6d45fd9edf4b16ceb1978bbb4afbcbd262ec",
+   "bytes": 2372336
   },
   {
    "folder": "aa",
    "config": "with",
    "target": "aarch64-unknown-linux-musl",
-   "sha256": "844a5ca1451e3236fe5f130a37f7d9010fa533e96c6d1d51325440235b827ad1",
-   "bytes": 2404184
+   "sha256": "7cc5fc379c1e146f586bd69e7996ecd39f0f88820ac6358c1a82050df834c921",
+   "bytes": 2408008
   },
   {
    "folder": "another-longer-folder",
    "config": "with",
    "target": "aarch64-unknown-linux-musl",
-   "sha256": "844a5ca1451e3236fe5f130a37f7d9010fa533e96c6d1d51325440235b827ad1",
-   "bytes": 2404184
+   "sha256": "7cc5fc379c1e146f586bd69e7996ecd39f0f88820ac6358c1a82050df834c921",
+   "bytes": 2408008
   },
   {
    "folder": "aa",
    "config": "with",
    "target": "x86_64-apple-darwin",
-   "sha256": "ffc2c93055bdc4cd5e3e0b34b576829334092e32a501d714d8daedc8146c8218",
-   "bytes": 2583608
+   "sha256": "f35375a5645e91729ceb2bc78971cabf07f1587d9956125a5418cdb3b6e67078",
+   "bytes": 2587696
   },
   {
    "folder": "another-longer-folder",
    "config": "with",
    "target": "x86_64-apple-darwin",
-   "sha256": "ffc2c93055bdc4cd5e3e0b34b576829334092e32a501d714d8daedc8146c8218",
-   "bytes": 2583608
+   "sha256": "f35375a5645e91729ceb2bc78971cabf07f1587d9956125a5418cdb3b6e67078",
+   "bytes": 2587696
   },
   {
    "folder": "aa",
    "config": "with",
    "target": "x86_64-pc-windows-msvc",
-   "sha256": "724806964a2e57fff6e6596c29dd0b6b91389a7fd0a9450a78f0cbaf4a37ea95",
-   "bytes": 2569728
+   "sha256": "67799b85dffeef5bb8f2eb810ca6e096fbb71000de912ec352d5ba10cc0e3cc3",
+   "bytes": 2574336
   },
   {
    "folder": "another-longer-folder",
    "config": "with",
    "target": "x86_64-pc-windows-msvc",
-   "sha256": "724806964a2e57fff6e6596c29dd0b6b91389a7fd0a9450a78f0cbaf4a37ea95",
-   "bytes": 2569728
+   "sha256": "67799b85dffeef5bb8f2eb810ca6e096fbb71000de912ec352d5ba10cc0e3cc3",
+   "bytes": 2574336
   },
   {
    "folder": "aa",
    "config": "with",
    "target": "x86_64-unknown-linux-gnu",
-   "sha256": "db21947e0dd40773553aac7eb5f6ca43d86d4d932aacb92629bf9a9e0f7acb50",
-   "bytes": 2702608
+   "sha256": "ac1ab44d7405df701daff8185abfe3f1dc4242cc45391542008b9013f980d1c4",
+   "bytes": 2706720
   },
   {
    "folder": "another-longer-folder",
    "config": "with",
    "target": "x86_64-unknown-linux-gnu",
-   "sha256": "db21947e0dd40773553aac7eb5f6ca43d86d4d932aacb92629bf9a9e0f7acb50",
-   "bytes": 2702608
+   "sha256": "ac1ab44d7405df701daff8185abfe3f1dc4242cc45391542008b9013f980d1c4",
+   "bytes": 2706720
   },
   {
    "folder": "aa",
    "config": "with",
    "target": "x86_64-unknown-linux-musl",
-   "sha256": "cae4dc0508ebb711ee24c1ec2c8a3b00764e57df494f337101be5122dba442e4",
-   "bytes": 2732368
+   "sha256": "28b54ff40fe7e264b0831db903ddfc724de82139c0c337655a1bbef658c027dd",
+   "bytes": 2736416
   },
   {
    "folder": "another-longer-folder",
    "config": "with",
    "target": "x86_64-unknown-linux-musl",
-   "sha256": "cae4dc0508ebb711ee24c1ec2c8a3b00764e57df494f337101be5122dba442e4",
-   "bytes": 2732368
+   "sha256": "28b54ff40fe7e264b0831db903ddfc724de82139c0c337655a1bbef658c027dd",
+   "bytes": 2736416
   },
   {
    "folder": "aa",
    "config": "without",
    "target": "aarch64-apple-darwin",
-   "sha256": "1d1cc6aed67e51246ab4060cc748f17700b0915113893a2834397891cb648ea1",
+   "sha256": "7fbdae7f2cc716f11e503294a361a786e8ce18e433bc0740730c864fd79772ee",
    "bytes": 2281840
   },
   {
    "folder": "another-longer-folder",
    "config": "without",
    "target": "aarch64-apple-darwin",
-   "sha256": "f30f74c95fa5936361385441837fca652daedac9067e146698f91bb33334bb24",
+   "sha256": "5439eb4351a3e573791864e18fcb9b36eb384975f1348af025a99dab431c5955",
    "bytes": 2281840
   },
   {
    "folder": "aa",
    "config": "without",
    "target": "aarch64-pc-windows-msvc",
-   "sha256": "ce98e48824476a2b93325d3d17c1cb991e8c00632f799bf86ce9771b89999ae7",
-   "bytes": 2206720
+   "sha256": "4c2a1786559cd039ca2e3d43344857bd2dee0f5a105bab91a4fb85817ac9c02d",
+   "bytes": 2211328
   },
   {
    "folder": "another-longer-folder",
    "config": "without",
    "target": "aarch64-pc-windows-msvc",
-   "sha256": "1034f580c24e0da55a0b7113961705452a06598c966923969fc6144c65a290d8",
-   "bytes": 2206720
+   "sha256": "0c1a8ac871891cbbef539316fb7057ae0f148e317aec54ce6b4bb328ec89b90c",
+   "bytes": 2211328
   },
   {
    "folder": "aa",
    "config": "without",
    "target": "aarch64-unknown-linux-gnu",
-   "sha256": "677449c6c89e58d92395121339d4cbb0a884ea8dfeb732001b8915d078d6e4f0",
-   "bytes": 2368512
+   "sha256": "d9dd76af252b4e557156e379898b6d45fd9edf4b16ceb1978bbb4afbcbd262ec",
+   "bytes": 2372336
   },
   {
    "folder": "another-longer-folder",
    "config": "without",
    "target": "aarch64-unknown-linux-gnu",
-   "sha256": "677449c6c89e58d92395121339d4cbb0a884ea8dfeb732001b8915d078d6e4f0",
-   "bytes": 2368512
+   "sha256": "d9dd76af252b4e557156e379898b6d45fd9edf4b16ceb1978bbb4afbcbd262ec",
+   "bytes": 2372336
   },
   {
    "folder": "aa",
    "config": "without",
    "target": "aarch64-unknown-linux-musl",
-   "sha256": "844a5ca1451e3236fe5f130a37f7d9010fa533e96c6d1d51325440235b827ad1",
-   "bytes": 2404184
+   "sha256": "7cc5fc379c1e146f586bd69e7996ecd39f0f88820ac6358c1a82050df834c921",
+   "bytes": 2408008
   },
   {
    "folder": "another-longer-folder",
    "config": "without",
    "target": "aarch64-unknown-linux-musl",
-   "sha256": "844a5ca1451e3236fe5f130a37f7d9010fa533e96c6d1d51325440235b827ad1",
-   "bytes": 2404184
+   "sha256": "7cc5fc379c1e146f586bd69e7996ecd39f0f88820ac6358c1a82050df834c921",
+   "bytes": 2408008
   },
   {
    "folder": "aa",
    "config": "without",
    "target": "x86_64-apple-darwin",
-   "sha256": "1bf9d04407c6acb6ad5c85bb7b9e8c04ac6f8558bd260e87957dd81fbdb3575a",
-   "bytes": 2583608
+   "sha256": "4753df9613f3e3d3fe7d15d676d83ee37833999fa6a1c2305ae50fbc465111ec",
+   "bytes": 2587696
   },
   {
    "folder": "another-longer-folder",
    "config": "without",
    "target": "x86_64-apple-darwin",
-   "sha256": "611e0e9df5e336a1c0363040b50eaf3e39c8394a2605fa6eea203b5963b2d2c1",
-   "bytes": 2583608
+   "sha256": "49feee59bebb855aba52d100c73d97ba1abe8b87a103d8d1a041eb736b9b9736",
+   "bytes": 2587696
   },
   {
    "folder": "aa",
    "config": "without",
    "target": "x86_64-pc-windows-msvc",
-   "sha256": "9859c185c4bd4f92e315e333c361ae36822d2dfecee33c40d1be00dd9926b1fe",
-   "bytes": 2569728
+   "sha256": "115bab3dd630846abf89d01cce06494c3ed49ca2405671b22278107ac33a5841",
+   "bytes": 2574336
   },
   {
    "folder": "another-longer-folder",
    "config": "without",
    "target": "x86_64-pc-windows-msvc",
-   "sha256": "d83ce3f84630ca0697ecf997c12af983e468f3946eb626093527d157d1ad6b0a",
-   "bytes": 2569728
+   "sha256": "4dd095d536bda36a781597f4e0824f2718b522b5156d145863ef705b66730e01",
+   "bytes": 2574336
   },
   {
    "folder": "aa",
    "config": "without",
    "target": "x86_64-unknown-linux-gnu",
-   "sha256": "db21947e0dd40773553aac7eb5f6ca43d86d4d932aacb92629bf9a9e0f7acb50",
-   "bytes": 2702608
+   "sha256": "ac1ab44d7405df701daff8185abfe3f1dc4242cc45391542008b9013f980d1c4",
+   "bytes": 2706720
   },
   {
    "folder": "another-longer-folder",
    "config": "without",
    "target": "x86_64-unknown-linux-gnu",
-   "sha256": "db21947e0dd40773553aac7eb5f6ca43d86d4d932aacb92629bf9a9e0f7acb50",
-   "bytes": 2702608
+   "sha256": "ac1ab44d7405df701daff8185abfe3f1dc4242cc45391542008b9013f980d1c4",
+   "bytes": 2706720
   },
   {
    "folder": "aa",
    "config": "without",
    "target": "x86_64-unknown-linux-musl",
-   "sha256": "cae4dc0508ebb711ee24c1ec2c8a3b00764e57df494f337101be5122dba442e4",
-   "bytes": 2732368
+   "sha256": "28b54ff40fe7e264b0831db903ddfc724de82139c0c337655a1bbef658c027dd",
+   "bytes": 2736416
   },
   {
    "folder": "another-longer-folder",
    "config": "without",
    "target": "x86_64-unknown-linux-musl",
-   "sha256": "cae4dc0508ebb711ee24c1ec2c8a3b00764e57df494f337101be5122dba442e4",
-   "bytes": 2732368
+   "sha256": "28b54ff40fe7e264b0831db903ddfc724de82139c0c337655a1bbef658c027dd",
+   "bytes": 2736416
   },
   {
    "folder": "aa",
    "config": "brepro-only",
    "target": "x86_64-pc-windows-msvc",
-   "sha256": "708c2064edc7e69bea8eaad45cdcd869274140ddda67df715b773d9936e74aaa",
-   "bytes": 2569728
+   "sha256": "2e02d710a1e834739b1fe887a05f2179d8fcc69a9f04c45ccc592efe35f25065",
+   "bytes": 2574336
   },
   {
    "folder": "another-longer-folder",
    "config": "brepro-only",
    "target": "x86_64-pc-windows-msvc",
-   "sha256": "3302216e63b2a7778ac779cc81da14e17c73145c7f4e33e2e947f8d82e545498",
-   "bytes": 2569728
+   "sha256": "b48572eaf9d4acce5e3c8dc5f1604c54fea75d16632ade95736ebf842300168d",
+   "bytes": 2574336
   },
   {
    "folder": "aa",
    "config": "debug-none-only",
    "target": "x86_64-pc-windows-msvc",
-   "sha256": "d7aefd9725f232bc1c844682f40becf74694f19476e360d16b46f6bc055d67ae",
-   "bytes": 2569728
+   "sha256": "31843d55ec71d967c57022e5e4006046ef845684388c015ecddd999a898a06fa",
+   "bytes": 2574336
   },
   {
    "folder": "another-longer-folder",
    "config": "debug-none-only",
    "target": "x86_64-pc-windows-msvc",
-   "sha256": "97c532771cf57a5a9c652a50a0c335dd73d3d102343456c2c6cf0db03ba03aa5",
-   "bytes": 2569728
+   "sha256": "d992badec59a5d6ffa76ddc0204acd41c1bb693067e3cbe0baf4b43634818e9b",
+   "bytes": 2574336
   }
  ]
 }
