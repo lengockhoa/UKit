@@ -446,6 +446,7 @@ impl PeakAllocator {
 
     fn grew(&mut self, p: *mut u8) -> *mut u8 {
         if !p.is_null() {
+            // SAFETY: p is non-null and was just returned by RustAllocator.alloc/calloc/realloc, so it carries RustAllocator's header.
             self.live += unsafe { RustAllocator::usable_size(p) };
             self.peak.fetch_max(self.live, Ordering::Relaxed);
         }
@@ -453,6 +454,8 @@ impl PeakAllocator {
     }
 }
 
+// This type only refuses (returns null, which QuickJS handles as out of memory) and counts bytes; every block comes from RustAllocator.
+// SAFETY: alloc/calloc/realloc/dealloc/usable_size delegate to RustAllocator unchanged, so its size and 8-byte alignment hold (u64, QuickJS's largest value).
 unsafe impl Allocator for PeakAllocator {
     fn alloc(&mut self, size: usize) -> *mut u8 {
         if self.over(size) {
@@ -470,6 +473,7 @@ unsafe impl Allocator for PeakAllocator {
         self.grew(p)
     }
 
+    // SAFETY: QuickJS frees only pointers this allocator returned, and every one of those came from RustAllocator, so it can free it.
     unsafe fn dealloc(&mut self, ptr: *mut u8) {
         if ptr.is_null() {
             return;
@@ -478,6 +482,7 @@ unsafe impl Allocator for PeakAllocator {
         RustAllocator.dealloc(ptr)
     }
 
+    // SAFETY: QuickJS reallocates only pointers this allocator returned (from RustAllocator); null goes to alloc, and a refusal leaves it intact.
     unsafe fn realloc(&mut self, ptr: *mut u8, new_size: usize) -> *mut u8 {
         if ptr.is_null() {
             return self.alloc(new_size);
@@ -494,6 +499,7 @@ unsafe impl Allocator for PeakAllocator {
         self.grew(p)
     }
 
+    // SAFETY: QuickJS asks only about pointers this allocator returned, all from RustAllocator, whose header this reads.
     unsafe fn usable_size(ptr: *mut u8) -> usize {
         RustAllocator::usable_size(ptr)
     }
