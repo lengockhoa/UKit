@@ -80,6 +80,7 @@ function rowOfText(text) {
   if (v) return `V5-${v[1]}`;
   if (/Capability\s*#?\s*21/i.test(head)) return 'UVE';
   if (/Mục tiêu 22|Goal 22/.test(head)) return 'G22';
+  if (/Capability\s*#?\s*23|Universal Code Mode/i.test(head)) return 'CAP23';
   return null;
 }
 
@@ -142,8 +143,20 @@ export function makeResolver(root) {
       if (!cache.has(`unesc:${p}`)) cache.set(`unesc:${p}`, [...src.matchAll(/(['"])(?:\\.|(?!\1)[^\\])*?\1/gs)].map((m) => m[0].slice(1, -1).replace(/\\(['"`\\])/g, '$1')));
       return cache.get(`unesc:${p}`).some((t) => t.includes(name)) ? { ok: true, strong: true } : { ok: false, reason: 'test name not in file' };
     }
+    if (kind === 'ci') {
+      // ci:<workflow path>#<substring>: the workflow exists and names the job/artifact it is cited for. A reference to a
+      // CI run that has not happened is never written as ci: (it is a VERIFICATION_PENDING note instead).
+      const [p, ...n] = rest.split('#'); const abs = path.resolve(root, p);
+      if (!n.length || !abs.startsWith(path.resolve(root) + path.sep) || !existsSync(abs)) return { ok: false, reason: 'ci workflow missing' };
+      return readFileSync(abs, 'utf8').includes(n.join('#')) ? { ok: true, strong: true } : { ok: false, reason: 'ci text not in workflow' };
+    }
     if (kind === 'file' || kind === 'doc') {
-      const abs = path.resolve(root, rest);
+      // doc:<path>#<fragment> also requires the fragment to appear in the document (a section title or anchor).
+      const [p, ...frag] = rest.split('#');
+      const abs = path.resolve(root, p);
+      if (kind === 'doc' && frag.length && abs.startsWith(path.resolve(root) + path.sep) && existsSync(abs)) {
+        return readFileSync(abs, 'utf8').includes(frag.join('#')) ? { ok: true, strong: false } : { ok: false, reason: 'doc fragment missing' };
+      }
       return abs.startsWith(path.resolve(root) + path.sep) && existsSync(abs) ? { ok: true, strong: false } : { ok: false, reason: `${kind} missing` };
     }
     return { ok: false, reason: 'unknown ref kind' };
@@ -165,6 +178,39 @@ export function serializeRow(row) {
 
 export function readRows(out) {
   return readdirSync(out).filter((f) => /^(V5-\d\d|UVE[\w-]*|G22)\.json$/.test(f)).sort().map((f) => JSON.parse(readFileSync(path.join(out, f), 'utf8')));
+}
+
+// Capability 23 (Universal Code Mode) rows use their own status vocabulary. They are kept out of readRows (and so out of
+// the legacy summary/classification totals); `verify` checks them through verifyCap23.
+export const CAP23_STATUSES = ['PASS', 'FAIL', 'BLOCKED', 'NOT_APPLICABLE', 'VERIFICATION_PENDING'];
+export const CAP23_FILE = 'CAP23.json';
+export function readCap23(out) {
+  const f = path.join(out, CAP23_FILE);
+  return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null;
+}
+
+/** PASS needs a resolving named test, commit or ci ref (a doc alone proves only documentation requirements, cited together with a test); every other status carries a reason in `gap`. */
+export function verifyCap23(row, root) {
+  const resolve = makeResolver(root); const errors = []; const ids = new Set();
+  for (const q of row.requirements) {
+    const where = `${row.row}/${q.id}`;
+    if (ids.has(q.id)) errors.push(`${where}: duplicate id`); ids.add(q.id);
+    if (!/^[0-9a-f]{16}$/.test(q.textSha ?? '')) errors.push(`${where}: bad text-sha`);
+    if (!CAP23_STATUSES.includes(q.status)) { errors.push(`${where}: bad status ${q.status}`); continue; }
+    let strong = false;
+    for (const k of q.evidence ?? []) {
+      const ref = row.refs?.[k];
+      if (!ref) { errors.push(`${where}: unknown evidence key ${k}`); continue; }
+      const res = resolve(ref);
+      if (!res.ok) errors.push(`${where}: ${ref} does not resolve (${res.reason})`); else if (res.strong) strong = true;
+    }
+    if (q.status === 'PASS' && !strong) errors.push(`${where}: PASS without a resolvable test, commit or ci reference`);
+    if (q.status !== 'PASS' && !String(q.gap ?? '').trim()) errors.push(`${where}: ${q.status} without a reason`);
+    if (q.status === 'PASS' && String(q.gap ?? '').trim()) errors.push(`${where}: PASS must not carry a gap`);
+  }
+  const totals = Object.fromEntries(CAP23_STATUSES.map((st) => [st, 0]));
+  for (const q of row.requirements) if (q.status in totals) totals[q.status] += 1;
+  return { errors, totals: { total: row.requirements.length, ...totals } };
 }
 
 function readTranscriptArgs(file, lineNo) {
@@ -382,6 +428,8 @@ export function main(argv, cwd = process.cwd()) {
     const rows = readRows(out); const { errors, totals } = verifyRows(rows, root);
     const stale = existsSync(summaryPath) ? readFileSync(summaryPath, 'utf8') !== renderSummary(rows) : true;
     if (stale) errors.push(`${path.relative(root, summaryPath)} is missing or stale (run summary)`);
+    const cap23 = readCap23(out);
+    if (cap23) { const c = verifyCap23(cap23, root); errors.push(...c.errors); console.log(`CAP23 ${JSON.stringify(c.totals)}`); }
     for (const e of errors.slice(0, 40)) console.error(`FAIL ${e}`);
     console.log(`${errors.length ? 'FAIL' : 'PASS'} trace: ${totals.total} requirements, done ${totals.done}, partial ${totals.partial}, open ${totals.open}, n/a ${totals.na}, ${errors.length} errors`);
     return errors.length ? 1 : 0;
