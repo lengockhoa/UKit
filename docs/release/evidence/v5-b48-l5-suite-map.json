@@ -274,7 +274,7 @@
  },
  "wholeSuite": {
   "command": "node .claude/ukit/index/test-batches.mjs plan --json",
-  "files": 2467,
+  "files": 2468,
   "byPath": {
    "bin": 40,
    "src/decision": 71,
@@ -1412,7 +1412,7 @@
    },
    {
     "index": 277,
-    "files": ["tests/codemode/bench-method.test.js", "tests/codemode/broker-auth.test.js", "tests/codemode/cli.test.js", "tests/codemode/concurrency.test.js", "tests/codemode/config.test.js", "tests/codemode/contracts-shapes.test.js", "tests/codemode/contracts.test.js", "tests/codemode/docs-evidence.test.js", "tests/codemode/engine-rss-watchdog.test.js", "tests/codemode/failure-injection-effects.test.js", "tests/codemode/failure-injection-runtime.test.js", "tests/codemode/fallback-matrix.test.js", "tests/codemode/hosts-adapters.test.js", "tests/codemode/install-smoke.test.js", "tests/codemode/journal.test.js", "tests/codemode/model-switch-matrix.test.js", "tests/codemode/native-engine.test.js", "tests/codemode/policy-breaker.test.js", "tests/codemode/recovery-examples.test.js", "tests/codemode/registration.test.js", "tests/codemode/registry-behaviour.test.js", "tests/codemode/registry-model-switch.test.js", "tests/codemode/run-fallback.test.js", "tests/codemode/run-recovery.test.js", "tests/codemode/scheduler.test.js", "tests/codemode/security-matrix.test.js", "tests/codemode/selector.test.js", "tests/codemode/server-protocol.test.js", "tests/codemode/soak-growth.test.js", "tests/codemode/telemetry.test.js", "tests/codemode/tools.test.js"]
+    "files": ["tests/codemode/bench-method.test.js", "tests/codemode/broker-auth.test.js", "tests/codemode/cli.test.js", "tests/codemode/concurrency.test.js", "tests/codemode/config.test.js", "tests/codemode/contracts-shapes.test.js", "tests/codemode/contracts.test.js", "tests/codemode/docs-evidence.test.js", "tests/codemode/engine-rss-watchdog.test.js", "tests/codemode/failure-injection-effects.test.js", "tests/codemode/failure-injection-runtime.test.js", "tests/codemode/fallback-matrix.test.js", "tests/codemode/hosts-adapters.test.js", "tests/codemode/install-smoke.test.js", "tests/codemode/journal.test.js", "tests/codemode/model-switch-matrix.test.js", "tests/codemode/native-engine.test.js", "tests/codemode/policy-breaker.test.js", "tests/codemode/policy-budget-violations.test.js", "tests/codemode/recovery-examples.test.js", "tests/codemode/registration.test.js", "tests/codemode/registry-behaviour.test.js", "tests/codemode/registry-model-switch.test.js", "tests/codemode/run-fallback.test.js", "tests/codemode/run-recovery.test.js", "tests/codemode/scheduler.test.js", "tests/codemode/security-matrix.test.js", "tests/codemode/selector.test.js", "tests/codemode/server-protocol.test.js", "tests/codemode/soak-growth.test.js", "tests/codemode/telemetry.test.js", "tests/codemode/tools.test.js"]
    }
   ]
  }
