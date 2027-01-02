@@ -45,6 +45,7 @@ const ALLOWLIST = {
   'tests/smoke/': 'example of a consumer project\'s own mandatory tests in the test-batches.json documentation, never shipped',
   '.ukit/storage/test-batches/runs/': 'runtime-generated test-batches.mjs run reports dir, created by a run',
   '.ukit/storage/memory/v2/records.json': 'runtime-generated memory store, created at session time',
+  '.ukit/storage/cache/dispatch-records.jsonl': 'runtime-generated dispatch/review record log written by runtime/dispatch-record.mjs, never shipped',
   '.ukit/storage/learning/tuned.json': 'runtime-generated self-improve overlay written by src/learning/tunedOverlay.js (TUNED_REL), never shipped',
 
   // Consumer-project docs referenced as conventions, not shipped/owned by ukit
