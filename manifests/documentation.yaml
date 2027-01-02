@@ -1333,6 +1333,18 @@ entries:
     archive_policy: never
     notes: C100 native CI matrix design (macOS/Windows/Linux); maintainer-only, not shipped to user projects
 
+  - id: docs-design-claude-code-mode
+    path: docs/design/CLAUDE-CODE-MODE.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/design/CLAUDE-CODE-MODE.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Host compatibility procedure; not evidence of a live compatibility test
+
   - id: docs-design-mission-plan-api
     path: docs/design/MISSION-PLAN-API.md
     class: canonical

@@ -140,10 +140,10 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 
 ## Q. Tình trạng trên npm
 
-- Trạng thái phát hành: bản 5.3.4 chưa phát hành trên npm; bản gần nhất đã xác nhận trên npm là 5.3.3.
+- Trạng thái phát hành: bản 5.3.5 chưa phát hành trên npm; bản gần nhất đã xác nhận trên npm là 5.3.3.
 - Trên npm: bản 5.3.3, lúc 2026-12-31T04:51:46.870Z, mã toàn vẹn `sha512-jhPCq1Jf6Dnylxb5IG8iree4pj3AOo9rbWI+5ljOCWVREDB+vilOXPlG0ExmrZFS4sZM+vRgf2x+hKrey40hxQ==`.
 - Gói tải từ npm đã được cài và chạy thử sau khi đăng.
 
 ## R. Kết luận
 
-**CHƯA PASS** cho bản 5.3.4: bản này chưa được xác nhận trên npm.
+**CHƯA PASS** cho bản 5.3.5: bản này chưa được xác nhận trên npm.
