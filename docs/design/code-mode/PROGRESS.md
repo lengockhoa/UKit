@@ -41,3 +41,5 @@ Tests run on GitHub Actions only (suite.mjs), never locally. Ship only via GH Ac
 6. Independent review (Sol final + code-reviewer), fix, reconcile 800 reqs.
 7. Version bump + ship chain (tag, GH release, registry-consumer publish dry then real, post-publish verify).
 8. Vietnamese owner report A–V.
+- Owner goal P-5980 (2027-01-02): all ~800 requirements complete with full tests; every test must pass before 'done'.
+- Gap-analysis agent: writes /tmp/cap23-gap.json + /tmp/cap23-gap-summary.md (800 reqs -> PASS-READY/GAP-*/BLOCKED/NA, <=8 work packages). Next: dispatch packages, rerun suite, ledger CAP23.json.
