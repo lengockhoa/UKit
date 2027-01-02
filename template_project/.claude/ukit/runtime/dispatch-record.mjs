@@ -114,10 +114,11 @@ export async function readWorkerFinalMessage(transcriptPath, { maxBytes = 512 * 
 }
 
 // `Final verdict: X` (release review) or `VERDICT: X` (code-reviewer agent, incl. its snake_case self-report).
-const VERDICT_LINE = /^\s*(?:\*\*)?(?:Final verdict|VERDICT):?(?:\*\*)?\s*(APPROVED-WITH-MINOR|APPROVED_MINOR|APPROVED|CHANGES-REQUESTED|CHANGES_REQUESTED|CRITICAL_BLOCK|CRITICAL)\b/i;
+const VERDICT_LINE = /^\s*(?:\*\*)?(?:Final verdict|VERDICT)(?::\*\*|\*\*:|:)\s*(?:\*\*|`)?(APPROVED-WITH-MINOR|APPROVED_MINOR|APPROVED|CHANGES-REQUESTED|CHANGES_REQUESTED|CRITICAL_BLOCK|CRITICAL)(?:\*\*|`)?\s*\.?\s*$/i;
 const VERDICT_CANON = { APPROVED_MINOR: 'APPROVED-WITH-MINOR', CHANGES_REQUESTED: 'CHANGES-REQUESTED', CRITICAL_BLOCK: 'CRITICAL' };
 
-// Fail closed: exactly one verdict line, else null. A line listing alternatives (`A | B`) is a template, not a verdict.
+// Fail closed: exactly one verdict line whose whole value is one verdict, else null.
+// A line listing alternatives (`A | B`) is a template, not a verdict; trailing text makes a line ambiguous.
 export function parseReviewVerdict(text) {
   if (typeof text !== 'string' || !text) return null;
   const lines = text.split(/\r?\n/);
@@ -137,7 +138,8 @@ export function buildReviewRecord({ requestKey = null, agentId = null, subagentT
   if (!parsed?.verdict || !final) return null;
   const observedModel = str(final.model);
   // executorModel: one model or the list served to the main session (a gateway may swap models mid-session).
-  const executors = [...new Set((Array.isArray(executorModel) ? executorModel : [executorModel]).map((m) => str(m)).filter(Boolean))].slice(0, 8);
+  const allExecutors = [...new Set((Array.isArray(executorModel) ? executorModel : [executorModel]).map((m) => str(m)).filter(Boolean))];
+  const executors = allExecutors.slice(0, 8); // storage bound only; independence uses the full set
   return {
     ts: now,
     kind: 'review',
@@ -146,7 +148,7 @@ export function buildReviewRecord({ requestKey = null, agentId = null, subagentT
     subagentType: str(subagentType, 80),
     observedModel,
     executorModels: executors,
-    independent: observedModel && executors.length ? !executors.includes(observedModel) : null,
+    independent: observedModel && allExecutors.length ? !allExecutors.includes(observedModel) : null,
     verdict: str(parsed.verdict, 40),
     commit: str(parsed.commit, 40),
     candidate: str(parsed.candidate, 64),

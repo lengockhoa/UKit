@@ -57,6 +57,15 @@ describe('worker review record', () => {
     expect(parseReviewVerdict('Final verdict: APPROVED\nVERDICT: CRITICAL')).toBeNull();
   });
 
+  it('rejects malformed or ambiguous verdict lines', () => {
+    for (const bad of ['Final verdict: APPROVED-PENDING-CHANGES', 'VERDICT: APPROVED / CHANGES-REQUESTED',
+      'Final verdict: APPROVED is not justified', 'VERDICTAPPROVED', 'Final verdict APPROVED']) {
+      expect(parseReviewVerdict(bad)).toBeNull();
+    }
+    expect(parseReviewVerdict('**Final verdict**: APPROVED').verdict).toBe('APPROVED');
+    expect(parseReviewVerdict('Final verdict: **APPROVED**.').verdict).toBe('APPROVED');
+  });
+
   it('reads the code-reviewer VERDICT block and ignores a pasted template line', () => {
     expect(parseReviewVerdict('## Reviewer Verdict\n\nVERDICT: APPROVED-WITH-MINOR\nCANDIDATE: abcdef1234567 + uncommitted changes'))
       .toMatchObject({ verdict: 'APPROVED-WITH-MINOR', commit: 'abcdef1234567' });
@@ -73,6 +82,8 @@ describe('worker review record', () => {
     expect(buildReviewRecord({ ...base, executorModel: ['sol', 'sonnet'] })).toMatchObject({ independent: true, executorModels: ['sol', 'sonnet'] });
     expect(buildReviewRecord({ ...base, executorModel: null }).independent).toBeNull();
     expect(buildReviewRecord({ ...base, executorModel: [] }).independent).toBeNull();
+    const nine = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'opus'];
+    expect(buildReviewRecord({ ...base, executorModel: nine })).toMatchObject({ independent: false, executorModels: nine.slice(0, 8) });
     expect(buildReviewRecord({ final: base.final, parsed: null })).toBeNull();
   });
 
@@ -110,7 +121,13 @@ describe('worker review record', () => {
   it('never throws on a missing transcript or bad input', async () => {
     const { d, parent } = setup(null);
     expect(await recordWorkerReview(d, { parentTranscriptPath: parent, agentId: 'a1' })).toBe(false);
-    expect(await recordWorkerReview(d, { parentTranscriptPath: null, agentId: '../x' })).toBe(false);
+    expect(await recordWorkerReview(d, { parentTranscriptPath: null, agentId: 'a1' })).toBe(false);
+    // Traversal id with a valid parent path: the verdict file sits where '../x' would resolve, yet no row is written.
+    const t = setup(asst('opus', VERDICT));
+    fs.mkdirSync(path.join(t.d, 'sess', 'subagents', 'agent-..'), { recursive: true });
+    fs.writeFileSync(path.join(t.d, 'sess', 'subagents', 'agent-..', 'x.jsonl'), asst('opus', VERDICT));
+    expect(await recordWorkerReview(t.d, { parentTranscriptPath: t.parent, agentId: '../x' })).toBe(false);
+    expect(await readReviewRecords(t.d)).toEqual([]);
     expect(await recordWorkerReview(null, {})).toBe(false);
   });
 });

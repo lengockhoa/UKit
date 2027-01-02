@@ -5,7 +5,7 @@ All notable changes to UKit are documented here.
 ## 5.3.6 - 2027-01-02
 
 ### Features
-- When a Claude Code worker hands back a review with a single `Final verdict:` or `VERDICT:` line (the code-reviewer format), UKit records an advisory `kind: "review"` row in `dispatch-records.jsonl` with the reviewer's host-observed model, the models served to the main session, whether the reviewer differs from all of them, the verdict and the reviewed commit/candidate. It adds no hook and blocks nothing.
+- When a Claude Code worker hands back a review with a single `Final verdict:` or `VERDICT:` line (the code-reviewer format), UKit records an advisory `kind: "review"` row in `dispatch-records.jsonl` with the reviewer's host-observed model, the models seen in the recent part of the main session's transcript, whether the reviewer differs from all of them, the verdict and the reviewed commit/candidate. It adds no hook and blocks nothing.
 
 ## 5.3.5 - 2027-01-02
 
