@@ -1477,7 +1477,7 @@
   "V5-16:109": [[421,"for (const cmd of commands) expect(p.prove(cmd).code, cmd).toBe(0);"]],
   "V5-16:110": [[426,"expect(names(js)).toContain('stripCommentsStringAware');"]],
   "V5-16:119": [[427,"expect([real.answered, real.differ]).toEqual([sets.real.length, []]);"],[426,"expect(names(nat)).not.toContain('stripCommentsStringAware');"]],
-  "V5-16:126": [[428,"expect(inventory(files)).toHaveLength(DECLARED.length);"],[428,"expect(compiled()).toEqual(lines('unix'));"],[428,"expect(compiled('x86_64-pc-windows-msvc')).toEqual(lines('windows'));"],[429,"expect(esc.value.files[0]).toMatchObject({ reason: 'invalid-path', sha256: null });"]],
+  "V5-16:126": [[428,"expect(inventory(files)).toHaveLength(DECLARED.length + LIBRARY.length);"],[428,"expect(compiled()).toEqual(lines('unix'));"],[428,"expect(compiled('x86_64-pc-windows-msvc')).toEqual(lines('windows'));"],[429,"expect(esc.value.files[0]).toMatchObject({ reason: 'invalid-path', sha256: null });"]],
   "V5-16:179": [[430,"expect(fs.readFileSync(bin, 'utf8')).toBe('binary-linux-x64-gnu');"]],
   "V5-16:182": [[431,"expect(r).toMatchObject({ status: 'skipped', reason: 'prebuild-missing', key: 'win32-arm64' });"]],
   "V5-16:186": [[430,"version: '7.7.7', source: 'ukit-prebuilds' });"]],
