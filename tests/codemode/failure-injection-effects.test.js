@@ -231,9 +231,10 @@ describe('709-710 acknowledged external operation and response loss', () => {
     expect(next.guidance).toMatch(/still unresolved/);
     expect(n.n).toBe(1);
   });
+  // The fake engine dies once the create has run (waiting on the effect, not a fixed 20 ms: slow Windows runners authorize later).
   it('500 the engine dies before it reads the tool result: the create is recorded once and never re-dispatched by the runtime', async () => {
     const p = proj(); const n = { n: 0 };
-    const h = harness(p, async ({ onToolCall }) => { onToolCall([call('createTicket', { path: 'tickets/new', content: 'ticket' })], { seq: 1 }); await new Promise((res) => setTimeout(res, 20)); return failResult('runtime-crash', 'pipe closed'); }, { createBroker: brokerWithTools({ extra: [externalTool(n)] }) });
+    const h = harness(p, async ({ onToolCall }) => { onToolCall([call('createTicket', { path: 'tickets/new', content: 'ticket' })], { seq: 1 }); const t0 = Date.now(); while (n.n === 0 && Date.now() - t0 < 5000) await new Promise((res) => setTimeout(res, 5)); return failResult('runtime-crash', 'pipe closed'); }, { createBroker: brokerWithTools({ extra: [externalTool(n)] }) });
     const r = await executeProgram(req(p), h.deps);
     expect(r.status).toBe('fallback');
     await new Promise((res) => setTimeout(res, 50));

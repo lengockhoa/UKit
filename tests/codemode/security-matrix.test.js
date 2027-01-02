@@ -153,7 +153,7 @@ describe('SECURITY AND PERMISSION REGRESSION MATRIX', () => {
     const authorization = { fileGuard: (pl) => { seen.push([pl.tool_name, pl.tool_input.file_path]); return null; }, sensitive: async () => { sensitiveCalls += 1; return null; }, ownerStop: async () => { stopCalls += 1; return false; } };
     const b = mk(p, { authorization, journal: journalApi.openJournal({ projectRoot: p.root, sessionId: 's1' }) });
     await b.dispatch([call('read', { path: 'a.txt' }), call('stat', { path: 'b.txt' }), W('out.txt', 'x')]);
-    expect(seen.map((x) => x[1].split('/').pop()).sort()).toEqual(['a.txt', 'b.txt', 'out.txt']); // one guard decision per nested call, for its own target
+    expect(seen.map((x) => path.basename(x[1])).sort()).toEqual(['a.txt', 'b.txt', 'out.txt']); // one guard decision per nested call, for its own target
     expect(seen.some(([tool]) => /write|edit/i.test(tool))).toBe(true); // the write is checked as a write, not as a read
     expect(seen.filter(([tool]) => /read/i.test(tool)).length).toBeGreaterThanOrEqual(2);
     expect(sensitiveCalls).toBeGreaterThanOrEqual(3);
