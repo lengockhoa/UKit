@@ -4,6 +4,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as J from '../../template_project/.claude/ukit/codemode/journal.mjs';
 import { withFileLock } from '../../template_project/.claude/ukit/codemode/filelock.mjs';
@@ -100,7 +101,7 @@ describe('journal lock', () => {
   it('appends from another process during repeated compaction are never lost', async () => {
     const j = open({ executionId: 'cx-main' }); put(j, 'seed');
     const script = path.join(tmp, 'append.mjs');
-    fs.writeFileSync(script, `import * as J from ${JSON.stringify(path.resolve('template_project/.claude/ukit/codemode/journal.mjs'))};
+    fs.writeFileSync(script, `import * as J from ${JSON.stringify(pathToFileURL(path.resolve('template_project/.claude/ukit/codemode/journal.mjs')).href)};
 const j = J.openJournal({ projectRoot: ${JSON.stringify(root)}, sessionId: 'sess-1', executionId: 'cx-child' });
 for (let i = 0; i < 150; i += 1) j.record('c-' + i, { state: 'DISPATCHED', class: 'idempotent-write', tool: 'writeFile', targetDigest: 'src/a.js' });
 `);

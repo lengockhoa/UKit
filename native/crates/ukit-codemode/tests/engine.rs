@@ -131,6 +131,23 @@ fn memory_blowup_is_memory() {
     assert_eq!(category(&r), "memory", "{r}");
 }
 
+// Many small allocations: the heap can run out while QuickJS builds the "out of memory" error itself, so the program's
+// promise rejects with no exception value at all (macOS, observed in native-rust-ci). Still memory, never a program error.
+#[test]
+fn memory_blowup_in_small_steps_is_memory() {
+    for _ in 0..3 {
+        let r = run_with("const a = []; while (true) { a.push('x'.repeat(100000) + Math.random()); }", &[], json!({ "heapBytes": 8 << 20 }), flag());
+        assert_eq!(category(&r), "memory", "{r}");
+    }
+}
+
+// A program that really throws null is a program error, not memory exhaustion.
+#[test]
+fn throwing_null_is_not_memory() {
+    let r = run_with("throw null;", &[], json!({ "heapBytes": 8 << 20 }), flag());
+    assert_ne!(category(&r), "memory", "{r}");
+}
+
 #[test]
 fn stack_overflow_is_stack() {
     let r = run("function f(n) { return f(n + 1) + 1; } return f(0);", &[]);

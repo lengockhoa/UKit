@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { withFileLock } from '../../template_project/.claude/ukit/codemode/filelock.mjs';
 import * as policy from '../../template_project/.claude/ukit/codemode/policy.mjs';
@@ -12,7 +13,7 @@ beforeEach(() => { root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmp
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 const POLICY = path.resolve('template_project/.claude/ukit/codemode/policy.mjs');
-const childScript = (body) => { const f = path.join(tmp, `c-${Math.random().toString(36).slice(2)}.mjs`); fs.writeFileSync(f, `import * as policy from ${JSON.stringify(POLICY)};\nconst root = ${JSON.stringify(root)};\n${body}\n`); return f; };
+const childScript = (body) => { const f = path.join(tmp, `c-${Math.random().toString(36).slice(2)}.mjs`); fs.writeFileSync(f, `import * as policy from ${JSON.stringify(pathToFileURL(POLICY).href)};\nconst root = ${JSON.stringify(root)};\n${body}\n`); return f; };
 const run = (file) => new Promise((resolve) => { const c = spawn(process.execPath, [file], { stdio: 'ignore' }); c.on('close', resolve); });
 
 describe('policy-state lock', () => {

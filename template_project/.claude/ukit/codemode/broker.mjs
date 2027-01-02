@@ -113,7 +113,7 @@ export function managedSettingsFiles(env = process.env, platform = process.platf
       : ['/etc/claude-code'];
   const files = [];
   for (const dir of dirs) {
-    const j = platform === 'win32' ? path.win32.join : path.join;
+    const j = platform === 'win32' ? path.win32.join : path.posix.join;
     files.push(j(dir, 'managed-settings.json'));
     try { for (const n of fs.readdirSync(j(dir, 'managed-settings.d')).filter((x) => x.endsWith('.json')).sort()) files.push(j(dir, 'managed-settings.d', n)); } catch { /* no drop-in directory */ }
   }

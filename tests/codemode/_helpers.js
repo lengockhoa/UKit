@@ -8,8 +8,8 @@ const made = [];
 import './_env.js';
 
 export function mkProject(files = {}) {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-cm-')));
-  const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-cm-home-')));
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-cm-')));
+  const home = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-cm-home-')));
   made.push(root, home);
   for (const [rel, content] of Object.entries(files)) {
     const abs = path.join(root, rel);

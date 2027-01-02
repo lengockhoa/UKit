@@ -8,11 +8,12 @@ pub mod wire;
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use rquickjs::allocator::{Allocator, RustAllocator};
 use rquickjs::context::intrinsic;
 use rquickjs::context::EvalOptions;
 use rquickjs::{Context, Ctx, Exception, Function, Promise, Runtime, Value};
@@ -423,6 +424,61 @@ pub fn execute(payload: &Json, cancel: &'static AtomicBool, dispatch: &mut Dispa
     worker.join().unwrap_or_else(|_| err_result("internal", "engine thread panicked".to_string(), None))
 }
 
+/// The Rust global allocator, recording the live and the peak bytes QuickJS holds. QuickJS enforces the heap limit before it
+/// calls the allocator; this only observes. When the heap runs out while QuickJS builds the "out of memory" error itself, the
+/// program's promise rejects with a bare null and no message (seen on macOS); the peak is what still shows the heap was full.
+struct PeakAllocator {
+    live: usize,
+    peak: Arc<AtomicUsize>,
+}
+
+impl PeakAllocator {
+    fn grew(&mut self, p: *mut u8) -> *mut u8 {
+        if !p.is_null() {
+            self.live += unsafe { RustAllocator::usable_size(p) };
+            self.peak.fetch_max(self.live, Ordering::Relaxed);
+        }
+        p
+    }
+}
+
+unsafe impl Allocator for PeakAllocator {
+    fn alloc(&mut self, size: usize) -> *mut u8 {
+        let p = RustAllocator.alloc(size);
+        self.grew(p)
+    }
+
+    fn calloc(&mut self, count: usize, size: usize) -> *mut u8 {
+        let p = RustAllocator.calloc(count, size);
+        self.grew(p)
+    }
+
+    unsafe fn dealloc(&mut self, ptr: *mut u8) {
+        if ptr.is_null() {
+            return;
+        }
+        self.live = self.live.saturating_sub(RustAllocator::usable_size(ptr));
+        RustAllocator.dealloc(ptr)
+    }
+
+    unsafe fn realloc(&mut self, ptr: *mut u8, new_size: usize) -> *mut u8 {
+        if ptr.is_null() {
+            return self.alloc(new_size);
+        }
+        let old = RustAllocator::usable_size(ptr);
+        let p = RustAllocator.realloc(ptr, new_size);
+        if p.is_null() {
+            return p; // the old block is untouched
+        }
+        self.live = self.live.saturating_sub(old);
+        self.grew(p)
+    }
+
+    unsafe fn usable_size(ptr: *mut u8) -> usize {
+        RustAllocator::usable_size(ptr)
+    }
+}
+
 fn run_engine(payload: &Json, cancel: &'static AtomicBool, to_host: Sender<HostBatch>, from_host: Receiver<Dispatch>) -> Json {
     let t0 = Instant::now();
     let req = match parse_request(payload) {
@@ -430,7 +486,8 @@ fn run_engine(payload: &Json, cancel: &'static AtomicBool, to_host: Sender<HostB
         Err(e) => return e,
     };
     let b = req.budgets.clone();
-    let rt = match Runtime::new() {
+    let peak = Arc::new(AtomicUsize::new(0));
+    let rt = match Runtime::new_with_alloc(PeakAllocator { live: 0, peak: peak.clone() }) {
         Ok(rt) => rt,
         Err(e) => return err_result("internal", format!("runtime: {e}"), None),
     };
@@ -567,8 +624,10 @@ fn run_engine(payload: &Json, cancel: &'static AtomicBool, to_host: Sender<HostB
             // Static import/export is a syntax error inside a function body; name it for what it is.
             let category = if category == "syntax" && has_module_syntax(&req.program) { "unsupported-feature".to_string() } else { category };
             // An allocation failure can surface as a null/empty exception value (no message to classify): with the heap at its
-            // limit that is memory exhaustion, not a program error.
-            let exhausted = usage.malloc_size.max(usage.memory_used_size) as u64 * 10 >= b.heap_bytes as u64 * 8;
+            // limit that is memory exhaustion, not a program error. The peak, not the usage now: the program's frames (and what
+            // they held) are already freed when the rejection is read.
+            let high = (usage.malloc_size.max(usage.memory_used_size) as u64).max(peak.load(Ordering::Relaxed) as u64);
+            let exhausted = high * 10 >= b.heap_bytes as u64 * 8;
             let category = if category == "runtime-exception" && exhausted && matches!(message.trim(), "" | "null" | "undefined") { "memory".to_string() } else { category };
             // A cancel/timeout that the program swallowed still stops the run.
             let mut r = err_result(&category, message, line);
