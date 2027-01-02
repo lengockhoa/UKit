@@ -1936,12 +1936,16 @@ async function evaluate({ rawInput, projectRoot, env }) {
     };
     if (toolName === 'Read') {
       filePathChannels.push(...[toolInput.file_path, toolInput.path, toolInput.paths].flatMap(targets));
-    } else if (toolName === 'Grep') {
+    } else if (toolName === 'Grep' || toolName === 'Glob') {
       const searched = [toolInput.path, toolInput.paths].flatMap(targets);
       filePathChannels.push(...searched);
       // omp's grep takes a glob as the path itself (`**/.env*`).
       for (const target of searched) if (/[*?{]/.test(target)) globbed(target);
-      if (typeof toolInput.pattern === 'string') textChannels.push({ channel: 'grep pattern', text: toolInput.pattern });
+      if (typeof toolInput.pattern === 'string') {
+        // Glob's pattern is a file glob (`**/.env*`), Grep's is searched text.
+        if (toolName === 'Glob') globbed(toolInput.pattern);
+        else textChannels.push({ channel: 'grep pattern', text: toolInput.pattern });
+      }
       // `Grep { path: <dir>, glob: '.env*' }` prints the matching lines of every
       // secret file the glob selects without naming one in `path`.
       if (typeof toolInput.glob === 'string' && toolInput.glob.trim()) globbed(toolInput.glob);

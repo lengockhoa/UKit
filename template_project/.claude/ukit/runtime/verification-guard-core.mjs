@@ -77,7 +77,33 @@ function compactHelperHint(command) {
   return parts.join(' ');
 }
 
+// Quote-aware split of a compound shell command on unquoted && || ; | & and newlines.
+// Leading `cd <dir>` parts are dropped so `cd app && yarn test` is judged by `yarn test`.
+function commandParts(command) {
+  const parts = [];
+  let cur = '';
+  let quote = '';
+  const text = String(command || '');
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      cur += ch;
+      if (ch === '\\' && quote === '"' && i + 1 < text.length) cur += text[++i];
+      else if (ch === quote) quote = '';
+    } else if (ch === '"' || ch === "'") { quote = ch; cur += ch; }
+    else if (ch === '\\' && i + 1 < text.length) { cur += ch + text[++i]; }
+    else if (';&|\n'.includes(ch)) { parts.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  parts.push(cur);
+  return parts.map((part) => part.trim()).filter((part) => part && !/^cd(?:\s|$)/.test(part));
+}
+
 function looksTargetedTestCommand(command) {
+  return commandParts(command).some(looksTargetedPart);
+}
+
+function looksTargetedPart(command) {
   return (
     /\.(test|spec)\.[a-z0-9]+/i.test(command)
     || /(^|\s)(tests?|specs?)\//i.test(command)
@@ -85,9 +111,13 @@ function looksTargetedTestCommand(command) {
   );
 }
 
-function isBroadTestCommand(command) {
+export function isBroadTestCommand(command) {
+  return commandParts(command).some(isBroadTestPart);
+}
+
+function isBroadTestPart(command) {
   if (!command) return false;
-  if (looksTargetedTestCommand(command)) return false;
+  if (looksTargetedPart(command)) return false;
   return [
     /^yarn test(?:\s|$)/i,
     /^pnpm test(?:\s|$)/i,
@@ -102,9 +132,13 @@ function isBroadTestCommand(command) {
   ].some((pattern) => pattern.test(command));
 }
 
-function isVerificationCommand(command) {
+export function isVerificationCommand(command) {
+  return commandParts(command).some(isVerificationPart);
+}
+
+function isVerificationPart(command) {
   if (!command) return false;
-  if (isBroadTestCommand(command) || looksTargetedTestCommand(command)) return true;
+  if (isBroadTestPart(command) || looksTargetedPart(command)) return true;
   return [
     /^yarn lint(?:\s|$)/i,
     /^pnpm lint(?:\s|$)/i,
