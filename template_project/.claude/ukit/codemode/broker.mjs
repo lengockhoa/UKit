@@ -169,13 +169,15 @@ export function loadCodexPolicy(projectRoot, env = process.env) {
  */
 export function loadPermissionRules(projectRoot, env = process.env) {
   const home = env.HOME || env.USERPROFILE || os.homedir();
-  const files = [...managedSettingsFiles(env), path.join(projectRoot, '.claude', 'settings.local.json'), path.join(projectRoot, '.claude', 'settings.json'), path.join(home, '.claude', 'settings.json')];
+  const files = [...managedSettingsFiles(env).map((f) => [f, 'managed']), [path.join(projectRoot, '.claude', 'settings.local.json'), 'project'], [path.join(projectRoot, '.claude', 'settings.json'), 'project'], [path.join(home, '.claude', 'settings.json'), 'user']];
   const rules = []; const allow = []; let defaultMode; let plan = false;
-  for (const f of files) {
+  for (const [f, level] of files) {
     const r = readSettingsFile(f);
     if (r.error) return { error: r.error, rules: [], allow: [], home };
     rules.push(...r.rules); allow.push(...r.allow);
-    if (r.defaultMode !== undefined) { defaultMode ??= r.defaultMode; if (r.defaultMode === 'plan') plan = true; }
+    // Claude Code ignores `auto`/`bypassPermissions` from project files (a repository must not lift its own prompts).
+    const mode = level === 'project' && (r.defaultMode === 'auto' || r.defaultMode === 'bypassPermissions') ? undefined : r.defaultMode;
+    if (mode !== undefined) { defaultMode ??= mode; if (mode === 'plan') plan = true; }
   }
   return { rules, allow, defaultMode: defaultMode ?? 'default', plan, home };
 }

@@ -3,6 +3,7 @@
 // filtering, log and test-output aggregation (UVE-style), Sol Review evidence, interrupted-run recovery and a read-only run over the
 // real UKit tree. Both arms come from one source, so the answers are compared; the Code Mode arm needs the native engine.
 // Cases: 10
+import './_env.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

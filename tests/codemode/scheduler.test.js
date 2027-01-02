@@ -112,7 +112,9 @@ describe('child registry and orphan sweep', () => {
       const r = await S.sweepOrphans({ projectRoot: root, probe });
       expect(r.killed).toBe(1);
       await exited(c);
-      expect(c.signalCode).toBe('SIGKILL'); expect(other.exitCode).toBeNull(); expect(other.signalCode).toBeNull();
+      // Windows has no signals: a killed process reports an exit code (often 1) and signalCode null.
+      if (process.platform === 'win32') expect(c.exitCode !== null || c.signalCode !== null).toBe(true); else expect(c.signalCode).toBe('SIGKILL');
+      expect(other.exitCode).toBeNull(); expect(other.signalCode).toBeNull();
     } finally { c.kill('SIGKILL'); other.kill('SIGKILL'); }
   });
   it('leaves children alone while their server is alive', async () => {

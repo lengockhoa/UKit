@@ -5,6 +5,7 @@ import path from 'node:path';
 
 export const CM = (name) => path.resolve('template_project/.claude/ukit/codemode', name);
 const made = [];
+import './_env.js';
 
 export function mkProject(files = {}) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-cm-')));

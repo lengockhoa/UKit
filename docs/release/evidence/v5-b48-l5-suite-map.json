@@ -274,7 +274,7 @@
  },
  "wholeSuite": {
   "command": "node .claude/ukit/index/test-batches.mjs plan --json",
-  "files": 2485,
+  "files": 2493,
   "byPath": {
    "bin": 40,
    "src/decision": 71,
@@ -1417,6 +1417,10 @@
    {
     "index": 278,
     "files": ["tests/codemode/agent-isolation.test.js", "tests/codemode/baseline-history.test.js", "tests/codemode/bench-overhead.test.js", "tests/codemode/bench-workloads.test.js", "tests/codemode/e2e-programs.test.js", "tests/codemode/guards-gateway.test.js", "tests/codemode/guards-guidance.test.js", "tests/codemode/guards-orchestration.test.js", "tests/codemode/install-storage.test.js", "tests/codemode/journal-lifecycle.test.js", "tests/codemode/lifecycle-resources.test.js", "tests/codemode/probe.test.js", "tests/codemode/registration-atomic.test.js", "tests/codemode/registry-limits.test.js", "tests/codemode/server-limits.test.js", "tests/codemode/tools-parity.test.js"]
+   },
+   {
+    "index": 279,
+    "files": ["tests/codemode/broker-control-plane.test.js", "tests/codemode/broker-permission-mode.test.js", "tests/codemode/broker-unverified-stop.test.js", "tests/codemode/journal-owner.test.js", "tests/codemode/native-child-env.test.js", "tests/codemode/policy-state-lock.test.js", "tests/codemode/registration-inline.test.js", "tests/codemode/tools-toctou.test.js"]
    }
   ]
  }

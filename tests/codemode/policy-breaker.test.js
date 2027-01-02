@@ -1,4 +1,5 @@
 // Code Mode policy + circuit breaker. Plan: unit, ~30 cases, one temp project per case (removed in afterEach).
+import './_env.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

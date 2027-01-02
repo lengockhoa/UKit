@@ -2,6 +2,7 @@
 // Code Mode install/upgrade smoke: one real install (runInstallPipeline) into a temp project with an isolated HOME, then enable, the
 // MCP server over stdio, an update that keeps the owner's choice, disable and uninstall that removes only our entry. Stateful on purpose:
 // the cases run in order on one project. Cases: 8
+import './_env.js';
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';

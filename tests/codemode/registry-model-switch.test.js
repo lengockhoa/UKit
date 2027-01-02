@@ -1,4 +1,5 @@
 // Code Mode capability registry and model-switch scenarios (M01-M08, M20, M25-M28). Unit, deterministic clock, ~28 cases.
+import './_env.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

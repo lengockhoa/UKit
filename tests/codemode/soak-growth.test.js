@@ -1,4 +1,5 @@
 // Unit tests for the soak growth detector and plan generator (pure; no native engine, no processes).
+import './_env.js';
 import { describe, expect, it } from 'vitest';
 import { analyzeCheckpoints, detectGrowth, linearRegression } from '../../scripts/codemode/growth.mjs';
 import { KINDS, buildPlan } from '../../scripts/codemode/soak.mjs';

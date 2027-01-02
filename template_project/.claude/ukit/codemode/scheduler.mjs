@@ -224,11 +224,20 @@ const lockDir = (projectRoot) => path.join(storageDir(projectRoot), 'write-locks
 const MAX_WRITE_LOCKS = 256;
 
 /** -> {release()} when acquired, or null when another live run holds the target (callers fail the write, never wait). Never throws. */
+/**
+ * One key per physical file: the native real path when it exists (expands Windows 8.3 names), and case-folded on the
+ * usually case-insensitive Windows/macOS volumes. Over-locking two distinct spellings is safe; under-locking is not.
+ */
+export function writeLockKey(target) {
+  let p = path.resolve(String(target));
+  try { p = fs.realpathSync.native(p); } catch { /* new file: keep the resolved path */ }
+  return process.platform === 'win32' || process.platform === 'darwin' ? p.toLowerCase() : p;
+}
 export function acquireWriteLock({ projectRoot, target, executionId = '', probe = null } = {}) {
   try {
     const dir = lockDir(projectRoot);
     ensurePrivateDir(dir);
-    const name = `w-${createHash('sha256').update(String(target)).digest('hex').slice(0, 24)}.json`;
+    const name = `w-${createHash('sha256').update(writeLockKey(target)).digest('hex').slice(0, 24)}.json`;
     const file = path.join(dir, name);
     if (fs.readdirSync(dir).length >= MAX_WRITE_LOCKS) return null;
     const token = randomBytes(8).toString('hex');

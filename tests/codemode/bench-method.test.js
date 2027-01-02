@@ -1,5 +1,6 @@
 // Method checks for scripts/codemode/bench.mjs: equality between arms, labelling, the unsuitable case, the not-activated gate.
 // Small N. Arms that need the native engine are asserted only when a ukit-native with the codemode capability is present.
+import './_env.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { WORKLOADS } from '../../scripts/codemode/baseline.mjs';
 import { runBench, summarize } from '../../scripts/codemode/bench.mjs';

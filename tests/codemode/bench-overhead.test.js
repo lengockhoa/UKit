@@ -1,6 +1,7 @@
 // Cap23 requirements 617 and 618: the added tool-schema and instruction overhead is measured in bytes and converted to a token
 // ESTIMATE with a documented ratio (scripts/codemode/bench-real.mjs measureOverhead). Labelled an estimate, never a tokenizer count.
 // Cases: 7
+import './_env.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';

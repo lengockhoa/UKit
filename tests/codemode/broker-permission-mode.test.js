@@ -110,3 +110,15 @@ describe('permissions.defaultMode and write prompts', () => {
     expect(writeNeedsNoPrompt({ allow: ['Edit'], defaultMode: 'default' }, target)).toEqual({ ok: true });
   });
 });
+
+describe('project files cannot lift their own prompts', () => {
+  it.each(['bypassPermissions', 'auto'])('a project-level defaultMode %s is ignored; the user-level one still applies', async (mode) => {
+    const p = mkProject();
+    userSettings(p, {}); // no allow rule at user level
+    writeSettings(p.root, { permissions: { defaultMode: mode } });
+    expect(loadPermissionRules(p.root, p.env).defaultMode).toBe('default');
+    expect((await run(p, ...W())).error.category).toBe('permission-denied');
+    userSettings(p, { permissions: { defaultMode: 'acceptEdits' } });
+    expect((await run(p, ...W())).ok).toBe(true);
+  });
+});

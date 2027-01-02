@@ -23,6 +23,14 @@ describe('write-target lock', () => {
     const a = acquireWriteLock({ projectRoot: p.root, target: '/x/a.txt' }); const b = acquireWriteLock({ projectRoot: p.root, target: '/x/b.txt' });
     expect(a && b).toBeTruthy(); a.release(); a.release(); b.release();
   });
+  it('two spellings of one physical file share a lock (symlinked/8.3 parent; case on Windows and macOS)', () => {
+    const p = mkProject({ 'a.txt': 'x' });
+    const a = acquireWriteLock({ projectRoot: p.root, target: `${p.root}/a.txt` });
+    expect(a).toBeTruthy();
+    expect(acquireWriteLock({ projectRoot: p.root, target: fs.realpathSync.native(`${p.root}/a.txt`) })).toBeNull();
+    if (process.platform === 'win32' || process.platform === 'darwin') expect(acquireWriteLock({ projectRoot: p.root, target: `${p.root}/A.TXT` })).toBeNull();
+    a.release();
+  });
   it('a lock whose owner is provably dead is reclaimed', () => {
     const p = mkProject();
     const a = acquireWriteLock({ projectRoot: p.root, target: '/x/a.txt' });

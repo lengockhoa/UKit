@@ -150,7 +150,9 @@ export async function decide({ projectRoot, sessionId = '-', integration = null,
   if (ts.nativeAlternative && !prefer) return deny(['native-alternative']);
   if (Number.isFinite(deadlineAt) && deadlineAt - now < MIN_REMAINING_MS) return deny(['deadline-too-close']);
   const cpuCount = Number.isFinite(cpus) ? cpus : os.cpus().length;
-  const load1 = Number.isFinite(loadavg) ? loadavg : (os.loadavg()[0] ?? 0);
+  // UKIT_CODEMODE_LOADAVG: deterministic host-load seam for tests/CI (a number replaces the measured 1-minute load).
+  const envLoad = env?.UKIT_CODEMODE_LOADAVG != null && env.UKIT_CODEMODE_LOADAVG !== '' ? Number(env.UKIT_CODEMODE_LOADAVG) : NaN;
+  const load1 = Number.isFinite(loadavg) ? loadavg : Number.isFinite(envLoad) ? envLoad : (os.loadavg()[0] ?? 0);
   if (load1 > 4 * Math.max(1, cpuCount)) return deny(['host-overloaded'], { retryAfterMs: 30_000 });
   if (await authorizationBlocks(projectRoot, tools, env)) return deny(['authorization-required']);
 

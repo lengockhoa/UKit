@@ -1,4 +1,5 @@
 // Code Mode budget-violation suspension + tracking/signatures (split from policy-breaker.test.js). Plan: unit, 13 cases, one temp project per case (removed in afterEach).
+import './_env.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
