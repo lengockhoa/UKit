@@ -69,6 +69,15 @@ describe('end-to-end programs (real engine + broker + tools)', () => {
     const r = await run(p, `const out = { ok: 0, failed: 0 }; for (const f of ['a.txt', 'missing.txt', 'c.txt']) { try { await tools.read({ path: f }); out.ok += 1; } catch (e) { out.failed += 1; } } return out;`);
     expect(r.value).toEqual({ ok: 2, failed: 1 });
   });
+  real(`Promise.allSettled over tools.parallel keeps the other items when one is missing or denied (the api doc's advice)${why}`, async () => {
+    const p = mkProject(FILES);
+    const r = await run(p, `const files = ['a.txt', 'missing.txt', '../outside.txt', 'c.txt'];
+      const rs = await Promise.allSettled(tools.parallel(files.map((f) => ({ tool: 'read', args: { path: f } }))));
+      return rs.map((x, i) => x.status === 'fulfilled' ? { f: files[i], first: x.value.text.split('\\n')[0] } : { f: files[i], category: x.reason.category });`);
+    expect(r.status).toBe('ok');
+    expect(r.value).toEqual([{ f: 'a.txt', first: 'one' }, { f: 'missing.txt', category: 'invalid-args' }, { f: '../outside.txt', category: 'permission-denied' }, { f: 'c.txt', first: 'clean' }]);
+    expect(r.denials).toBe(1);
+  });
 });
 
 describe('end-to-end concurrency (real engine)', () => {

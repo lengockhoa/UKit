@@ -60,3 +60,58 @@ each crate's `Cargo.toml` locally on 2027-01-02; no automated license scan (`car
 Maturity evidence is thin and stated as such: 0.x version, upstream activity and the post-RUSTSEC-2026-0709 state came from the 2027-01-02 web check in the plan
 (upstream, not re-verified here); UKit pins the exact lockfile versions and ships a source-only program path (no bytecode). Risk accepted because the
 engine runs out-of-process and can be disabled (`ukit codemode disable`) without touching ordinary tools.
+
+## ejklock/claude-code-mode (owner-mandated reference)
+
+Reviewed 2027-01-02 at commit `8d3c419c0c49b23a4ae0b920a16e76d83033eb86` (2026-12-22, plugin `0.16.3`), read only, never run. License: MIT, © 2026 Evaldo Klock (`LICENSE`);
+it bundles `@earendil-works/pi-codemode` 1.10.0 (MIT, `package.json`). No code was copied into UKit; the one adopted idea below is re-written in UKit's own words.
+
+**What it is.** A Claude Code *mod* (plugin with a hooks module, early-access mods API) that registers one tool, `codemode`, seen as `mcp__codemode__codemode`
+(`hooks/register.ts:67`). The model sends a JavaScript body; each run spawns a short-lived Node child (`child/launch.mjs`) that hosts Pi's QuickJS-in-WASM
+sandbox (`child/main.ts:172`, only `timeoutMs` is set; 120 s, `hooks/register.ts:19`). Every `tools.X(args)` in the script becomes a stdout line to the mod,
+which asks the engine's own verdict (`$.tool.check`) and runs the call through `$.tool.call` only on `allow` (`hooks/bridge.ts:957-983`); the answer is POSTed
+back over a per-run Unix socket guarded by a random 128-bit token compared in constant time (`child/main.ts:76-106`). Tools exposed: Claude's built-ins
+(`Read`, `Bash`, `Write`, `Edit`, web, MCP resource tools) plus every connected MCP tool, with an `api()` discovery global (`child/main.ts:210`).
+On Linux the child starts through a Rust launcher that applies Landlock + seccomp (`launcher/src/policy.rs`); on macOS it runs unconfined; Windows is not addressed
+(README "How it works"). Output over 20,480 chars is cut head+tail and the whole output saved to a temp file (`shared/budget.ts:2`, `hooks/launcher.ts:57`).
+A failed run lists each nested call as `#id tool args — state` with `unknown` = "may have taken effect" and `done (read-only)` = safe to redo (`hooks/bridge.ts:343-351`).
+An `ask` verdict is refused by default with a hint that the call did not run and may be made directly (`hooks/bridge.ts:136-142`), or, opt-in `askDialog`,
+opens the engine's dialog with the escaped full input (README "Asking about a call"). Install: `curl … install.sh | sh` → `claude plugin install`, `npm ci --omit=dev`,
+launcher download verified by `.sha256` + `gh attestation verify`, optional merge of allow rules into `settings.json` (`install.sh:54-81`, README "Install").
+MCP exposure modes (`codemode`/`deferred`/`direct`/`hidden`) per server or tool (`hooks/exposure.ts`). Nudges: a system-prompt line and a note appended to
+Bash's description (`hooks/describe.ts:5-10`); measured adoption 5/5 vs 0/5 without (README "Use"). Status: pilot, ADR 0001 still *Proposed*.
+
+| Dimension | ejklock/claude-code-mode | UKit Code Mode |
+|---|---|---|
+| Isolation | Node child + QuickJS-WASM; Linux Landlock/seccomp launcher; macOS unconfined; no Windows | `ukit-native` OS process (rquickjs), heap/stack/interrupt limits, hard kill; no OS sandbox on any OS (see above) |
+| Authorization per nested op | delegated to Claude Code's engine verdict per call (`$.tool.check` → `$.tool.call`), hooks see each call; the bridge decides nothing | UKit broker per op: schema → STOP → realpath confinement → protect-files → sensitive guard → Claude settings deny/ask/defaultMode (managed included) |
+| Scope of what a script can do | Bash, Write, Edit, web and every MCP tool — as wide as the session's allow rules | fixed read-only set (`read/list/glob/grep/stat`); `writeFile` only when `codeMode.writes`, control plane never writable |
+| `ask` rules | refused with "did not run, call it directly" hint; opt-in dialog | refused (fail-closed) with guidance to use the ordinary tool |
+| STOP | no owner-STOP concept; script timeout / host turn abort only | owner STOP re-checked before every nested dispatch (`stop-scope.mjs`), status `stopped` |
+| Fallback | a failed run returns the nested-call ledger; the model decides | typed `status: fallback` + `guidance` + `completedOps`, one repair, circuit breaker |
+| Resource limits | 120 s timeout, 20,480-char output cut (full output saved to file); no memory or call-count cap set by the bridge | 64 MiB heap, 1 MiB stack, 60 s, 200 calls, batch 16, 32 KiB result, 8 MiB intermediate, 4 concurrent |
+| Multi-engine | Claude Code only (mods API, early access, 2.1.291+) | one MCP server for Claude Code, Codex and omp |
+| Install footprint | plugin + `node_modules` (pi-codemode) + Node ≥ 22.19 + Linux launcher binary + nudge shim download; edits `permissions.allow` on opt-in | no npm deps; binary rides the existing `ukit-native` prebuilds; registered only by `ukit codemode enable` |
+| License | MIT | MIT |
+
+**Adopted (small, tested):**
+- Guidance that a batch should survive one bad item. Upstream tells the model to batch with `Promise.allSettled` and to catch a rejected call (`hooks/describe.ts:6,47`).
+  UKit's `api` document advertised only `Promise.all(tools.parallel(...))`, where one missing or denied file rejects the batch and, uncaught, ends the run as denied or fallback.
+  `apiDoc` (`template_project/.claude/ukit/codemode/server.mjs`) now says so, names `error.category`, and adds "search first, read only what matters, return paths and counts"
+  (upstream `hooks/describe.ts:54`). Only the on-demand `api` text changed; the always-on `run` schema (BENCHMARK.md 1322 B) is untouched.
+  Tests: `tests/codemode/server-protocol.test.js` (api text), `tests/codemode/e2e-programs.test.js` (real engine: `allSettled` over a batch with a missing and a `../` denied path returns
+  the two good reads with `status: ok`, `denials: 1`). Verified once locally with a direct node probe against a locally built ukit-native binary; the test files run in CI only.
+
+**Rejected, with reason:**
+- Routing nested calls through the host's own tool call (Bash/Write/Edit/MCP inside scripts): needs Claude Code's mods API, so it cannot serve Codex or omp (PROJECT_IMPORTANT §3),
+  and it widens a script to whatever the session allows; UKit keeps a fixed read-only surface with its own broker.
+- Opt-in `ask` dialog: no portable prompt API across the three hosts from an MCP server; UKit keeps ask → deny (fail-closed).
+- Editing `permissions.allow` at install and appending notes to Bash's description / the system prompt: changes owner-controlled settings and adds always-on tokens; UKit registers only on `ukit codemode enable` and keeps guidance in on-demand skill references.
+- Pi/WASM runtime in a Node child: adds an npm dependency and ~98 ms start (upstream README "Benchmarks"); UKit's native process starts in ~2 ms (spike above).
+- Head+tail output cut with a saved full-output file: UKit returns a bounded JSON value and `output-too-large` asks the program to reduce; saving full output to disk would reintroduce raw data outside the context budget without owner intent.
+
+**Recommended follow-ups (not implemented; larger or touching authorization):**
+1. Split `DENY_GUIDANCE` (`broker.mjs:14`) into a *deny* text ("do not retry via another tool") and a *would-prompt* text for `ask` rules, `write-would-prompt` and `permission-mode-plan`
+   ("it did not run; the ordinary tool will prompt the owner"), as upstream does (`hooks/bridge.ts:136-142`). Today one sentence says both, which is contradictory; the change is text-only but sits in the authorization path, so it needs its own review.
+2. Mark read-only completed ops as safe to redo in the failure `guidance` (upstream `done (read-only)`, `hooks/bridge.ts:348`); UKit already has op classes, so this is a `buildGuidance` wording change plus tests.
+3. An OS-level confinement layer (Landlock/seccomp on Linux, as upstream's `launcher/`) for the `ukit-native codemode` child would close the "escape runs as the user" gap stated above; it is a native-crate project with per-OS CI and is out of scope for this capability.

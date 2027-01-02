@@ -83,7 +83,9 @@ export function apiDoc(tools) {
     lines.push(`tools.${t.name}({${args}})`);
   }
   lines.push('Batch: await Promise.all(tools.parallel([{tool:"read",args:{path:"a"}}, ...])) (max 16 per batch).');
-  lines.push('Budgets: deadline 60 s, 200 calls, result <= 32 KiB. Denied/failed calls throw inside the program.');
+  lines.push('Budgets: deadline 60 s, 200 calls, result <= 32 KiB. Denied/failed calls throw inside the program (error.category says why).');
+  lines.push('One failed or denied item rejects Promise.all and the whole run; use await Promise.allSettled(tools.parallel([...])) or try/catch to keep the other results.');
+  lines.push('Search first (grep/glob), then read only the files that matter; return paths, line numbers and counts, not raw file text.');
   return lines.join('\n');
 }
 

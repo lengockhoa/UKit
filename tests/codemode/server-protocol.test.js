@@ -79,6 +79,8 @@ describe('tools/list', () => {
     const text = (await harness().rpc('tools/call', { name: 'api', arguments: {} })).result.content[0].text;
     expect(text).toContain('tools.read(');
     expect(text).toContain('tools.parallel');
+    expect(text).toContain('Promise.allSettled(tools.parallel(');
+    expect(text).toContain('error.category');
     expect(text.length).toBeLessThan(2500);
   });
 });
