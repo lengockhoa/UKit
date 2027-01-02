@@ -2,6 +2,12 @@
 
 All notable changes to UKit are documented here.
 
+## 5.3.5 - 2027-01-02
+
+### Documentation
+- Define what the main session records when reviewing delegated work. A requested model or a worker's claim does not prove Opus sign-off; completion hooks are unchanged.
+- Explain how to compare compaction models where the host supports a separate summarizer, and how to check Claude Code Code Mode compatibility without enabling it or loosening existing guards.
+
 ## 5.3.4 - 2027-01-01
 
 ### Fixes
