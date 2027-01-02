@@ -18,7 +18,7 @@ jobs:
   cargo:
     name: cargo (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -54,16 +54,43 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then need="$need a_job_has_the_limit_it_was_given_and_ends_what_is_in_it the_limits_of_an_enclosing_job_are_read"
           else need="$need a_process_over_its_limit_is_stopped_with_everything_it_started cancel_stops_what_runs_and_starts_nothing_more"; fi
           for t in $need; do grep -q "$t" "$RUNNER_TEMP/process.log" || { echo "[UVE:691] missing on $RUNNER_OS: $t"; exit 1; }; done
-      # Code Mode: the crate's tests ran above (`cargo test --workspace` includes ukit-codemode); here the real binary runs the
-      # whole JavaScript-side tests/codemode suite, so the real-engine cases (skipped in the full suite, which builds no binary)
-      # execute on every OS. UKIT_NATIVE_BIN points at the fresh build of this commit, never at the pinned prebuilds.
+
+  # Code Mode (Capability 23), separate from `cargo` so an unrelated ukit-core failure cannot hide its evidence: the crate's
+  # own tests (tests/engine.rs, tests/sandbox_escape.rs), then the whole JavaScript-side tests/codemode suite against the
+  # binary built from this commit, so the real-engine cases (skipped in the full suite, which builds no binary) execute on
+  # every OS. UKIT_NATIVE_BIN points at the fresh build, never at the pinned prebuilds. Full history: the trace-ledger
+  # test resolves the commits the ledger cites.
+  codemode:
+    name: codemode (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo --version
+      - name: cargo test -p ukit-codemode
+        working-directory: native
+        run: cargo test -p ukit-codemode
       - name: Build ukit-native (release)
+        working-directory: native
         run: cargo build --release -p ukit-native
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Code Mode tests with the real engine
-        working-directory: .
         env:
           UKIT_NATIVE_BIN: ${{ github.workspace }}/native/target/release/ukit-native${{ runner.os == 'Windows' && '.exe' || '' }}
         run: |
@@ -73,7 +100,6 @@ jobs:
       # Evidence: counts by status, and a hard failure if any case was skipped for lack of the binary (the reason is in its name).
       - name: Code Mode real-engine evidence
         if: always()
-        working-directory: .
         run: |
           node -e "const r=require(process.argv[1]);const t=r.testResults.flatMap(f=>f.assertionResults);const c={};for(const a of t)c[a.status]=(c[a.status]||0)+1;const miss=t.filter(a=>a.status!=='passed'&&/ukit-native binary/.test(a.fullName||a.title));console.log('[CAP23] codemode on '+process.env.RUNNER_OS+' '+process.env.GITHUB_SHA+': '+JSON.stringify(c)+', skipped-for-missing-binary '+miss.length);for(const a of miss)console.log('  '+a.fullName);if(miss.length)process.exit(1)" "$RUNNER_TEMP/codemode.json"
 
