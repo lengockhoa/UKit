@@ -30,8 +30,9 @@ describe('sensitive-data-guard Glob', () => {
     expect(run('Glob', { pattern: '**/.aws/credentials' })).toBe(2);
     expect(run('Grep', { pattern: 'x', glob: '**/.aws/credentials' })).toBe(2);
   });
-  it('does not read a leading * as a dotfile', () => {
-    expect(run('Glob', { pattern: '**/*.env.ts' })).toBe(0);
+  it('fails closed on a leading * that can select a dotfile', () => {
+    expect(run('Grep', { pattern: 'x', glob: '*.env' })).toBe(2);
+    expect(run('Glob', { pattern: '*.env' })).toBe(2);
     expect(run('Glob', { pattern: '*.pem' })).toBe(2);
   });
   it('allows a benign Glob', () => {

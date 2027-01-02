@@ -256,7 +256,8 @@ function hasCompletedRecentTargetedLane({
   maxAgeMs,
 } = {}) {
   const normalizedCommand = normalizeCommand(command);
-  if (!isBroadTestCommand(normalizedCommand)) {
+  // Classify the raw text (newlines separate commands); compare the normalized form below.
+  if (!isBroadTestCommand(String(command || ''))) {
     return false;
   }
 
@@ -699,7 +700,7 @@ export async function evaluateVerificationGuard({ payload, projectRoot, runtimeD
   const recentTargetedLaneCompleted = hasCompletedRecentTargetedLane({
     routeCache,
     attemptedCommands,
-    command,
+    command: rawCommand,
     maxAgeMs: STATE_FRESH_MS,
   });
   const preferredText = formatCompactCommandList(preferredOrder, { separator: ' -> ' });

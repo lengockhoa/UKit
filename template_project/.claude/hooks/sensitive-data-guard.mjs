@@ -1929,8 +1929,8 @@ async function evaluate({ rawInput, projectRoot, env }) {
       for (const piece of included.join(' ').split(/[\s{}]+/)) {
         const segments = piece.replace(/^!+/, '').split('/');
         const name = segments[segments.length - 1];
-        // `*` never matches a leading dot: `*.env.ts` selects `x.env.ts`, not the dotfile `.env.ts`.
-        const bare = name.replace(/^[*?]+(?=\.)/, 'x').replace(/[*?[\]]/g, '');
+        // Fail closed: ripgrep's -g lets `*.env` match the dotfile `.env`, so a leading `*` is not read as "non-dot".
+        const bare = name.replace(/[*?[\]]/g, '');
         if (bare) filePathChannels.push(bare);
         // Keep the literal directory tail (`**/.aws/credentials` -> `.aws/credentials`) for path-dependent secrets.
         let lit = segments.length;
