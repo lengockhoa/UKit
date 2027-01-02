@@ -123,7 +123,7 @@ function buildFixture(root) {
     fs.writeFileSync(path.join(dir, `f${String(f).padStart(3, '0')}.txt`), Array.from({ length: 40 }, (_, i) => `line ${i} of file ${f} ${'x'.repeat(20)}`).join('\n'));
   }
   fs.mkdirSync(path.join(root, '.ukit', 'storage'), { recursive: true });
-  fs.writeFileSync(path.join(root, '.ukit', 'storage', 'config.json'), JSON.stringify({ codeMode: { enabled: true, mode: 'prefer', breaker: { threshold: 10, cooldownMs: 1000 } } }));
+  fs.writeFileSync(path.join(root, '.ukit', 'storage', 'config.json'), JSON.stringify({ codeMode: { enabled: true, mode: 'prefer', breaker: { threshold: 50, cooldownMs: 1000, budgetViolationThreshold: 10 } } }));
 }
 
 function matches(expect, r) {
@@ -166,7 +166,7 @@ export async function runSoak({ total = 100, seed = 1, concurrency = 4, checkpoi
         r = await executeProgram({ program: item.program, projectRoot: root, sessionId: `soak-${i % 7}`, integration: 'soak', budgets: { maxConcurrent: concurrency, ...item.budgets } }, { signal: ac.signal });
       } finally { if (timer) clearTimeout(timer); }
       const c = (counts[item.kind] ??= { runs: 0, matched: 0 }); c.runs += 1;
-      if (r.strategy === 'traditional' && r.category === 'unavailable') { policySkipped += 1; return; } // the breaker/policy declined: not an engine run
+      if (r.strategy === 'traditional' && r.category === 'unavailable') { policySkipped += 1; fs.rmSync(path.join(root, '.ukit', 'storage', 'codemode', 'policy-state.json'), { force: true }); breakerResets += 1; return; } // the breaker/budget suspension declined (injected failures trip it by design; covered in failure-injection tests): reset so the soak keeps exercising the engine
       if (matches(KINDS[item.kind].expect, r)) c.matched += 1;
       else if (unexpected.length < 20) unexpected.push({ i, kind: item.kind, status: r.status, category: r.category, detail: r.detail ?? r.guidance?.slice(0, 120) });
     };
