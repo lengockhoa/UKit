@@ -99,7 +99,7 @@ Bash's description (`hooks/describe.ts:5-10`); measured adoption 5/5 vs 0/5 with
   UKit's `api` document advertised only `Promise.all(tools.parallel(...))`, where one missing or denied file rejects the batch and, uncaught, ends the run as denied or fallback.
   `apiDoc` (`template_project/.claude/ukit/codemode/server.mjs`) now says so, names `error.category`, and adds "search first, read only what matters, return paths and counts"
   (upstream `hooks/describe.ts:54`). Only the on-demand `api` text changed; the always-on `run` schema (BENCHMARK.md 1322 B) is untouched.
-  Tests: `tests/codemode/server-protocol.test.js` (api text), `tests/codemode/e2e-programs.test.js` (real engine: `allSettled` over a batch with a missing and a `../` denied path returns
+  Tests: `tests/codemode/server-tools-list.test.js` (api text), `tests/codemode/e2e-programs.test.js` (real engine: `allSettled` over a batch with a missing and a `../` denied path returns
   the two good reads with `status: ok`, `denials: 1`). Verified once locally with a direct node probe against a locally built ukit-native binary; the test files run in CI only.
 
 **Rejected, with reason:**

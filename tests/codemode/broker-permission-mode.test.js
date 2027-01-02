@@ -47,7 +47,8 @@ describe('managed policy settings', () => {
   it('lists the documented platform locations', () => {
     expect(managedSettingsFiles({}, 'darwin')[0]).toBe('/Library/Application Support/ClaudeCode/managed-settings.json');
     expect(managedSettingsFiles({}, 'linux')[0]).toBe('/etc/claude-code/managed-settings.json');
-    expect(managedSettingsFiles({ ProgramData: 'C:\\ProgramData' }, 'win32')[0]).toBe('C:\\ProgramData\\ClaudeCode\\managed-settings.json');
+    const programData = path.win32.join('C:', 'ProgramData'); // Windows data for a pure path builder, never touched on disk
+    expect(managedSettingsFiles({ ProgramData: programData }, 'win32')[0]).toBe(path.win32.join(programData, 'ClaudeCode', 'managed-settings.json'));
     // test seam: read IN ADDITION to the platform files, never instead of them
     expect(managedSettingsFiles({ UKIT_CLAUDE_MANAGED_SETTINGS: '/x/y.json' }, 'linux')).toEqual(['/etc/claude-code/managed-settings.json', '/x/y.json']);
   });

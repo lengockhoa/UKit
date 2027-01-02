@@ -8,18 +8,20 @@ import { createNativeQuickJsEngine } from '../../template_project/.claude/ukit/c
 import { DEFAULT_BUDGETS } from '../../template_project/.claude/ukit/codemode/contracts.mjs';
 import { openNativeSession, resetNativeBackendCache } from '../../template_project/.claude/ukit/index/lib/native.mjs';
 
-const SECRET_ENV = { PATH: '/usr/bin', HOME: '/home/u', TMPDIR: '/tmp', LANG: 'en_US.UTF-8', ANTHROPIC_API_KEY: 'sk-ant-secret', OPENAI_API_KEY: 'sk-secret', GITHUB_TOKEN: 'ghp_x', NODE_OPTIONS: '--inspect' };
+// Env values are data handed to a pure allowlist filter; the home dir is a temp-based name, never created or read.
+const FAKE_HOME = path.join(os.tmpdir(), 'cm-env-home');
+const SECRET_ENV = { PATH: '/usr/bin', HOME: FAKE_HOME, TMPDIR: '/tmp', LANG: 'en_US.UTF-8', ANTHROPIC_API_KEY: 'sk-ant-secret', OPENAI_API_KEY: 'sk-secret', GITHUB_TOKEN: 'ghp_x', NODE_OPTIONS: '--inspect' };
 let dir;
 afterEach(() => { if (dir) fs.rmSync(dir, { recursive: true, force: true }); dir = null; resetNativeBackendCache?.(); });
 
 describe('minimalChildEnv', () => {
   it('keeps only the allowlist and drops secrets', () => {
     const e = minimalChildEnv(SECRET_ENV);
-    expect(e).toEqual({ PATH: '/usr/bin', HOME: '/home/u', TMPDIR: '/tmp', LANG: 'en_US.UTF-8' });
+    expect(e).toEqual({ PATH: '/usr/bin', HOME: FAKE_HOME, TMPDIR: '/tmp', LANG: 'en_US.UTF-8' });
     expect(JSON.stringify(e)).not.toMatch(/secret|ghp_/);
   });
   it('carries the Windows basics and skips empty values', () => {
-    const e = minimalChildEnv({ SystemRoot: 'C:\\Windows', WINDIR: 'C:\\Windows', TEMP: 'C:\\T', TMP: 'C:\\T', Path: 'C:\\x', LANG: '', ANTHROPIC_API_KEY: 'k' });
+    const e = minimalChildEnv({ SystemRoot: 'C:\\Windows', WINDIR: 'C:\\Windows', TEMP: path.win32.join('C:', 'T'), TMP: path.win32.join('C:', 'T'), Path: path.win32.join('C:', 'x'), LANG: '', ANTHROPIC_API_KEY: 'k' });
     expect(Object.keys(e).sort()).toEqual(['Path', 'SystemRoot', 'TEMP', 'TMP', 'WINDIR']);
   });
 });

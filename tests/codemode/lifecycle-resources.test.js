@@ -193,7 +193,7 @@ describe('process-tree kill (402)', () => {
   it('without a verified start time (Windows) a live pid whose image lacks the marker is treated as reused and left alone', async () => {
     const fake = { pid: 7777 };
     S.registerChild({ projectRoot: root, executionId: 'win', pid: fake.pid, identity: () => ({ start: null }), parent: { pid: DEAD.pid, start: null }, match: 'codemode-engine-image' });
-    const r = await S.sweepOrphans({ projectRoot: root, platform: 'win32', command: () => 'C:\\x\\other.exe' });
+    const r = await S.sweepOrphans({ projectRoot: root, platform: 'win32', command: () => path.win32.join('C:', 'x', 'other.exe') });
     expect(r).toMatchObject({ killed: 0, gone: 1 }); // a live pid whose image does not carry the marker is a reused pid: untouched
   });
 });

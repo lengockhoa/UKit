@@ -21,8 +21,8 @@ unverified throughout (those requirements stay BLOCKED; see `PROGRESS.md`).
 | H5 | Model identity source | `ANTHROPIC_MODEL`/`CLAUDE_MODEL` | `CODEX_MODEL`/`OPENAI_MODEL` | `OMP_MODEL` | verified (names) / unverified (exported) | `template_project/.claude/ukit/codemode/server.mjs:19` |
 | H6 | PreToolUse hook fires for MCP tools | yes | no hooks | no hooks | upstream (Claude); verified (Codex has no hooks by project rule) | `template_project/.claude/settings.json:64`, `template_project/.claude/hooks/owner-stop-gate.mjs:4` |
 | H7 | STOP honoured for nested ops | broker check + gate | broker check | broker check | simulated | `tests/codemode/broker-auth.test.js`, `template_project/.claude/ukit/codemode/broker.mjs:131` |
-| H8 | Cancel via `notifications/cancelled` | yes | yes | yes | simulated (stub client) | `tests/codemode/server-protocol.test.js` |
-| H9 | MCP legacy + stateless eras both served | yes | yes | yes | simulated (protocol tests), host support upstream | `tests/codemode/server-protocol.test.js:24`, `template_project/.claude/ukit/codemode/server.mjs:3` |
+| H8 | Cancel via `notifications/cancelled` | yes | yes | yes | simulated (stub client) | `tests/codemode/server-errors.test.js` |
+| H9 | MCP legacy + stateless eras both served | yes | yes | yes | simulated (protocol tests), host support upstream | `tests/codemode/server-handshake.test.js:6`, `template_project/.claude/ukit/codemode/server.mjs:3` |
 | H10 | Native Claude Code Code Mode usable behind a gateway | no (refuses gateways / `ANTHROPIC_AUTH_TOKEN`) | n/a | n/a | upstream | `RESEARCH.md` |
 | H11 | Host `ask` permission rules apply to nested reads | no: only the MCP tool call is gated; UKit guards and settings deny rules are re-applied by the broker | n/a | n/a | verified (design limit) | `template_project/.claude/hooks/protect-files.mjs:18`, `template_project/.claude/ukit/codemode/broker.mjs:98` |
 | H12 | Codex/omp read their permission files | not implemented (only Claude settings deny rules) | not implemented | not implemented | verified gap, see `PROGRESS.md` gaps | `template_project/.claude/ukit/codemode/broker.mjs:98` |

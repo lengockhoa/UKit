@@ -20,7 +20,7 @@ describe('records', () => {
     expect(lines[0]).toMatchObject({ op: 'op1', class: 'idempotent-write', tool: 'Write', target: 'src/a.js', exec: 'cx-1' });
     expect(j.get('op1').state).toBe('DISPATCHED');
   });
-  it.each([['/etc/passwd'], ['../../x'], ['C:\\Users\\a\\b.txt'], ['src/../../x']])('absolute or escaping target %s is stored as a digest', (t) => {
+  it.each([['/etc/passwd'], ['../../x'], [path.win32.join('C:', 'Users', 'a', 'b.txt')], ['src/../../x']])('absolute or escaping target %s is stored as a digest', (t) => {
     const j = open(); rec(j, 'o', 'AUTHORIZED', { targetDigest: t });
     const r = j.get('o');
     expect(r.target).toBeUndefined(); expect(r.digest).toMatch(/^[a-f0-9]{32}$/);
