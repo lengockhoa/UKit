@@ -9,6 +9,9 @@ All notable changes to UKit are documented here.
 - The sensitive-data guard now checks the Glob tool's `pattern` and `path` the same way it checks a Grep `glob`, so `**/.env*` is blocked.
 - Globs in the sensitive-data guard (Grep `glob` and Glob `pattern`) keep the literal directory part, so `**/.aws/credentials` is blocked.
 
+### Documentation
+- The Code Mode guide records the hook failure policy: UKit keeps failing open and does not set `"onFailure": "block"`, because a hook timeout or a missing `node` would then refuse every tool call, and support on older hosts is unverified.
+
 ## 5.3.6 - 2027-01-02
 
 ### Features
