@@ -129,8 +129,39 @@ export function observeModel({ projectRoot, sessionId = '-', integration, report
 const pick = (d) => ({ key: d.key, identity: d.identity, integration: d.integration, provider: d.provider, reportedModel: d.reportedModel, alias: d.alias });
 
 const INFRA = new Set(['bad-request', 'unavailable', 'runtime-init', 'permission-denied', 'owner-stop', 'cancelled', 'internal', 'mcp-unavailable', 'gateway']);
-/** Fold one program outcome into the verified-capability counters of a model key. */
-export function recordCapability(projectRoot, key, { category = null, durationMs = null, fallback = false, now } = {}) {
+/** Structural complexity of a JSON-schema-like tool schema: {depth, props} (bounded walk, cycle-safe). */
+export function schemaComplexity(schema) {
+  let props = 0; let maxDepth = 0; let visited = 0;
+  const walk = (node, depth) => {
+    if (!node || typeof node !== 'object' || visited >= 2000) return;
+    visited += 1; maxDepth = Math.max(maxDepth, depth);
+    if (node.properties && typeof node.properties === 'object') for (const v of Object.values(node.properties)) { props += 1; walk(v, depth + 1); }
+    if (node.items && typeof node.items === 'object') walk(node.items, depth + 1);
+    for (const k of ['anyOf', 'oneOf', 'allOf']) if (Array.isArray(node[k])) for (const v of node[k]) walk(v, depth + 1);
+  };
+  walk(schema, 1);
+  return { depth: maxDepth, props };
+}
+const nz = (n) => (Number.isFinite(n) && n >= 0 ? Math.round(n) : null);
+/** Fold a schema outcome: the largest complexity that WORKED, the smallest that was REFUSED (per key, counters only). */
+function foldSchema(e, schema, accepted) {
+  const c = schema && typeof schema === 'object' && ('depth' in schema || 'props' in schema) ? { depth: nz(schema.depth), props: nz(schema.props) } : schemaComplexity(schema);
+  const L = e.limits ||= {};
+  if (accepted) { L.schemaAccepted = (L.schemaAccepted || 0) + 1; L.maxDepthOk = Math.max(L.maxDepthOk || 0, c.depth || 0); L.maxPropsOk = Math.max(L.maxPropsOk || 0, c.props || 0); }
+  else {
+    L.schemaRefused = (L.schemaRefused || 0) + 1;
+    L.minDepthRefused = L.minDepthRefused == null ? c.depth : Math.min(L.minDepthRefused, c.depth ?? L.minDepthRefused);
+    L.minPropsRefused = L.minPropsRefused == null ? c.props : Math.min(L.minPropsRefused, c.props ?? L.minPropsRefused);
+  }
+}
+
+/**
+ * Fold one program outcome into the verified-capability counters of a model key.
+ * Optional: `schema` (tool schema or {depth,props}) + `schemaAccepted` (default: category is not invalid-args/unknown-tool);
+ * `truncated` (count of truncated results) and `resultBytes` (context observed to work) feed the context-limit counters;
+ * category 'output-too-large' counts as a context overflow.
+ */
+export function recordCapability(projectRoot, key, { category = null, durationMs = null, fallback = false, schema = null, schemaAccepted, truncated = 0, resultBytes = null, now } = {}) {
   const c = ctx(projectRoot, now);
   const reg = load(projectRoot, c.now, c.hash);
   let e = reg.entries[key];
@@ -150,6 +181,11 @@ export function recordCapability(projectRoot, key, { category = null, durationMs
     }
   }
   if (fallback) k.fallbacks += 1;
+  if (schema) foldSchema(e, schema, schemaAccepted ?? (category !== 'invalid-args' && category !== 'unknown-tool'));
+  const L = e.limits ||= {};
+  if (Number(truncated) > 0) L.truncations = (L.truncations || 0) + Math.floor(Number(truncated));
+  if (category === 'output-too-large') L.overflows = (L.overflows || 0) + 1;
+  if (!category && nz(resultBytes) !== null) L.maxResultBytesOk = Math.max(L.maxResultBytesOk || 0, nz(resultBytes));
   if (Number.isFinite(durationMs) && durationMs >= 0) { e.latency.push(Math.round(durationMs)); e.latency = e.latency.slice(-REGISTRY_LIMITS.latencySamples); }
   e.streak = category === null || category === undefined ? (e.streak || 0) + 1 : 0;
   if (e.streak >= REGISTRY_LIMITS.trustStreak && e.identity !== 'unknown') e.uncertain = false;
@@ -166,6 +202,7 @@ export function summarize(e) {
     key: e.key, identity: e.identity, uncertain: Boolean(e.uncertain), streak: e.streak || 0,
     deployment: e.deployment ?? null, resultShapeRate: rate(k.shapeOk || 0, k.shapeTotal || 0),
     syntaxRate: rate(k.syntaxOk, k.syntaxTotal), execRate: rate(k.execOk, k.execTotal), argsRate: rate(k.argsOk, k.argsTotal),
+    limits: { ...(e.limits || {}) },
     execTotal: k.execTotal, fallbacks: k.fallbacks, latencyP50: lat.length ? lat[Math.floor((lat.length - 1) / 2)] : null,
     firstSeen: e.firstSeen, lastSeen: e.lastSeen, expiresAt: e.expiresAt,
   };
@@ -199,3 +236,29 @@ export function needsProbe(projectRoot, key, { now } = {}) {
   const reason = !e ? 'no-evidence' : e.identity === 'unknown' ? 'identity-unknown' : e.uncertain ? 'identity-uncertain' : e.counters.execTotal < REGISTRY_LIMITS.trustStreak ? 'thin-evidence' : null;
   return { needed: reason !== null, reason, billable: true, requiresOwnerAuthorization: true };
 }
+
+// ---- active-probe cache (written only by probe.mjs; expires with the entry, i.e. on a material config change, and by TTL) ----
+const PROBE_CHECK_IDS = /^[a-z][a-z-]{0,39}$/;
+/**
+ * Store one probe outcome on a key. `results`: { <checkId>: {ok:boolean, reason?} } (never program source or model text).
+ * `gateway`: { failures, nextAllowedAt } backoff state after transient gateway errors. Counters are merged into the entry.
+ */
+export function recordProbe(projectRoot, key, { results = {}, verdict = null, gateway = null, estTokens = 0 } = {}, { now } = {}) {
+  const c = ctx(projectRoot, now);
+  const reg = load(projectRoot, c.now, c.hash);
+  const e = reg.entries[key] ||= newEntry(parseModelKey(key), c.now, c.ttlMs);
+  const checks = {};
+  for (const [id, r] of Object.entries(results)) if (PROBE_CHECK_IDS.test(id)) checks[id] = { ok: Boolean(r?.ok), ...(r?.reason ? { reason: String(r.reason).slice(0, 80) } : {}) };
+  const prev = e.probe || {};
+  const ran = Object.keys(checks).length > 0;
+  e.probe = {
+    at: ran ? c.now : prev.at ?? null, configHash: c.hash, checks: ran ? checks : prev.checks || {},
+    passed: ran ? Object.values(checks).filter((x) => x.ok).length : prev.passed || 0, total: ran ? Object.keys(checks).length : prev.total || 0,
+    verdict: ran ? verdict : prev.verdict ?? null, estTokens: (prev.estTokens || 0) + Math.max(0, Math.round(estTokens)),
+    gateway: gateway ? { failures: Math.max(0, gateway.failures | 0), nextAllowedAt: Number(gateway.nextAllowedAt) || 0 } : ran ? { failures: 0, nextAllowedAt: 0 } : prev.gateway || { failures: 0, nextAllowedAt: 0 },
+  };
+  touch(e, c.now, c.ttlMs);
+  save(projectRoot, reg);
+  return e.probe;
+}
+export function getProbe(projectRoot, key, { now } = {}) { return getEntry(projectRoot, key, { now })?.probe || null; }

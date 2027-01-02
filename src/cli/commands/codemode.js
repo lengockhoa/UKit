@@ -54,7 +54,10 @@ export async function codeModeStatus(projectRoot) {
   const state = breaker.normalizeState(await fsReadJson(path.join(policy.storageDir(projectRoot), 'policy-state.json')));
   const now = Date.now();
   const [native, codex] = await Promise.all([detectNativeCodeMode(), loadModule(dir, 'broker').then((b) => b.loadCodexPolicy(projectRoot)).catch(() => null)]);
-  const circuits = Object.entries(state.circuits).map(([key, c]) => ({ key, ...breaker.stats(c) }));
+  const circuits = Object.entries(state.circuits).map(([key, c]) => ({
+    key, scope: key.includes(':') ? key.slice(0, key.indexOf(':')) : 'model', ...breaker.stats(c),
+    ...(c.state === 'open' ? { until: c.until, retryAfterMs: Math.max(0, (c.until || 0) - now) } : {}),
+  }));
   return {
     enabled: cfg.enabled,
     mode: cfg.mode,
@@ -75,6 +78,7 @@ function printStatus(s, log) {
   log(`Engine: ${s.engine.id} ${s.engine.available ? 'available' : `unavailable (${s.engine.reason})`}`);
   const open = s.breaker.circuits.filter((c) => c.state !== 'closed');
   log(`Breaker: threshold ${s.breaker.threshold}; ${s.breaker.circuits.length} circuit(s), ${open.length} not closed`);
+  for (const c of open) log(`  circuit ${c.key} (scope ${c.scope}): ${c.state}${c.retryAfterMs !== undefined ? `, retry in ${Math.ceil(c.retryAfterMs / 1000)}s (at ${new Date(c.until).toISOString()})` : ''}`);
   log(`Suspensions: ${s.suspensions.length ? s.suspensions.map((x) => `${x.scope}${x.key === '*' ? '' : `:${x.key}`} (${x.by}${x.until ? ` until ${new Date(x.until).toISOString()}` : ''})`).join(', ') : 'none'}`);
   log(`MCP registration: .mcp.json ${s.registration.mcp}; .codex/config.toml ${s.registration.codex}`);
   if (s.nativeCodeMode?.detected) log(`Claude Code native Code Mode looks enabled (${s.nativeCodeMode.key} in ${s.nativeCodeMode.source}): UKit does not register a second code mode in .mcp.json.`);

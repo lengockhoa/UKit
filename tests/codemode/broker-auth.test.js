@@ -201,3 +201,71 @@ describe('broker: owner STOP and denial finality', () => {
     expect(s.completedOps[0].digest).toMatch(/^[0-9a-f]{16}$/);
   });
 });
+
+describe('broker: conflicting guard verdicts and guard call counts (654, 655)', () => {
+  const counting = (fileVerdict = null, sensVerdict = null) => {
+    const n = { file: 0, sens: 0 };
+    return { n, authorization: { fileGuard: () => { n.file += 1; if (fileVerdict instanceof Error) throw fileVerdict; return fileVerdict; }, sensitive: async () => { n.sens += 1; if (sensVerdict instanceof Error) throw sensVerdict; return sensVerdict; } } };
+  };
+  it('file guard allows + settings deny -> denied', async () => {
+    const p = mkProject({ 'a.txt': 'x' });
+    writeSettings(p.root, { permissions: { deny: ['Read(./a.txt)'] } });
+    const g = counting(null, null);
+    const r = await one(mk(p, { authorization: g.authorization }), 'read', { path: 'a.txt' });
+    expect(denied(r)).toBe(true);
+  });
+  it('file guard denies + settings allow -> denied (the strictest verdict wins)', async () => {
+    const p = mkProject({ 'a.txt': 'x' });
+    writeSettings(p.root, { permissions: { allow: ['Read(./a.txt)'] } });
+    const g = counting({ code: 2, stdout: '', stderr: 'BLOCKED by guard' });
+    const r = await one(mk(p, { authorization: g.authorization }), 'read', { path: 'a.txt' });
+    expect(denied(r)).toBe(true);
+    expect(r.error.message).toMatch(/file-guard/);
+  });
+  it('sensitive guard denies while file guard and settings allow -> denied', async () => {
+    const p = mkProject({ 'a.txt': 'x' });
+    writeSettings(p.root, { permissions: { allow: ['Read(./a.txt)'] } });
+    const g = counting(null, { code: 2, stdout: '', stderr: 'BLOCKED' });
+    expect(denied(await one(mk(p, { authorization: g.authorization }), 'read', { path: 'a.txt' }))).toBe(true);
+  });
+  it('guard throwing + settings allow -> denied (fails closed)', async () => {
+    const p = mkProject({ 'a.txt': 'x' });
+    writeSettings(p.root, { permissions: { allow: ['Read(./a.txt)'] } });
+    for (const g of [counting(new Error('boom')), counting(null, new Error('boom'))]) expect(denied(await one(mk(p, { authorization: g.authorization }), 'read', { path: 'a.txt' }))).toBe(true);
+  });
+  it('each guard is consulted exactly once per target of an operation (no duplicate calls) for read, stat and writeFile', async () => {
+    const p = mkProject({ 'a.txt': 'x' });
+    for (const [tool, args] of [['read', { path: 'a.txt' }], ['stat', { path: 'a.txt' }], ['writeFile', { path: 'w.txt', content: 'w' }]]) {
+      const g = counting();
+      expect((await one(mk(p, { authorization: g.authorization, config: { writes: true } }), tool, args)).ok, tool).toBe(true);
+      expect(g.n, tool).toEqual({ file: 1, sens: 1 });
+    }
+  });
+  it('a walking tool consults the sensitive guard once and the file guard once per distinct path (no path twice)', async () => {
+    const p = mkProject({ 'a.txt': 'x', 'b.txt': 'y', 'd/c.txt': 'z' });
+    for (const [tool, args] of [['list', { dir: '.' }], ['glob', { pattern: '**/*.txt' }], ['grep', { pattern: 'x|y|z', regex: true }]]) {
+      const paths = []; let sens = 0;
+      const authorization = { fileGuard: (payload) => { paths.push(payload.tool_input.file_path ?? payload.tool_input.path); return null; }, sensitive: async () => { sens += 1; return null; } };
+      expect((await one(mk(p, { authorization }), tool, args)).ok, tool).toBe(true);
+      expect(sens, tool).toBe(1);
+      expect(new Set(paths).size, tool).toBe(paths.length);
+      expect(paths.length, tool).toBeGreaterThan(0);
+    }
+  });
+  it('a batch of N distinct reads consults each guard N times, not more', async () => {
+    const p = mkProject({ 'a.txt': 'x', 'b.txt': 'y', 'c.txt': 'z' });
+    const g = counting();
+    const res = await mk(p, { authorization: g.authorization }).dispatch(['a', 'b', 'c'].map((f) => call('read', { path: `${f}.txt` })));
+    expect(res.every((r) => r.ok)).toBe(true);
+    expect(g.n).toEqual({ file: 3, sens: 3 });
+  });
+  it('a denied operation is not re-judged: retrying the same target does not call the guards again', async () => {
+    const p = mkProject({ 'a.txt': 'x' });
+    const g = counting({ code: 2, stdout: '', stderr: 'BLOCKED' });
+    const b = mk(p, { authorization: g.authorization });
+    await one(b, 'read', { path: 'a.txt' });
+    const after = { ...g.n };
+    expect(denied(await one(b, 'read', { path: 'a.txt' }))).toBe(true);
+    expect(g.n).toEqual(after);
+  });
+});

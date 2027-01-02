@@ -1,5 +1,8 @@
 // `ukit codemode` command (src/cli/commands/codemode.js): help, status, reset and the refusal of unknown/uninstalled use.
+import fs from 'node:fs';
+import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import * as breaker from '../../template_project/.claude/ukit/codemode/breaker.mjs';
 import { runCodeMode } from '../../src/cli/commands/codemode.js';
 import { cleanTemp, mkProject } from './_helpers.js';
 
@@ -29,6 +32,26 @@ describe('ukit codemode', () => {
     expect(s.breaker.circuits).toEqual([]);
     expect(s.suspensions).toEqual([]);
     expect(s.registration).toHaveProperty('mcp');
+  });
+
+  it('status with an open circuit shows its scope, state and retry time (json and human)', async () => {
+    const { root } = mkProject();
+    const until = Date.now() + 90_000;
+    const state = breaker.emptyState();
+    breaker.forceOpen(state, 'model:claude|anthropic|m1|sonnet', Date.now(), until, { breaker: { cooldownMs: 60_000 } });
+    breaker.forceOpen(state, 'tool:grep', Date.now(), until, { breaker: { cooldownMs: 60_000 } });
+    fs.mkdirSync(path.join(root, '.ukit/storage/codemode'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.ukit/storage/codemode/policy-state.json'), JSON.stringify(state));
+    const s = JSON.parse((await cli(root, ['status', '--json'])).join('\n'));
+    const byScope = Object.fromEntries(s.breaker.circuits.map((c) => [c.scope, c]));
+    expect(byScope.model).toMatchObject({ state: 'open', until });
+    expect(byScope.tool).toMatchObject({ state: 'open' });
+    expect(byScope.model.retryAfterMs).toBeGreaterThan(0);
+    expect(byScope.model.retryAfterMs).toBeLessThanOrEqual(90_000);
+    const text = (await cli(root, ['status'])).join('\n');
+    expect(text).toContain('2 not closed');
+    expect(text).toMatch(/circuit tool:grep \(scope tool\): open, retry in \d+s \(at \d{4}-\d\d-\d\dT/);
+    expect(text).toMatch(/circuit model:claude\|anthropic\|m1\|sonnet \(scope model\): open, retry in (?:8\d|9\d|90)s/);
   });
 
   it('status prints the human summary lines', async () => {

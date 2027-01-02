@@ -8,6 +8,8 @@ const RUN_GRACE_MS = 5_000;
 const repairLedger = new Map(); // `${sessionId}|${parentTaskId}` -> true once the single repair was offered
 const MAX_LEDGER = 200;
 
+// repair budget is per lineage AND per agent: two agents of one session never share it
+const lineageOf = (req) => `${req.sessionId ?? ''}|${req.parentTaskId ?? ''}|${req.agentId ?? ''}`;
 const loadDefault = async (name) => { try { return await import(`./${name}.mjs`); } catch { return null; } };
 
 async function resolveDeps(deps) {
@@ -136,7 +138,7 @@ export async function executeProgram(reqIn, deps = {}) {
       else if (policyEntry.action === 'investigate') status = 'error';
       else if (policyEntry.action === 'stop') status = 'stopped';
       else status = 'fallback';
-      const lineage = `${sessionId ?? ''}|${req.parentTaskId ?? ''}`;
+      const lineage = lineageOf(req);
       let repairAllowed = false;
       if (status === 'fallback' && policyEntry.repairable) {
         repairAllowed = !d.repairs.has(lineage);
@@ -198,7 +200,7 @@ export async function executeProgram(reqIn, deps = {}) {
 
     if (engineResult?.status === 'ok' && !broker.stopped()) {
       stats.resultBytes = Buffer.byteLength(engineResult.valueText ?? JSON.stringify(engineResult.value ?? null));
-      d.repairs.delete(`${sessionId ?? ''}|${req.parentTaskId ?? ''}`);
+      d.repairs.delete(lineageOf(req));
       result = makeResult({ status: 'ok', value: engineResult.value, category: null, strategy: hybrid ? 'hybrid' : 'programmatic', guidance: (hybrid ? 'Hybrid run: this program only read. Perform the writes with the ordinary Edit/Write tools, then continue (another run is fine for the next read phase).' : '') + truncatedText(sum.truncatedOps) + priorText(), repairAllowed: false, completedOps: sum.completedOps, unresolvedOps: sum.unresolvedOps, truncatedOps: sum.truncatedOps ?? [], priorUnresolvedOps: prior.unknown, denials: broker.denials().length, logs: engineResult.logs ?? [], stats, ...base });
     } else {
       const category = engineResult?.error?.category ?? 'internal';
