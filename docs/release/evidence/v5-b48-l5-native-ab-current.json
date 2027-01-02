@@ -5,19 +5,19 @@
  "date": "2027-01-02",
  "why": "the program changed after v5-b48-l5-native-ab.json; same driver, same expectations, one run",
  "candidate": {
-  "commit": "139d4025f95e5ebbb0de181a54480b832021cf91",
+  "commit": "f5c388c9f5ec8eb525f609868b74f504851453b4",
   "package": {
    "version": "5.3.6",
-   "sha256": "f2c189dd4844fc20cc54cd183b03b85273915a6e0af6c25c238ba69a5687be35",
+   "sha256": "772c23d6cee3dfd8424fd4cd28c6ca394cf5bf6b0e44941731ba317aeebd9f6e",
    "from": "npm pack of git archive of the commit, installed by npm into an isolated prefix"
   },
   "native": {
    "source": "installed",
-   "sha256": "b165a8c3eaf2d6c1f6f2ef4460a1504770bd4c8262b6274570fa2c446adf07f8"
+   "sha256": "bf207bf28c240573fc189e878e708758fc6e5dc4e93ff200ccd517a014896e76"
   }
  },
- "project": "git archive of 139d4025 with that package installed, 7570 indexed files",
- "host": "darwin-arm64, 3 CPUs, Node v22.22.1; a GitHub machine (run 53261846901), 1-minute load 2.19 to 31.63",
+ "project": "git archive of f5c388c9 with that package installed, 7570 indexed files",
+ "host": "darwin-arm64, 3 CPUs, Node v22.22.1; a GitHub machine (run 53276395719), 1-minute load 1.9 to 35.29",
  "earlierMisses": "docs/release/evidence/v5-b48-l5-native-neighbour-misses.json",
  "announcement": "docs/release/evidence/v5-b48-l5-native-ab-bounded-expected.json",
  "arms": {
@@ -37,7 +37,7 @@
    "node l5-native-ab.mjs <project> 45 build-index.mjs --neighbour"
   ],
   "cold": {
-   "startedAt": "2027-01-02T06:46:37.687Z",
+   "startedAt": "2027-01-02T09:10:29.850Z",
    "script": "build-index.mjs",
    "warm": false,
    "node": "v22.22.1",
@@ -48,185 +48,185 @@
     "pairs": 10,
     "medians": {
      "js": {
-      "wallMs": 16254,
-      "cpuMs": 19485,
-      "rssMb": 1171
+      "wallMs": 14181,
+      "cpuMs": 17355,
+      "rssMb": 1013.5
      },
      "native": {
-      "wallMs": 11770,
-      "cpuMs": 15570,
-      "rssMb": 1301.5
+      "wallMs": 10235,
+      "cpuMs": 13375,
+      "rssMb": 1292.5
      }
     },
     "nativeFasterPairs": 9,
-    "nativeLessCpuPairs": 8,
+    "nativeLessCpuPairs": 9,
     "sameIndex": true
    },
    "samples": [
     {
      "mode": "native",
-     "wallMs": 12765,
-     "cpuMs": 16480,
-     "rssMb": 1307,
-     "load": 31.63,
-     "index": "fabab64628b37085"
+     "wallMs": 10253,
+     "cpuMs": 13340,
+     "rssMb": 1294,
+     "load": 35.29,
+     "index": "01dceab24c27c74f"
     },
     {
      "mode": "js",
-     "wallMs": 17888,
-     "cpuMs": 21220,
-     "rssMb": 1102,
-     "load": 27.29,
-     "index": "fabab64628b37085"
+     "wallMs": 15506,
+     "cpuMs": 19050,
+     "rssMb": 1003,
+     "load": 32.38,
+     "index": "01dceab24c27c74f"
     },
     {
      "mode": "js",
-     "wallMs": 15784,
-     "cpuMs": 19480,
-     "rssMb": 1281,
-     "load": 25.43,
-     "index": "fabab64628b37085"
+     "wallMs": 14620,
+     "cpuMs": 18200,
+     "rssMb": 1000,
+     "load": 30.14,
+     "index": "01dceab24c27c74f"
     },
     {
      "mode": "native",
-     "wallMs": 11638,
-     "cpuMs": 15590,
-     "rssMb": 1290,
-     "load": 21.85,
-     "index": "fabab64628b37085"
+     "wallMs": 10217,
+     "cpuMs": 13530,
+     "rssMb": 1287,
+     "load": 26.21,
+     "index": "01dceab24c27c74f"
     },
     {
      "mode": "native",
-     "wallMs": 15858,
-     "cpuMs": 19550,
-     "rssMb": 1301,
-     "load": 20.19,
-     "index": "fabab64628b37085"
+     "wallMs": 9157,
+     "cpuMs": 12560,
+     "rssMb": 1308,
+     "load": 25.21,
+     "index": "01dceab24c27c74f"
     },
     {
      "mode": "js",
-     "wallMs": 16331,
-     "cpuMs": 19370,
-     "rssMb": 1241,
-     "load": 19.43,
-     "index": "fabab64628b37085"
+     "wallMs": 13146,
+     "cpuMs": 16190,
+     "rssMb": 1180,
+     "load": 23.89,
+     "index": "01dceab24c27c74f"
     },
     {
      "mode": "js",
-     "wallMs": 14553,
-     "cpuMs": 18250,
-     "rssMb": 1157,
-     "load": 19.59,
-     "index": "fabab64628b37085"
+     "wallMs": 12254,
+     "cpuMs": 14910,
+     "rssMb": 1011,
+     "load": 19.52,
+     "index": "01dceab24c27c74f"
     },
     {
      "mode": "native",
-     "wallMs": 11216,
-     "cpuMs": 14980,
-     "rssMb": 1292,
-     "load": 17.13,
-     "index": "fabab64628b37085"
+     "wallMs": 12911,
+     "cpuMs": 16620,
+     "rssMb": 1079,
+     "load": 19.41,
+     "index": "01dceab24c27c74f"
     },
     {
      "mode": "native",
-     "wallMs": 15019,
-     "cpuMs": 18930,
+     "wallMs": 11980,
+     "cpuMs": 15850,
+     "rssMb": 1039,
+     "load": 17.78,
+     "index": "01dceab24c27c74f"
+    },
+    {
+     "mode": "js",
+     "wallMs": 16462,
+     "cpuMs": 20430,
+     "rssMb": 1248,
+     "load": 17.88,
+     "index": "01dceab24c27c74f"
+    },
+    {
+     "mode": "js",
+     "wallMs": 12311,
+     "cpuMs": 15030,
+     "rssMb": 1000,
+     "load": 18.87,
+     "index": "01dceab24c27c74f"
+    },
+    {
+     "mode": "native",
+     "wallMs": 10663,
+     "cpuMs": 13410,
+     "rssMb": 1304,
+     "load": 17.63,
+     "index": "01dceab24c27c74f"
+    },
+    {
+     "mode": "native",
+     "wallMs": 12639,
+     "cpuMs": 14550,
+     "rssMb": 1285,
+     "load": 16.48,
+     "index": "01dceab24c27c74f"
+    },
+    {
+     "mode": "js",
+     "wallMs": 14567,
+     "cpuMs": 18200,
+     "rssMb": 1128,
+     "load": 17.36,
+     "index": "01dceab24c27c74f"
+    },
+    {
+     "mode": "js",
+     "wallMs": 14241,
+     "cpuMs": 17650,
+     "rssMb": 1029,
+     "load": 18.44,
+     "index": "01dceab24c27c74f"
+    },
+    {
+     "mode": "native",
+     "wallMs": 9854,
+     "cpuMs": 13320,
      "rssMb": 1302,
-     "load": 16.68,
-     "index": "fabab64628b37085"
-    },
-    {
-     "mode": "js",
-     "wallMs": 19185,
-     "cpuMs": 21410,
-     "rssMb": 1084,
-     "load": 19.58,
-     "index": "fabab64628b37085"
-    },
-    {
-     "mode": "js",
-     "wallMs": 16341,
-     "cpuMs": 18770,
-     "rssMb": 1205,
-     "load": 20.96,
-     "index": "fabab64628b37085"
+     "load": 18.71,
+     "index": "01dceab24c27c74f"
     },
     {
      "mode": "native",
-     "wallMs": 11254,
-     "cpuMs": 14220,
-     "rssMb": 1307,
-     "load": 22.93,
-     "index": "fabab64628b37085"
-    },
-    {
-     "mode": "native",
-     "wallMs": 11902,
-     "cpuMs": 15550,
-     "rssMb": 1306,
-     "load": 20.45,
-     "index": "fabab64628b37085"
+     "wallMs": 9786,
+     "cpuMs": 13050,
+     "rssMb": 1308,
+     "load": 20.15,
+     "index": "01dceab24c27c74f"
     },
     {
      "mode": "js",
-     "wallMs": 19380,
-     "cpuMs": 22210,
-     "rssMb": 1214,
-     "load": 20.48,
-     "index": "fabab64628b37085"
-    },
-    {
-     "mode": "js",
-     "wallMs": 16177,
-     "cpuMs": 19490,
-     "rssMb": 1018,
-     "load": 20.3,
-     "index": "fabab64628b37085"
-    },
-    {
-     "mode": "native",
-     "wallMs": 10425,
-     "cpuMs": 13810,
-     "rssMb": 1297,
-     "load": 20.18,
-     "index": "fabab64628b37085"
-    },
-    {
-     "mode": "native",
-     "wallMs": 10584,
-     "cpuMs": 14110,
-     "rssMb": 1302,
-     "load": 17.38,
-     "index": "fabab64628b37085"
-    },
-    {
-     "mode": "js",
-     "wallMs": 16096,
-     "cpuMs": 19910,
+     "wallMs": 14121,
+     "cpuMs": 17060,
      "rssMb": 1002,
-     "load": 18.58,
-     "index": "fabab64628b37085"
+     "load": 21.75,
+     "index": "01dceab24c27c74f"
     },
     {
      "mode": "js",
-     "wallMs": 13489,
-     "cpuMs": 16560,
-     "rssMb": 1185,
-     "load": 21.78,
-     "index": "fabab64628b37085"
+     "wallMs": 13814,
+     "cpuMs": 17030,
+     "rssMb": 1016,
+     "load": 21.75,
+     "index": "01dceab24c27c74f"
     },
     {
      "mode": "native",
-     "wallMs": 13725,
-     "cpuMs": 17450,
-     "rssMb": 1271,
-     "load": 19.75,
-     "index": "fabab64628b37085"
+     "wallMs": 9527,
+     "cpuMs": 12940,
+     "rssMb": 1291,
+     "load": 19.26,
+     "index": "01dceab24c27c74f"
     }
    ]
   },
   "warm": {
-   "startedAt": "2027-01-02T06:51:43.702Z",
+   "startedAt": "2027-01-02T09:14:50.738Z",
    "script": "refresh-index.mjs",
    "warm": true,
    "node": "v22.22.1",
@@ -237,13 +237,13 @@
     "pairs": 10,
     "medians": {
      "js": {
-      "wallMs": 1424.5,
-      "cpuMs": 2590,
-      "rssMb": 181.5
+      "wallMs": 1204.5,
+      "cpuMs": 2055,
+      "rssMb": 180
      },
      "native": {
-      "wallMs": 915,
-      "cpuMs": 995,
+      "wallMs": 757,
+      "cpuMs": 785,
       "rssMb": 147
      }
     },
@@ -254,168 +254,168 @@
    "samples": [
     {
      "mode": "native",
-     "wallMs": 915,
-     "cpuMs": 1010,
-     "rssMb": 148,
-     "load": 14.83,
-     "index": "08d4ff9bacfedd94"
+     "wallMs": 741,
+     "cpuMs": 760,
+     "rssMb": 146,
+     "load": 17.03,
+     "index": "af6c15ed9a46f3ae"
     },
     {
      "mode": "js",
-     "wallMs": 1364,
-     "cpuMs": 2530,
-     "rssMb": 186,
-     "load": 13.88,
-     "index": "08d4ff9bacfedd94"
+     "wallMs": 1119,
+     "cpuMs": 1970,
+     "rssMb": 179,
+     "load": 17.03,
+     "index": "af6c15ed9a46f3ae"
     },
     {
      "mode": "js",
-     "wallMs": 1889,
-     "cpuMs": 2900,
-     "rssMb": 180,
-     "load": 13.88,
-     "index": "08d4ff9bacfedd94"
+     "wallMs": 1217,
+     "cpuMs": 2050,
+     "rssMb": 179,
+     "load": 17.03,
+     "index": "af6c15ed9a46f3ae"
     },
     {
      "mode": "native",
-     "wallMs": 1037,
-     "cpuMs": 1090,
+     "wallMs": 703,
+     "cpuMs": 750,
      "rssMb": 147,
-     "load": 13.88,
-     "index": "08d4ff9bacfedd94"
+     "load": 17.03,
+     "index": "af6c15ed9a46f3ae"
     },
     {
      "mode": "native",
-     "wallMs": 932,
-     "cpuMs": 1000,
+     "wallMs": 737,
+     "cpuMs": 760,
+     "rssMb": 148,
+     "load": 17.35,
+     "index": "af6c15ed9a46f3ae"
+    },
+    {
+     "mode": "js",
+     "wallMs": 1174,
+     "cpuMs": 2110,
+     "rssMb": 178,
+     "load": 17.35,
+     "index": "af6c15ed9a46f3ae"
+    },
+    {
+     "mode": "js",
+     "wallMs": 1204,
+     "cpuMs": 2060,
+     "rssMb": 176,
+     "load": 17.35,
+     "index": "af6c15ed9a46f3ae"
+    },
+    {
+     "mode": "native",
+     "wallMs": 776,
+     "cpuMs": 820,
      "rssMb": 147,
-     "load": 13.09,
-     "index": "08d4ff9bacfedd94"
-    },
-    {
-     "mode": "js",
-     "wallMs": 1430,
-     "cpuMs": 2680,
-     "rssMb": 184,
-     "load": 13.09,
-     "index": "08d4ff9bacfedd94"
-    },
-    {
-     "mode": "js",
-     "wallMs": 1384,
-     "cpuMs": 2700,
-     "rssMb": 184,
-     "load": 13.09,
-     "index": "08d4ff9bacfedd94"
+     "load": 17.35,
+     "index": "af6c15ed9a46f3ae"
     },
     {
      "mode": "native",
-     "wallMs": 907,
-     "cpuMs": 990,
-     "rssMb": 148,
-     "load": 12.76,
-     "index": "08d4ff9bacfedd94"
-    },
-    {
-     "mode": "native",
-     "wallMs": 891,
-     "cpuMs": 990,
-     "rssMb": 148,
-     "load": 12.76,
-     "index": "08d4ff9bacfedd94"
+     "wallMs": 794,
+     "cpuMs": 810,
+     "rssMb": 147,
+     "load": 17.56,
+     "index": "af6c15ed9a46f3ae"
     },
     {
      "mode": "js",
-     "wallMs": 1623,
-     "cpuMs": 2630,
+     "wallMs": 1274,
+     "cpuMs": 1960,
      "rssMb": 183,
-     "load": 12.76,
-     "index": "08d4ff9bacfedd94"
+     "load": 17.56,
+     "index": "af6c15ed9a46f3ae"
     },
     {
      "mode": "js",
-     "wallMs": 1842,
-     "cpuMs": 2890,
-     "rssMb": 181,
-     "load": 13.74,
-     "index": "08d4ff9bacfedd94"
+     "wallMs": 1205,
+     "cpuMs": 2130,
+     "rssMb": 187,
+     "load": 17.56,
+     "index": "af6c15ed9a46f3ae"
     },
     {
      "mode": "native",
-     "wallMs": 1225,
-     "cpuMs": 1290,
-     "rssMb": 147,
-     "load": 13.74,
-     "index": "08d4ff9bacfedd94"
+     "wallMs": 650,
+     "cpuMs": 700,
+     "rssMb": 146,
+     "load": 17.56,
+     "index": "af6c15ed9a46f3ae"
     },
     {
      "mode": "native",
-     "wallMs": 1109,
-     "cpuMs": 1130,
-     "rssMb": 147,
-     "load": 13.74,
-     "index": "08d4ff9bacfedd94"
-    },
-    {
-     "mode": "js",
-     "wallMs": 1377,
-     "cpuMs": 2280,
-     "rssMb": 182,
-     "load": 14.48,
-     "index": "08d4ff9bacfedd94"
-    },
-    {
-     "mode": "js",
-     "wallMs": 1419,
-     "cpuMs": 2550,
-     "rssMb": 180,
-     "load": 14.48,
-     "index": "08d4ff9bacfedd94"
-    },
-    {
-     "mode": "native",
-     "wallMs": 915,
-     "cpuMs": 980,
-     "rssMb": 147,
-     "load": 14.48,
-     "index": "08d4ff9bacfedd94"
-    },
-    {
-     "mode": "native",
-     "wallMs": 705,
+     "wallMs": 701,
      "cpuMs": 740,
      "rssMb": 147,
-     "load": 14.6,
-     "index": "08d4ff9bacfedd94"
+     "load": 18.4,
+     "index": "af6c15ed9a46f3ae"
     },
     {
      "mode": "js",
-     "wallMs": 979,
-     "cpuMs": 1710,
-     "rssMb": 180,
-     "load": 14.6,
-     "index": "08d4ff9bacfedd94"
+     "wallMs": 1107,
+     "cpuMs": 1990,
+     "rssMb": 181,
+     "load": 18.4,
+     "index": "af6c15ed9a46f3ae"
     },
     {
      "mode": "js",
-     "wallMs": 1584,
-     "cpuMs": 2410,
-     "rssMb": 180,
-     "load": 14.6,
-     "index": "08d4ff9bacfedd94"
+     "wallMs": 932,
+     "cpuMs": 1640,
+     "rssMb": 182,
+     "load": 18.4,
+     "index": "af6c15ed9a46f3ae"
     },
     {
      "mode": "native",
-     "wallMs": 808,
+     "wallMs": 775,
+     "cpuMs": 840,
+     "rssMb": 147,
+     "load": 18.4,
+     "index": "af6c15ed9a46f3ae"
+    },
+    {
+     "mode": "native",
+     "wallMs": 773,
+     "cpuMs": 840,
+     "rssMb": 147,
+     "load": 19.08,
+     "index": "af6c15ed9a46f3ae"
+    },
+    {
+     "mode": "js",
+     "wallMs": 1513,
+     "cpuMs": 2130,
+     "rssMb": 178,
+     "load": 19.08,
+     "index": "af6c15ed9a46f3ae"
+    },
+    {
+     "mode": "js",
+     "wallMs": 1221,
+     "cpuMs": 2090,
+     "rssMb": 181,
+     "load": 19.08,
+     "index": "af6c15ed9a46f3ae"
+    },
+    {
+     "mode": "native",
+     "wallMs": 787,
      "cpuMs": 850,
-     "rssMb": 146,
-     "load": 14.07,
-     "index": "08d4ff9bacfedd94"
+     "rssMb": 148,
+     "load": 19.08,
+     "index": "af6c15ed9a46f3ae"
     }
    ]
   },
   "neighbour": {
-   "startedAt": "2027-01-02T06:52:43.471Z",
+   "startedAt": "2027-01-02T09:15:39.415Z",
    "script": "build-index.mjs",
    "warm": false,
    "node": "v22.22.1",
@@ -425,442 +425,732 @@
    "summary": {
     "rounds": 45,
     "jobMs": {
-     "alone": 1115,
-     "js": 1531,
-     "native": 1499
+     "alone": 997,
+     "js": 1400,
+     "native": 1282
     },
     "indexMs": {
-     "js": 13552,
-     "native": 10026
+     "js": 12341,
+     "native": 8525
     },
-    "nativeFasterRounds": 45,
+    "nativeFasterRounds": 44,
     "sameJobResult": true,
     "sameIndex": true
    },
    "samples": [
     {
      "mode": "alone",
-     "load": 12.67,
+     "load": 13.8,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1115
+      "ms": 1022
      }
     },
     {
      "mode": "js",
-     "load": 12.67,
+     "load": 13.8,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1565
+      "ms": 1400
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 11999
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 11739
     },
     {
      "mode": "native",
-     "load": 10.97,
+     "load": 11.39,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1476
+      "ms": 1323
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 11216
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 8889
     },
     {
      "mode": "native",
-     "load": 11.31,
+     "load": 10.47,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1982
+      "ms": 1300
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 13340
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 10927
     },
     {
      "mode": "alone",
-     "load": 9.44,
+     "load": 9.55,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1813
+      "ms": 1276
      }
     },
     {
      "mode": "js",
-     "load": 9.44,
+     "load": 9.55,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1988
+      "ms": 1491
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 17675
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 14344
     },
     {
      "mode": "js",
-     "load": 7.84,
+     "load": 10.05,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1823
+      "ms": 1461
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 15475
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 12143
     },
     {
      "mode": "native",
-     "load": 6.83,
+     "load": 8.19,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 2115
+      "ms": 1150
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 10026
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 8879
     },
     {
      "mode": "alone",
-     "load": 6.91,
+     "load": 7.77,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1056
+      "ms": 1069
      }
     },
     {
      "mode": "alone",
-     "load": 6.91,
+     "load": 7.39,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1358
+      "ms": 1100
      }
     },
     {
      "mode": "js",
-     "load": 6.51,
+     "load": 7.39,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 2341
+      "ms": 1734
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 15276
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 14283
     },
     {
      "mode": "native",
-     "load": 5.8,
+     "load": 6.53,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1053
+      "ms": 1137
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 7646
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 8899
     },
     {
      "mode": "native",
-     "load": 5.41,
+     "load": 6.05,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1671
+      "ms": 1338
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 9299
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 10477
     },
     {
      "mode": "alone",
-     "load": 5.35,
+     "load": 5.65,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1204
+      "ms": 1429
      }
     },
     {
      "mode": "js",
-     "load": 5.08,
+     "load": 5.65,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 2179
+      "ms": 1723
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 18237
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 15727
     },
     {
      "mode": "js",
-     "load": 4.96,
+     "load": 4.93,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 2066
+      "ms": 1616
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 16099
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 13211
     },
     {
      "mode": "native",
-     "load": 4.69,
+     "load": 5.13,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1329
+      "ms": 1255
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 11036
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 8459
     },
     {
      "mode": "alone",
+     "load": 4.71,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1103
+     }
+    },
+    {
+     "mode": "alone",
+     "load": 4.71,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1098
+     }
+    },
+    {
+     "mode": "js",
+     "load": 4.71,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1354
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 12821
+    },
+    {
+     "mode": "native",
+     "load": 4.63,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1282
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 9045
+    },
+    {
+     "mode": "native",
      "load": 4.59,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1191
-     }
+      "ms": 1164
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 8315
     },
     {
      "mode": "alone",
-     "load": 4.59,
+     "load": 4.54,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1115
+      "ms": 922
      }
     },
     {
      "mode": "js",
-     "load": 4.59,
+     "load": 4.25,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 2176
+      "ms": 1224
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 14482
-    },
-    {
-     "mode": "native",
-     "load": 4.14,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1265
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 10108
-    },
-    {
-     "mode": "native",
-     "load": 4.05,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1580
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 9568
-    },
-    {
-     "mode": "alone",
-     "load": 3.74,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1047
-     }
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 10696
     },
     {
      "mode": "js",
-     "load": 3.84,
+     "load": 3.83,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1312
+      "ms": 1373
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 12309
-    },
-    {
-     "mode": "js",
-     "load": 3.63,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1425
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 13666
-    },
-    {
-     "mode": "native",
-     "load": 3.18,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1487
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 10574
-    },
-    {
-     "mode": "alone",
-     "load": 3.54,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1178
-     }
-    },
-    {
-     "mode": "alone",
-     "load": 3.54,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1313
-     }
-    },
-    {
-     "mode": "js",
-     "load": 3.42,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1650
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 14378
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 14219
     },
     {
      "mode": "native",
      "load": 3.2,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1206
+      "ms": 2181
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 8379
-    },
-    {
-     "mode": "native",
-     "load": 3.03,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1110
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 8072
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 11805
     },
     {
      "mode": "alone",
-     "load": 3.24,
+     "load": 3.4,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 974
-     }
-    },
-    {
-     "mode": "js",
-     "load": 3.24,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1330
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 12337
-    },
-    {
-     "mode": "js",
-     "load": 3.28,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1357
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 11961
-    },
-    {
-     "mode": "native",
-     "load": 3.25,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1202
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 8363
-    },
-    {
-     "mode": "alone",
-     "load": 3.6,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 990
+      "ms": 1244
      }
     },
     {
      "mode": "alone",
-     "load": 3.6,
+     "load": 3.4,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1096
+      "ms": 1251
      }
     },
     {
      "mode": "js",
-     "load": 3.6,
+     "load": 3.2,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1374
+      "ms": 2299
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 12346
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 14118
     },
     {
      "mode": "native",
-     "load": 3.69,
+     "load": 2.94,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1259
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 8233
+    },
+    {
+     "mode": "native",
+     "load": 2.78,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1641
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 8164
+    },
+    {
+     "mode": "alone",
+     "load": 2.94,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 935
+     }
+    },
+    {
+     "mode": "js",
+     "load": 2.94,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1436
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 11471
+    },
+    {
+     "mode": "js",
+     "load": 2.58,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1645
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 14794
+    },
+    {
+     "mode": "native",
+     "load": 2.39,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1240
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 8513
+    },
+    {
+     "mode": "alone",
+     "load": 2.28,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 968
+     }
+    },
+    {
+     "mode": "alone",
+     "load": 2.25,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1276
+     }
+    },
+    {
+     "mode": "js",
+     "load": 2.25,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1556
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 11389
+    },
+    {
+     "mode": "native",
+     "load": 2.06,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1213
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 8168
+    },
+    {
+     "mode": "native",
+     "load": 1.9,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 2034
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 11177
+    },
+    {
+     "mode": "alone",
+     "load": 2.05,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1257
+     }
+    },
+    {
+     "mode": "js",
+     "load": 2.05,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 2254
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 15282
+    },
+    {
+     "mode": "js",
+     "load": 2.29,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1494
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 12592
+    },
+    {
+     "mode": "native",
+     "load": 2.3,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 988
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 7790
+    },
+    {
+     "mode": "alone",
+     "load": 2.5,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 942
+     }
+    },
+    {
+     "mode": "alone",
+     "load": 2.5,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 877
+     }
+    },
+    {
+     "mode": "js",
+     "load": 2.5,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1124
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 12094
+    },
+    {
+     "mode": "native",
+     "load": 2.56,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1305
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 7864
+    },
+    {
+     "mode": "native",
+     "load": 2.39,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1034
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 7375
+    },
+    {
+     "mode": "alone",
+     "load": 2.49,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 908
+     }
+    },
+    {
+     "mode": "js",
+     "load": 2.49,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1386
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 10963
+    },
+    {
+     "mode": "js",
+     "load": 2.34,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1108
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 11198
+    },
+    {
+     "mode": "native",
+     "load": 2.53,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1853
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 10166
+    },
+    {
+     "mode": "alone",
+     "load": 2.75,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1143
+     }
+    },
+    {
+     "mode": "alone",
+     "load": 2.61,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1291
+     }
+    },
+    {
+     "mode": "js",
+     "load": 2.61,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1906
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 14648
+    },
+    {
+     "mode": "native",
+     "load": 2.62,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1339
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 8425
+    },
+    {
+     "mode": "native",
+     "load": 3.47,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1108
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 7310
+    },
+    {
+     "mode": "alone",
+     "load": 3.35,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 903
+     }
+    },
+    {
+     "mode": "js",
+     "load": 3.35,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1136
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 11089
+    },
+    {
+     "mode": "js",
+     "load": 3.46,
      "job": {
       "result": "0775dae14ed9e9f7",
       "ms": 1503
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 8866
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 13052
     },
     {
      "mode": "native",
-     "load": 3.43,
+     "load": 3.48,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1531
+      "ms": 1389
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 9716
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 9689
     },
     {
      "mode": "alone",
-     "load": 3.51,
+     "load": 3.76,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1134
-     }
-    },
-    {
-     "mode": "js",
-     "load": 3.51,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1459
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 14015
-    },
-    {
-     "mode": "js",
-     "load": 3.26,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1478
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 15248
-    },
-    {
-     "mode": "native",
-     "load": 3.29,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1569
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 10419
-    },
-    {
-     "mode": "alone",
-     "load": 3.08,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1033
+      "ms": 1216
      }
     },
     {
      "mode": "alone",
-     "load": 3.08,
+     "load": 3.7,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1017
+     }
+    },
+    {
+     "mode": "js",
+     "load": 3.7,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1400
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 13755
+    },
+    {
+     "mode": "native",
+     "load": 3.61,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1723
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 9950
+    },
+    {
+     "mode": "native",
+     "load": 3.52,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1071
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 7001
+    },
+    {
+     "mode": "alone",
+     "load": 3.32,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 996
+     }
+    },
+    {
+     "mode": "js",
+     "load": 3.32,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1453
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 13183
+    },
+    {
+     "mode": "js",
+     "load": 3.4,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1398
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 13272
+    },
+    {
+     "mode": "native",
+     "load": 3.16,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1476
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 9429
+    },
+    {
+     "mode": "alone",
+     "load": 3.14,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1042
+     }
+    },
+    {
+     "mode": "alone",
+     "load": 3.14,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1034
+     }
+    },
+    {
+     "mode": "js",
+     "load": 3.14,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1395
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 12395
+    },
+    {
+     "mode": "native",
+     "load": 2.74,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1042
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 8055
+    },
+    {
+     "mode": "native",
+     "load": 2.6,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1096
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 8525
+    },
+    {
+     "mode": "alone",
+     "load": 2.8,
      "job": {
       "result": "0775dae14ed9e9f7",
       "ms": 1121
@@ -868,834 +1158,544 @@
     },
     {
      "mode": "js",
-     "load": 2.92,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1662
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 14441
-    },
-    {
-     "mode": "native",
-     "load": 2.49,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 2005
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 12467
-    },
-    {
-     "mode": "native",
-     "load": 2.96,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1624
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 12277
-    },
-    {
-     "mode": "alone",
-     "load": 3.15,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1514
-     }
-    },
-    {
-     "mode": "js",
-     "load": 3.15,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 2053
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 17562
-    },
-    {
-     "mode": "js",
-     "load": 2.96,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1805
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 16652
-    },
-    {
-     "mode": "native",
-     "load": 2.6,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1724
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 12629
-    },
-    {
-     "mode": "alone",
-     "load": 2.31,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1335
-     }
-    },
-    {
-     "mode": "alone",
-     "load": 2.31,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1605
-     }
-    },
-    {
-     "mode": "js",
-     "load": 2.31,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1842
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 16773
-    },
-    {
-     "mode": "native",
-     "load": 2.79,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1650
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 12080
-    },
-    {
-     "mode": "native",
-     "load": 2.52,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1749
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 11618
-    },
-    {
-     "mode": "alone",
-     "load": 3.08,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1301
-     }
-    },
-    {
-     "mode": "js",
-     "load": 3.08,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1640
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 16004
-    },
-    {
-     "mode": "js",
-     "load": 2.84,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 2373
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 16890
-    },
-    {
-     "mode": "native",
-     "load": 2.87,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1854
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 11620
-    },
-    {
-     "mode": "alone",
-     "load": 2.95,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1219
-     }
-    },
-    {
-     "mode": "alone",
-     "load": 2.95,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1451
-     }
-    },
-    {
-     "mode": "js",
-     "load": 2.79,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1843
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 16164
-    },
-    {
-     "mode": "native",
-     "load": 2.62,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 2160
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 10445
-    },
-    {
-     "mode": "native",
-     "load": 2.69,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 2286
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 10504
-    },
-    {
-     "mode": "alone",
-     "load": 2.97,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 957
-     }
-    },
-    {
-     "mode": "js",
-     "load": 2.97,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1455
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 13741
-    },
-    {
-     "mode": "js",
-     "load": 3.25,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1460
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 13159
-    },
-    {
-     "mode": "native",
-     "load": 3.12,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1411
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 9592
-    },
-    {
-     "mode": "alone",
-     "load": 3.72,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 967
-     }
-    },
-    {
-     "mode": "alone",
-     "load": 3.72,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 966
-     }
-    },
-    {
-     "mode": "js",
-     "load": 3.72,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1553
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 13096
-    },
-    {
-     "mode": "native",
-     "load": 3.6,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1518
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 9362
-    },
-    {
-     "mode": "native",
-     "load": 3.43,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1321
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 8884
-    },
-    {
-     "mode": "alone",
-     "load": 3.37,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1241
-     }
-    },
-    {
-     "mode": "js",
-     "load": 3.37,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1459
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 13404
-    },
-    {
-     "mode": "js",
-     "load": 3.13,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1664
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 13308
-    },
-    {
-     "mode": "native",
      "load": 2.8,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1478
+      "ms": 1441
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 10231
-    },
-    {
-     "mode": "alone",
-     "load": 2.67,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1091
-     }
-    },
-    {
-     "mode": "alone",
-     "load": 2.67,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1080
-     }
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 11711
     },
     {
      "mode": "js",
-     "load": 2.67,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1442
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 12344
-    },
-    {
-     "mode": "native",
-     "load": 2.37,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1484
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 9038
-    },
-    {
-     "mode": "native",
-     "load": 2.46,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1443
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 9776
-    },
-    {
-     "mode": "alone",
-     "load": 2.71,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1097
-     }
-    },
-    {
-     "mode": "js",
-     "load": 2.71,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1500
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 13072
-    },
-    {
-     "mode": "js",
-     "load": 2.67,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1404
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 13720
-    },
-    {
-     "mode": "native",
-     "load": 2.76,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1472
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 10159
-    },
-    {
-     "mode": "alone",
-     "load": 2.79,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1574
-     }
-    },
-    {
-     "mode": "alone",
-     "load": 2.81,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1293
-     }
-    },
-    {
-     "mode": "js",
-     "load": 2.81,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1687
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 15387
-    },
-    {
-     "mode": "native",
-     "load": 2.7,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1499
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 10891
-    },
-    {
-     "mode": "native",
-     "load": 2.59,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 2249
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 11584
-    },
-    {
-     "mode": "alone",
-     "load": 2.38,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1176
-     }
-    },
-    {
-     "mode": "js",
-     "load": 2.38,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1758
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 15736
-    },
-    {
-     "mode": "js",
-     "load": 2.39,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 2048
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 15381
-    },
-    {
-     "mode": "native",
-     "load": 3.2,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1842
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 10762
-    },
-    {
-     "mode": "alone",
-     "load": 3.24,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1267
-     }
-    },
-    {
-     "mode": "alone",
-     "load": 3.24,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1256
-     }
-    },
-    {
-     "mode": "js",
-     "load": 3.24,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1461
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 13383
-    },
-    {
-     "mode": "native",
-     "load": 3.76,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1633
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 11438
-    },
-    {
-     "mode": "native",
      "load": 3.41,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1691
+      "ms": 1218
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 10110
-    },
-    {
-     "mode": "alone",
-     "load": 3.19,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 962
-     }
-    },
-    {
-     "mode": "js",
-     "load": 3.01,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1297
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 11965
-    },
-    {
-     "mode": "js",
-     "load": 2.78,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1531
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 13552
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 10822
     },
     {
      "mode": "native",
-     "load": 2.46,
+     "load": 3.35,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1555
+      "ms": 988
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 8755
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 7039
     },
     {
      "mode": "alone",
-     "load": 2.56,
+     "load": 3.16,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1008
+      "ms": 935
      }
     },
     {
      "mode": "alone",
-     "load": 2.56,
+     "load": 2.99,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1047
+      "ms": 946
      }
     },
     {
      "mode": "js",
-     "load": 2.56,
+     "load": 2.99,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 2264
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 16113
+    },
+    {
+     "mode": "native",
+     "load": 2.77,
      "job": {
       "result": "0775dae14ed9e9f7",
       "ms": 1783
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 12943
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 11371
     },
     {
      "mode": "native",
-     "load": 2.73,
+     "load": 2.66,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1310
+      "ms": 1300
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 8275
-    },
-    {
-     "mode": "native",
-     "load": 2.62,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1345
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 7864
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 9711
     },
     {
      "mode": "alone",
-     "load": 2.57,
+     "load": 2.77,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 937
+      "ms": 995
      }
     },
     {
      "mode": "js",
-     "load": 2.57,
+     "load": 2.71,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1170
+      "ms": 1256
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 11463
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 11748
     },
     {
      "mode": "js",
-     "load": 2.9,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 1269
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 11986
-    },
-    {
-     "mode": "native",
      "load": 2.68,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1312
+      "ms": 1242
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 7240
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 11991
+    },
+    {
+     "mode": "native",
+     "load": 2.58,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1361
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 9114
     },
     {
      "mode": "alone",
-     "load": 2.79,
+     "load": 2.49,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 860
+      "ms": 997
      }
     },
     {
      "mode": "alone",
-     "load": 2.79,
+     "load": 2.49,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 836
+      "ms": 959
      }
     },
     {
      "mode": "js",
-     "load": 2.79,
+     "load": 2.37,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1114
+      "ms": 1123
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 11367
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 12176
     },
     {
      "mode": "native",
-     "load": 2.82,
+     "load": 2.45,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1429
+      "ms": 1358
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 9425
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 8888
     },
     {
      "mode": "native",
-     "load": 3,
+     "load": 2.61,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1095
+      "ms": 972
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 7620
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 7071
     },
     {
      "mode": "alone",
-     "load": 2.92,
+     "load": 2.8,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 924
+      "ms": 853
      }
     },
     {
      "mode": "js",
-     "load": 2.92,
+     "load": 2.66,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1354
+      "ms": 1231
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 10497
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 11946
     },
     {
      "mode": "js",
      "load": 2.94,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1159
+      "ms": 1709
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 10652
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 16777
     },
     {
      "mode": "native",
-     "load": 2.64,
+     "load": 3.12,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1108
+      "ms": 1659
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 7060
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 12184
     },
     {
      "mode": "alone",
-     "load": 2.77,
+     "load": 3.65,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 848
+      "ms": 1107
      }
     },
     {
      "mode": "alone",
-     "load": 2.77,
+     "load": 3.65,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 914
+      "ms": 1191
      }
     },
     {
      "mode": "js",
+     "load": 3.65,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1738
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 12341
+    },
+    {
+     "mode": "native",
+     "load": 3.34,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1143
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 7906
+    },
+    {
+     "mode": "native",
+     "load": 2.99,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1155
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 8655
+    },
+    {
+     "mode": "alone",
+     "load": 3.15,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 963
+     }
+    },
+    {
+     "mode": "js",
+     "load": 2.98,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1255
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 11816
+    },
+    {
+     "mode": "js",
+     "load": 2.75,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1333
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 12453
+    },
+    {
+     "mode": "native",
+     "load": 2.95,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1037
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 6977
+    },
+    {
+     "mode": "alone",
+     "load": 2.79,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 922
+     }
+    },
+    {
+     "mode": "alone",
+     "load": 2.79,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 939
+     }
+    },
+    {
+     "mode": "js",
+     "load": 2.79,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1477
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 12494
+    },
+    {
+     "mode": "native",
+     "load": 3.36,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1367
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 12852
+    },
+    {
+     "mode": "native",
+     "load": 3.06,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1701
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 11123
+    },
+    {
+     "mode": "alone",
+     "load": 3.28,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1155
+     }
+    },
+    {
+     "mode": "js",
+     "load": 3.28,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1695
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 13540
+    },
+    {
+     "mode": "js",
+     "load": 3.07,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1380
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 12483
+    },
+    {
+     "mode": "native",
+     "load": 2.97,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1682
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 9923
+    },
+    {
+     "mode": "alone",
+     "load": 2.83,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1023
+     }
+    },
+    {
+     "mode": "alone",
+     "load": 2.83,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 945
+     }
+    },
+    {
+     "mode": "js",
+     "load": 2.83,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 2026
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 11979
+    },
+    {
+     "mode": "native",
+     "load": 2.86,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1220
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 7496
+    },
+    {
+     "mode": "native",
+     "load": 3.09,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1060
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 7038
+    },
+    {
+     "mode": "alone",
+     "load": 3.08,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 891
+     }
+    },
+    {
+     "mode": "js",
+     "load": 2.92,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1185
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 10086
+    },
+    {
+     "mode": "js",
+     "load": 2.92,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1112
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 10975
+    },
+    {
+     "mode": "native",
      "load": 2.77,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1080
+      "ms": 966
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 10591
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 6677
     },
     {
-     "mode": "native",
-     "load": 2.5,
+     "mode": "alone",
+     "load": 2.87,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1001
+      "ms": 839
+     }
+    },
+    {
+     "mode": "alone",
+     "load": 2.87,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 821
+     }
+    },
+    {
+     "mode": "js",
+     "load": 2.8,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1002
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 6454
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 10854
     },
     {
      "mode": "native",
-     "load": 2.41,
+     "load": 2.75,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1304
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 7668
+    },
+    {
+     "mode": "native",
+     "load": 2.93,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1455
+     },
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 8561
+    },
+    {
+     "mode": "alone",
+     "load": 3.3,
      "job": {
       "result": "0775dae14ed9e9f7",
       "ms": 929
-     },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 6791
-    },
-    {
-     "mode": "alone",
-     "load": 2.3,
-     "job": {
-      "result": "0775dae14ed9e9f7",
-      "ms": 838
      }
     },
     {
      "mode": "js",
-     "load": 2.3,
+     "load": 3.3,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1309
+      "ms": 1349
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 11699
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 11049
     },
     {
      "mode": "js",
-     "load": 2.23,
+     "load": 3.29,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1550
+      "ms": 1285
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 12983
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 10955
     },
     {
      "mode": "native",
-     "load": 2.19,
+     "load": 3.33,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1828
+      "ms": 1120
      },
-     "index": "08d4ff9bacfedd94",
-     "wallMs": 11683
+     "index": "af6c15ed9a46f3ae",
+     "wallMs": 7769
     },
     {
      "mode": "alone",
-     "load": 2.62,
+     "load": 3.31,
      "job": {
       "result": "0775dae14ed9e9f7",
-      "ms": 1339
+      "ms": 933
      }
     }
    ]

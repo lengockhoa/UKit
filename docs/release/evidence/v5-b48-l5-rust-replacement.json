@@ -2,8 +2,8 @@
  "kind": "v5-b48-l5-rust-replacement",
  "case": "A27",
  "origin": "live",
- "recordedAt": "2027-01-02T07:13:28.253Z",
- "candidateCommit": "139d4025f95e5ebbb0de181a54480b832021cf91",
+ "recordedAt": "2027-01-02T09:34:23.868Z",
+ "candidateCommit": "f5c388c9f5ec8eb525f609868b74f504851453b4",
  "package": "@ngockhoale/ukit@5.3.6, npm pack, installed by npm into an isolated prefix",
  "host": "darwin-arm64, Node v22.22.1",
  "command": "node tests/trace/b48/l5-rust-replacement.mjs --out <file>",
@@ -13,7 +13,7 @@
   "now": "strip in ukit-native, asked by prepareNativeStrips of the same file",
   "kept": "the JavaScript function stays: it answers .vue/.svelte files, files native hands back, and hosts without a usable binary"
  },
- "binarySha256": "b165a8c3eaf2d6c1f6f2ef4460a1504770bd4c8262b6274570fa2c446adf07f8",
+ "binarySha256": "bf207bf28c240573fc189e878e708758fc6e5dc4e93ff200ccd517a014896e76",
  "outputs": {
   "real": {
    "files": 536,
@@ -154,421 +154,421 @@
    {
     "files": 1,
     "bytes": 0,
-    "nativeMs": 6.33,
+    "nativeMs": 3.547,
     "answered": 1,
-    "jsMs": 0.266
+    "jsMs": 0.126
    },
    {
     "files": 10,
     "bytes": 135267,
-    "jsMs": 54.229,
-    "nativeMs": 6.845,
+    "jsMs": 44.207,
+    "nativeMs": 6.092,
     "answered": 10
    },
    {
     "files": 100,
-    "bytes": 1955196,
-    "nativeMs": 42.427,
+    "bytes": 1956570,
+    "nativeMs": 26.823,
     "answered": 100,
-    "jsMs": 726.368
+    "jsMs": 501.014
    },
    {
     "files": 536,
-    "bytes": 9998016,
-    "jsMs": 1817.947,
-    "nativeMs": 142.095,
+    "bytes": 9999390,
+    "jsMs": 1631.227,
+    "nativeMs": 159.73,
+    "answered": 536
+   },
+   {
+    "files": 1,
+    "bytes": 0,
+    "jsMs": 0.062,
+    "nativeMs": 5.438,
+    "answered": 1
+   },
+   {
+    "files": 10,
+    "bytes": 135267,
+    "nativeMs": 6.017,
+    "answered": 10,
+    "jsMs": 43.597
+   },
+   {
+    "files": 100,
+    "bytes": 1956570,
+    "jsMs": 550.111,
+    "nativeMs": 28.398,
+    "answered": 100
+   },
+   {
+    "files": 536,
+    "bytes": 9999390,
+    "nativeMs": 134.581,
+    "answered": 536,
+    "jsMs": 1595.883
+   },
+   {
+    "files": 1,
+    "bytes": 0,
+    "nativeMs": 4.498,
+    "answered": 1,
+    "jsMs": 0.041
+   },
+   {
+    "files": 10,
+    "bytes": 135267,
+    "jsMs": 38.557,
+    "nativeMs": 6.173,
+    "answered": 10
+   },
+   {
+    "files": 100,
+    "bytes": 1956570,
+    "nativeMs": 27.319,
+    "answered": 100,
+    "jsMs": 496.304
+   },
+   {
+    "files": 536,
+    "bytes": 9999390,
+    "jsMs": 1575.698,
+    "nativeMs": 130.78,
     "answered": 536
    },
    {
     "files": 1,
     "bytes": 0,
     "jsMs": 0.073,
-    "nativeMs": 4.401,
+    "nativeMs": 3.586,
     "answered": 1
    },
    {
     "files": 10,
     "bytes": 135267,
-    "nativeMs": 5.5,
+    "nativeMs": 5.063,
     "answered": 10,
-    "jsMs": 38.76
+    "jsMs": 39.051
    },
    {
     "files": 100,
-    "bytes": 1955196,
-    "jsMs": 672.039,
-    "nativeMs": 43.562,
+    "bytes": 1956570,
+    "jsMs": 498.481,
+    "nativeMs": 28.03,
     "answered": 100
    },
    {
     "files": 536,
-    "bytes": 9998016,
-    "nativeMs": 175.548,
+    "bytes": 9999390,
+    "nativeMs": 131.072,
     "answered": 536,
-    "jsMs": 1793.604
+    "jsMs": 1595.399
    },
    {
     "files": 1,
     "bytes": 0,
-    "nativeMs": 6.695,
+    "nativeMs": 3.722,
     "answered": 1,
-    "jsMs": 0.08
+    "jsMs": 0.036
    },
    {
     "files": 10,
     "bytes": 135267,
-    "jsMs": 37.663,
-    "nativeMs": 5.017,
+    "jsMs": 36.79,
+    "nativeMs": 5.966,
     "answered": 10
    },
    {
     "files": 100,
-    "bytes": 1955196,
-    "nativeMs": 25.92,
+    "bytes": 1956570,
+    "nativeMs": 27.394,
     "answered": 100,
-    "jsMs": 616.306
+    "jsMs": 494.109
    },
    {
     "files": 536,
-    "bytes": 9998016,
-    "jsMs": 2033.289,
-    "nativeMs": 145.129,
+    "bytes": 9999390,
+    "jsMs": 1596.348,
+    "nativeMs": 127.299,
     "answered": 536
    },
    {
     "files": 1,
     "bytes": 0,
-    "jsMs": 0.091,
-    "nativeMs": 4.475,
+    "jsMs": 0.073,
+    "nativeMs": 5.746,
     "answered": 1
    },
    {
     "files": 10,
     "bytes": 135267,
-    "nativeMs": 5.287,
+    "nativeMs": 5.544,
     "answered": 10,
-    "jsMs": 38.996
+    "jsMs": 37.108
    },
    {
     "files": 100,
-    "bytes": 1955196,
-    "jsMs": 532.272,
-    "nativeMs": 31.222,
+    "bytes": 1956570,
+    "jsMs": 533.273,
+    "nativeMs": 30.43,
     "answered": 100
    },
    {
     "files": 536,
-    "bytes": 9998016,
-    "nativeMs": 134.281,
+    "bytes": 9999390,
+    "nativeMs": 137.105,
     "answered": 536,
-    "jsMs": 2113.068
+    "jsMs": 1684.704
    },
    {
     "files": 1,
     "bytes": 0,
-    "nativeMs": 7.329,
+    "nativeMs": 4.977,
     "answered": 1,
-    "jsMs": 0.049
+    "jsMs": 0.029
    },
    {
     "files": 10,
     "bytes": 135267,
-    "jsMs": 38.979,
-    "nativeMs": 7.517,
+    "jsMs": 40.517,
+    "nativeMs": 6.597,
     "answered": 10
    },
    {
     "files": 100,
-    "bytes": 1955196,
-    "nativeMs": 41.356,
+    "bytes": 1956570,
+    "nativeMs": 30.806,
     "answered": 100,
-    "jsMs": 638.121
+    "jsMs": 557.795
    },
    {
     "files": 536,
-    "bytes": 9998016,
-    "jsMs": 1748.569,
-    "nativeMs": 127.112,
+    "bytes": 9999390,
+    "jsMs": 1694.178,
+    "nativeMs": 125.154,
     "answered": 536
    },
    {
     "files": 1,
     "bytes": 0,
-    "jsMs": 0.056,
-    "nativeMs": 3.763,
+    "jsMs": 0.076,
+    "nativeMs": 4.601,
     "answered": 1
    },
    {
     "files": 10,
     "bytes": 135267,
-    "nativeMs": 5.176,
+    "nativeMs": 5.893,
     "answered": 10,
-    "jsMs": 38.931
+    "jsMs": 39.794
    },
    {
     "files": 100,
-    "bytes": 1955196,
-    "jsMs": 624.289,
-    "nativeMs": 44.722,
+    "bytes": 1956570,
+    "jsMs": 514.991,
+    "nativeMs": 34.569,
     "answered": 100
    },
    {
     "files": 536,
-    "bytes": 9998016,
-    "nativeMs": 199.621,
+    "bytes": 9999390,
+    "nativeMs": 123.264,
     "answered": 536,
-    "jsMs": 1852.039
+    "jsMs": 1717.291
    },
    {
     "files": 1,
     "bytes": 0,
-    "nativeMs": 3.56,
+    "nativeMs": 4.256,
     "answered": 1,
-    "jsMs": 0.031
+    "jsMs": 0.033
    },
    {
     "files": 10,
     "bytes": 135267,
-    "jsMs": 38.125,
-    "nativeMs": 5.698,
+    "jsMs": 39.836,
+    "nativeMs": 5.996,
     "answered": 10
    },
    {
     "files": 100,
-    "bytes": 1955196,
-    "nativeMs": 27.031,
+    "bytes": 1956570,
+    "nativeMs": 27.608,
     "answered": 100,
-    "jsMs": 506.229
+    "jsMs": 509.65
    },
    {
     "files": 536,
-    "bytes": 9998016,
-    "jsMs": 1679.619,
-    "nativeMs": 120.01,
+    "bytes": 9999390,
+    "jsMs": 1545.329,
+    "nativeMs": 118.58,
     "answered": 536
    },
    {
     "files": 1,
     "bytes": 0,
-    "jsMs": 0.064,
-    "nativeMs": 7.688,
+    "jsMs": 0.069,
+    "nativeMs": 3.309,
     "answered": 1
    },
    {
     "files": 10,
     "bytes": 135267,
-    "nativeMs": 5.416,
+    "nativeMs": 4.609,
     "answered": 10,
-    "jsMs": 38.574
+    "jsMs": 38.035
    },
    {
     "files": 100,
-    "bytes": 1955196,
-    "jsMs": 493.133,
-    "nativeMs": 27.17,
+    "bytes": 1956570,
+    "jsMs": 484.233,
+    "nativeMs": 25.76,
     "answered": 100
    },
    {
     "files": 536,
-    "bytes": 9998016,
-    "nativeMs": 118.159,
+    "bytes": 9999390,
+    "nativeMs": 119.581,
     "answered": 536,
-    "jsMs": 1583.683
+    "jsMs": 1571.135
    },
    {
     "files": 1,
     "bytes": 0,
-    "nativeMs": 4.534,
+    "nativeMs": 3.364,
     "answered": 1,
-    "jsMs": 0.031
+    "jsMs": 0.022
    },
    {
     "files": 10,
     "bytes": 135267,
-    "jsMs": 43.443,
-    "nativeMs": 5.883,
+    "jsMs": 37.317,
+    "nativeMs": 5.917,
     "answered": 10
    },
    {
     "files": 100,
-    "bytes": 1955196,
-    "nativeMs": 33.035,
+    "bytes": 1956570,
+    "nativeMs": 25.755,
     "answered": 100,
-    "jsMs": 580.359
+    "jsMs": 481.862
    },
    {
     "files": 536,
-    "bytes": 9998016,
-    "jsMs": 1723.239,
-    "nativeMs": 124.57,
+    "bytes": 9999390,
+    "jsMs": 1519.63,
+    "nativeMs": 118.32,
     "answered": 536
    },
    {
     "files": 1,
     "bytes": 0,
-    "jsMs": 0.072,
-    "nativeMs": 3.622,
+    "jsMs": 0.068,
+    "nativeMs": 6.199,
     "answered": 1
    },
    {
     "files": 10,
     "bytes": 135267,
-    "nativeMs": 4.683,
+    "nativeMs": 5.206,
     "answered": 10,
-    "jsMs": 39.468
+    "jsMs": 36.973
    },
    {
     "files": 100,
-    "bytes": 1955196,
-    "jsMs": 529.535,
-    "nativeMs": 36.558,
+    "bytes": 1956570,
+    "jsMs": 474.507,
+    "nativeMs": 25.98,
     "answered": 100
    },
    {
     "files": 536,
-    "bytes": 9998016,
-    "nativeMs": 153.959,
+    "bytes": 9999390,
+    "nativeMs": 117.631,
     "answered": 536,
-    "jsMs": 1605.967
+    "jsMs": 1531.604
    },
    {
     "files": 1,
     "bytes": 0,
-    "nativeMs": 3.42,
+    "nativeMs": 4.12,
     "answered": 1,
-    "jsMs": 0.028
+    "jsMs": 0.034
    },
    {
     "files": 10,
     "bytes": 135267,
-    "jsMs": 37.351,
-    "nativeMs": 5.709,
+    "jsMs": 37.763,
+    "nativeMs": 5.222,
     "answered": 10
    },
    {
     "files": 100,
-    "bytes": 1955196,
-    "nativeMs": 25.801,
+    "bytes": 1956570,
+    "nativeMs": 26.18,
     "answered": 100,
-    "jsMs": 529.603
+    "jsMs": 478.725
    },
    {
     "files": 536,
-    "bytes": 9998016,
-    "jsMs": 1588.466,
-    "nativeMs": 144.9,
+    "bytes": 9999390,
+    "jsMs": 1581.595,
+    "nativeMs": 126.511,
     "answered": 536
    },
    {
     "files": 1,
     "bytes": 0,
-    "jsMs": 0.072,
-    "nativeMs": 5.1,
+    "jsMs": 0.071,
+    "nativeMs": 4.702,
     "answered": 1
    },
    {
     "files": 10,
     "bytes": 135267,
-    "nativeMs": 9.083,
+    "nativeMs": 5.424,
     "answered": 10,
-    "jsMs": 49.133
+    "jsMs": 39.85
    },
    {
     "files": 100,
-    "bytes": 1955196,
-    "jsMs": 544.199,
-    "nativeMs": 29.315,
+    "bytes": 1956570,
+    "jsMs": 499.847,
+    "nativeMs": 26.045,
     "answered": 100
    },
    {
     "files": 536,
-    "bytes": 9998016,
-    "nativeMs": 129.58,
+    "bytes": 9999390,
+    "nativeMs": 117.519,
     "answered": 536,
-    "jsMs": 1640.708
+    "jsMs": 1518.721
    },
    {
     "files": 1,
     "bytes": 0,
-    "nativeMs": 4.882,
+    "nativeMs": 3.985,
     "answered": 1,
-    "jsMs": 0.061
+    "jsMs": 0.033
    },
    {
     "files": 10,
     "bytes": 135267,
-    "jsMs": 37.195,
-    "nativeMs": 4.912,
+    "jsMs": 38.1,
+    "nativeMs": 5.519,
     "answered": 10
    },
    {
     "files": 100,
-    "bytes": 1955196,
-    "nativeMs": 24.125,
+    "bytes": 1956570,
+    "nativeMs": 26.061,
     "answered": 100,
-    "jsMs": 478.369
+    "jsMs": 495.668
    },
    {
     "files": 536,
-    "bytes": 9998016,
-    "jsMs": 1631.444,
-    "nativeMs": 121.424,
-    "answered": 536
-   },
-   {
-    "files": 1,
-    "bytes": 0,
-    "jsMs": 0.064,
-    "nativeMs": 3.758,
-    "answered": 1
-   },
-   {
-    "files": 10,
-    "bytes": 135267,
-    "nativeMs": 4.823,
-    "answered": 10,
-    "jsMs": 36.163
-   },
-   {
-    "files": 100,
-    "bytes": 1955196,
-    "jsMs": 486.107,
-    "nativeMs": 27.411,
-    "answered": 100
-   },
-   {
-    "files": 536,
-    "bytes": 9998016,
-    "nativeMs": 129.922,
-    "answered": 536,
-    "jsMs": 1698.654
-   },
-   {
-    "files": 1,
-    "bytes": 0,
-    "nativeMs": 3.799,
-    "answered": 1,
-    "jsMs": 0.027
-   },
-   {
-    "files": 10,
-    "bytes": 135267,
-    "jsMs": 40.896,
-    "nativeMs": 5.693,
-    "answered": 10
-   },
-   {
-    "files": 100,
-    "bytes": 1955196,
-    "nativeMs": 26.681,
-    "answered": 100,
-    "jsMs": 485.552
-   },
-   {
-    "files": 536,
-    "bytes": 9998016,
-    "jsMs": 1603.644,
-    "nativeMs": 121.023,
+    "bytes": 9999390,
+    "jsMs": 1797.771,
+    "nativeMs": 127.516,
     "answered": 536
    }
   ],
@@ -577,29 +577,29 @@
     "files": 1,
     "bytes": 0,
     "rounds": 15,
-    "nativeMs": 4.475,
-    "jsMs": 0.064
+    "nativeMs": 4.256,
+    "jsMs": 0.062
    },
    {
     "files": 10,
     "bytes": 135267,
     "rounds": 15,
-    "nativeMs": 5.5,
-    "jsMs": 38.931
+    "nativeMs": 5.893,
+    "jsMs": 38.557
    },
    {
     "files": 100,
-    "bytes": 1955196,
+    "bytes": 1956570,
     "rounds": 15,
-    "nativeMs": 29.315,
-    "jsMs": 532.272
+    "nativeMs": 27.319,
+    "jsMs": 498.481
    },
    {
     "files": 536,
-    "bytes": 9998016,
+    "bytes": 9999390,
     "rounds": 15,
-    "nativeMs": 129.922,
-    "jsMs": 1698.654
+    "nativeMs": 126.511,
+    "jsMs": 1595.399
    }
   ]
  },
